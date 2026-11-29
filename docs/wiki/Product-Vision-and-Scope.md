@@ -1,10 +1,10 @@
 # Product Vision & Scope
 
 **Workplace Studio — Interactive VR Simulation**
+
 **Çankaya University · CENG 407–408 · 2026–2027**
 
-**Status:** Review draft
-**Evidence reviewed:** 29 November 2026
+**Status:** Review draft · **Evidence reviewed:** 29 November 2026
 
 ## 1. Project Overview
 
