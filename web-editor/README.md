@@ -19,7 +19,7 @@ Hedef pipeline: fotoğraf/video → bağımsız 3D reconstruction → GLB → e�
 
 Dashboard projelerinin açtığı sayfa hâlâ **placeholder workspace**. Proje CRUD ile ortam kayıtları ayrıdır; projeye otomatik ortam bağlanmaz. Çok kullanıcılı ortak düzenleme yoktur.
 
-Durum ve test kapsamı: [PROJECT_STATUS](docs/PROJECT_STATUS.md). Mimari: [ARCHITECTURE](docs/ARCHITECTURE.md). AI asistanları [AGENTS](AGENTS.md) ve [AI_TEAM_CONTEXT](docs/AI_TEAM_CONTEXT.md) okumalı.
+Durum ve test kapsamı: [PROJECT_STATUS](docs/PROJECT_STATUS.md). Mimari: [ARCHITECTURE](docs/ARCHITECTURE.md). AI asistanları [AGENTS](AGENTS.md) ve [DEVELOPMENT_CONTEXT](docs/DEVELOPMENT_CONTEXT.md) okumalı.
 
 ## Windows kurulumu
 
@@ -125,7 +125,7 @@ Yapılanlar, son tasarım kararları, sınırlar ve sonraki öneriler: [TEAM_HAN
 Iki ortam modeli artik bu feature branch uzerinden Git LFS ile paylasilir. Onceki haric/ayri teslim ifadeleri bu iki GLB icin tarihseldir; diger asset ve JPEG onizlemeleri halen harictir. Git LFS kurulu olmali. Repository kokunde git lfs install, git pull --ff-only ve git lfs pull komutlarini calistirin. Iki GLB icin beklenen boyut/hash docs/ASSETS.md icindedir. 130 bayt civari dosya LFS pointeridir; model degildir. Lisans/kaynak/atif notlari korunur; kullanici ekip paylasimini istedi, bagimsiz hukuki dogrulama yapilmadi.
 
 
-27 Ekim 2026 birleştirme: yerel Studio arayüzü, hazırlık ekranı ve hiyerarşik eğitim alanları; codex/hospital-source-hotspots üzerindeki 10 kaynak hastane açıklaması ve Piko ile birleştirildi. Ortak Babylon editörü, v1 anahtarları ve hiyerarşi yedeği korunur. Kaynak noktalar mevcut kaydı değiştirmeden yüklenir; eksikleri ekleme açık kullanıcı eylemidir.
+27 Ekim 2026 birleştirme: yerel Studio arayüzü, hazırlık ekranı ve hiyerarşik eğitim alanları; hospital-source-hotspots üzerindeki 10 kaynak hastane açıklaması ve Piko ile birleştirildi. Ortak Babylon editörü, v1 anahtarları ve hiyerarşi yedeği korunur. Kaynak noktalar mevcut kaydı değiştirmeden yüklenir; eksikleri ekleme açık kullanıcı eylemidir.
 
 ## 14 Kasım 2026: üniversite deposu model dağıtımı
 

@@ -32,5 +32,5 @@ Bu kurallar web projesine aittir; Unity deposunda kapsamı web-editor/ olur.
 - Resmî Node.js 24 imajı, npm ci, yalnız frontend; /app bind mount ve /app/node_modules named volume korunsun.
 - Vite container içinde 0.0.0.0:5173, host 127.0.0.1:5175; Compose Windows polling VITE_DOCKER_POLLING=true. Başlangıçta npm ci volume'u lock dosyasıyla eşleştirir.
 - Başlatma: docker compose up -d --build; durum: docker compose ps; günlük: docker compose logs; durdurma: docker compose down.
-- Docker değişirse compose config, başlatma, durum, günlük, HTTP, build/lint doğrulayın; CODEX_DOCKER_REPORT.md kaydedin. Engine yoksa çalıştığını iddia etmeyin.
+- Docker değişirse compose config, başlatma, durum, günlük, HTTP, build/lint doğrulayın; DOCKER_VALIDATION_REPORT.md kaydedin. Engine yoksa çalıştığını iddia etmeyin.
 - docker compose down -v bağımlılık volume'unu da siler; etkisini açıklamadan kullanmayın.

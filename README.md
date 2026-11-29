@@ -1,7 +1,7 @@
 # interactive-vr-simulation
 
-On 2 November 2026, work began on the transition from `codex/combined-final` to a Unity desktop application. 
-The 14 November 2026 version is on the `codex/unity-desktop-2026-11-14` branch under `Assets/_Project/Desktop`. 
+On 2 November 2026, work began on the transition from `combined-final` to a Unity desktop application.
+The 14 November 2026 version is on the `unity-desktop-2026-11-14` branch under `Assets/_Project/Desktop`.
 The initial focus is Windows, WASD and mouse controls, local mesh/GLB files, an editor for areas and information points, and local project saving.
 
 **The first Windows application was built and tested on this computer.** With Unity 6000.6.7f1, 20 core/syntax checks and 16 Unity tests passed.

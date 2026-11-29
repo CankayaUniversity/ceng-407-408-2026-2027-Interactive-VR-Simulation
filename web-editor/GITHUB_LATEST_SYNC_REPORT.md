@@ -4,13 +4,13 @@ Tarih: 21 Ekim 2026. Hedef: Cengaverler/interactive-vr-simulation, yalnız web-e
 
 ## Güvenlik ve fark denetimi
 
-Kaynak bağımsız repo codex/studio-workspace-redesign üzerinde, henüz commit geçmişi/remote yok; yerel dosyalar korunmuştur. Hedef başlangıç HEAD 5165112d3d3ccc0aacc0a7ceefd5fc0319802de3, temiz çalışma ağacı; fetch sonrası origin feature branch ve refs/pull/2/head aynı SHA. Hedef web-editor üzerinde başlangıç entegrasyonundan sonra çakışan ekip değişikliği bulunmadı. SHA-256 dosya listesiyle karşılaştırma yapıldı; kopyalama öncesi hedef hash’leri tekrar doğrulandı. Hedefe özel tarihsel GITHUB_TEAM_HANDOFF_PUBLISH_REPORT.md silinmedi. Unity kökü, main ve WISP branch değiştirilmedi.
+Kaynak bağımsız repo feature/studio-workspace üzerinde, henüz commit geçmişi/remote yok; yerel dosyalar korunmuştur. Hedef başlangıç HEAD 5165112d3d3ccc0aacc0a7ceefd5fc0319802de3, temiz çalışma ağacı; fetch sonrası origin feature branch ve refs/pull/2/head aynı SHA. Hedef web-editor üzerinde başlangıç entegrasyonundan sonra çakışan ekip değişikliği bulunmadı. SHA-256 dosya listesiyle karşılaştırma yapıldı; kopyalama öncesi hedef hash’leri tekrar doğrulandı. Hedefe özel tarihsel GITHUB_TEAM_HANDOFF_PUBLISH_REPORT.md silinmedi. Unity kökü, main ve WISP branch değiştirilmedi.
 
 Aktarılan son davranış: Studio Neutral Dashboard/Editor, okunabilir kontroller/Explorer/Inspector, kart görseli tıklama düzeltmesi, her ortam öncesi İngilizce 4sn inhale/6sn exhale hazırlığı, PRODUCT/DESIGN ve ekip belgeleri. Kamera/runtime/storage çekirdeği ve şema aynı. Kaynak ve hedef arasındaki yalnız boşluk/EOF temizliği de eşitlendi; yeni özellik eklenmedi.
 
 ## Dosya kapsamı
 
-Açık allowlist: src/, tests/, scripts/ altındaki kaynaklar; package.json/lock, tsconfig dosyaları, vite.config.ts, index.html, .gitignore/.dockerignore/.oxlintrc.json, Dockerfile/compose.yaml, AGENTS/README/PRODUCT/DESIGN; docs altında AI_TEAM_CONTEXT, ARCHITECTURE, ASSETS, CONTRIBUTING, ENVIRONMENT_CONTRACT, PROJECT_STATUS, PUBLISHING, WISP_ASSET_PREPARATION, TEAM_HANDOFF; public altında yalnız iki asset notu ve preview README. Aynı içerikli dosyalar Git diff’ine değişiklik olarak girmez.
+Açık allowlist: src/, tests/, scripts/ altındaki kaynaklar; package.json/lock, tsconfig dosyaları, vite.config.ts, index.html, .gitignore/.dockerignore/.oxlintrc.json, Dockerfile/compose.yaml, AGENTS/README/PRODUCT/DESIGN; docs altında DEVELOPMENT_CONTEXT, ARCHITECTURE, ASSETS, CONTRIBUTING, ENVIRONMENT_CONTRACT, PROJECT_STATUS, PUBLISHING, WISP_ASSET_PREPARATION, TEAM_HANDOFF; public altında yalnız iki asset notu ve preview README. Aynı içerikli dosyalar Git diff’ine değişiklik olarak girmez.
 
 Başlangıç hash karşılaştırmasında değişen/eklenen yollar ve ayrıca güncellenen rehberler:
 - README.md (changed)
@@ -31,15 +31,15 @@ Başlangıç hash karşılaştırmasında değişen/eklenen yollar ve ayrıca g�
 - src/styles/editor-workspace.css (changed)
 - src/styles/index.css (changed)
 - src/styles/simulation-preparation.css (added)
-- docs/AI_TEAM_CONTEXT.md (same)
+- docs/DEVELOPMENT_CONTEXT.md (same)
 - docs/ARCHITECTURE.md (changed)
 - docs/ENVIRONMENT_CONTRACT.md (changed)
 - docs/PROJECT_STATUS.md (changed)
 - docs/PUBLISHING.md (same)
 - docs/TEAM_HANDOFF.md (added)
-Ek olarak GITHUB_LATEST_SYNC_REPORT.md eklendi. README kurulum/ürün özeti, docs/TEAM_HANDOFF.md insan ve AI asistanı için yapılanlar, düşünceler, gelecek planları ve korunacak sınırları anlatır. AI_TEAM_CONTEXT tasarım adı düzeltildi. PUBLISHING eski ilk yayın talimatı yerine mevcut PR güncelleme akışını anlatır.
+Ek olarak GITHUB_LATEST_SYNC_REPORT.md eklendi. README kurulum/ürün özeti, docs/TEAM_HANDOFF.md insan ve AI asistanı için yapılanlar, düşünceler, gelecek planları ve korunacak sınırları anlatır. DEVELOPMENT_CONTEXT tasarım adı düzeltildi. PUBLISHING eski ilk yayın talimatı yerine mevcut PR güncelleme akışını anlatır.
 
-Hariç: nested .git, node_modules, dist, env/sırlar, cache, .agents/.codex executable skill/hook paketleri, .impeccable yerel çıktılar, skills-lock, makineye özel rapor/ekran görüntüleri, tasarım denemeleri, bağımsız Resq/Aurora sitesi, tüm üçüncü taraf binary modeller/önizlemeler. Yeni paket veya lock değişikliği yok. İncelenen kaynak ve taşınabilir belgelerde private key/token/makine kullanıcı yolu taraması eşleşme vermedi.
+Hariç: nested .git, node_modules, dist, env/sırlar, cache, yerel araç/skill/hook paketleri, .impeccable yerel çıktılar, skills-lock, makineye özel rapor/ekran görüntüleri, tasarım denemeleri, bağımsız Resq/Aurora sitesi, tüm üçüncü taraf binary modeller/önizlemeler. Yeni paket veya lock değişikliği yok. İncelenen kaynak ve taşınabilir belgelerde private key/token/makine kullanıcı yolu taraması eşleşme vermedi.
 
 ## 3D asset teslimi — engelli
 

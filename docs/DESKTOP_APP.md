@@ -1,8 +1,8 @@
 # Workplace Studio — Unity masaüstü uygulamasına geçiş
 
-2 Kasım 2026. Taban: GitHub `codex/combined-final`, commit
+2 Kasım 2026. Taban: GitHub `combined-final`, commit
 `8f1c2d68193d802edfafd7663a6f105f1ea33731`. Çalışma dalı:
-`codex/unity-desktop-2026-11-14` (14 Kasım paylaşımı).
+`unity-desktop-2026-11-14` (14 Kasım paylaşımı).
 
 **Durum:** İlk Unity masaüstü kaynakları ve derleme araçları hazırlandı.
 Unity Editor 6000.6.7f1 kuruldu; paket çözümlemesi ve gerçek Unity C# derlemesi

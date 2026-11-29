@@ -1,0 +1,41 @@
+{
+  "contributor": "Mehmet Yiğit İnci",
+  "source": "Prototype development note and four screenshots supplied by the team on 29 November 2026",
+  "publication_authorization": "The user requested inclusion of these prototype screenshots in the project scope wiki.",
+  "operation": "Original screenshot bytes copied with descriptive filenames; no visual retouching.",
+  "evidence_boundary": "Illustrative prototype views; no independent performance, geometric accuracy, offline-operation or source-integration validation is claimed.",
+  "files": [
+    {
+      "file": "room-preview.jpeg",
+      "sha256": "9ceeca4d7f16abbf4cb2065f6939d8803252887293e618ad4ee298904526e116",
+      "dimensions": [
+        1600,
+        835
+      ]
+    },
+    {
+      "file": "generation-interface.jpeg",
+      "sha256": "2f4227d15287561a6934cbf1ec94db79f8886021d12c1ab75e6035728b22fe02",
+      "dimensions": [
+        1600,
+        830
+      ]
+    },
+    {
+      "file": "cockpit-first-person.jpeg",
+      "sha256": "4e693c51768943027deefcb5cbfc0b703d2dbd6682bb83577aa7bbc738b9c7bd",
+      "dimensions": [
+        1600,
+        875
+      ]
+    },
+    {
+      "file": "cockpit-information-points.jpeg",
+      "sha256": "b9b99ba87dc4f26048c97cb0c22d8211dbc793ac24974319d0f4daf4f6011f6d",
+      "dimensions": [
+        1600,
+        880
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # Unity masaüstü sürümü — 14 Kasım 2026
 
-Branch: `codex/unity-desktop-2026-11-14`.
-Taban: `codex/combined-final`, commit `8f1c2d68193d802edfafd7663a6f105f1ea33731`.
+Branch: `unity-desktop-2026-11-14`.
+Taban: `combined-final`, commit `8f1c2d68193d802edfafd7663a6f105f1ea33731`.
 
 ## Yapılan değişiklikler
 

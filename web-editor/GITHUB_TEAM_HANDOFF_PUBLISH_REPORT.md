@@ -17,7 +17,7 @@ Eklendi:
 - docs/ARCHITECTURE.md.
 - docs/CONTRIBUTING.md.
 - docs/PROJECT_STATUS.md.
-- docs/AI_TEAM_CONTEXT.md; her AI için kısa başlangıç prompt'u dahil.
+- docs/DEVELOPMENT_CONTEXT.md; her AI için kısa başlangıç prompt'u dahil.
 - docs/ASSETS.md; boyut/hash/izinli teslim ve dağıtım sınırı.
 - docs/PUBLISHING.md; erişim sonrası yeni sibling clone, izin listesi, Unity koruma kontrolleri ve PR adımları.
 - Bu rapor.
@@ -61,7 +61,7 @@ Hash'ler bu oturumda yeniden hesaplandı; asset notlarıyla eşleşti. İki GLB 
 
 Yayın izin listesi: src/tests/scripts, gerekli package/lock/TS/Vite/lint/Docker dosyaları, güncel README/AGENTS/docs, bu rapor ve plain-text asset/preview notları. **Henüz hiçbir dosya yayınlanmadı.**
 
-Hariçler: nested .git, bağımlılık/build/cache/temporary çıktıları, .env/sırlar, GLB/FBX/Blend/bin/animasyon/doku kaynakları, WISP, kaynak model haklarına bağlı dört JPEG ve makineye özel yollar içeren geçmiş CODEX/GPT raporları. Geçmiş raporlar yerelde korunur; gerekli bilgiler yeni docs içinde özetlenmiştir.
+Hariçler: nested .git, bağımlılık/build/cache/temporary çıktıları, .env/sırlar, GLB/FBX/Blend/bin/animasyon/doku kaynakları, WISP, kaynak model haklarına bağlı dört JPEG ve makineye özel yollar içeren geçmiş yerel araç raporları. Geçmiş raporlar yerelde korunur; gerekli bilgiler yeni docs içinde özetlenmiştir.
 
 Hospital metadata'sının CC-BY-NC-4.0 beyanı bağımsız incelenmelidir; ticari kullanım/yeniden dağıtım izni varsayılmadı. Kokpit metadata'sı CC-BY-4.0 beyan eder, bu da bağımsız kaynak/atıf doğrulamasına tabidir. Git LFS izin sorununu çözmez. Yerel public asset'leri build sırasında dist'e kopyalanır; dist yayınlama izni verilmiş sayılmaz.
 
