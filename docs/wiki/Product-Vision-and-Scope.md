@@ -100,7 +100,7 @@ The current product foundation is the Unity desktop application under `Assets/_P
 
 The earlier React/TypeScript/Babylon.js prototype remains under `web-editor/`. It provides evidence of the project's shared-editor and annotation approach, but its browser storage and simplified walking behavior are distinct from the Unity implementation. Automatic transfer of browser records into the desktop application has not been established.
 
-A separate early generation prototype is documented in [Section 8.1](#81-early-scene-generation-prototype-by-mehmet-yiğit-inci), based on a team member's note and screenshots. Its reported scene-generation and export behavior is distinguished from the source-verified desktop baseline above.
+A separate early generation prototype is documented in [Section 8.1](#81-early-scene-generation-prototype-by-mehmet-yi%C4%9Fit-i%CC%87nci), based on a team member's note and screenshots. Its reported scene-generation and export behavior is distinguished from the source-verified desktop baseline above.
 
 Current authoring is centered on areas, viewpoints, and textual information points. It must not be described as a completed equipment-behavior editor, multimedia lesson editor, or assessment system. The visual Piko mascot also does not establish a conversational or instructional AI capability.
 
