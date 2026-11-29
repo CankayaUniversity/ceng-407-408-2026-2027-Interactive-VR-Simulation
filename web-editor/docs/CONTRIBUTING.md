@@ -2,11 +2,11 @@
 
 # Ekip katkı rehberi
 
-README, ARCHITECTURE, PROJECT_STATUS ve AGENTS okuyun. Kod/testler gerçek kaynaktır. AI çıktısı dahil her değişiklik insan tarafından incelenir.
+README, ARCHITECTURE, PROJECT_STATUS ve AGENTS okuyun. Kod/testler gerçek kaynaktır. Her değişiklik insan tarafından incelenir.
 
 ## Branch ve PR
 
-Unity kökünü koruyun; web işi web-editor/ altında. Göreve özel feature/fix branch kullanın; AI branch'lerinde aksi istenmedikçe codex/ öneki. İlk entegrasyon için istenen branch feature/web-editor-integration'dır.
+Unity kökünü koruyun; web işi web-editor/ altında. Göreve uygun feature/, fix/ veya docs/ önekiyle ayrı dal kullanın. İlk entegrasyon için istenen branch feature/web-editor-integration'dır.
 
 Temiz ve onaylı çalışma durumunda repository kökünden:
 
@@ -38,8 +38,8 @@ UI için keyboard/focus/responsive/reduced motion; navigation için zone→kart,
 
 Model olmadan build/unit çalışır; gerçek loader/görsel kontrol lisanslı yerel varlık ister. Asset sorumlusu yazar, URL, lisans sürümü, atıf/değişiklik, hash ve izin kanıtını ASSETS içinde tutar. Hospital NC koşulları ayrıca doğrulanır; metadata hak doğrulaması değildir.
 
-## Hata ve AI görevleri
+## Hata ve geliştirme görevleri
 
 Bug: branch/commit, Node/npm, browser/OS/origin, environmentId/mode, tekrar adımları, beklenen/gerçek sonuç ve güvenli console çıktısı. Storage için schema/anahtar; kamera için poz/FOV ve tuş/drag sırası. Özel veriyi ayıklayıp minimum örnek verin.
 
-AI_TEAM_CONTEXT başlangıç prompt'unu kullanın: hedef, izinli dosyalar, sözleşmeler, kabul testleri ve rapor. AI önce Git/kodu incelesin; varlık/özellik/test uydurmasın. İnsan review olmadan merge/deployment yoktur.
+DEVELOPMENT_CONTEXT başlangıç prompt'unu kullanın: hedef, izinli dosyalar, sözleşmeler, kabul testleri ve rapor. Görevden önce Git/kod incelensin; varlık/özellik/test uydurmasın. İnsan review olmadan merge/deployment yoktur.
