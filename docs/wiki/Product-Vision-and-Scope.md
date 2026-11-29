@@ -100,7 +100,7 @@ The current product foundation is the Unity desktop application under `Assets/_P
 
 The earlier React/TypeScript/Babylon.js prototype remains under `web-editor/`. It provides evidence of the project's shared-editor and annotation approach, but its browser storage and simplified walking behavior are distinct from the Unity implementation. Automatic transfer of browser records into the desktop application has not been established.
 
-A separate early generation prototype is documented in [Section 8.1](#81-early-scene-generation-prototype-by-mehmet-yi%C4%9Fit-i%CC%87nci), based on a team member's note and screenshots. Its reported scene-generation and export behavior is distinguished from the source-verified desktop baseline above.
+A separate early generation prototype is documented in [Section 8.1](#81-early-scene-generation-prototype), based on a team member's note and screenshots. Its reported scene-generation and export behavior is distinguished from the source-verified desktop baseline above.
 
 Current authoring is centered on areas, viewpoints, and textual information points. It must not be described as a completed equipment-behavior editor, multimedia lesson editor, or assessment system. The visual Piko mascot also does not establish a conversational or instructional AI capability.
 
@@ -155,9 +155,9 @@ The pilot concerns introductory recognition and simulated interaction. It does n
 
 ## 8. Research and Technical Feasibility
 
-### 8.1 Early scene-generation prototype by Mehmet Yiğit İnci
+### 8.1 Early scene-generation prototype
 
-Before the later reconstruction experiments, the team used an early scene-generation prototype developed by **Mehmet Yiğit İnci**. The account below draws on his supplied development note and the accompanying screenshots. It records a separate prototype contribution; it does not imply that its complete implementation or local application changes are present in the reviewed main-branch baseline.
+Before the later reconstruction experiments, the team used an early scene-generation prototype. The account below draws on the supplied development note and the accompanying team screenshots. It records a separate prototype contribution; it does not imply that its complete implementation or local application changes are present in the reviewed main-branch baseline.
 
 The prototype explored a practical question: could an instructor begin with a photograph, panorama, or short description and obtain a simplified scene that could be opened and refined in Workplace Studio? The note describes depth estimation with Depth Anything V2, object interpretation and hotspot suggestions with Qwen2.5-VL through Ollama, and a procedural low-poly modeling stage. A text-input path used a proposed object layout; optional image generation was also explored. These were alternative prototype input routes, not a commitment to a particular model or an expansion of the minimum graduation deliverable.
 
@@ -165,7 +165,7 @@ Rather than recovering every visible surface, the prototype assembled simplified
 
 <img src="images/early-prototype/room-preview.jpeg" alt="Team-supplied early prototype room preview with simplified furniture, shelves and the Piko mascot." width="680">
 
-*Figure 4. Early room-scene preview supplied by Mehmet Yiğit İnci. This illustrates the prototype's simplified visual representation, rather than a measured reconstruction of all surfaces or a validated training environment.*
+*Figure 4. Team-supplied early room-scene preview. This illustrates the prototype's simplified visual representation, rather than a measured reconstruction of all surfaces or a validated training environment.*
 
 <img src="images/early-prototype/generation-interface.jpeg" alt="Local prototype interface with a room reference image, generation options and an unpopulated 3D preview panel." width="680">
 
