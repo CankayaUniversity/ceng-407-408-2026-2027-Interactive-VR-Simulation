@@ -186,7 +186,7 @@ namespace WorkplaceStudio.Desktop
             }
             var actions = Box("actions"); actions.Add(Button("Open local GLB model", ImportModel)); actions.Add(Button("Open training project", OpenProject)); dashboard.Add(actions);
             dashboard.Add(Label("Saved projects", "section-title"));
-            var saved = new ScrollView(); dashboard.Add(saved);
+            var saved = new ScrollView(); saved.style.minHeight = 240; saved.style.flexShrink = 0; dashboard.Add(saved);
             if (Directory.Exists(ProjectsDirectory))
                 foreach (var folder in Directory.GetDirectories(ProjectsDirectory).OrderByDescending(Directory.GetLastWriteTimeUtc))
                 {
