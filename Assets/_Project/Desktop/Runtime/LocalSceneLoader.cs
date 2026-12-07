@@ -39,6 +39,9 @@ namespace WorkplaceStudio.Desktop
             Root = root; this.importer = importer; Bounds = bounds;
             Nodes = root.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
+        public Task<EquipmentPracticeScene> CreatePractice(EquipmentDefinition definition, CancellationToken cancellation) =>
+            EquipmentPracticeScene.Create(Root.transform, importer, definition, cancellation);
+
         public void Dispose() { if (Root != null) UnityEngine.Object.Destroy(Root); importer.Dispose(); }
     }
 

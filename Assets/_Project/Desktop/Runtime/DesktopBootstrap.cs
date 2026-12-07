@@ -15,7 +15,11 @@ namespace WorkplaceStudio.Desktop
 {
     public sealed partial class DesktopBootstrap : MonoBehaviour, ITrainingActions
     {
-        VisualElement root, stage, tree, inspector, markerLayer, modal, workspace, dashboard, sidebar;
+        const float PreviewHotspotDistance = 2f;
+        const float HotspotPinDiameter = 44f;
+
+        VisualElement root, stage, tree, markerLayer, modal, workspace, dashboard, sidebar;
+        ScrollView inspector;
         Label status, contextLabel, titleLabel, modeLabel, movementHelp;
         Button previewButton, editorButton, explorerToggle, inspectorToggle, focusToggle;
         UIDocument document;
@@ -47,6 +51,8 @@ namespace WorkplaceStudio.Desktop
             Application.targetFrameRate = 60;
             var rig = new GameObject("Desktop input adapter"); rig.transform.SetParent(transform);
             navigation = rig.AddComponent<DesktopNavigation>(); navigation.Initialize();
+            // Equipment sounds are heard from the learner's camera.
+            if (FindAnyObjectByType<AudioListener>() == null) navigation.View.gameObject.AddComponent<AudioListener>();
             previousAmbientMode = RenderSettings.ambientMode; previousAmbientLight = RenderSettings.ambientLight;
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.5f, .53f, .6f);
             var lightRoot = new GameObject("Environment key light"); lightRoot.transform.SetParent(transform);
@@ -71,6 +77,7 @@ namespace WorkplaceStudio.Desktop
             }
             catch (Exception error) { root.Add(new Label("Could not start the application: " + error.Message)); }
             Application.wantsToQuit += WantsToQuit;
+            StartHudTourIfRequested();
         }
 
         static VisualElement Box(string className)
@@ -87,24 +94,36 @@ namespace WorkplaceStudio.Desktop
         }
         void BuildShell()
         {
-            var header = Box("header"); header.Add(Label("w.", "brand-mark")); header.Add(Label("Workplace Studio", "brand"));
-            header.Add(Button("Environments", () => GuardChanges(ShowDashboard), "quiet"));
-            header.Add(Label("Local workspace", "header-note")); header.Add(Label("OFFLINE", "offline"));
+            var header = Box("header"); header.Add(Label("w", "brand-mark")); header.Add(Label("Workplace Studio", "brand"));
+            header.Add(Button("Environments", () => { if (practiceLoading == null) GuardChanges(ShowDashboard); }, "nav-link"));
+            header.Add(Box("header-spacer"));
+            var offline = Label("●  Offline · saved on this computer", "status-chip"); offline.AddToClassList("offline"); header.Add(offline);
             header.Add(Button("Exit", () => Application.Quit(), "quiet")); root.Add(header);
             dashboard = Box("dashboard"); root.Add(dashboard);
             workspace = Box("workspace"); root.Add(workspace);
+            // One toolbar: the project and its mode on the left, view tools in the middle,
+            // lessons and saving on the right.
             var toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
-            previewButton = Button("Preview", () => SetMode(false)); editorButton = Button("Editor", () => SetMode(true)); toolbar.Add(previewButton); toolbar.Add(editorButton);
-            toolbar.Add(Button("Save", SaveProject, "primary")); toolbar.Add(Button("Overview", ReturnToOverview));
-            toolbar.Add(Button("Previous view", () => { if (previousViews.Count > 0) { var pose = previousViews[previousViews.Count - 1]; previousViews.RemoveAt(previousViews.Count - 1); GoTo(pose, null); } }));
-            toolbar.Add(Button("Spectator", () => { navigation.ReleasePointer(); navigation.Spectator = !navigation.Spectator; UpdateContext(); }));
+            VisualElement Group(string className = "toolbar-group") { var group = Box(className); toolbar.Add(group); return group; }
+            var modes = Group("segmented");
+            previewButton = Button("Preview", () => SetMode(false)); editorButton = Button("Editor", () => SetMode(true)); modes.Add(previewButton); modes.Add(editorButton);
+            toolbar.Add(Box("toolbar-separator"));
+            var views = Group();
+            views.Add(Button("Overview", ReturnToOverview));
+            views.Add(Button("Previous view", () => { if (previousViews.Count > 0) { var pose = previousViews[previousViews.Count - 1]; previousViews.RemoveAt(previousViews.Count - 1); GoTo(pose, null); } }));
+            views.Add(Button("Spectator", () => { navigation.ReleasePointer(); navigation.Spectator = !navigation.Spectator; UpdateContext(); }));
+            toolbar.Add(Box("toolbar-separator"));
+            var panels = Group();
             explorerToggle = Button("Explorer", () => { explorerOpen = !explorerOpen; focusView = false; UpdatePanels(); });
-            explorerToggle.tooltip = "Show or hide Scene Explorer"; toolbar.Add(explorerToggle);
+            explorerToggle.tooltip = "Show or hide Scene Explorer"; panels.Add(explorerToggle);
             inspectorToggle = Button("Inspector", () => { inspectorOpen = !inspectorOpen; focusView = false; UpdatePanels(); });
-            inspectorToggle.tooltip = "Show or hide Inspector"; toolbar.Add(inspectorToggle);
-            focusToggle = Button("Focus view", ToggleFocusView); focusToggle.tooltip = "Use the full workspace for the 3D environment"; toolbar.Add(focusToggle);
-            trainingButton = Button("Training ▾", () => ShowLessonMenu(false)); toolbar.Add(trainingButton);
-            examButton = Button("Exam ▾", () => ShowLessonMenu(true)); toolbar.Add(examButton);
+            inspectorToggle.tooltip = "Show or hide Inspector"; panels.Add(inspectorToggle);
+            focusToggle = Button("Focus view", ToggleFocusView); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
+            toolbar.Add(Box("toolbar-spacer"));
+            var lessons = Group("toolbar-actions");
+            trainingButton = Button("Training ▾", () => ShowLessonMenu(false), "lesson-button"); lessons.Add(trainingButton);
+            examButton = Button("Exam ▾", () => ShowLessonMenu(true), "lesson-button"); lessons.Add(examButton);
+            lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
             var body = Box("workspace-body"); workspace.Add(body);
             sidebar = Box("sidebar"); sidebar.Add(Label("Scene Explorer", "panel-title"));
@@ -113,6 +132,9 @@ namespace WorkplaceStudio.Desktop
             stage = Box("stage"); stage.focusable = true; body.Add(stage);
             stage.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
             stage.RegisterCallback<PointerDownEvent>(OnStagePointer);
+            stage.RegisterCallback<PointerMoveEvent>(OnStagePointerMove);
+            stage.RegisterCallback<PointerUpEvent>(OnStagePointerUp);
+            stage.RegisterCallback<PointerCaptureOutEvent>(OnStagePointerCaptureOut);
             markerLayer = Box("marker-layer"); markerLayer.pickingMode = PickingMode.Ignore; stage.Add(markerLayer);
             movementHelp = Label("Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor", "stage-help"); movementHelp.pickingMode = PickingMode.Ignore; stage.Add(movementHelp);
             inspector = new ScrollView(); inspector.AddToClassList("inspector"); body.Add(inspector);
@@ -124,8 +146,8 @@ namespace WorkplaceStudio.Desktop
         }
         void UpdatePanels()
         {
-            sidebar.style.display = explorerOpen && activeExam == null ? DisplayStyle.Flex : DisplayStyle.None;
-            inspector.style.display = inspectorOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            sidebar.style.display = explorerOpen && activeExam == null && equipmentPractice == null ? DisplayStyle.Flex : DisplayStyle.None;
+            inspector.style.display = inspectorOpen || equipmentPractice != null ? DisplayStyle.Flex : DisplayStyle.None;
             explorerToggle.EnableInClassList("selected", explorerOpen);
             inspectorToggle.EnableInClassList("selected", inspectorOpen);
             focusToggle.EnableInClassList("selected", focusView);
@@ -142,6 +164,8 @@ namespace WorkplaceStudio.Desktop
         void RevealInspector() { inspectorOpen = true; focusView = false; UpdatePanels(); }
         void ShowDashboard()
         {
+            ClearEquipmentPractice();
+            ResetHotspotVideo(); ClearPendingVideos();
             loading?.Cancel(); navigationRevision++; navigation.CancelMove(); navigation.Ready = false; navigation.ReleasePointer();
             environment?.Dispose(); environment = null; project = null; dirty = false; pins.Clear(); previousViews.Clear();
             ClearEquipmentUI();
@@ -180,6 +204,7 @@ namespace WorkplaceStudio.Desktop
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
             root.style.backgroundColor = new Color(.063f, .071f, .09f);
             titleLabel.text = next.title; Message("Loading environment…");
+            ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
             LoadedScene loaded = null;
             try
@@ -188,6 +213,7 @@ namespace WorkplaceStudio.Desktop
                 await Task.Yield(); loaded = await LocalSceneLoader.Load(model, next, token);
                 token.ThrowIfCancellationRequested(); if (destroyed) throw new OperationCanceledException();
                 environment?.Dispose(); environment = loaded; loaded = null;
+                ClearPendingVideos();
                 project = next; sourceModel = model; projectDirectory = directory;
                 ConfigureEnvironmentLighting(next.environmentId);
                 activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; dirty = fit;
@@ -215,7 +241,7 @@ namespace WorkplaceStudio.Desktop
         }
         void SetMode(bool edit)
         {
-            if (project == null || busy) return;
+            if (project == null || busy || equipmentPractice != null) return;
             CloseLessonMenu();
             CloseTraining();
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
@@ -248,12 +274,14 @@ namespace WorkplaceStudio.Desktop
                 foreach (var area in AreaHierarchy.Children(project.editor, parentId))
                 {
                     if (term.Length > 0 && !visible.Contains(area.id)) continue;
-                    var branch = new Foldout { text = "", value = true }; branch.AddToClassList("area-branch");
+                    // An area heading with its points indented beneath it; nested areas indent further.
+                    var branch = Box("area-branch");
                     branch.Add(Button(area.title, () => { if (editing) { selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); } else OpenArea(area.id); }, "tree-item"));
                     foreach (var spot in project.editor.hotspots.Where(s => s.zoneId == area.id))
                         if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                             branch.Add(Button("• " + spot.title, () => ActivateHotspot(spot.id), "point-item"));
-                    add(branch, area.id); parent.Add(branch);
+                    var children = Box("area-children"); branch.Add(children);
+                    add(children, area.id); parent.Add(branch);
                 }
             };
             add(tree, null);
@@ -276,7 +304,7 @@ namespace WorkplaceStudio.Desktop
         }
         void GoTo(Pose pose, string area, Action after = null)
         {
-            if (activeExam != null) return;
+            if (activeExam != null || equipmentPractice != null) return;
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(pose, result =>
             {
@@ -293,9 +321,11 @@ namespace WorkplaceStudio.Desktop
                 after?.Invoke();
             });
         }
-        public void ActivateHotspot(string id)
+        public void ActivateHotspot(string id) => ActivateHotspot(id, moveToArea: true);
+
+        void ActivateHotspot(string id, bool moveToArea)
         {
-            if (project == null || busy || activeExam != null) return;
+            if (project == null || busy || activeExam != null || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             Action show = () =>
@@ -305,14 +335,13 @@ namespace WorkplaceStudio.Desktop
                 piko?.NotifyHotspotVisited(id);
                 RenderInspector();
             };
-            if (editing) { navigationRevision++; navigation.CancelMove(); show(); return; }
-            var area = project.editor.zones.Find(a => a.id == spot.zoneId);
+            var area = !editing && moveToArea ? project.editor.zones.Find(a => a.id == spot.zoneId) : null;
             if (area != null && activeArea != area.id) GoTo(area.camera, area.id, show);
             else { navigationRevision++; navigation.CancelMove(); show(); }
         }
         void FocusHotspot(string id)
         {
-            if (project == null || busy || activeExam != null) return;
+            if (project == null || busy || activeExam != null || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             piko?.NotifyHotspotVisited(id);
@@ -365,6 +394,8 @@ namespace WorkplaceStudio.Desktop
         }
         void RenderInspector()
         {
+            if (equipmentPractice != null) { RenderEquipmentPractice(); return; }
+            if (editing || selectedHotspot != videoHotspot?.id || activeExam != null) ResetHotspotVideo();
             inspector.Clear(); if (project == null) return;
             if (RenderSelectedEquipment()) return;
             var spot = project.editor.hotspots.Find(s => s.id == selectedHotspot);
@@ -376,6 +407,8 @@ namespace WorkplaceStudio.Desktop
                 inspector.Add(Label(editing ? "Edit hotspot" : "Training information", "eyebrow"));
                 if (editing) { HotspotForm(spot, false); return; }
                 inspector.Add(Label(spot.title, "panel-title")); inspector.Add(Label(spot.description, "description"));
+                if (activeExam == null) AddEquipmentPracticeButton(spot);
+                AddHotspotVideoPreview(spot);
                 AddHotspotEquipment(spot);
                 inspector.Add(Button("Close", () => { selectedHotspot = null; RenderInspector(); }));
             }
@@ -450,9 +483,14 @@ namespace WorkplaceStudio.Desktop
         void OnStagePointer(PointerDownEvent evt)
         {
             if (evt.target != stage || !navigation.Ready || busy) return;
-            if (evt.button == 1) { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
-            if (evt.button != 0 || Mouse.current == null || environment == null) return;
-            var ray = navigation.View.ScreenPointToRay(Mouse.current.position.ReadValue());
+            if (evt.button == 1 && equipmentPractice == null)
+            { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
+            if (evt.button != 0 || environment == null) return;
+            var bounds = stage.contentRect;
+            if (bounds.width <= 0 || bounds.height <= 0) return;
+            var point = stage.WorldToLocal(evt.position) - bounds.min;
+            var ray = navigation.View.ViewportPointToRay(new Vector3(point.x / bounds.width, 1 - point.y / bounds.height));
+            if (equipmentPractice != null) { UsePracticeSurface(ray, evt.pointerId); return; }
             if (!placing) { if (!editing) InspectEquipment(ray, pressHandsetKey: true); return; }
             if (!Physics.Raycast(ray, out var hit, 200, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) { Message("No model surface was selected."); return; }
             placing = false; inspector.Clear();
@@ -462,13 +500,30 @@ namespace WorkplaceStudio.Desktop
         }
         void HotspotForm(Hotspot spot, bool fresh)
         {
+            ResetHotspotVideo();
             RevealInspector();
             var title = new TextField("Hotspot title") { value = spot.title, maxLength = 100 }; inspector.Add(title);
             var description = new TextField("Training information") { value = spot.description, multiline = true, maxLength = 2000 }; description.AddToClassList("description-input"); inspector.Add(description);
             var picker = AreaPicker("Move to area", spot.zoneId); inspector.Add(picker);
+            var formError = Label("", "hotspot-form-error");
+            formError.style.display = DisplayStyle.None;
+            void ShowFormError(string error)
+            {
+                formError.text = error ?? "";
+                formError.style.display = error == null ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            var readVideo = AddHotspotVideoFields(spot.video, ShowFormError);
+            inspector.Add(formError);
             inspector.Add(Button("Save hotspot", () =>
             {
-                if (string.IsNullOrWhiteSpace(title.value)) { Message("Enter a hotspot title."); return; }
+                if (string.IsNullOrWhiteSpace(title.value))
+                {
+                    ShowFormError("Enter a hotspot title.");
+                    title.Focus();
+                    return;
+                }
+                try { spot.video = readVideo(); }
+                catch (InvalidDataException error) { ShowFormError(error.Message); return; }
                 spot.title = title.value.Trim(); spot.description = description.value.Trim(); spot.zoneId = PickedArea(picker);
                 if (fresh) project.editor.hotspots.Add(spot);
                 selectedHotspot = null; Changed();
@@ -484,16 +539,18 @@ namespace WorkplaceStudio.Desktop
         void RenderMarkers()
         {
             markerLayer.Clear(); pins.Clear(); if (project == null || activeExam != null) return;
-            foreach (var spot in project.editor.hotspots)
+            for (int i = 0; i < project.editor.hotspots.Count; i++)
             {
-                if (!editing && spot.zoneId != activeArea) continue;
-                var pin = Button((project.editor.hotspots.IndexOf(spot) + 1).ToString(), () => ActivateHotspot(spot.id), "pin");
+                var spot = project.editor.hotspots[i];
+                var pin = Button((i + 1).ToString(), () => ActivateHotspot(spot.id, moveToArea: false), "pin");
+                pin.style.display = DisplayStyle.None;
                 pin.tooltip = spot.title; pin.focusable = true; pin.pickingMode = PickingMode.Position; markerLayer.Add(pin); pins.Add(spot, pin);
             }
         }
         void LateUpdate()
         {
             inputGate?.SyncCapture();
+            if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             string hint = navigation.Spectator
                 ? (navigation.Captured
@@ -505,15 +562,21 @@ namespace WorkplaceStudio.Desktop
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();
             UpdateTrainingGuide();
+            UpdateHotspotVideo();
+            var eye = navigation.View.transform.position;
             foreach (var pair in pins)
             {
-                var viewport = navigation.View.WorldToViewportPoint(HotspotWorldPosition(pair.Key));
+                var worldPosition = HotspotWorldPosition(pair.Key);
+                var viewport = navigation.View.WorldToViewportPoint(worldPosition);
                 bool selectedDevice = selectedEquipment != null && EquipmentForHotspot(pair.Key) == selectedEquipment;
-                bool visible = (editing || (pair.Key.id != selectedHotspot && !selectedDevice)) && viewport.z > navigation.View.nearClipPlane && viewport.x >= 0 && viewport.x <= 1 && viewport.y >= 0 && viewport.y <= 1;
+                bool inPreviewRange = pair.Key.zoneId == activeArea ||
+                    (worldPosition - eye).sqrMagnitude <= PreviewHotspotDistance * PreviewHotspotDistance;
+                bool visible = (editing || (inPreviewRange && pair.Key.id != selectedHotspot && !selectedDevice)) &&
+                    viewport.z > navigation.View.nearClipPlane && viewport.x >= 0 && viewport.x <= 1 && viewport.y >= 0 && viewport.y <= 1;
                 if (visible)
                 {
                     var size = stage.contentRect.size;
-                    const float diameter = 34f;
+                    const float diameter = HotspotPinDiameter;
                     var rect = new Rect(viewport.x * size.x - diameter / 2, (1 - viewport.y) * size.y - diameter / 2, diameter, diameter);
                     if (pair.Key.targetNode == "NR_Bed_Controls") visible = PlaceHandsetMarker(ref rect, size);
                     pair.Value.style.left = rect.x; pair.Value.style.top = rect.y;
@@ -535,7 +598,7 @@ namespace WorkplaceStudio.Desktop
             try
             {
                 var directory = projectDirectory ?? Path.Combine(ProjectsDirectory, Guid.NewGuid().ToString("N"));
-                ProjectStore.Save(directory, project, sourceModel); projectDirectory = directory;
+                ProjectStore.Save(directory, project, sourceModel, pendingVideos); projectDirectory = directory;
                 project.modelFile = "assets/" + project.modelSha256.ToLowerInvariant() + ".glb";
                 sourceModel = LocalPaths.Resolve(directory, project.modelFile); dirty = false; UpdateContext();
                 Message("Saved: " + directory);
@@ -589,6 +652,8 @@ namespace WorkplaceStudio.Desktop
         }
         void OnDestroy()
         {
+            ClearEquipmentPractice();
+            ResetHotspotVideo(); ClearPendingVideos();
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();
             inputGate?.Dispose();
             ClearEquipmentUI();

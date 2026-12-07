@@ -15,7 +15,7 @@ namespace WorkplaceStudio.Core
             GlbFiles.Verify(LocalPaths.Resolve(directory, project.modelFile), project.modelSha256);
             return project;
         }
-        public static void Save(string directory, TrainingProject project, string sourceModel)
+        public static void Save(string directory, TrainingProject project, string sourceModel, string pendingVideos = null)
         {
             // Validate and copy first; publish the manifest only after all assets exist.
             TrainingValidation.Project(project); GlbFiles.Verify(sourceModel, project.modelSha256);
@@ -34,6 +34,18 @@ namespace WorkplaceStudio.Core
                     File.Move(modelTemp, destination);
                 }
                 finally { if (File.Exists(modelTemp)) File.Delete(modelTemp); }
+            }
+            foreach (var spot in saved.editor.hotspots)
+            {
+                var video = spot.video;
+                if (video?.LocalFile == null) continue;
+                var target = LocalPaths.Resolve(directory, video.LocalFile);
+                if (!File.Exists(target))
+                {
+                    if (pendingVideos == null) throw new FileNotFoundException("A hotspot video file is missing.", target);
+                    video.CopyToProject(LocalPaths.Resolve(pendingVideos, video.LocalFile), target);
+                }
+                else video.VerifyFile(target);
             }
             var manifest = LocalPaths.Resolve(directory, "project.json");
             var temporary = LocalPaths.Resolve(directory, "project-" + Guid.NewGuid().ToString("N") + ".tmp");

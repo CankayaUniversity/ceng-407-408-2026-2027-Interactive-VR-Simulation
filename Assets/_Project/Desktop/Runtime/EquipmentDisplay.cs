@@ -15,7 +15,7 @@ namespace WorkplaceStudio.Desktop
         EquipmentState state;
         string kind;
         float nextFrame;
-        static readonly Color32 Background = new Color32(9, 19, 27, 255), Muted = new Color32(142, 174, 189, 255), White = new Color32(233, 247, 248, 255), Green = new Color32(65, 235, 155, 255), Cyan = new Color32(75, 206, 239, 255), Yellow = new Color32(246, 202, 92, 255);
+        static readonly Color32 Background = new Color32(9, 19, 27, 255), Muted = new Color32(142, 174, 189, 255), White = new Color32(233, 247, 248, 255), Green = new Color32(65, 235, 155, 255), Cyan = new Color32(75, 206, 239, 255), Yellow = new Color32(246, 202, 92, 255), Red = new Color32(255, 82, 82, 255), AlarmBar = new Color32(150, 28, 34, 255);
         static readonly Dictionary<char, string> Font = new Dictionary<char, string>
         {
             ['A']="01110100011000111111100011000110001", ['B']="11110100011000111110100011000111110", ['C']="01111100001000010000100001000001111", ['D']="11110100011000110001100011000111110",
@@ -71,18 +71,30 @@ namespace WorkplaceStudio.Desktop
             if (!state.Powered) { Text("STANDBY", 75, 125, 6, Muted); Text("DEMO EQUIPMENT", 140, 275, 2, Muted); }
             else if (kind == "monitor")
             {
-                Text("ECG", 14, 54, 2, Green); Text("72", 373, 72, 7, Green); Wave(106, Green, 0);
-                Text("SPO2", 14, 134, 2, Cyan); Text("98", 373, 155, 7, Cyan); Wave(187, Cyan, 1);
-                Text("RESP", 14, 217, 2, Yellow); Text("16", 373, 236, 7, Yellow); Wave(263, Yellow, 2);
+                // An active alarm flashes the header and the abnormal value; once silenced they stay red.
+                bool flashOn = Mathf.Repeat(Time.unscaledTime, 1f) < .55f;
+                bool alarm = state.Alarm != null;
+                if (alarm && (state.AlarmSilenced || flashOn))
+                {
+                    Rect(0, 0, W, 38, state.AlarmSilenced ? new Color32(92, 70, 20, 255) : AlarmBar);
+                    Text(state.AlarmSilenced ? "ALARM SILENCED" : "ALARM  " + MonitorAlarms.Description(state.Alarm).ToUpperInvariant(), 14, 11, 2, White);
+                }
+                Color32 ValueColor(string parameter, Color32 normal) =>
+                    state.Alarm != parameter ? normal : state.AlarmSilenced || flashOn ? Red : Background;
+                Text("ECG  HR", 14, 54, 2, Green); Text(state.HeartRate.ToString(), 373, 72, 7, ValueColor(MonitorAlarms.HeartRate, Green)); Wave(106, Green, 0);
+                Text("SPO2", 14, 134, 2, Cyan); Text(state.SpO2.ToString(), 373, 155, 7, ValueColor(MonitorAlarms.SpO2, Cyan)); Wave(187, Cyan, 1);
+                Text("RESP", 14, 217, 2, Yellow); Text(state.RespirationRate.ToString(), 373, 236, 7, ValueColor(MonitorAlarms.Respiration, Yellow)); Wave(263, Yellow, 2);
                 Text("DEMO  -  ILLUSTRATIVE VALUES", 14, 300, 2, Muted);
             }
             else
             {
-                Text(state.DoorOpen ? "DOOR OPEN" : state.Running ? "RUNNING" : "READY", 22, 65, 5, state.Running ? Green : Yellow);
-                Text("PRACTICE MODE", 22, 140, 3, White); Text("NO FLUID DELIVERY", 22, 182, 3, Muted);
+                Text(state.DoorOpen ? "DOOR OPEN" : state.Running ? "RUNNING" : "READY", 22, 52, 5, state.Running ? Green : Yellow);
+                Text("RATE " + state.RateMlPerHour + " ML/H", 22, 112, 4, White);
+                Text(state.SetLoaded ? "SET LOADED" : "NO SET", 22, 162, 3, state.SetLoaded ? Cyan : Yellow);
+                Text("NO FLUID DELIVERY", 22, 205, 2, Muted);
                 Rect(22, 242, 468, 14, new Color32(31, 59, 70, 255));
                 if (state.Running) Rect(22, 242, (int)(Mathf.Repeat(Time.unscaledTime * .25f, 1) * 468), 14, Green);
-                Text("DEMO", 22, 282, 3, Cyan);
+                Text("PRACTICE MODE", 22, 282, 3, Cyan);
             }
             texture.SetPixels32(pixels); texture.Apply(false);
         }

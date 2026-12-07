@@ -109,6 +109,36 @@ static class Program
             var read = ProjectStore.Open(folder); Check(read.title == p.title); Check(read.editor.hotspots[0].description == "Original note");
             Check(read.modelFile.StartsWith("assets/")); Check(p.modelFile == "environment.glb"); Check(File.Exists(model));
         });
+        Test("hotspot video files travel with the project and previous manifests keep their assets", () =>
+        {
+            var staging = Path.Combine(temporary, "video-staging");
+            var source = Path.Combine(temporary, "demo.mp4");
+            var bytes = new byte[] { 3, 5, 7, 9 };
+            File.WriteAllBytes(source, bytes);
+            var p = Sample();
+            var spot = p.editor.hotspots.Single();
+            spot.video = HotspotVideo.StageLocal(source, staging);
+            File.Delete(source);
+            var folder = Path.Combine(temporary, "with-video");
+            ProjectStore.Save(folder, p, model, staging);
+            var stored = ProjectStore.Open(folder).editor.hotspots.Single().video;
+            Check(stored.name == "demo.mp4" && stored.LocalFile == spot.video.LocalFile);
+            Check(File.ReadAllBytes(LocalPaths.Resolve(folder, stored.LocalFile)).SequenceEqual(bytes));
+            spot.video = HotspotVideo.FromYoutube("https://youtu.be/M7lc1UVf-VE?t=15");
+            ProjectStore.Save(folder, p, model);
+            Check(ProjectStore.Open(folder).editor.hotspots.Single().video.youtubeId == "M7lc1UVf-VE");
+            var previous = TrainingJson.Read<TrainingProject>(File.ReadAllText(Path.Combine(folder, "project.previous.json")));
+            Check(File.Exists(LocalPaths.Resolve(folder, previous.editor.hotspots.Single().video.LocalFile)));
+        });
+        Test("YouTube references accept video links and reject other domains and invalid IDs", () =>
+        {
+            foreach (var link in new[] { "https://www.youtube.com/watch?feature=share&v=M7lc1UVf-VE",
+                "https://youtu.be/M7lc1UVf-VE", "https://www.youtube.com/shorts/M7lc1UVf-VE", "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE" })
+                Check(HotspotVideo.FromYoutube(link).youtubeId == "M7lc1UVf-VE");
+            foreach (var link in new[] { "https://youtube.com.example.org/watch?v=M7lc1UVf-VE",
+                "https://www.youtube.com/watch?v=short", "file:///C:/M7lc1UVf-VE", "https://www.youtube.com/playlist?list=M7lc1UVf-VE" })
+                Reject(() => HotspotVideo.FromYoutube(link));
+        });
         Test("second save keeps a valid previous manifest", () =>
         {
             var folder = Path.Combine(temporary, "backup"); var p = Sample(); ProjectStore.Save(folder, p, model); p.title = "Updated"; ProjectStore.Save(folder, p, model);
@@ -189,15 +219,106 @@ static class Program
         Test("pump guards reject impossible actions without emitting lesson events", () =>
         {
             var session = new EquipmentSession(nursing.equipment); var events = new List<EquipmentEvent>(); session.Performed += events.Add;
+            var rejected = new List<EquipmentRejection>(); session.Rejected += rejected.Add;
             Check(!session.Execute("pump-01", EquipmentAction.ToggleRun, out _)); Check(events.Count == 0);
             Check(session.Execute("pump-01", EquipmentAction.TogglePower, out _));
+            Check(!session.Execute("pump-01", EquipmentAction.ToggleSet, out _));
             Check(session.Execute("pump-01", EquipmentAction.ToggleDoor, out _));
             Check(!session.Execute("pump-01", EquipmentAction.ToggleRun, out _));
-            Check(session.Execute("pump-01", EquipmentAction.ToggleDoor, out _)); Check(session.Execute("pump-01", EquipmentAction.ToggleRun, out _));
+            Check(session.Execute("pump-01", EquipmentAction.ToggleSet, out _));
+            Check(session.Execute("pump-01", EquipmentAction.ToggleDoor, out _));
+            Check(!session.Execute("pump-01", EquipmentAction.ToggleRun, out var noRate) && noRate.Contains("rate"));
+            for (int i = 0; i < 4; i++) Check(session.Execute("pump-01", EquipmentAction.IncreaseRate, out _));
+            Check(session.Read("pump-01").RateMlPerHour == 100);
+            Check(session.Execute("pump-01", EquipmentAction.ToggleRun, out _));
             Check(!session.Execute("pump-01", EquipmentAction.ToggleDoor, out _));
+            Check(!session.Execute("pump-01", EquipmentAction.IncreaseRate, out _));
             Check(session.Execute("pump-01", EquipmentAction.TogglePower, out _)); Check(!session.Read("pump-01").Running);
-            Check(events.Select(e => e.Sequence).SequenceEqual(new long[] { 1,2,3,4,5 }));
-            Check(!events[0].Before.Powered && events[0].After.Powered && events[3].After.Running);
+            Check(events.Select(e => e.Sequence).SequenceEqual(Enumerable.Range(1, 10).Select(n => (long)n)));
+            Check(!events[0].Before.Powered && events[0].After.Powered && events[8].After.Running);
+            Check(rejected.Count == 6 && rejected.All(r => r.EquipmentId == "pump-01" && r.Reason.Length > 0));
+            // Unsupported controls are not learner mistakes.
+            Check(!session.Execute("pump-01", EquipmentAction.RaiseBackrest, out _)); Check(rejected.Count == 6);
+        });
+        Test("monitor alarm demo rotates parameters, silences and resets to normal values", () =>
+        {
+            var session = new EquipmentSession(nursing.equipment);
+            var normal = session.Read("monitor-01");
+            Check(normal.Powered && normal.Alarm == null && normal.HeartRate == 72 && normal.SpO2 == 98 && normal.RespirationRate == 16);
+            Check(!session.Execute("monitor-01", EquipmentAction.SilenceAlarm, out _));
+            var seen = new List<string>();
+            for (int i = 0; i < 3; i++)
+            {
+                Check(session.Execute("monitor-01", EquipmentAction.StartAlarmDemo, out _));
+                var s = session.Read("monitor-01"); seen.Add(s.Alarm);
+                Check(!s.AlarmSilenced && (s.SpO2 < 90 || s.HeartRate > 120 || s.RespirationRate > 24));
+                Check(!session.Execute("monitor-01", EquipmentAction.StartAlarmDemo, out _));
+                Check(session.Execute("monitor-01", EquipmentAction.SilenceAlarm, out _)); Check(session.Read("monitor-01").AlarmSilenced);
+                Check(!session.Execute("monitor-01", EquipmentAction.SilenceAlarm, out _));
+                Check(session.Execute("monitor-01", EquipmentAction.Reset, out _));
+                Check(session.Read("monitor-01").Alarm == null && session.Read("monitor-01").SpO2 == 98);
+            }
+            Check(seen.Distinct().Count() == 3);
+            Check(session.Execute("monitor-01", EquipmentAction.TogglePower, out _));
+            Check(!session.Execute("monitor-01", EquipmentAction.StartAlarmDemo, out _));
+        });
+        Test("pump practice guide follows the safe start order and counts blocked actions", () =>
+        {
+            var session = new EquipmentSession(nursing.equipment);
+            var guide = (PumpPracticeGuide)EquipmentPracticeGuide.For(nursing.equipment.Find(e => e.id == "pump-01"));
+            session.Performed += e => guide.Observe(e, 0); session.Rejected += guide.Reject;
+            guide.Start(session.Read("pump-01"));
+            Check(guide.Steps.Count == 6 && guide.CurrentStep == 0 && !guide.Completed);
+            session.Execute("pump-01", EquipmentAction.ToggleRun, out _); Check(guide.Mistakes == 1 && guide.Feedback != null);
+            session.Execute("pump-01", EquipmentAction.TogglePower, out _); Check(guide.CurrentStep == 1);
+            session.Execute("pump-01", EquipmentAction.ToggleDoor, out _); Check(guide.CurrentStep == 2);
+            session.Execute("pump-01", EquipmentAction.ToggleSet, out _); Check(guide.CurrentStep == 3);
+            session.Execute("pump-01", EquipmentAction.ToggleDoor, out _); Check(guide.CurrentStep == 4);
+            for (int i = 0; i < 5; i++) session.Execute("pump-01", EquipmentAction.IncreaseRate, out _);
+            session.Execute("pump-01", EquipmentAction.ToggleRun, out _);
+            Check(!guide.Completed && guide.Mistakes == 2 && guide.CurrentStep == 4, "Running at the wrong rate must not complete the task.");
+            session.Execute("pump-01", EquipmentAction.ToggleRun, out _); session.Execute("pump-01", EquipmentAction.DecreaseRate, out _);
+            session.Execute("pump-01", EquipmentAction.ToggleRun, out _);
+            Check(guide.Completed && guide.CurrentStep == 6 && guide.Mistakes == 2 && guide.Feedback.Contains("2"));
+            session.Execute("pump-01", EquipmentAction.TogglePower, out _); Check(guide.Completed, "A completed task stays completed.");
+            session.Execute("pump-01", EquipmentAction.Reset, out _); guide.Start(session.Read("pump-01"));
+            Check(!guide.Completed && guide.Mistakes == 0 && guide.CurrentStep == 0);
+        });
+        Test("monitor practice guide asks for the abnormal value before silencing completes", () =>
+        {
+            var session = new EquipmentSession(nursing.equipment);
+            var guide = (MonitorPracticeGuide)EquipmentPracticeGuide.For(nursing.equipment.Find(e => e.id == "monitor-01"));
+            session.Performed += e => guide.Observe(e, 0); session.Rejected += guide.Reject;
+            guide.Start(session.Read("monitor-01"));
+            Check(guide.CurrentStep == 1 && guide.Choices.Count == 0);
+            session.Execute("monitor-01", EquipmentAction.StartAlarmDemo, out _);
+            var alarm = session.Read("monitor-01").Alarm;
+            Check(guide.CurrentStep == 2 && guide.Choices.Count == 3);
+            var wrong = guide.Choices.First(c => c.Id != alarm).Id;
+            Check(!guide.Answer(wrong, session.Read("monitor-01")) && guide.Mistakes == 1);
+            Check(guide.Answer(alarm, session.Read("monitor-01")) && guide.CurrentStep == 3 && guide.Choices.Count == 0);
+            session.Execute("monitor-01", EquipmentAction.SilenceAlarm, out _); Check(guide.CurrentStep == 4);
+            session.Execute("monitor-01", EquipmentAction.Reset, out _);
+            Check(guide.Completed && guide.Mistakes == 1);
+            // Clearing an alarm before silencing it restarts the alarm steps and counts a mistake.
+            guide.Start(session.Read("monitor-01"));
+            session.Execute("monitor-01", EquipmentAction.StartAlarmDemo, out _);
+            session.Execute("monitor-01", EquipmentAction.Reset, out _);
+            Check(!guide.Completed && guide.CurrentStep == 1 && guide.Mistakes == 1);
+        });
+        Test("call practice guide measures the response time from call to acknowledgement", () =>
+        {
+            var session = new EquipmentSession(nursing.equipment);
+            var guide = (CallPracticeGuide)EquipmentPracticeGuide.For(nursing.equipment.Find(e => e.id == "call-01"));
+            double clock = 10;
+            session.Performed += e => guide.Observe(e, clock); session.Rejected += guide.Reject;
+            guide.Start(session.Read("call-01"));
+            Check(EquipmentPracticeGuide.For(nursing.equipment.Find(e => e.id == "bed-01")) == null);
+            session.Execute("call-01", EquipmentAction.Acknowledge, out _); Check(guide.Mistakes == 1 && guide.CurrentStep == 0);
+            session.Execute("call-01", EquipmentAction.Call, out _); Check(guide.CurrentStep == 1);
+            clock = 13.5;
+            session.Execute("call-01", EquipmentAction.Acknowledge, out _);
+            Check(guide.Completed && Math.Abs(guide.ResponseSeconds.Value - 3.5) < 1e-9 && guide.Feedback.Contains("3.5"));
         });
         Test("bed limits, call acknowledge and reset remain isolated between equipment", () =>
         {

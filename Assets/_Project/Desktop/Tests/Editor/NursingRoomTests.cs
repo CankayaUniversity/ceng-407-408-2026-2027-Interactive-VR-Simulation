@@ -236,11 +236,275 @@ namespace WorkplaceStudio.Tests
             var pin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "1");
             foreach (var view in views) yield return VerifyMarkerClear(pin, view);
             Submit(FindButton("Preview"));
+
+            var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            var monitorView = room.editor.zones.Single(z => z.id == monitor.zoneId).camera;
+            var monitorPin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "2");
+            nav.Apply(new WorkplaceStudio.Core.Pose
+            {
+                position = new[] { monitorView.position[0], monitorView.position[1], monitorView.position[2] + 3f },
+                target = monitorView.target, fovDegrees = monitorView.fovDegrees
+            });
+            yield return null;
+            Assert.That(monitorPin.style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            nav.Apply(monitorView);
+            testWindow.Repaint();
+            float monitorLayout = Time.realtimeSinceStartup + .35f;
+            while (Time.realtimeSinceStartup < monitorLayout) yield return null;
+            Assert.That(monitorPin.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(monitorPin.worldBound.width, Is.GreaterThan(0));
+            Assert.That(testWindow.rootVisualElement.panel.Pick(monitorPin.worldBound.center), Is.EqualTo(monitorPin));
+            var eyeBeforeClick = nav.View.transform.position;
+            foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                testWindow.SendEvent(new Event { type = type, mousePosition = monitorPin.worldBound.center, button = 0 });
+            yield return null;
+            var inspector = ui.Q(className: "inspector");
+            Assert.That(inspector.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(inspector.Q<Label>(className: "panel-title").text, Is.EqualTo(monitor.title));
+            Assert.That(inspector.Q<Label>(className: "description").text, Is.EqualTo(monitor.description));
+            Assert.That(nav.View.transform.position, Is.EqualTo(eyeBeforeClick));
+            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+
+            Submit(FindButton("Editor"));
+            Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text.EndsWith(monitor.title)));
+            var videoSource = inspector.Query<DropdownField>().ToList().Single(field => field.label == "Video source");
+            videoSource.index = 1;
+            Submit(FindButton("Save hotspot"));
+            var formError = inspector.Q<Label>(className: "hotspot-form-error");
+            Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(formError.text, Does.Contain("Choose a video file"));
+            videoSource.index = 2;
+            Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.None));
+            inspector.Query<TextField>().ToList().Single(field => field.label == "YouTube URL").value = "https://youtu.be/M7lc1UVf-VE";
+            Submit(FindButton("Save hotspot"));
+            Submit(FindButton("Preview"));
+            nav.Apply(monitorView);
+            testWindow.Repaint();
+            monitorLayout = Time.realtimeSinceStartup + .35f;
+            while (Time.realtimeSinceStartup < monitorLayout) yield return null;
+            var surfacePoint = new Vector2(.5f, .42f);
+            var surfaceClick = stage.LocalToWorld(new Vector2(stage.contentRect.width * surfacePoint.x,
+                stage.contentRect.height * (1 - surfacePoint.y)));
+            Assert.That(testWindow.rootVisualElement.panel.Pick(surfaceClick), Is.EqualTo(stage));
+            Assert.That(Physics.Raycast(nav.View.ViewportPointToRay(surfacePoint), out var monitorHit, 8f,
+                ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(Object.FindAnyObjectByType<EquipmentRig>().FindEquipment(monitorHit.transform), Is.EqualTo("monitor-01"));
+            foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                testWindow.SendEvent(new Event { type = type, mousePosition = surfaceClick, button = 0 });
+            yield return null;
+            Assert.That(inspector.Q(className: "hotspot-video-surface"), Is.Not.Null);
+            Assert.That(inspector.Q<Label>(className: "panel-title").text, Is.EqualTo(monitor.title));
+            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
+            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+            yield return null;
+            Submit(ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "2"));
+            Assert.That(inspector.Q(className: "hotspot-video-surface"), Is.Not.Null);
+            Submit(FindButton("Enlarge video"));
+            Assert.That(ui.Q(className: "hotspot-video-large"), Is.Not.Null);
+            Submit(FindButton("Close video"));
+            Assert.That(ui.Q(className: "hotspot-video-large"), Is.Null);
+            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+
+            var hospitalRig = Object.FindAnyObjectByType<EquipmentRig>();
+            var hospitalAngle = hospitalRig.Session.Read("bed-01").BackrestDegrees;
+            IEnumerator SelectEquipmentHotspot(string title)
+            {
+                Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + title));
+                float until = Time.realtimeSinceStartup + 5f;
+                while (inspector.Q<Label>(className: "panel-title")?.text != title && Time.realtimeSinceStartup < until)
+                    yield return null;
+                Assert.That(inspector.Q<Label>(className: "panel-title")?.text, Is.EqualTo(title));
+            }
+            IEnumerator EnterEquipmentTraining(string id)
+            {
+                Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Training"));
+                float until = Time.realtimeSinceStartup + 10f;
+                while (!ui.ClassListContains("equipment-practice-active") && Time.realtimeSinceStartup < until)
+                    yield return null;
+                Assert.That(ui.ClassListContains("equipment-practice-active"), Is.True, ui.Q<Label>(className: "status").text);
+                Assert.That(hospitalRig.gameObject.activeInHierarchy, Is.False);
+                Assert.That(ui.Q(className: "sidebar").style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(ui.Q(className: "pin"), Is.Null);
+                var rig = Object.FindObjectsByType<EquipmentRig>().Single();
+                Assert.That(rig.Definitions.Select(device => device.id), Is.EqualTo(new[] { id }));
+                Assert.That(rig.GetComponentsInChildren<EquipmentTarget>().Select(device => device.EquipmentId), Is.EqualTo(new[] { id }));
+                var roomShell = rig.transform.Find("Training room shell");
+                Assert.That(roomShell, Is.Not.Null);
+                Assert.That(roomShell.childCount, Is.EqualTo(6));
+            }
+            IEnumerator ClickRaiseKey(EquipmentRig rig)
+            {
+                testWindow.Repaint();
+                float until = Time.realtimeSinceStartup + .35f;
+                while (Time.realtimeSinceStartup < until) yield return null;
+                var raiseKey = rig.GetComponentsInChildren<BedHandsetKey>().Single(key => key.Action == EquipmentAction.RaiseBackrest);
+                var keyViewport = nav.View.WorldToViewportPoint(raiseKey.GetComponent<Renderer>().bounds.center);
+                Assert.That(Physics.Raycast(nav.View.ViewportPointToRay(keyViewport), out var hit, 200f,
+                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.True);
+                Assert.That(hit.transform.GetComponentInParent<BedHandsetKey>(), Is.EqualTo(raiseKey));
+                var keyClick = stage.LocalToWorld(new Vector2(stage.contentRect.width * keyViewport.x,
+                    stage.contentRect.height * (1 - keyViewport.y)));
+                Assert.That(testWindow.rootVisualElement.panel.Pick(keyClick), Is.EqualTo(stage));
+                foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                    testWindow.SendEvent(new Event { type = type, mousePosition = keyClick, button = 0 });
+                yield return null;
+            }
+            yield return SelectEquipmentHotspot("Bed controls");
+            nav.Apply(views[1]);
+            yield return ClickRaiseKey(hospitalRig);
+            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(hospitalAngle));
+            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Raise backrest +15°"), Is.False);
+            var returnEye = nav.View.transform.position;
+            yield return EnterEquipmentTraining("bed-01");
+            var roomRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            int practiceAngle = roomRig.Session.Read("bed-01").BackrestDegrees;
+            yield return ClickRaiseKey(roomRig);
+            Assert.That(roomRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(practiceAngle + 15));
+            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(hospitalAngle));
+            Submit(FindButton("←  Back to environment"));
+            Assert.That(hospitalRig.gameObject.activeInHierarchy, Is.True);
+            Assert.That(ui.ClassListContains("equipment-practice-active"), Is.False);
+            Assert.That(nav.View.transform.position, Is.EqualTo(returnEye));
+            Assert.That(FindButton("Training").enabledSelf, Is.True);
+
+            yield return SelectEquipmentHotspot("Infusion pump");
+            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch on"), Is.False);
+            yield return EnterEquipmentTraining("pump-01");
+            var pumpRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            Assert.That(inspector.Q(className: "practice-guide"), Is.Not.Null);
+            // The set, the rate and start/pause are used on the pump itself, not from the panel.
+            foreach (var removed in new[] { "Switch on", "Start demo", "Load infusion set", "Rate +25 mL/h", "Rate −25 mL/h" })
+                Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == removed), Is.False, removed);
+            var pumpState = new System.Func<EquipmentState>(() => pumpRig.Session.Read("pump-01"));
+            var pumpKeys = pumpRig.GetComponentsInChildren<PumpKey>();
+            Assert.That(pumpKeys.Select(key => key.Role).OrderBy(role => role), Is.EqualTo(new[]
+                { PumpKeyRole.IncreaseRate, PumpKeyRole.DecreaseRate, PumpKeyRole.Start, PumpKeyRole.Pause, PumpKeyRole.Power }));
+            PumpKey PumpKeyFor(PumpKeyRole role) => pumpKeys.Single(key => key.Role == role);
+            var infusionSet = pumpRig.GetComponentInChildren<InfusionSet>();
+            Assert.That(infusionSet, Is.Not.Null);
+            var pumpRoot = pumpRig.GetComponentInChildren<EquipmentTarget>().transform;
+            Vector2 StagePoint(Vector3 world)
+            {
+                var viewport = nav.View.WorldToViewportPoint(world);
+                Assert.That(viewport.z, Is.GreaterThan(0));
+                Assert.That(viewport.x, Is.InRange(0f, 1f)); Assert.That(viewport.y, Is.InRange(0f, 1f));
+                return stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
+            }
+            void Mouse(EventType type, Vector2 position) => testWindow.SendEvent(new Event { type = type, mousePosition = position, button = 0 });
+            IEnumerator ClickPart(Transform part)
+            {
+                testWindow.Repaint();
+                yield return null;
+                var renderers = part.GetComponentsInChildren<Renderer>();
+                var bounds = renderers[0].bounds;
+                foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+                var centre = bounds.center;
+                Assert.That(Physics.Raycast(nav.View.ViewportPointToRay(nav.View.WorldToViewportPoint(centre)), out var hit, 200f,
+                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.True, part.name);
+                Assert.That(hit.transform.IsChildOf(part), Is.True, part.name + " was hidden by " + hit.transform.name);
+                var click = StagePoint(centre);
+                Assert.That(testWindow.rootVisualElement.panel.Pick(click), Is.EqualTo(stage));
+                foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp }) Mouse(type, click);
+                yield return null;
+            }
+            IEnumerator Settle(float seconds)
+            {
+                float until = Time.realtimeSinceStartup + seconds;
+                while (Time.realtimeSinceStartup < until) yield return null;
+            }
+            IEnumerator DragSetTo(Vector3 world)
+            {
+                testWindow.Repaint();
+                yield return null;
+                var from = StagePoint(infusionSet.transform.position);
+                var to = StagePoint(world);
+                Mouse(EventType.MouseMove, from);
+                Mouse(EventType.MouseDown, from);
+                Assert.That(infusionSet.Dragging, Is.True, "The infusion set was not picked up.");
+                for (int step = 1; step <= 6; step++) { Mouse(EventType.MouseDrag, Vector2.Lerp(from, to, step / 6f)); yield return null; }
+                Mouse(EventType.MouseUp, to);
+                yield return null;
+                Assert.That(infusionSet.Dragging, Is.False);
+            }
+
+            // Starting too early with the green key is refused and counted by the practice task.
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.Start).transform);
+            Assert.That(pumpState().Running, Is.False);
+            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 1"));
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.Power).transform);
+            Assert.That(pumpState().Powered, Is.True);
+            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
+            // Dropping the set on the closed pump is refused; the set goes back to its tray.
+            yield return DragSetTo(infusionSet.SlotPosition);
+            Assert.That(pumpState().SetLoaded, Is.False);
+            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 2"));
+            yield return Settle(.6f);
+            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
+            yield return ClickPart(pumpRoot.Find("NR_Pump_Door"));
+            Assert.That(pumpState().DoorOpen, Is.True);
+            yield return Settle(1.2f);
+            yield return DragSetTo(infusionSet.SlotPosition);
+            Assert.That(pumpState().SetLoaded, Is.True);
+            yield return Settle(.6f);
+            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.SlotPosition), Is.LessThan(.01f));
+            Submit(FindButton("Close door"));
+            Assert.That(pumpState().DoorOpen, Is.False);
+            for (int i = 0; i < 5; i++) yield return ClickPart(PumpKeyFor(PumpKeyRole.IncreaseRate).transform);
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.DecreaseRate).transform);
+            Assert.That(pumpState().RateMlPerHour, Is.EqualTo(100));
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.Start).transform);
+            Assert.That(pumpState().Running, Is.True);
+            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.ClassListContains("success"), Is.True);
+            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 2"));
+            Assert.That(hospitalRig.Session.Read("pump-01").Running, Is.False);
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.Pause).transform);
+            Assert.That(pumpState().Running, Is.False);
+            yield return ClickPart(PumpKeyFor(PumpKeyRole.Power).transform);
+            Assert.That(pumpState().Powered, Is.False);
+            Submit(FindButton("Practise again"));
+            Assert.That(pumpState().Powered, Is.False);
+            Assert.That(pumpState().SetLoaded, Is.False);
+            yield return Settle(.6f);
+            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
+            Submit(FindButton("←  Back to environment"));
+            Assert.That(hospitalRig.gameObject.activeInHierarchy, Is.True);
+
+            yield return SelectEquipmentHotspot("Patient monitor");
+            yield return EnterEquipmentTraining("monitor-01");
+            var monitorRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            Submit(FindButton("Start alarm demo"));
+            var monitorAlarm = monitorRig.Session.Read("monitor-01").Alarm;
+            Assert.That(monitorAlarm, Is.Not.Null);
+            Submit(inspector.Q(className: "practice-choices").Query<Button>().ToList().Single(b => b.text == MonitorAlarms.Title(monitorAlarm)));
+            Submit(FindButton("Silence alarm"));
+            Assert.That(monitorRig.Session.Read("monitor-01").AlarmSilenced, Is.True);
+            Submit(FindButton("Reset equipment"));
+            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.ClassListContains("success"), Is.True);
+            Submit(FindButton("Switch off"));
+            Assert.That(monitorRig.Session.Read("monitor-01").Powered, Is.False);
+            Submit(FindButton("←  Back to environment"));
+
+            yield return SelectEquipmentHotspot("Nurse call");
+            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Call nurse"), Is.False);
+            yield return EnterEquipmentTraining("call-01");
+            var callRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            Submit(FindButton("Start practice call"));
+            float callDeadline = Time.realtimeSinceStartup + 8f;
+            while (!callRig.Session.Read("call-01").CallActive && Time.realtimeSinceStartup < callDeadline) yield return null;
+            Assert.That(callRig.Session.Read("call-01").CallActive, Is.True, "The scheduled patient call must arrive.");
+            Submit(FindButton("Acknowledge call"));
+            Assert.That(callRig.Session.Read("call-01").CallActive, Is.False);
+            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.text, Does.StartWith("Call answered in"));
+            Submit(FindButton("←  Back to environment"));
+
             yield return SelectLesson();
             var label = ui.Q<Label>(className: "training-marker");
             Assert.That(label.text, Is.EqualTo("Bed handset"));
             Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
             foreach (var view in views) yield return VerifyMarkerClear(label, view);
+            yield return ClickRaiseKey(hospitalRig);
+            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(15));
 
             // Use the independently authored exam and grade only the submitted angle.
             nav.Spectator = true;
@@ -323,8 +587,14 @@ namespace WorkplaceStudio.Tests
             PressHandsetKey("NR_Bed_Lower", EquipmentAction.LowerBackrest);
             Assert.That(session.Read("bed-01").BackrestDegrees, Is.EqualTo(15));
             var pillow = scene.Nodes["Pillow"]; float initialPillowHeight = pillow.position.y;
-            session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _); scene.Equipment.StepVisuals(1);
+            Assert.That(scene.Equipment.GetComponent<EquipmentAudio>(), Is.Not.Null);
+            Assert.That(scene.Equipment.GetComponents<AudioSource>().Length, Is.EqualTo(2));
+            session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _); scene.Equipment.StepVisuals(.01f);
+            Assert.That(scene.Equipment.MotorMoving, Is.True, "The bed motor is heard while the backrest travels.");
+            scene.Equipment.StepVisuals(1);
             Assert.That(pillow.position.y, Is.GreaterThan(initialPillowHeight + .1f), "Raising the backrest must lift the head end in world space.");
+            scene.Equipment.StepVisuals(0);
+            Assert.That(scene.Equipment.MotorMoving, Is.False);
             session.Execute("bed-01", EquipmentAction.Reset, out _); scene.Equipment.StepVisuals(1);
             Assert.That(pillow.position.y, Is.EqualTo(initialPillowHeight).Within(.001));
             var door = scene.Nodes["NR_Pump_Door"]; var closed = door.localRotation;
@@ -332,7 +602,10 @@ namespace WorkplaceStudio.Tests
             scene.Equipment.StepVisuals(1); Assert.That(Quaternion.Angle(closed, door.localRotation), Is.EqualTo(95).Within(.1));
             Assert.That(session.Execute("pump-01", EquipmentAction.TogglePower, out _), Is.True);
             Assert.That(session.Execute("pump-01", EquipmentAction.ToggleRun, out _), Is.False);
-            session.Execute("pump-01", EquipmentAction.ToggleDoor, out _); session.Execute("pump-01", EquipmentAction.ToggleRun, out _);
+            Assert.That(session.Execute("pump-01", EquipmentAction.ToggleSet, out _), Is.True);
+            session.Execute("pump-01", EquipmentAction.ToggleDoor, out _);
+            for (int i = 0; i < 4; i++) session.Execute("pump-01", EquipmentAction.IncreaseRate, out _);
+            session.Execute("pump-01", EquipmentAction.ToggleRun, out _);
             Assert.That(session.Read("pump-01").Running, Is.True);
             var rail = scene.Nodes["NR_Bed_Rail"]; var raised = rail.position;
             session.Execute("bed-01", EquipmentAction.ToggleRail, out _); scene.Equipment.StepVisuals(1);

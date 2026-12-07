@@ -1,23 +1,44 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
+using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
     public static class WindowsFileDialog
     {
-        public static string Open(bool project = false)
+        public static string Open(bool project = false) => project
+            ? SelectFile("Open training project", "Training project\0project.json\0\0")
+            : SelectFile("Open local GLB model", "GLB 2.0 model\0*.glb\0\0");
+
+        public static string OpenVideo() => SelectFile("Choose a hotspot video", "Video files\0" + HotspotVideo.FileFilter + "\0\0");
+
+        static string SelectFile(string title, string filter)
         {
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-            var dialog = new OpenFileName
+            const int capacity = 32768;
+            var fileBuffer = Marshal.AllocHGlobal(capacity * sizeof(char));
+            IntPtr filterBuffer = IntPtr.Zero;
+            try
             {
-                size = Marshal.SizeOf<OpenFileName>(), owner = GetActiveWindow(),
-                filter = project ? "Training project\0project.json\0\0" : "GLB 2.0 model\0*.glb\0\0",
-                file = new StringBuilder(32768), maxFile = 32768,
-                title = project ? "Open training project" : "Open local GLB model",
-                flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x02000000
-            };
-            return GetOpenFileName(ref dialog) ? dialog.file.ToString() : null;
+                Marshal.WriteInt16(fileBuffer, 0);
+                filterBuffer = Marshal.StringToHGlobalUni(filter);
+                var dialog = new OpenFileName
+                {
+                    size = Marshal.SizeOf<OpenFileName>(), owner = GetActiveWindow(),
+                    filter = filterBuffer, file = fileBuffer, maxFile = capacity,
+                    title = title,
+                    flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x02000000
+                };
+                if (GetOpenFileName(ref dialog)) return Marshal.PtrToStringUni(fileBuffer);
+                uint error = CommDlgExtendedError();
+                if (error != 0) throw new InvalidOperationException($"Windows could not open the file picker (0x{error:X4}).");
+                return null;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(filterBuffer);
+                Marshal.FreeHGlobal(fileBuffer);
+            }
 #else
             throw new PlatformNotSupportedException("This release supports Windows.");
 #endif
@@ -26,13 +47,16 @@ namespace WorkplaceStudio.Desktop
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct OpenFileName
         {
-            public int size; public IntPtr owner, instance; public string filter, customFilter; public int maxCustomFilter, filterIndex;
-            public StringBuilder file; public int maxFile; public StringBuilder fileTitle; public int maxFileTitle;
+            public int size; public IntPtr owner, instance, filter, customFilter; public int maxCustomFilter, filterIndex;
+            public IntPtr file; public int maxFile; public IntPtr fileTitle; public int maxFileTitle;
             public string initialDirectory, title; public int flags; public short fileOffset, fileExtension;
             public string defaultExtension; public IntPtr customData, hook; public string templateName;
             public IntPtr reserved; public int reservedCount, flagsEx;
         }
-        [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool GetOpenFileName(ref OpenFileName value);
+        [DllImport("comdlg32.dll", EntryPoint = "GetOpenFileNameW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        static extern bool GetOpenFileName(ref OpenFileName value);
+        [DllImport("comdlg32.dll")] static extern uint CommDlgExtendedError();
         [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
 #endif
     }

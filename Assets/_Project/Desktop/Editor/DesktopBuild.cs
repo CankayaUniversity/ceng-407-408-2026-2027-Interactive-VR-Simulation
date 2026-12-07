@@ -2,6 +2,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -15,7 +17,7 @@ namespace WorkplaceStudio.Desktop.Editor
     public static class DesktopBuild
     {
         const string ScenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
-        const string OutputPath = "Builds/WorkplaceStudio-Windows/WorkplaceStudio.exe";
+        const string DefaultOutputFolder = "WorkplaceStudio-Windows";
 
         [MenuItem("Workplace Studio/Open Desktop Application Scene")]
         public static void OpenScene()
@@ -64,7 +66,15 @@ namespace WorkplaceStudio.Desktop.Editor
             if (!defines.Contains("GLTFAST_KEEP_MESH_DATA") || !defines.Contains("GLTFAST_SAFE"))
                 throw new InvalidOperationException("Standalone must define GLTFAST_KEEP_MESH_DATA and GLTFAST_SAFE before compilation.");
             string root = Directory.GetParent(Application.dataPath).FullName;
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, OutputPath)));
+            var arguments = Environment.GetCommandLineArgs();
+            int outputArgument = Array.IndexOf(arguments, "-workplaceOutputFolder");
+            string outputFolder = outputArgument < 0 ? DefaultOutputFolder : arguments.ElementAtOrDefault(outputArgument + 1);
+            if (string.IsNullOrWhiteSpace(outputFolder) || !System.Text.RegularExpressions.Regex.IsMatch(outputFolder, @"\A[A-Za-z0-9_-]+\z"))
+                throw new ArgumentException("Use a single Windows build folder name containing letters, numbers, hyphens or underscores.");
+            string outputDirectory = Path.Combine(root, "Builds", outputFolder);
+            string outputPath = Path.Combine(outputDirectory, "WorkplaceStudio.exe");
+            Directory.CreateDirectory(outputDirectory);
+            string videoHost = BuildVideoHost(root);
             var oldPipeline = GraphicsSettings.defaultRenderPipeline;
             var oldQualityPipeline = QualitySettings.renderPipeline;
             var oldProduct = PlayerSettings.productName;
@@ -101,13 +111,20 @@ namespace WorkplaceStudio.Desktop.Editor
                 graphics.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath }, locationPathName = Path.Combine(root, OutputPath),
+                    scenes = new[] { ScenePath }, locationPathName = outputPath,
                     target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
                 });
                 if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("Windows build failed. Read the Unity build log.");
-                File.WriteAllText(Path.Combine(root, "Builds/WorkplaceStudio-Windows/README.txt"),
+                var videoHostTarget = Path.Combine(outputDirectory, "HotspotVideoHost");
+                foreach (var file in Directory.EnumerateFiles(videoHost, "*", SearchOption.AllDirectories))
+                {
+                    var destination = Path.Combine(videoHostTarget, file.Substring(videoHost.Length + 1));
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                    File.Copy(file, destination, true);
+                }
+                File.WriteAllText(Path.Combine(outputDirectory, "README.txt"),
                     "Workplace Studio - Windows desktop\r\nRun WorkplaceStudio.exe. Keep the complete folder together.\r\nModels and runtime content are bundled; no Node.js or web server is required.\r\nRight mouse: capture, WASD: move, Esc: release.\r\nSpectator: Shift up, Ctrl down. Walking: Shift faster.\r\n");
-                Debug.Log("Windows application built: " + Path.Combine(root, OutputPath));
+                Debug.Log("Windows application built: " + outputPath);
             }
             finally
             {
@@ -120,6 +137,25 @@ namespace WorkplaceStudio.Desktop.Editor
                 for (int i = 0; i < previousShaders.Length; i++) shaders.GetArrayElementAtIndex(i).objectReferenceValue = previousShaders[i];
                 graphics.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
             }
+        }
+
+        static string BuildVideoHost(string root)
+        {
+            var output = Path.Combine(root, "Builds", "HotspotVideoHost");
+            var project = Path.Combine(root, "desktop-tools", "HotspotVideoHost", "HotspotVideoHost.csproj");
+            var sdk = Path.Combine(EditorApplication.applicationContentsPath, "DotNetSdk", "dotnet.exe");
+            var start = new ProcessStartInfo(sdk, $"build \"{project}\" --configuration Release --output \"{output}\"")
+            {
+                WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            using var process = Process.Start(start);
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException("Could not build the WebView2 video player.\n" + stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+            return output;
         }
     }
 }

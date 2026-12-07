@@ -35,6 +35,7 @@ namespace WorkplaceStudio.Core
         public string id, title, description = "", zoneId, targetNode;
         public float[] position = { 0, 0, 0 };
         public float[] targetPosition;
+        public HotspotVideo video;
     }
     [Serializable] public sealed class EditorDocument
     {

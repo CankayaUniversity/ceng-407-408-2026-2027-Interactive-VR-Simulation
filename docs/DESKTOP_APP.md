@@ -89,6 +89,36 @@ Alternatif PowerShell:
 ```
 
 Çıktı: `Builds/WorkplaceStudio-Windows/WorkplaceStudio.exe`.
+
+### Arayüz ekran görüntüleri (HUD turu)
+
+`WorkplaceStudio.exe --hud-tour <klasör>` ana ekranları sırayla açar
+(ana sayfa, hemşirelik odası, pompa hotspot'u, pompa eğitim odası, editör),
+her birinin ekran görüntüsünü klasöre kaydeder ve bitince `done.txt` yazar.
+Arayüz değişikliklerini önce/sonra karşılaştırmak için kullanılır; örnek:
+`-screen-width 1600 -screen-height 900 -screen-fullscreen 0 --hud-tour Builds\HudTour`.
+
+### En son sürümü açan başlatıcı
+
+Kök klasördeki `WorkplaceStudio_EnSonSurum.exe`, `Builds/` altındaki tüm
+tam derlemeler arasından (`WorkplaceStudio.exe` + `WorkplaceStudio_Data`)
+en yeni olanı açar; derlemenin hangi klasöre veya hangi araçla yapıldığı
+önemli değildir. Derleme zamanı olarak exe ile `WorkplaceStudio_Data/Managed`
+DLL'lerinin en yenisi alınır; aynı klasöre yeniden derlemede Unity exe'yi
+değiştirmediği için yalnızca exe tarihine bakılmaz. `Assets/_Project`, `desktop-content` veya
+`Packages/manifest.json` içindeki uygulama dosyaları son derlemeden yeniyse
+(testler hariç) önce sorar: **Evet** yeni sürümü
+`Builds/WorkplaceStudio-Windows-Latest` klasörüne derleyip açar, **Hayır** son
+derlemeyi açar. Proje Unity Editor'de açıksa derleme teklif edilmez.
+`--no-build` yalnız açar; `--dry-run` hiçbir şey açmadan kararını yazar.
+
+Başlatıcı Git'e eklenmez. Yeniden üretmek için:
+
+```powershell
+.\desktop-tools\Build-Launcher.ps1
+```
+
+`Unity_Uygulama_Baslat.cmd` başlatıcı varsa onu kullanır.
 Build sonrasında `Unity_Uygulama_Baslat.cmd` bu executable'ı açar. Tam çıktı
 klasörünü birlikte taşıyın; yalnız `.exe` kopyalamak yeterli değildir.
 Son kullanıcının Node.js, Git, Unity Editor veya geliştirme sunucusu kurması

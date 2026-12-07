@@ -81,6 +81,7 @@ namespace WorkplaceStudio.Core
                 if (spot.targetPosition != null) { Vector(spot.targetPosition, "Node-local hotspot position"); Text(spot.targetNode, 200, "Target node"); }
                 if (!ids.Add(spot.id)) throw new InvalidDataException("Duplicate hotspot ID.");
                 if (spot.zoneId != null) Text(spot.zoneId, 100, "Move to area");
+                spot.video?.Validate();
             }
         }
         public static void Project(TrainingProject project)

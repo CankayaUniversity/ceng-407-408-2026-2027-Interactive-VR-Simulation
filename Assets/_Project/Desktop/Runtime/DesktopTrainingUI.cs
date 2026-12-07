@@ -199,7 +199,7 @@ namespace WorkplaceStudio.Desktop
             trainingCard.Add(Label("Patient · “" + lesson.patientRequest + "”", "training-request"));
             trainingHint = Label("", "training-guidance"); trainingCard.Add(trainingHint);
             trainingAngle = Label("", "training-angle"); trainingCard.Add(trainingAngle);
-            endTrainingButton = Button("Leave training", CloseTraining); trainingCard.Add(endTrainingButton);
+            endTrainingButton = Button("Leave training", () => { CloseTraining(); RenderInspector(); }); trainingCard.Add(endTrainingButton);
             stage.Add(trainingCard);
             trainingMarker = Label(trainingTarget != null ? "Bed handset" : "Patient bed", "training-marker");
             trainingMarker.style.visibility = Visibility.Hidden;
@@ -264,6 +264,7 @@ namespace WorkplaceStudio.Desktop
             activeTraining = null;
             endTrainingButton.text = "Finish training";
             navigation.ReleasePointer();
+            RenderInspector();
         }
 
         void CloseTraining()
