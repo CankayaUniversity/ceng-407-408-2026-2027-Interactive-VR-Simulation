@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>GLB check</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}#i{position:fixed;top:6px;left:8px;color:#ccc;font:12px sans-serif}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body><div id="i"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x111111);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(2, 5, 3); scene.add(sun);
+const cam = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.02, 200);
+window.setView = (x,y,z,tx,ty,tz)=>{cam.position.set(x,y,z); cam.lookAt(tx,ty,tz); renderer.render(scene,cam); document.getElementById('i').textContent=`eye ${x},${y},${z} -> ${tx},${ty},${tz}`;};
+new GLTFLoader().load(q.get('m'), g=>{scene.add(g.scene); window.loaded=true; setView(0,1.5,0, 0,1.4,-2);});
+</script></body></html>

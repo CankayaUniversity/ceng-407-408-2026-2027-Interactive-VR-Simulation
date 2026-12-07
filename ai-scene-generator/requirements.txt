@@ -1,0 +1,12 @@
+# Python 3.12, NVIDIA GPU (CUDA 12.4). Install torch/torchvision from the CUDA index first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+accelerate==1.16.0
+diffusers==0.43.0
+gradio==6.32.0
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
+transformers==5.24.0
+trimesh==5.2.2
+numpy
+pillow
+requests

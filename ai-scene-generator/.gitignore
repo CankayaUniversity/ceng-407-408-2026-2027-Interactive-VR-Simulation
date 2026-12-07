@@ -1,0 +1,9 @@
+# Local runtime: Python environment, downloaded models and Ollama (about 18 GB, never committed)
+.venv/
+models/
+ollama/
+# Generated scenes and caches
+output/
+graphify-out/
+__pycache__/
+*.pyc
