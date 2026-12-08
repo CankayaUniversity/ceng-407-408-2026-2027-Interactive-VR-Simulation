@@ -42,10 +42,46 @@ archive cards ◀── GET /api/library  (earlier scenes, replayed through the 
 
 ### SSE events
 
-`queued`, `phase`, `log {tag, text}`, `progress {value}`, `analysis {title_tr, summary_tr, context_en,
+`queued`, `phase`, `log {tag, text}`, `progress {value}`, `stage_shot {stage, name, voice, url}` (atelier), `analysis {title_tr, summary_tr, context_en,
 focus_objects_en, palette, voices, source}`, `voice {stage, text}`, `result {env_id, model_url,
 project_url, depth_url, preview_url, studio_dir}`, `error {message}`. Events are kept per job, so a
 reconnecting browser replays from where it stopped.
+
+## Atelier mode: Claude Code + Blender, no API key
+
+The compose screen has two production modes:
+
+| Mode | Who models | Time | Cost |
+|---|---|---|---|
+| **Hızlı** (fast) | local pipeline: Depth Anything V2 + Qwen2.5-VL + parametric low-poly | about 1 min | free, offline |
+| **Atölye** (atelier) | Claude Code writes Blender Python, Blender 5.2 builds a medium-poly scene | about 15-25 min | the user's Claude subscription (no API key) |
+
+How an atelier job runs (`atelier.py`, `atelier_brief.md`, `blender/atelier.py`, `blender/atelier_kit.py`):
+
+1. The server makes a job folder `output/_atelier/<job>/` with `photo.jpg`, `request.txt` and a small
+   `atelier.py` launcher.
+2. It starts the Claude Code CLI headless in that folder: `claude -p <brief> --output-format stream-json
+   --permission-mode dontAsk --setting-sources project --strict-mcp-config`, with an allow-list of tools:
+   `Read`, `Glob`, `Grep`, `Edit(./**)`, `Write(./**)` and `Bash(python atelier.py:*)`. Anything else is denied.
+   `ANTHROPIC_*` variables are removed from its environment, so Claude Code uses the subscription login and
+   never an API key.
+3. Claude writes `scene.py` as seven layer functions (`form`, `colour`, `material`, `light`, `detail`,
+   `atmosphere`, `camera`) on top of the shared kit (`living_room.py`, `bedroom_detail.py`). After each layer it
+   runs `python atelier.py stage <n> --voice "..."`, which builds layers 1..n in headless Blender and renders
+   `stages/<n>.jpg` (clay override for layer 1, preview light and camera until the scene has its own). Claude reads
+   the render, compares it with the photo and fixes the layer if needed.
+4. The server follows `events.jsonl`: each finished layer reaches the browser as a `stage_shot {stage, name,
+   voice, url}` event, so the trainer watches the real Blender render of every layer with Claude's line for it.
+5. Claude writes `hotspots.json` (title, summary, overview camera, 6-12 hotspots with zone cameras), validated by
+   `python atelier.py hotspots`.
+6. The server bakes the scene with `blender/bake.py` (Cycles colour, AO, normal -> GLB), writes the Studio project
+   with `to_studio.from_hotspots_json`, runs `check_project`, copies it to Studio Projects, and the browser replays
+   the GLB through the seven stages.
+
+One-time setup: install Claude Code (`npm i -g @anthropic-ai/claude-code`), run `claude` once in a terminal and
+log in with `/login` (Claude subscription). `/api/health` reports the atelier state (`ready`, or `off` with
+`no-cli`, `no-blender`, `not-logged-in`); the Atölye button is disabled until it is ready. Optional settings:
+`SAHNE_BLENDER` (blender.exe path), `SAHNE_ATELIER_MODEL`, `SAHNE_ATELIER_TIMEOUT` (seconds, default 3600).
 
 ## The seven stages in the browser
 

@@ -1,0 +1,256 @@
+"""Atelier mode: Claude Code (the user's own subscription, no API key) builds the scene in Blender, layer by layer.
+
+The server starts `claude -p` headless inside a job folder with a strict tool allow-list. Claude writes scene.py
+and runs `python atelier.py stage <n>` for each of the seven layers; every finished layer is a real Blender render
+that the browser shows at once (the server follows events.jsonl). Afterwards the server bakes the scene into a GLB
+and writes a validated Workplace Studio project.
+
+Requirements on this computer: Claude Code CLI logged in once (`claude` then `/login`), Blender 5.2.
+No API key is used: ANTHROPIC_* variables are removed from Claude Code's environment so it uses the subscription.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import unicodedata
+from pathlib import Path
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+KIT = ROOT / "blender"
+JOBS = ROOT / "output" / "_atelier"
+BLENDER = os.environ.get("SAHNE_BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"]
+TR = {"form": "BİÇİM", "colour": "RENK", "material": "MALZEME", "light": "IŞIK", "detail": "AYRINTI",
+      "atmosphere": "ATMOSFER", "camera": "KAMERA"}
+TIMEOUT = int(os.environ.get("SAHNE_ATELIER_TIMEOUT", str(60 * 60)))
+
+
+def claude_exe() -> str | None:
+    """The native Claude Code binary (calling it directly avoids cmd.exe quoting of the long brief)."""
+    if os.environ.get("SAHNE_CLAUDE_EXE"):
+        return os.environ["SAHNE_CLAUDE_EXE"]
+    found = shutil.which("claude.cmd") or shutil.which("claude")
+    if found:
+        native = Path(found).parent / "node_modules" / "@anthropic-ai" / "claude-code" / "bin" / "claude.exe"
+        return str(native if native.is_file() else found)
+    return None
+
+
+def _clean_env() -> dict:
+    """Claude Code's environment: no API keys (so the subscription login is used) and no parent-session markers."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "CLAUDE"))}
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")  # `python` = this venv
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+_status = {"state": "checking", "detail": ""}
+
+
+def probe() -> dict:
+    """Is Claude Code installed and logged in? Runs `claude auth status` (no model call)."""
+    exe = claude_exe()
+    if not exe:
+        _status.update(state="off", detail="no-cli")
+    elif not Path(BLENDER).is_file():
+        _status.update(state="off", detail="no-blender")
+    else:
+        try:
+            out = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=30, env=_clean_env(),
+                                 encoding="utf-8", errors="replace")
+            try:
+                info = json.loads(out.stdout)
+            except ValueError:
+                info = {}
+            logged = bool(info.get("loggedIn"))
+            # authMethod tells whether this is the claude.ai subscription or a billed Console login
+            _status.update(state="ready" if logged else "off", detail="" if logged else "not-logged-in",
+                           auth=str(info.get("authMethod", "")))
+        except Exception as exc:  # noqa: BLE001
+            _status.update(state="off", detail=type(exc).__name__)
+    return dict(_status)
+
+
+def status() -> dict:
+    return dict(_status)
+
+
+def slug(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.replace("ı", "i")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:40] or "sahne"
+
+
+def palette(photo: Path, n: int = 5) -> list[str]:
+    small = Image.open(photo).convert("RGB")
+    small.thumbnail((160, 160))
+    quant = small.quantize(colors=n, method=Image.Quantize.MEDIANCUT)
+    pal = quant.getpalette()[: n * 3]
+    counts = sorted(quant.getcolors(), reverse=True)
+    return ["#%02x%02x%02x" % tuple(pal[i * 3: i * 3 + 3]) for _, i in counts][:n]
+
+
+def prepare(job_id: str, photo: Path, request_text: str) -> Path:
+    work = JOBS / job_id
+    (work / "stages").mkdir(parents=True, exist_ok=True)
+    image = Image.open(photo).convert("RGB")
+    image.thumbnail((1600, 1600), Image.LANCZOS)
+    image.save(work / "photo.jpg", quality=90)
+    (work / "request.txt").write_text(request_text.strip() or "(boş)", encoding="utf-8")
+    real = (KIT / "atelier.py").as_posix()
+    (work / "atelier.py").write_text(
+        f'import runpy, sys\nsys.argv[0] = {real!r}\nrunpy.run_path({real!r}, run_name="__main__")\n', encoding="utf-8")
+    return work
+
+
+def brief(request_text: str) -> str:
+    text = (HERE / "atelier_brief.md").read_text(encoding="utf-8")
+    return text.format(kit=KIT.as_posix(), request=request_text.strip() or "(no request: model what the photo shows)")
+
+
+def _short_tool(block: dict) -> str | None:
+    name, args = block.get("name"), block.get("input") or {}
+    if name == "Read":
+        target = Path(str(args.get("file_path", ""))).name
+        return {"photo.jpg": "Fotoğrafa bakıyor", "atelier_kit.py": "Kiti okuyor", "living_room.py": "Kiti okuyor",
+                "bedroom.py": "Örnek sahneyi okuyor"}.get(target, f"{target} dosyasına bakıyor" if target else None)
+    if name in ("Write", "Edit"):
+        return f"{Path(str(args.get('file_path', ''))).name} yazılıyor"
+    if name == "Bash":
+        cmd = str(args.get("command", ""))
+        m = re.search(r"stage\s+(\d)", cmd)
+        if m:
+            return f"Blender: katman {m.group(1)} ({TR[NAMES[int(m.group(1)) - 1]]}) kuruluyor"
+        if "hotspots" in cmd:
+            return "Eğitim noktaları denetleniyor"
+    return None
+
+
+def run(job, log, progress) -> dict:
+    """Runs one atelier job end to end. Emits SSE events through job.emit. Returns the result payload."""
+    work = prepare(job.id, job.photo, job.request_text)
+    job.emit("analysis", title_tr=job.options.get("title", ""), summary_tr="", context_en="", outdoor=False,
+             focus_objects_en=[], palette=palette(work / "photo.jpg"), voices={}, source="atelier", model="Claude Code")
+    exe = claude_exe()
+    if not exe:
+        raise RuntimeError("Claude Code bulunamadı. Kurulum: npm i -g @anthropic-ai/claude-code, sonra `claude` ve /login.")
+    args = [exe, "-p", brief(job.request_text), "--output-format", "stream-json", "--verbose",
+            "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk",
+            "--allowedTools", "Read", "Glob", "Grep", "Edit(./**)", "Write(./**)", "Bash(python atelier.py:*)",
+            "--max-turns", "150"]
+    if os.environ.get("SAHNE_ATELIER_MODEL"):
+        args += ["--model", os.environ["SAHNE_ATELIER_MODEL"]]
+    log("CLAUDE", "Claude Code atölyeye giriyor (abonelik oturumu, API anahtarı yok)...")
+    proc = subprocess.Popen(args, cwd=work, env=_clean_env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    final = {}
+    stop = threading.Event()
+
+    def follow_events():
+        path, offset, seen = work / "events.jsonl", 0, set()
+        while not stop.is_set() or (path.is_file() and path.stat().st_size > offset):
+            if path.is_file() and path.stat().st_size > offset:
+                with open(path, encoding="utf-8") as f:
+                    f.seek(offset)
+                    chunk = f.read()
+                    offset = f.tell()
+                for line in chunk.splitlines():
+                    try:
+                        ev = json.loads(line)
+                    except ValueError:
+                        continue
+                    if ev.get("type") == "stage":
+                        n = int(ev["stage"])
+                        first = n not in seen
+                        seen.add(n)
+                        job.emit("stage_shot", stage=n, name=ev["name"], voice=ev.get("voice", ""),
+                                 url=f"/api/atelier/{job.id}/stages/{n}.jpg?v={int(ev['t'])}", redo=not first,
+                                 stats=ev.get("stats", ""), seconds=ev.get("seconds"))
+                        log("BLENDER", f"Katman {n} · {TR[ev['name']]} hazır ({ev.get('seconds')} sn · {ev.get('stats', '')})")
+                        progress(0.06 + 0.11 * n)
+                    elif ev.get("type") == "retry":
+                        log("BLENDER", f"Katman {ev['stage']} hata verdi; Claude düzeltiyor.")
+                    elif ev.get("type") == "hotspots":
+                        log("NESNE", f"{ev['count']} eğitim noktası yazıldı: {ev['title']}")
+            time.sleep(0.5)
+
+    follower = threading.Thread(target=follow_events, daemon=True)
+    follower.start()
+    watchdog = threading.Timer(TIMEOUT, proc.kill)  # a stuck run must not block the queue forever
+    watchdog.start()
+    try:
+        for raw in proc.stdout:
+            try:
+                msg = json.loads(raw)
+            except ValueError:
+                continue
+            if msg.get("type") == "assistant":
+                for block in msg.get("message", {}).get("content", []):
+                    if block.get("type") == "tool_use":
+                        text = _short_tool(block)
+                        if text:
+                            log("CLAUDE", text)
+                    elif block.get("type") == "text" and block.get("text", "").strip():
+                        log("CLAUDE", block["text"].strip().splitlines()[0][:200])
+            elif msg.get("type") == "result":
+                final = msg
+        proc.wait(timeout=60)
+    finally:
+        watchdog.cancel()
+        stop.set()
+        follower.join(timeout=5)
+        if proc.poll() is None:
+            proc.kill()
+
+    if final.get("is_error") or final.get("subtype", "success") != "success":
+        reason = str(final.get("result") or final.get("subtype") or "bilinmeyen hata")
+        if "login" in reason.lower():
+            reason = "Claude Code oturumu yok: bir terminalde `claude` çalıştırıp /login ile giriş yap."
+        raise RuntimeError(f"Claude Code işi bitiremedi: {reason}")
+    denied = final.get("permission_denials") or []
+    if denied:
+        log("CLAUDE", f"{len(denied)} izin dışı işlem engellendi.")
+    if not (work / "scene.blend").is_file() or not (work / "hotspots.json").is_file():
+        raise RuntimeError("Claude Code sahneyi tamamlamadı (scene.blend ya da hotspots.json yok).")
+
+    # ---- bake + Studio project
+    log("MODEL", "Sahne GLB'ye pişiriliyor (renk, ortam gölgesi, normal; Cycles)...")
+    progress(0.86)
+    glb = work / "out" / "scene.glb"
+    glb.parent.mkdir(exist_ok=True)
+    bake = subprocess.run([BLENDER, "-b", str(work / "scene.blend"), "--python-exit-code", "1", "--python",
+                           str(KIT / "bake.py"), "--", str(glb)], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=45 * 60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if bake.returncode != 0 or not glb.is_file():
+        tail = "\n".join((bake.stdout + bake.stderr).strip().splitlines()[-8:])
+        raise RuntimeError(f"Pişirme başarısız: {tail[-400:]}")
+    log("MODEL", f"GLB hazır: {glb.stat().st_size / 1e6:.1f} MB")
+    progress(0.94)
+
+    sys.path.insert(0, str(KIT))
+    import to_studio
+    data = json.loads((work / "hotspots.json").read_text(encoding="utf-8"))
+    title = (job.options.get("title") or data["title"]).strip()[:100]
+    data["title"] = title
+    (work / "hotspots.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    env_id = f"ai-{slug(title)}-atolye-{job.id[:6]}"
+    _, out_dir, studio = to_studio.from_hotspots_json(work / "hotspots.json", glb, env_id, True,
+                                                     lambda m: log("STUDIO", m))
+    for n in range(1, 8):
+        shot = work / "stages" / f"{n}.jpg"
+        if shot.is_file():
+            shutil.copy2(shot, out_dir / f"stage_{n}.jpg")
+    if (work / "stages" / "7.jpg").is_file():
+        shutil.copy2(work / "stages" / "7.jpg", out_dir / "thumb.jpg")
+    return {"env_id": env_id, "title": title, "summary": data.get("summary", ""),
+            "studio_dir": str(studio) if studio else "", "turns": final.get("num_turns"),
+            "minutes": round(final.get("duration_ms", 0) / 60000, 1)}

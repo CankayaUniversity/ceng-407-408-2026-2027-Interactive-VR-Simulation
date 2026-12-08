@@ -73,6 +73,36 @@ soundBtn.addEventListener('click', () => {
 });
 document.addEventListener('pointerdown', () => sound.ensure(), { once: true });
 
+state.mode = 'fast';
+const MODE_HINT = {
+  fast: 'yönetmen okur, yerel AI modeller, sen izlersin',
+  atelier: 'Claude Code fotoğrafı okur, Blender\'da yedi katmanda kurar; her katmanı canlı izlersin',
+};
+function setMode(value) {
+  state.mode = value;
+  $$('#mode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.value === value)));
+  if (state.file) $('#go-hint').textContent = MODE_HINT[value];
+}
+$$('#mode button').forEach((b) => b.addEventListener('click', () => {
+  if (b.disabled) return;
+  sound.click();
+  setMode(b.dataset.value);
+}));
+
+function renderAtelier(a) {
+  const btn = $('#mode [data-value=atelier]');
+  const note = $('#mode-note');
+  const ready = a && a.state === 'ready';
+  btn.disabled = !ready;
+  note.classList.toggle('warn', !ready);
+  const why = { 'no-cli': 'Claude Code kurulu değil.', 'no-blender': 'Blender 5.2 bulunamadı.',
+    'not-logged-in': 'Claude Code oturumu yok: bir terminalde claude yaz, /login ile gir.' };
+  note.textContent = ready
+    ? 'Atölye: API anahtarı yok, Claude aboneliğinle çalışır (kullanım limitinden düşer).'
+    : (a && a.state === 'checking' ? 'Atölye kontrol ediliyor…' : `Atölye kapalı — ${why[a?.detail] || a?.detail || ''}`);
+  if (!ready && state.mode === 'atelier') setMode('fast');
+}
+
 async function health() {
   try {
     const h = await (await fetch('/api/health')).json();
@@ -88,7 +118,8 @@ async function health() {
     const lc = $('#chip-local');
     lc.dataset.state = h.localVision ? 'ready' : 'off';
     $('b', lc).textContent = h.localVision ? 'hazır' : 'kapalı';
-    if (h.ai === 'checking') setTimeout(health, 2500);
+    renderAtelier(h.atelier);
+    if (h.ai === 'checking' || h.atelier?.state === 'checking') setTimeout(health, 2500);
   } catch {
     setTimeout(health, 4000);
   }
@@ -130,7 +161,7 @@ function setFile(file) {
   settle();
   sound.brush();
   $('#go').disabled = false;
-  $('#go-hint').textContent = 'yönetmen okur, yerel AI modeller, sen izlersin';
+  $('#go-hint').textContent = MODE_HINT[state.mode];
 }
 
 input.addEventListener('change', () => setFile(input.files[0]));
@@ -273,6 +304,9 @@ function resetForge() {
   $('#perception').classList.remove('gone');
   $('#perception').hidden = false;
   $('#perc-found').innerHTML = '';
+  $('#perception').classList.remove('atelier');
+  $('#perc-shot').classList.remove('on');
+  $('#perc-shot').removeAttribute('src');
   $('#perc-bar').style.width = '0%';
   $('#perc-pct').textContent = '0%';
   $('#zone-card').hidden = true;
@@ -351,6 +385,7 @@ async function start() {
   form.append('max_hotspots', range.value);
   form.append('walking', $('#walking').checked);
   form.append('use_ai', $('#use-ai').checked && !$('#use-ai').disabled);
+  form.append('mode', state.mode);
   $('#go').disabled = true;
   let jobId;
   try {
@@ -414,6 +449,40 @@ function handle(ev) {
         names.forEach((_, i) => setTimeout(() => sound.pluck(i), i * 90));
       }
       break;
+    case 'phase':
+      if (ev.mode === 'atelier') {
+        $('#perception').classList.add('atelier');
+        $('#perc-step').textContent = 'Claude Code atölyeye giriyor';
+      }
+      break;
+    case 'stage_shot': {
+      const st = STAGES[ev.stage - 1];
+      const shot = $('#perc-shot');
+      const img = new Image();
+      img.onload = () => {
+        shot.classList.remove('on');
+        void shot.offsetWidth;
+        shot.src = img.src;
+        shot.classList.add('on');
+      };
+      img.src = ev.url;
+      setTrackerIndex(ev.stage);
+      if (ev.voice) state.voices[st.key] = ev.voice;
+      if (!ev.redo) {
+        const banner = $('#stage-banner');
+        banner.style.setProperty('--c', VOICE[st.key].c);
+        $('.num', banner).textContent = st.num;
+        $('.name', banner).textContent = st.name;
+        banner.classList.remove('show');
+        void banner.offsetWidth;
+        banner.classList.add('show');
+        sound.stage(ev.stage);
+        speak(st.key, ev.voice || LOCAL_VOICES[st.key], st.num, 5200);
+      } else {
+        logSys('BLENDER', `Katman ${st.num} düzeltildi ve yeniden çizildi.`);
+      }
+      break;
+    }
     case 'progress':
       state.real = ev.value;
       state.shown = Math.max(state.shown || 0, ev.value);
@@ -426,7 +495,7 @@ function handle(ev) {
         backdrop.setPalette(ev.palette);
         forge && forge.setPalette(ev.palette);
       }
-      if (ev.source !== 'local') logSys('YÖNETMEN', `“${ev.title_tr}” — ${ev.summary_tr}`);
+      if (!['local', 'atelier'].includes(ev.source)) logSys('YÖNETMEN', `“${ev.title_tr}” — ${ev.summary_tr}`);
       break;
     case 'voice':
       speak('perception', ev.text, '0', 4200);
@@ -507,14 +576,14 @@ function renderDossier() {
   const zones = p.editor.zones || [];
   const r = state.result || {};
   const plan = state.plan;
-  const director = plan && plan.source !== 'local' ? `${plan.source === 'claude' ? 'Claude' : 'Gemini'}${plan.model ? ' (' + plan.model + ')' : ''}` : '';
+  const director = plan && !['local', 'atelier'].includes(plan.source) ? `${plan.source === 'claude' ? 'Claude' : 'Gemini'}${plan.model ? ' (' + plan.model + ')' : ''}` : '';
   const thumbs = state.source === 'job'
-    ? `<div class="thumbs"><button data-img="${r.depth_url}"><img src="${r.depth_url}" alt=""><span>DERİNLİK</span></button>
-       <button data-img="${r.preview_url}"><img src="${r.preview_url}" alt=""><span>NESNE KUTULARI</span></button></div>` : '';
+    ? `<div class="thumbs"><button data-img="${r.depth_url}"><img src="${r.depth_url}" alt=""><span>${r.mode === 'atelier' ? 'BİÇİM (I)' : 'DERİNLİK'}</span></button>
+       <button data-img="${r.preview_url}"><img src="${r.preview_url}" alt=""><span>${r.mode === 'atelier' ? 'KAMERA (VII)' : 'NESNE KUTULARI'}</span></button></div>` : '';
   $('#dossier').innerHTML = `
     <h2>${escapeHtml(p.title)}</h2>
     ${r.summary ? `<p class="summary">${escapeHtml(r.summary)}</p>` : ''}
-    <div class="src">${state.source === 'job' ? (director ? `yönetmen: ${escapeHtml(director)} · model: yerel derinlik + Qwen2.5-VL + low-poly` : 'anlatım: yerel · model: yerel derinlik + Qwen2.5-VL + low-poly') : 'arşivden · ' + escapeHtml(p.attribution?.author || '')}</div>
+    <div class="src">${state.source === 'job' ? (plan?.source === 'atelier' ? 'modelleyen: Claude Code + Blender 5.2 (abonelik, API yok) · medium-poly, pişirilmiş' : director ? `yönetmen: ${escapeHtml(director)} · model: yerel derinlik + Qwen2.5-VL + low-poly` : 'anlatım: yerel · model: yerel derinlik + Qwen2.5-VL + low-poly') : 'arşivden · ' + escapeHtml(p.attribution?.author || '')}</div>
     <div class="stats"><div class="stat"><b>${hs.length}</b><span>hotspot</span></div><div class="stat"><b>${zones.length}</b><span>alan</span></div><div class="stat"><b>${p.navigationMode === 'walking' ? 'YÜRÜ' : 'SEYİR'}</b><span>gezinme</span></div></div>
     ${thumbs}
     <ol class="hs-list">${hs.map((h, i) => `<li><button data-i="${i}"><span class="n">${i + 1}</span><span><span class="t">${escapeHtml(h.title)}</span><span class="d">${escapeHtml(h.description || '')}</span></span></button></li>`).join('')}</ol>

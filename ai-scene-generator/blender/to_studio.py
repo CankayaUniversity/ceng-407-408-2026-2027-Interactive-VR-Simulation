@@ -84,35 +84,57 @@ SCENES = {
 }
 
 
-def main(scene="living_room", export=True):
-    cfg = SCENES[scene]
-    GLB, ENV_ID, TITLE, OBJECTS = ROOT / "blender" / "out" / cfg["glb"], cfg["env_id"], cfg["title"], cfg["objects"]
-    out_dir = OUTPUT / ENV_ID
+def build(glb, env_id, title, objects, overview, export=True, log=print,
+          author="Claude + Blender 5.2 (prosedürel, medium-poly)"):
+    """Write output/<env_id>/project.json + the GLB, validate it, and copy it to Studio Projects.
+
+    objects: [(title, description, hotspot xyz, camera eye xyz, [(sub title, sub description, sub xyz), ...]), ...]
+    overview: (eye xyz, target xyz). All coordinates in Blender space (x right, y forward, z up)."""
+    glb = Path(glb)
+    out_dir = OUTPUT / env_id
     if out_dir.exists():
         shutil.rmtree(out_dir)
     (out_dir / "assets").mkdir(parents=True)
-    sha = _sha256(GLB)
+    sha = _sha256(glb)
     model_file = f"assets/{sha}.glb"
-    shutil.copy2(GLB, out_dir / model_file)
+    shutil.copy2(glb, out_dir / model_file)
 
-    overview = _pose(g(*cfg["overview"][0]), g(*cfg["overview"][1]), 70)
-    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": ENV_ID, "order": 0,
-              "calibration": "reviewed", "camera": overview}]
+    pose = _pose(g(*overview[0]), g(*overview[1]), 70)
+    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
+              "calibration": "reviewed", "camera": pose}]
     hotspots = []
-    for n, (title, desc, spot, eye, subs) in enumerate(OBJECTS, start=1):
+    for n, (name, desc, spot, eye, subs) in enumerate(objects, start=1):
         zid = f"area-{n}"
-        zones.append({"id": zid, "title": title, "environmentId": ENV_ID, "parentZoneId": "overview", "order": n,
+        zones.append({"id": zid, "title": name[:100], "environmentId": env_id, "parentZoneId": "overview", "order": n,
                       "calibration": "reviewed", "camera": _pose(g(*eye), g(*spot), 55)})
-        hotspots.append({"id": f"hotspot-{n}", "title": title, "description": desc, "zoneId": zid,
+        hotspots.append({"id": f"hotspot-{n}", "title": name[:100], "description": desc[:2000], "zoneId": zid,
                          "position": [round(v, 4) for v in g(*spot)]})
-        for k, (t, d, p) in enumerate(subs, start=1):
-            hotspots.append({"id": f"hotspot-{n}-{k}", "title": t, "description": d, "zoneId": zid,
-                             "position": [round(v, 4) for v in g(*p)]})
+        for k, (t, d, q) in enumerate(subs, start=1):
+            hotspots.append({"id": f"hotspot-{n}-{k}", "title": t[:100], "description": d[:2000], "zoneId": zid,
+                             "position": [round(v, 4) for v in g(*q)]})
 
-    _write_project(out_dir, ENV_ID, TITLE, model_file, sha, "spectator", overview, zones, hotspots,
-                   "Claude + Blender 5.2 (prosedürel, medium-poly)", "Proje ekibi, CC0 benzeri iç kullanım")
-    studio = _check_and_export(out_dir, ENV_ID, model_file, out_dir / model_file, export, print)
-    print("OK", len(zones), "zones", len(hotspots), "hotspots", studio or out_dir)
+    _write_project(out_dir, env_id, title, model_file, sha, "spectator", pose, zones, hotspots,
+                   author, "Proje ekibi, CC0 benzeri iç kullanım")
+    studio = _check_and_export(out_dir, env_id, model_file, out_dir / model_file, export, log)
+    log(f"OK {len(zones)} zones, {len(hotspots)} hotspots -> {studio or out_dir}")
+    return out_dir, studio
+
+
+def from_hotspots_json(path, glb, env_id, export=True, log=print):
+    """Build a project from an Atelier job's hotspots.json (see atelier.py)."""
+    import json
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    objects = [(h["title"].strip(), h["description"].strip(), h["position"], h["eye"],
+                [(s["title"].strip(), s.get("description", "").strip(), s["position"]) for s in h.get("subs", [])])
+               for h in data["hotspots"]]
+    out_dir, studio = build(glb, env_id, data["title"].strip()[:100], objects,
+                            (data["overview"]["eye"], data["overview"]["target"]), export, log)
+    return data, out_dir, studio
+
+
+def main(scene="living_room", export=True):
+    cfg = SCENES[scene]
+    build(ROOT / "blender" / "out" / cfg["glb"], cfg["env_id"], cfg["title"], cfg["objects"], cfg["overview"], export)
 
 
 if __name__ == "__main__":

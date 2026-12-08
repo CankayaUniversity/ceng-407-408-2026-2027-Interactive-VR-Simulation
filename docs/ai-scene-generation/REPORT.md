@@ -317,6 +317,16 @@ with stubbed Claude and Gemini clients:
 
 A live director run still needs a key on the machine.
 
+**Atelier mode (Claude Code + Blender, no API key).** A second production mode runs the v3 method from the web
+page. The server starts the Claude Code CLI headless with the trainer's own subscription login (no API key; the
+`ANTHROPIC_*` variables are removed from its environment) and a strict tool allow-list: it may only read files,
+write inside its job folder and run `python atelier.py`. Claude writes the scene as seven layer functions on the
+shared Blender kit. After every layer, headless Blender renders it and the browser shows that real render at once,
+with Claude's one-line "inner voice" for the layer. The server then bakes the GLB, writes and validates the Studio
+project, and replays it in 3D. The whole chain (layer renders, events, bake, `check_project`, Studio export, browser
+replay) was tested with a scripted stand-in for Claude Code: a small test scene went from photo to Studio project in
+38 s. A run with real Claude Code needs a one-time `claude` → `/login` on the machine.
+
 ---
 
 ## 4. Comparison of the three approaches

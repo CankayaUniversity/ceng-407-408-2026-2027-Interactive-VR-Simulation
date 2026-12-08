@@ -112,7 +112,34 @@ def _rewrite_hotspots(folder: Path, updates: dict[str, dict]) -> None:
     path.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def run_atelier_job(job: Job) -> None:
+    from . import atelier
+
+    job.emit("phase", phase="perception", mode="atelier")
+
+    def log(tag: str, text: str) -> None:
+        job.emit("log", tag=tag, text=text)
+
+    def progress(value: float) -> None:
+        job.progress = max(job.progress, value)
+        job.emit("progress", value=round(job.progress, 3))
+
+    progress(0.03)
+    r = atelier.run(job, log, progress)
+    env_id = r["env_id"]
+    log("SON", f"Bitti: {r['minutes']} dk, {r['turns']} adım. Studio'da: {r['title']}")
+    job.progress = 1.0
+    job.emit("progress", value=1.0)
+    job.emit("result", env_id=env_id, title=r["title"], summary=r["summary"], studio_dir=r["studio_dir"],
+             project_url=f"/api/projects/{env_id}/project.json", model_url=f"/api/projects/{env_id}/model",
+             depth_url=f"/api/projects/{env_id}/file/stage_1.jpg", preview_url=f"/api/projects/{env_id}/file/stage_7.jpg",
+             mode="atelier")
+    job.emit("phase", phase="built")
+
+
 def run_job(job: Job) -> None:
+    if job.options.get("mode") == "atelier":  # no local models needed: skip the heavy imports
+        return run_atelier_job(job)
     import sys
     from photo2scene.pipeline import ROOT, run
 

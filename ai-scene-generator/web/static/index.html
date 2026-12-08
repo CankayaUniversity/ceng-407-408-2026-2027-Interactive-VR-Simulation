@@ -101,6 +101,14 @@
               <input id="title" type="text" maxlength="60" placeholder="Boş bırakırsan yönetmen önerir">
             </label>
             <div class="field">
+              <span>Üretim</span>
+              <div class="segmented" id="mode" role="radiogroup">
+                <button type="button" role="radio" aria-checked="true" data-value="fast">Hızlı · yerel · ~1 dk</button>
+                <button type="button" role="radio" aria-checked="false" data-value="atelier">Atölye · Claude + Blender · ~20 dk</button>
+              </div>
+              <small class="mode-note" id="mode-note"></small>
+            </div>
+            <div class="field">
               <span>Mekân</span>
               <div class="segmented" id="place" role="radiogroup">
                 <button type="button" role="radio" aria-checked="true" data-value="auto">Kendisi anlasın</button>
@@ -139,7 +147,7 @@
           <canvas id="gl"></canvas>
           <div class="pins" id="pins"></div>
           <div class="perception" id="perception">
-            <div class="perc-photo-wrap"><img id="perc-photo" alt=""><div class="sweep"></div></div>
+            <div class="perc-photo-wrap"><img id="perc-photo" alt=""><img id="perc-shot" class="shot" alt=""><div class="sweep"></div></div>
             <div class="perc-caption">
               <div class="perc-step" id="perc-step">Fotoğraf okunuyor</div>
               <div class="perc-bar"><i id="perc-bar"></i></div>

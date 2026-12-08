@@ -22,7 +22,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # n
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from . import director, keystore  # noqa: E402
+from . import atelier, director, keystore  # noqa: E402
 from .credentials import load_local_env  # noqa: E402
 from .jobs import Job, JobQueue  # noqa: E402
 
@@ -31,13 +31,14 @@ STATIC = Path(__file__).resolve().parent / "static"
 OUTPUT = ROOT / "output"
 UPLOADS = OUTPUT / "_uploads"
 ENV_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
-FILES = {"depth_preview.png", "hotspots_preview.jpg", "thumb.jpg"}
+FILES = {"depth_preview.png", "hotspots_preview.jpg", "thumb.jpg"} | {f"stage_{n}.jpg" for n in range(1, 8)}
 MAX_UPLOAD = 30 * 1024 * 1024
 
 app = FastAPI(title="Sahne Atölyesi", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 queue = JobQueue()
 threading.Thread(target=director.probe, daemon=True).start()
+threading.Thread(target=atelier.probe, daemon=True).start()
 
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
@@ -91,7 +92,22 @@ def _ollama_ready() -> bool:
 def health():
     ai = director.status()
     return {"ai": ai["status"], "provider": ai["provider"], "model": ai["model"] if ai["status"] == "ready" else "",
-            "localVision": _ollama_ready(), "queue": queue.pending.qsize()}
+            "localVision": _ollama_ready(), "queue": queue.pending.qsize(), "atelier": atelier.status()}
+
+
+@app.post("/api/atelier/probe")
+async def atelier_probe():
+    return await asyncio.to_thread(atelier.probe)
+
+
+@app.get("/api/atelier/{job_id}/stages/{n}.jpg")
+def atelier_stage(job_id: str, n: int):
+    if not re.fullmatch(r"[0-9a-f]{12}", job_id) or not 1 <= n <= 7:
+        raise HTTPException(404)
+    path = atelier.JOBS / job_id / "stages" / f"{n}.jpg"
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg")
 
 
 # ------------------------------------------------------------------ settings: provider choice and the user's own keys
@@ -277,7 +293,11 @@ def sample(name: str):
 @app.post("/api/jobs")
 async def create_job(photo: UploadFile = File(...), request_text: str = Form(""), title: str = Form(""),
                      outdoor: str = Form("auto"), max_hotspots: int = Form(8), walking: bool = Form(False),
-                     use_ai: bool = Form(True)):
+                     use_ai: bool = Form(True), mode: str = Form("fast")):
+    if mode not in ("fast", "atelier"):
+        raise HTTPException(400, "Bilinmeyen üretim modu.")
+    if mode == "atelier" and atelier.status().get("state") != "ready":
+        raise HTTPException(409, "Atölye modu hazır değil: Claude Code oturumu açık olmalı (terminalde `claude` → /login).")
     suffix = Path(photo.filename or "").suffix.lower()
     if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
         raise HTTPException(415, "Yalnızca JPG, PNG veya WEBP fotoğraf yükleyin.")
@@ -295,7 +315,7 @@ async def create_job(photo: UploadFile = File(...), request_text: str = Form("")
         path.unlink(missing_ok=True)
         raise HTTPException(415, "Dosya okunabilir bir fotoğraf değil.")
     options = {"title": title.strip()[:60], "max_hotspots": max(1, min(12, max_hotspots)), "walking": walking,
-               "use_ai": use_ai, "outdoor": None if outdoor == "auto" else outdoor == "true"}
+               "use_ai": use_ai, "mode": mode, "outdoor": None if outdoor == "auto" else outdoor == "true"}
     job = queue.submit(Job(path, request_text.strip()[:1200], options))
     return {"jobId": job.id}
 
