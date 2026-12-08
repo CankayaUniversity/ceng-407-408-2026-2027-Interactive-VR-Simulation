@@ -81,6 +81,7 @@ async function health() {
     $('b', cc).textContent = h.claude === 'ready' ? 'hazır' : h.claude === 'off' ? 'kapalı · yerel anlatım' : 'bakılıyor';
     cc.title = h.claude === 'ready' ? `Sunucu tarafında ${h.claudeModel}` : 'Anahtar yok ya da ulaşılamıyor; anlatım yerel metinlerle sürer';
     const useClaude = $('#use-claude');
+    if (h.claude === 'ready' && useClaude.disabled) useClaude.checked = true; // a key was just added
     useClaude.disabled = h.claude !== 'ready';
     if (h.claude === 'off') useClaude.checked = false;
     const lc = $('#chip-local');
@@ -624,3 +625,115 @@ document.addEventListener('keydown', (e) => {
 });
 
 wireSounds();
+
+// ------------------------------------------------------------------ settings: the user's own Claude key
+const REASONS = {
+  'no-credentials': 'Anahtar yok — site yerel anlatımla çalışıyor.',
+  'invalid-key': 'Kayıtlı anahtar artık geçerli değil.',
+  'no-network': 'Anthropic’e ulaşılamıyor (internet?).',
+  'no-permission': 'Anahtarın yetkisi yetmiyor.',
+};
+
+function renderSettings(s) {
+  const box = $('#key-status');
+  box.dataset.state = s.claude;
+  let text;
+  if (s.claude === 'ready') {
+    text = s.source === 'settings'
+      ? `Hazır · senin anahtarın (${s.keyHint}) · ${s.model}`
+      : `Hazır · sistemdeki anahtar / ant oturumu · ${s.model}`;
+  } else if (s.claude === 'checking') {
+    text = 'Bakılıyor…';
+  } else {
+    text = REASONS[s.reason] || `Kapalı (${s.reason})`;
+  }
+  $('#key-status-text').textContent = text;
+  $('#key-delete').disabled = !s.hasKey;
+}
+
+async function loadSettings() {
+  try {
+    const s = await (await fetch('/api/settings')).json();
+    renderSettings(s);
+    if (s.claude === 'checking' && !$('#settings').hidden) setTimeout(loadSettings, 1500);
+  } catch { /* the toast on save covers errors */ }
+}
+
+function openSettings() {
+  sound.brush();
+  $('#settings').hidden = false;
+  loadSettings();
+  setTimeout(() => $('#key-input').focus(), 300);
+}
+
+function closeSettings() {
+  $('#settings').hidden = true;
+  $('#key-input').value = '';
+  $('#key-input').type = 'password';
+  $('#key-eye').setAttribute('aria-pressed', 'false');
+  $('#key-eye').textContent = 'GÖSTER';
+  sound.click();
+}
+
+$('#settings-btn').addEventListener('click', openSettings);
+$$('#settings [data-close]').forEach((el) => el.addEventListener('click', closeSettings));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#settings').hidden) closeSettings(); });
+
+$('#key-eye').addEventListener('click', () => {
+  const input = $('#key-input');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('#key-eye').setAttribute('aria-pressed', String(show));
+  $('#key-eye').textContent = show ? 'GİZLE' : 'GÖSTER';
+  sound.toggle(show);
+});
+
+$('#key-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('#key-save').click();
+  else if (e.key.length === 1 && Math.random() < 0.5) sound.key();
+});
+
+$('#key-save').addEventListener('click', async () => {
+  const key = $('#key-input').value.trim();
+  if (!key) { toast('Önce anahtarı yapıştır.', true); return; }
+  const btn = $('#key-save');
+  btn.disabled = true;
+  btn.textContent = 'DENENİYOR…';
+  $('#key-status').dataset.state = 'checking';
+  $('#key-status-text').textContent = 'Anthropic’e soruluyor…';
+  sound.click();
+  try {
+    const r = await fetch('/api/settings/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    $('#key-input').value = '';
+    renderSettings(data);
+    toast('Anahtar kaydedildi; yönetmen hazır.');
+    sound.success();
+    health();
+  } catch (e) {
+    toast(e.message, true);
+    sound.error();
+    loadSettings();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'KAYDET VE DENE';
+  }
+});
+
+$('#key-delete').addEventListener('click', async () => {
+  if (!confirm('Kayıtlı Claude anahtarı bu bilgisayardan silinsin mi? Sonra yeniden girmen gerekir.')) return;
+  sound.click();
+  try {
+    const data = await (await fetch('/api/settings/key', { method: 'DELETE' })).json();
+    renderSettings(data);
+    toast('Anahtar silindi.');
+    health();
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+
+// the director chip opens the settings too: that is where the key lives
+$('#chip-claude').style.cursor = 'pointer';
+$('#chip-claude').addEventListener('click', openSettings);

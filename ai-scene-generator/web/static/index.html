@@ -53,6 +53,9 @@
     <div class="status">
       <span class="chip" id="chip-claude" data-state="checking" title="Sunucu tarafında Claude bağlantısı"><i></i><span>YÖNETMEN</span><b>bakılıyor</b></span>
       <span class="chip" id="chip-local" data-state="checking" title="Yerel görüntü modeli (Ollama)"><i></i><span>YEREL GÖZ</span><b>bakılıyor</b></span>
+      <button class="icon-btn" id="settings-btn" title="Ayarlar" aria-haspopup="dialog" aria-controls="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6-.1-2.4 2-1.6-2-3.4-2.4.8a8 8 0 0 0-2-1.2L15.3 3h-4l-.5 2.4a8 8 0 0 0-2 1.2l-2.4-.8-2 3.4 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.8a8 8 0 0 0 2 1.2l.5 2.4h4l.5-2.4a8 8 0 0 0 2-1.2l2.4.8 2-3.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </button>
       <button class="icon-btn" id="sound-toggle" aria-pressed="true" title="Ses">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5c1.5 1.8 1.5 5.2 0 7M18.5 6c3 3.3 3 8.7 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
       </button>
@@ -176,6 +179,33 @@
       </div>
     </section>
   </main>
+
+  <div class="drawer" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="drawer-shade" data-close></div>
+    <div class="drawer-panel panel">
+      <button class="drawer-close" data-close aria-label="Kapat">×</button>
+      <div class="label"><span class="roman">⚙</span>AYARLAR</div>
+      <h2 class="brief-title" id="settings-title">Claude anahtarın</h2>
+      <p class="brief-lead">Kendi Anthropic API anahtarını gir; yönetmen bu anahtarla çalışır. Anahtar bu bilgisayarda, Windows hesabına şifreli saklanır. Tarayıcıya ve kaynak koda hiç geri dönmez.</p>
+      <div class="key-status" id="key-status" data-state="checking"><i></i><span id="key-status-text">Bakılıyor…</span></div>
+      <label class="field">
+        <span>API anahtarı</span>
+        <span class="key-row">
+          <input type="password" id="key-input" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="key-help">
+          <button type="button" class="tool" id="key-eye" aria-pressed="false">GÖSTER</button>
+        </span>
+      </label>
+      <div class="settings-actions">
+        <button type="button" class="act primary" id="key-save">KAYDET VE DENE</button>
+        <button type="button" class="act" id="key-delete" disabled>ANAHTARI SİL</button>
+      </div>
+      <p class="fineprint" id="key-help">Anahtar almak için: console.anthropic.com → API Keys. Kaydetmeden önce Anthropic'e ücretsiz bir deneme isteği gider; geçersiz anahtar kaydedilmez. Anahtar girmezsen sistem ortam değişkenine ya da <code>ant auth login</code> oturumuna bakılır; hiçbiri yoksa site yerel anlatımla çalışır.</p>
+      <div class="privacy">
+        <b>YALNIZCA SEN</b>
+        <p>Stüdyo yalnızca bu bilgisayardan açılır: sunucu 127.0.0.1'de dinler. Ağdaki başka cihazlardan ve tarayıcıda açık başka sitelerden gelen istekler reddedilir.</p>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status"></div>
   <div class="lightbox" id="lightbox" hidden><img alt=""></div>

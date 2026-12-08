@@ -5,7 +5,8 @@ Claude does three things here, all on the server:
     for the local hotspot detector, a colour palette for the UI, and one short "inner voice" line per stage;
   * polish_hotspots(): rewrites the detected hotspot texts as short Turkish training notes;
   * fallback text when no credential is configured, so the site works fully offline too.
-The API key is resolved by the SDK from the environment or an `ant auth login` profile (see credentials.py).
+The API key comes from the Settings panel (stored DPAPI-encrypted by keystore.py) or, if none is saved there,
+from the environment or an `ant auth login` profile (see credentials.py). It never reaches the browser.
 """
 from __future__ import annotations
 
@@ -26,23 +27,54 @@ _client = None
 _lock = threading.Lock()
 
 
-def _make_client():
+def _make_client(api_key: str | None = None):
     import anthropic
+    if api_key:
+        return anthropic.Anthropic(api_key=api_key, max_retries=2, timeout=120.0)
     return anthropic.Anthropic(max_retries=2, timeout=120.0)
 
 
-def probe() -> None:
-    """Check once, in the background, whether Claude is reachable. Costs no tokens (lists models)."""
-    global _client
+def _reason(exc: Exception) -> str:
+    import anthropic
+    if isinstance(exc, TypeError):
+        return "no-credentials"
+    if isinstance(exc, anthropic.AuthenticationError):
+        return "invalid-key"
+    if isinstance(exc, anthropic.PermissionDeniedError):
+        return "no-permission"
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "no-network"
+    return type(exc).__name__
+
+
+def check_key(api_key: str) -> str | None:
+    """Try a key without storing it. Returns None when it works, else a short reason. Costs no tokens."""
     try:
-        client = _make_client()
+        _make_client(api_key).models.list(limit=1)
+        return None
+    except Exception as exc:
+        return _reason(exc)
+
+
+def probe() -> None:
+    """(Re)connect: the key saved in Settings wins, then the environment / `ant auth login` profile.
+    Costs no tokens (lists models)."""
+    global _client
+    from . import keystore
+    saved = keystore.load()
+    source = "settings" if saved else "environment"
+    with _lock:
+        _state.update(status="checking", detail="", source=source)
+    try:
+        client = _make_client(saved)
         client.models.list(limit=1)
         with _lock:
             _client = client
-            _state.update(status="ready", detail=MODEL)
+            _state.update(status="ready", detail=MODEL, source=source)
     except Exception as exc:  # no key, no network, no permission: the site falls back to local text
         with _lock:
-            _state.update(status="off", detail="no-credentials" if isinstance(exc, TypeError) else type(exc).__name__)
+            _client = None
+            _state.update(status="off", detail=_reason(exc), source=source if saved else "none")
 
 
 def status() -> dict:

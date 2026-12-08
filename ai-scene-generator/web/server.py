@@ -4,6 +4,7 @@ Run from the ai3d folder:  .venv\\Scripts\\python.exe -m web.server
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import struct
@@ -21,7 +22,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # n
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from . import director  # noqa: E402
+from . import director, keystore  # noqa: E402
 from .credentials import load_local_env  # noqa: E402
 from .jobs import Job, JobQueue  # noqa: E402
 
@@ -37,6 +38,31 @@ app = FastAPI(title="Sahne Atölyesi", docs_url=None, redoc_url=None, openapi_ur
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 queue = JobQueue()
 threading.Thread(target=director.probe, daemon=True).start()
+
+
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def _host_only(value: str) -> str:
+    value = value.strip().lower()
+    if value.startswith("["):
+        return value.split("]")[0] + "]"
+    return value.split(":")[0]
+
+
+@app.middleware("http")
+async def only_this_computer(request: Request, call_next):
+    # The studio is personal: it answers only to this machine. The Host check stops DNS-rebinding pages,
+    # the Origin check stops other websites open in the same browser from posting jobs or keys here.
+    client = request.client.host if request.client else ""
+    if client not in ("127.0.0.1", "::1") or _host_only(request.headers.get("host", "")) not in LOCAL_HOSTS:
+        return JSONResponse({"error": "Bu stüdyo yalnızca bu bilgisayardan kullanılabilir."}, status_code=403)
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD") and origin:
+        from urllib.parse import urlsplit
+        if (urlsplit(origin).hostname or "") not in {"127.0.0.1", "localhost", "::1"}:
+            return JSONResponse({"error": "Başka bir siteden gelen istek reddedildi."}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -66,6 +92,46 @@ def health():
     claude = director.status()
     return {"claude": claude["status"], "claudeModel": claude["detail"] if claude["status"] == "ready" else "",
             "localVision": _ollama_ready(), "queue": queue.pending.qsize()}
+
+
+# ------------------------------------------------------------------ settings: the user's own Claude key
+KEY_SHAPE = re.compile(r"^sk-ant-[A-Za-z0-9_\-]{20,200}$")
+
+
+def _settings_view() -> dict:
+    claude = director.status()
+    saved = keystore.load()
+    return {"hasKey": bool(saved), "keyHint": keystore.hint(saved), "source": claude.get("source", "none"),
+            "claude": claude["status"], "reason": "" if claude["status"] == "ready" else claude["detail"],
+            "model": director.MODEL, "storedAt": "Windows kullanıcı hesabına şifreli (DPAPI), proje klasörünün dışında"}
+
+
+@app.get("/api/settings")
+def get_settings():
+    return _settings_view()
+
+
+@app.post("/api/settings/key")
+async def set_key(request: Request):
+    body = await request.json()
+    key = str(body.get("key", "")).strip()
+    if not KEY_SHAPE.match(key):
+        raise HTTPException(400, "Bu bir Claude API anahtarına benzemiyor (sk-ant- ile başlamalı).")
+    reason = await asyncio.to_thread(director.check_key, key)
+    if reason:
+        messages = {"invalid-key": "Anthropic bu anahtarı kabul etmedi.", "no-network": "Anthropic'e ulaşılamadı; internet bağlantısını kontrol et.",
+                    "no-permission": "Anahtarın bu işlem için yetkisi yok."}
+        raise HTTPException(400, messages.get(reason, f"Anahtar denenemedi ({reason})."))
+    keystore.save(key)
+    await asyncio.to_thread(director.probe)
+    return _settings_view()
+
+
+@app.delete("/api/settings/key")
+async def delete_key():
+    keystore.delete()
+    await asyncio.to_thread(director.probe)
+    return _settings_view()
 
 
 def _project_dir(env_id: str) -> Path:

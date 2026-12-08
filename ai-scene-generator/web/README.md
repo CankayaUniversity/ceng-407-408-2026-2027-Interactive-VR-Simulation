@@ -32,6 +32,7 @@ archive cards ◀── GET /api/library  (earlier scenes, replayed through the 
 | `server.py` | FastAPI app, static files, project/sample/library endpoints, SSE stream with `Last-Event-ID` resume |
 | `jobs.py` | Single-worker queue (the GPU runs one pipeline at a time), event log per job, progress mapping, hotspot rewrite + re-validation |
 | `director.py` | The only place that talks to Claude: photo analysis and hotspot notes, with structured JSON output. Local fallback text when no credential is set |
+| `keystore.py` | Stores the key entered in **Ayarlar** (Settings), DPAPI-encrypted for the Windows user, outside the project folder |
 | `credentials.py` | Loads `web/.env.local` (git-ignored) into the process environment. Never logs or returns the key |
 | `static/js/forge.js` | three.js scene, shader patches for the 7 stages, camera path, pins, zone flights |
 | `static/js/paint.js` | Post-process "oil sketch": 4-sector Kuwahara filter, Sobel ink contours, split-tone grade, canvas weave |
@@ -71,8 +72,22 @@ with occlusion dimming, and a click on a pin or list item flies to that hotspot'
 * Claude runs **only on the server** (`director.py`, official `anthropic` Python SDK, model
   `claude-opus-5-5`, structured outputs, effort `medium` for analysis and `low` for hotspot notes). The
   browser never sees a key; `/api/health` reports only `ready` / `off`.
-* Credentials, in order: `ant auth login`, the `ANTHROPIC_API_KEY` environment variable, or a git-ignored
-  `web/.env.local` (copy `web/.env.example`). Nothing is hard-coded.
+* **Ayarlar (Settings) panel:** the gear icon, or a click on the YÖNETMEN chip, opens it. You can paste your
+  own key there.
+  * The server first tries the key against Anthropic (`models.list`, no tokens), and saves it only if it works.
+  * The key is stored DPAPI-encrypted at `%LOCALAPPDATA%\SahneAtolyesi\claude_key.bin`. Only the same Windows
+    account on the same machine can read it.
+  * The panel shows only a hint (`sk-ant-…abcd`), and the key can be deleted from there.
+* Credentials, in order:
+  1. the key saved in Settings
+  2. `ant auth login` or the `ANTHROPIC_API_KEY` environment variable
+  3. a git-ignored `web/.env.local` (copy `web/.env.example`)
+
+  Nothing is hard-coded.
+* **Only this computer.** The server listens on `127.0.0.1` and refuses requests:
+  * from any other client address
+  * with a `Host` header that is not local (stops DNS rebinding)
+  * that change state from a foreign `Origin` (stops other websites open in the same browser)
 * With no credential the site still works end to end: the local pipeline builds the scene and the
   narration uses built-in Turkish text.
 * Claude's analysis feeds the local pipeline. The scene title and an English context line go to the
