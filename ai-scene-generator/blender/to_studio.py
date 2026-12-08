@@ -1,0 +1,120 @@
+"""Turn the baked living-room GLB into a Workplace Studio project (zones + hotspots).
+
+.venv\\Scripts\\python.exe blender\\to_studio.py [--no-export]
+
+Positions below are Blender coordinates (x right, y into the room, z up) taken from
+living_room.py; glTF/Studio uses y-up, so (x, y, z) becomes (x, z, -y).
+"""
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from photo2scene.pipeline import OUTPUT, _check_and_export, _pose, _sha256, _write_project  # noqa: E402
+
+
+
+def g(x, y, z):
+    return [x, z, -y]
+
+
+# title, description, hotspot (Blender xyz), camera eye (Blender xyz), extra sub-hotspots
+LIVING_ROOM = [
+    ("Kanepe", "Üç kişilik kumaş kanepe. Oturma alanının ana mobilyası; önünde en az 45 cm yürüme boşluğu bırakılır.",
+     (-1.75, -0.75, 0.62), (0.55, -1.9, 1.55),
+     [("Kırlentler", "Desenli ve düz kırlentler; sırt desteği sağlar, kanepe kolçağına yığılmamalıdır.", (-1.6, -1.25, 0.75))]),
+    ("Berjer Koltuk", "Tek kişilik berjer. Pencere ışığını alacak şekilde odanın ortasına dönük yerleştirilmiştir.",
+     (1.95, -0.45, 0.62), (0.35, -1.6, 1.5), []),
+    ("Orta Sehpa", "İki katlı yuvarlak meşe sehpa. Alt raf dergi ve kitaplar için; köşesiz yapısı çarpma riskini azaltır.",
+     (0.15, -0.65, 0.48), (0.15, -2.35, 1.6),
+     [("Alt Raf", "Kitap ve dergiler için alt raf; üst yüzeyi boş tutarak düzen sağlanır.", (0.15, -1.1, 0.2))]),
+    ("Kitaplık", "Yedi raflı ahşap kitaplık. Devrilmeye karşı duvara sabitlenmelidir; ağır kitaplar alt raflara konur.",
+     (-2.32, 1.3, 1.2), (-0.35, 0.35, 1.6),
+     [("Duvar Bağlantısı", "Üst rafın arkasındaki sabitleme noktası; deprem güvenliği için L-bağlantı kullanılır.", (-2.38, 1.3, 2.25))]),
+    ("Televizyon", "Ayaklı düz ekran televizyon. Ekranın orta noktası oturan kişinin göz hizasına yakın olmalıdır.",
+     (-0.63, 1.97, 0.97), (-0.5, -0.1, 1.45),
+     [("TV Ünitesi", "Meşe TV ünitesi; açık bölmede oynatıcı, kapaklı bölmede kablolar ve cihazlar durur.", (-0.35, 1.72, 0.4))]),
+    ("Raf Ünitesi", "Duvara yaslanan açık raf; dekoratif objeler, çerçeveler ve kitaplar için.",
+     (0.95, 2.03, 1.3), (0.85, 0.25, 1.6), []),
+    ("Lambader", "Kumaş abajurlu ayaklı lamba. Kablosu yürüme yolundan geçmemeli, devrilmeyecek bir köşede durmalıdır.",
+     (-1.35, 1.75, 1.55), (-0.55, 0.25, 1.6), []),
+    ("Sehpalı Televizyon", "Üç ayaklı ahşap sehpa üzerindeki ikinci ekran. Ayakları yürüme alanına taşmamalıdır.",
+     (1.75, 1.69, 1.6), (1.1, 0.05, 1.6), []),
+    ("Saksı Bitkisi", "Pencere önündeki büyük saksı bitkisi; doğal ışık alan köşede durur, haftada bir sulanır.",
+     (2.1, 1.45, 0.75), (0.85, 0.3, 1.5), []),
+    ("Pencere ve Perdeler", "Arka duvardaki pencere ve tül perdeler; gün ışığını yumuşatır, akşam kapatılarak mahremiyet sağlanır.",
+     (-1.55, 2.15, 1.4), (-1.3, 0.1, 1.6), []),
+    ("Yan Sehpa", "Kanepe yanındaki metal yan sehpa; okuma lambası ya da kitap için kullanılır.",
+     (-2.2, -2.0, 0.66), (-1.1, -2.7, 1.45), []),
+]
+
+
+BEDROOM = [
+    ("Çalışma Masası", "Çift monitörlü çalışma masası. Ekranın üst kenarı göz hizasında, klavye dirsek yüksekliğinde olmalıdır.",
+     (0.3, 1.87, 0.9), (-0.35, 0.95, 1.5),
+     [("Monitörler", "İki monitör; mavi ışığı azaltmak için akşam saatlerinde gece moduna alınmalıdır.", (0.25, 1.99, 1.05)),
+      ("Çekmeceler", "Sağdaki çekmece ünitesi; kablolar ve şarj aletleri burada toplanır.", (0.77, 1.52, 0.55))]),
+    ("Masaüstü Bilgisayar", "RGB fanlı kasa, ahşap sehpa üzerinde. Havalandırma için arkada en az 10 cm boşluk bırakılır.",
+     (1.22, 1.9, 0.85), (0.6, 0.55, 1.4), []),
+    ("Ofis Koltuğu", "Tekerlekli ofis koltuğu. Sırtına asılan mont dengeyi bozar; ceket askısı kullanılmalıdır.",
+     (0.3, 1.05, 0.7), (0.9, -0.2, 1.4), []),
+    ("Elektro Gitar ve Amfi", "Stantta duran elektro gitar ve amfi. Kablosu yürüme yolundan geçmemeli, takılma riski oluşturur.",
+     (-1.05, 1.95, 0.7), (-0.4, 0.6, 1.3), []),
+    ("Kitaplık", "Açık raflı kitaplık. Devrilmeye karşı duvara sabitlenmeli, ağır eşyalar alt raflara konulmalıdır.",
+     (-1.57, 0.85, 1.1), (-0.2, 0.4, 1.55), []),
+    ("Dolap", "Lacivert gövdeli tek kapaklı dolap; üzerindeki dosya kutusu düşmeye karşı arkaya itilmelidir.",
+     (-1.5, 0.2, 0.9), (-0.2, -0.4, 1.5),
+     [("Dosya Kutusu", "Kırmızı dosya kutusu; dolabın üstünde, ön kenardan uzakta durmalıdır.", (-1.42, 0.2, 1.62))]),
+    ("Yatak", "Tek kişilik yatak. Başucu tarafı pencereden gelen soğuk havadan uzak tutulmalıdır.",
+     (-1.2, -1.15, 0.55), (0.3, -1.6, 1.5), []),
+    ("Pencere ve Stor Perde", "Büyük PVC pencere ve fırfırlı stor perde. Gece perdeler kapatılarak ısı kaybı azaltılır.",
+     (1.72, 0.15, 1.6), (0.0, 0.15, 1.6), []),
+    ("Kalorifer Peteği", "Pencere altındaki panel petek. Önü eşya ile kapatılmamalı, üzerine çamaşır serilmemelidir.",
+     (1.65, 0.15, 0.45), (0.3, -0.4, 1.2), []),
+    ("Tavan Lambası", "Yuvarlak LED tavan armatürü; odanın genel aydınlatmasını sağlar.",
+     (0.1, 0.1, 2.55), (0.1, -1.6, 1.6), []),
+]
+
+SCENES = {
+    "living_room": dict(glb="living_room.glb", env_id="ai-oturma-odasi-medium-poly", title="Oturma Odası (Medium-poly)",
+                        objects=LIVING_ROOM, overview=((0.1, -2.9, 1.45), (0.0, 1.6, 1.0))),
+    "bedroom": dict(glb="bedroom.glb", env_id="ai-calisma-odasi-medium-poly", title="Çalışma ve Yatak Odası (Medium-poly)",
+                    objects=BEDROOM, overview=((-0.15, -1.95, 1.55), (0.0, 1.5, 0.95))),
+}
+
+
+def main(scene="living_room", export=True):
+    cfg = SCENES[scene]
+    GLB, ENV_ID, TITLE, OBJECTS = ROOT / "blender" / "out" / cfg["glb"], cfg["env_id"], cfg["title"], cfg["objects"]
+    out_dir = OUTPUT / ENV_ID
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    (out_dir / "assets").mkdir(parents=True)
+    sha = _sha256(GLB)
+    model_file = f"assets/{sha}.glb"
+    shutil.copy2(GLB, out_dir / model_file)
+
+    overview = _pose(g(*cfg["overview"][0]), g(*cfg["overview"][1]), 70)
+    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": ENV_ID, "order": 0,
+              "calibration": "reviewed", "camera": overview}]
+    hotspots = []
+    for n, (title, desc, spot, eye, subs) in enumerate(OBJECTS, start=1):
+        zid = f"area-{n}"
+        zones.append({"id": zid, "title": title, "environmentId": ENV_ID, "parentZoneId": "overview", "order": n,
+                      "calibration": "reviewed", "camera": _pose(g(*eye), g(*spot), 55)})
+        hotspots.append({"id": f"hotspot-{n}", "title": title, "description": desc, "zoneId": zid,
+                         "position": [round(v, 4) for v in g(*spot)]})
+        for k, (t, d, p) in enumerate(subs, start=1):
+            hotspots.append({"id": f"hotspot-{n}-{k}", "title": t, "description": d, "zoneId": zid,
+                             "position": [round(v, 4) for v in g(*p)]})
+
+    _write_project(out_dir, ENV_ID, TITLE, model_file, sha, "spectator", overview, zones, hotspots,
+                   "Claude + Blender 5.2 (prosedürel, medium-poly)", "Proje ekibi, CC0 benzeri iç kullanım")
+    studio = _check_and_export(out_dir, ENV_ID, model_file, out_dir / model_file, export, print)
+    print("OK", len(zones), "zones", len(hotspots), "hotspots", studio or out_dir)
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else "living_room", export="--no-export" not in sys.argv)
