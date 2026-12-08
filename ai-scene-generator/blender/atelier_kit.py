@@ -97,9 +97,9 @@ def _preview_rig(has_light, has_camera):
         if big < 12:  # a room: stand just inside the front wall at eye height
             ob.location = (centre.x, lo.y + min(0.35, size.y * 0.1), min(1.55, lo.z + size.z * 0.6))
             look_at(ob, (centre.x, centre.y + size.y * 0.2, lo.z + size.z * 0.38))
-        else:  # an open or large scene: an elevated three-quarter view
-            ob.location = (centre.x - size.x * 0.15, lo.y - big * 0.08, lo.z + max(3.0, big * 0.32))
-            look_at(ob, (centre.x, centre.y, lo.z + size.z * 0.2))
+        else:  # a hall, arena or yard: stand inside the near third, raised, looking across (outer walls stay behind)
+            ob.location = (centre.x, centre.y - size.y * 0.3, lo.z + max(2.5, size.z * 0.4))
+            look_at(ob, (centre.x, centre.y + size.y * 0.15, lo.z + size.z * 0.12))
         scene.camera = ob
 
 
