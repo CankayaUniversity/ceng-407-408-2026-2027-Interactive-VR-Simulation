@@ -36,6 +36,8 @@ Coordinates: x right, y away from the viewer (into the scene), z up, metres, flo
 5. `detail()`: small objects and wear that make it believable (tools, signs, cables, bottles, papers...).
 6. `atmosphere()`: world/background colour or sky, emissive windows, screens and lamps (emissive materials must be
    named starting with `Emit`, e.g. `K.plain("EmitScreen", ..., emit=2.0)`, or use `M["sky"]`/`M["shade"]`), mood.
+   Volume materials (fog, dust boxes) show only in the stage renders: the exported GLB has no volumes, so
+   never rely on them for the look of the scene and never use them for solid things.
 7. `camera()`: a camera where the trainee should start (inside a room: near the entrance wall at about 1.6 m;
    outdoors or in a hall: an elevated overview). Set `bpy.context.scene.camera`.
 

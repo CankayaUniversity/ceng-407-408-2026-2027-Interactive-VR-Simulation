@@ -74,7 +74,8 @@ How an atelier job runs (`atelier.py`, `atelier_brief.md`, `blender/atelier.py`,
    voice, url}` event, so the trainer watches the real Blender render of every layer with Claude's line for it.
 5. Claude writes `hotspots.json` (title, summary, overview camera, 6-12 hotspots with zone cameras), validated by
    `python atelier.py hotspots`.
-6. The server bakes the scene with `blender/bake.py` (Cycles colour, AO, normal -> GLB), writes the Studio project
+6. The server bakes the scene with `blender/bake.py` (Cycles colour, AO, normal -> GLB; a scene-wide texel
+   budget keeps big scenes to about 2 min and ~10 MB; fog/dust volumes are left out of the GLB), writes the Studio project
    with `to_studio.from_hotspots_json`, runs `check_project`, copies it to Studio Projects, and the browser replays
    the GLB through the seven stages.
 

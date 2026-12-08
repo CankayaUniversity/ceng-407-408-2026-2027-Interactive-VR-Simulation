@@ -20,6 +20,9 @@ OUT_GLB = sys.argv[sys.argv.index("--") + 1]
 TEX_DIR = os.path.join(os.path.dirname(OUT_GLB), "textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 PX_PER_M = 380
+MAX_SIDE = 2048           # per object; 4096 maps cost minutes of AO baking and tens of MB in the GLB
+TEXEL_BUDGET = 28_000_000  # colour pixels for the whole scene (about 7 maps of 2048 x 2048); big scenes scale down
+AO_SAMPLES = 24
 EMISSIVE = {"Daylight", "Lampshade"}
 AO_STRENGTH = 0.85
 
@@ -59,6 +62,19 @@ def root_of(ob):
 def is_emissive(ob):
     return any(s.material and (s.material.name.split(".")[0] in EMISSIVE or s.material.name.startswith("Emit"))
                for s in ob.material_slots)
+
+
+def is_volume_only(ob):
+    """Fog / dust boxes: their material feeds only the Volume output. glTF has no volumes, and a baked opaque box
+    would cover the scene (and z-fight with the floor), so such objects stay in Blender renders only."""
+    mats = [s.material for s in ob.material_slots if s.material and s.material.use_nodes]
+    if not mats:
+        return False
+    for m in mats:
+        out = next((n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"), None)
+        if out is None or out.inputs["Surface"].is_linked or not out.inputs["Volume"].is_linked:
+            return False
+    return True
 
 
 def merged(name, objs, frame):
@@ -109,10 +125,22 @@ def unwrap(ob):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def tex_size(ob):
+def tex_size(ob, px_per_m=PX_PER_M):
     area = sum(p.area for p in ob.data.polygons) * max(ob.scale) ** 2
-    side = math.sqrt(area) * PX_PER_M
-    return int(min(4096, max(256, 2 ** round(math.log2(max(side, 1))))))
+    side = math.sqrt(area) * px_per_m
+    return int(min(MAX_SIDE, max(256, 2 ** round(math.log2(max(side, 1))))))
+
+
+def plan_sizes(objs):
+    """Texture side per object: PX_PER_M for normal rooms, lowered step by step until a big scene fits the budget."""
+    ppm = PX_PER_M
+    while True:
+        sizes = {ob.name: tex_size(ob, ppm) for ob in objs}
+        total = sum(v * v for v in sizes.values())
+        if total <= TEXEL_BUDGET or ppm < 40:
+            print(f"BAKE texel plan: {ppm:.0f} px/m, {total / 1e6:.1f} Mpx over {len(objs)} maps")
+            return sizes
+        ppm *= 0.8
 
 
 def bake_pass(ob, size, kind, label, colorspace="sRGB"):
@@ -128,7 +156,7 @@ def bake_pass(ob, size, kind, label, colorspace="sRGB"):
         scene.cycles.samples = 1
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=8, use_clear=True)
     elif kind == "AO":
-        scene.cycles.samples = 48
+        scene.cycles.samples = AO_SAMPLES
         scene.world.light_settings.distance = 0.45  # contact shadows only; a closed room must not read as fully occluded
         bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
     else:
@@ -181,6 +209,9 @@ def main():
     for ob in list(scene.objects):
         if ob.type != "MESH":
             continue
+        if is_volume_only(ob):
+            print(f"BAKE skip volume-only {ob.name}")
+            continue
         if is_emissive(ob):
             keep.append(ob)
             continue
@@ -213,12 +244,13 @@ def main():
     for ob in built:
         ob.name = ob.name.split(".")[0]
         ob.data.name = ob.name
+    sizes = plan_sizes(built)
     for ob in built:
-        size = tex_size(ob)
+        size = sizes[ob.name]
         unwrap(ob)
         col = bake_pass(ob, size, "COLOR", "color")
         ao = bake_pass(ob, size, "AO", "ao", "Non-Color")
-        nrm = bake_pass(ob, size, "NORMAL", "normal", "Non-Color")
+        nrm = bake_pass(ob, max(256, size // 2), "NORMAL", "normal", "Non-Color")  # normals read fine at half size
         finalize(ob, col, ao, nrm)
         print(f"BAKE {ob.name}: {len(ob.data.polygons)} faces, {size}px")
 
