@@ -3,7 +3,7 @@
 # Mevcut ekip yayını
 
 22 Ekim 2026 yeni teslim: kullanıcı son yerel sürümün GitHub'a **yeni bir
-branch** olarak yüklenmesini istedi. Bu teslim `codex/hospital-source-hotspots`
+branch** olarak yüklenmesini istedi. Bu teslim `hospital-source-hotspots`
 dalındadır; Piko Idle/Wave, hastanenin 10 kaynak hotspotu ve geçici hazırlık
 ekranı kapatmasını birlikte içerir. İnceleme karşılaştırması mevcut
 `feature/web-editor-integration` dalına göredir; main/ekip dalına doğrudan

@@ -3,10 +3,10 @@
 ## Kaynak
 
 - 2 Kasım 2026, Europe/Istanbul.
-- Kullanıcının istediği `origin/codex/combined-final` fetch edildi.
+- Kullanıcının istediği `origin/combined-final` fetch edildi.
 - Uzak/taban commit: `8f1c2d68193d802edfafd7663a6f105f1ea33731`.
-- Yerel ağaç başlangıçta temizdi. `codex/combined-final` tracking dalı ve
-  bunun üzerinden `codex/unity-desktop` geliştirme dalı oluşturuldu.
+- Yerel ağaç başlangıçta temizdi. `combined-final` tracking dalı ve
+  bunun üzerinden `desktop-development` geliştirme dalı oluşturuldu.
 - Web kaynakları veya kayıtları değiştirilmedi; yeni masaüstü sahnesi eklendi.
 
 ## Geçen kontroller

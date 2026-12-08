@@ -68,6 +68,9 @@ The 24 November 2026 release was checked with **28 desktop core checks and 18 Un
 - Sample model attributions and licences. [Nursing room sources](desktop-content/nursing-room/SOURCES.md) · [Charité asset notes](web-editor/public/environments/HOSPITAL_ASSET_NOTES.md) · [Cockpit asset notes](web-editor/public/environments/cockpit/ASSET_NOTES.md)
 - Earlier desktop milestones. [Desktop migration](docs/CHANGES_UNITY_DESKTOP.md) · [Initial Windows checks](docs/DESKTOP_VALIDATION_2026_11_02.md) · [Hospital floor checks](docs/DESKTOP_VALIDATION_2026_11_14.md) · [Nursing room checks](docs/NURSING_ROOM_VALIDATION_2026_11_14.md)
 - WISP mascot models, five animations, and Blender sources. [Preview and usage guide](Assets/_Project/Art/Models/Wisp/README.md)
+- Product vision and scope. [Wiki page](docs/wiki/Product-Vision-and-Scope.md)
+- AI scene generation: photo or text to a hotspot-annotated Studio project, from 2.5D depth to medium-poly Blender scenes. [Report](docs/ai-scene-generation/REPORT.md) · [Source](ai-scene-generator)
+- Monocular 3D reconstruction research (LingBot, COLMAP, Gaussian splatting). [Research notes](research/monocular-3d-reconstruction)
 - [Full documentation index](docs/README.md)
 
 **Project team** · Hasan Durmuşoğlu, Alperen Kahveci, Erdinç Bartu Göker, Arif Kaan Yılmaz, Yusuf Çağlayan, and Mehmet Yiğit İnci. **Supervisor** · Gül Tokdemir.

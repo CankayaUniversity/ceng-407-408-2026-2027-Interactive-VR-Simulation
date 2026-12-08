@@ -98,4 +98,4 @@ Walking ve Editor Spectator ayrı etkinlik durumlarıdır; ortak createInspector
 Güvenilir zemin takibi, basamak/eğim, gravity, duvar/ekipman çarpışması ve navmesh yoktur. Tarama modeli üzerinde hareket prototipidir. Klinik eğitim içeriği otomatik oluşturulmaz. Asset kaynağı/lisansı public/environments/HOSPITAL_ASSET_NOTES.md içindedir.
 
 
-27 Ekim 2026 birleştirme: yerel Studio arayüzü, hazırlık ekranı ve hiyerarşik eğitim alanları; codex/hospital-source-hotspots üzerindeki 10 kaynak hastane açıklaması ve Piko ile birleştirildi. Ortak Babylon editörü, v1 anahtarları ve hiyerarşi yedeği korunur. Kaynak noktalar mevcut kaydı değiştirmeden yüklenir; eksikleri ekleme açık kullanıcı eylemidir.
+27 Ekim 2026 birleştirme: yerel Studio arayüzü, hazırlık ekranı ve hiyerarşik eğitim alanları; hospital-source-hotspots üzerindeki 10 kaynak hastane açıklaması ve Piko ile birleştirildi. Ortak Babylon editörü, v1 anahtarları ve hiyerarşi yedeği korunur. Kaynak noktalar mevcut kaydı değiştirmeden yüklenir; eksikleri ekleme açık kullanıcı eylemidir.

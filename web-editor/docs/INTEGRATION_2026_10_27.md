@@ -4,7 +4,7 @@
 
 ## Seçilen kaynaklar
 
-- Taban: `codex/hospital-source-hotspots`, `478ca999262025880d05bc1e90e88d5245f7bdd9`. Bu commit önceki `feature/web-editor-integration` ve main geçmişini içerir.
+- Taban: `hospital-source-hotspots`, `478ca999262025880d05bc1e90e88d5245f7bdd9`. Bu commit önceki `feature/web-editor-integration` ve main geçmişini içerir.
 - Yerel Workplace Studio: mevcut Dashboard, 10 saniyelik hazırlık, ortak editör, hiyerarşik alanlar, rehberli Preview, süre hesabı ve testler.
 - Arkadaşın sürümü: hastanenin 10 kaynak açıklaması/kamera görünümü, Piko modeli/animasyonları, kaynak atıfları, yeni kayıtta başlangıç içeriği ve mevcut kayda açık ekleme eylemi.
 - Hazırlık ekranını kapatan App değişikliği alınmadı. Hiyerarşik Explorer'a kaynak ekleme ve atıf bölümü uyarlandı. v1 storage ve ilk açık hiyerarşi düzenlemesi öncesi ham kayıt yedeği korunur.
@@ -25,4 +25,4 @@ Tam responsive/CRUD/authoring ve bütün hotspotların kamera rotaları yeniden 
 
 ## Yayın
 
-Göreve özel `codex/combined-final` branch'i kullanılır. Main güncellemesi yalnız normal fast-forward push ile yapılır; uzak main değişirse tekrar değerlendirilir. Force push yoktur. Push sonucu uzak SHA ile doğrulanır; bu kaynak yayını canlı site deployment'ı değildir.
+Göreve özel `combined-final` branch'i kullanılır. Main güncellemesi yalnız normal fast-forward push ile yapılır; uzak main değişirse tekrar değerlendirilir. Force push yoktur. Push sonucu uzak SHA ile doğrulanır; bu kaynak yayını canlı site deployment'ı değildir.

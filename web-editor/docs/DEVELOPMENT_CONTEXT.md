@@ -1,4 +1,4 @@
-# AI ekip bağlamı
+# Geliştirme bağlamı
 
 Amaç: farklı işyerleri için eğitim hotspotları ve inspection view hazırlayan tekrar kullanılabilir web editörü. Fotoğraf/video reconstruction ayrı gelecek pipeline; Unity/OpenXR ayrı gelecek native VR hedefidir. Piko (eski adı WISP) Idle bekleme animasyonu olan 3D köşe maskotudur; tıklama/dokunma/Enter/Space Wave oynatıp beklemeye döndürür. Konuşan eğitim rehberi uygulanmadı.
 
@@ -25,7 +25,7 @@ Preview read-only, Editor değişiklik yapar; Spectator Editor aracı, Walking d
 
 ## Beklenen iş akışı
 
-Git status/branch/remotes → belgeler → gerçek kod/test → kapsamlı küçük değişiklik → build/lint/ilgili testler → gerekli browser doğrulaması → Türkçe rapor → insan review. Yeni dev server/bağımlılık gereksizse eklenmez. Çalıştırılmayan test, yapılmayan ölçüm ve eksik asset açıkça belirtilir. Büyük refactor/migration/deployment önceden yetki ister. Sırlar/özel veriler AI prompt'una veya commit'e konmaz.
+Git status/branch/remotes → belgeler → gerçek kod/test → kapsamlı küçük değişiklik → build/lint/ilgili testler → gerekli browser doğrulaması → Türkçe rapor → insan review. Yeni dev server/bağımlılık gereksizse eklenmez. Çalıştırılmayan test, yapılmayan ölçüm ve eksik asset açıkça belirtilir. Büyük refactor/migration/deployment önceden yetki ister. Sırlar ve özel veriler araç girdilerine veya commit’e konmaz.
 
 ## Standart görev isteği
 
@@ -35,6 +35,6 @@ Git status/branch/remotes → belgeler → gerçek kod/test → kapsamlı küç�
 - Kabul testleri: komutlar ve manuel tekrar senaryoları.
 - Rapor: değişen dosyalar, gerçek sonuçlar, riskler ve doğrulanmayanlar.
 
-## Her AI asistanı için başlangıç prompt'u
+## Geliştirme görevine başlama notu
 
-> Workplace Studio görevine başlamadan web-editor/AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/PROJECT_STATUS.md, docs/AI_TEAM_CONTEXT.md ve docs/ENVIRONMENT_CONTRACT.md oku. Bağımsız web checkout'undaysan web-editor/ öneki olmadan proje kökünü kullan. Git durumunu ve görevle ilgili gerçek kaynak/testleri incele; eski raporları doğrulanmış güncel özellik sayma. Verilen scope içinde ilerle; storage, ortak editör, kamera ve Unity kökünü koru. Varlık/özellik/test sonucu uydurma. Build, lint ve ilgili testleri çalıştır; doğrulanmayanları açıkça yaz ve Türkçe rapor üret. AI kodu insan tarafından incelenmelidir; main push, force push, otomatik merge veya yetkisiz deployment yapma.
+> Workplace Studio görevine başlamadan web-editor/AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/PROJECT_STATUS.md, docs/DEVELOPMENT_CONTEXT.md ve docs/ENVIRONMENT_CONTRACT.md oku. Bağımsız web checkout'undaysan web-editor/ öneki olmadan proje kökünü kullan. Git durumunu ve görevle ilgili gerçek kaynak/testleri incele; eski raporları doğrulanmış güncel özellik sayma. Verilen scope içinde ilerle; storage, ortak editör, kamera ve Unity kökünü koru. Varlık/özellik/test sonucu uydurma. Build, lint ve ilgili testleri çalıştır; doğrulanmayanları açıkça yaz ve Türkçe rapor üret. Otomatik oluşturulan kod insan tarafından incelenmelidir; main push, force push, otomatik merge veya yetkisiz deployment yapma.

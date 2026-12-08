@@ -5,8 +5,8 @@ Bu belge 14 Kasım'daki eski ekip deposu tesliminin tarihsel kaydıdır.
 bakın. Güncel okul dalı normal Git model dosyalarını kullanır; aşağıdaki
 LFS talimatları eski teslim dalına aittir.
 
-Branch: `codex/unity-desktop-2026-11-14`.
-Taban: `codex/combined-final`, commit `8f1c2d68193d802edfafd7663a6f105f1ea33731`.
+Branch: `unity-desktop-2026-11-14`.
+Taban: `combined-final`, commit `8f1c2d68193d802edfafd7663a6f105f1ea33731`.
 
 ## Yapılan değişiklikler
 
