@@ -1,16 +1,18 @@
-"""Server-side credential loading for the Claude API.
+"""Server-side credential loading for the AI director (Gemini or Claude).
 
-The key never lives in source code and never reaches the browser. It is resolved, in order, from:
-  1. the process environment (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN),
-  2. an `ant auth login` profile (picked up by the SDK itself),
-  3. a local, git-ignored file `web/.env.local` with a line `ANTHROPIC_API_KEY=...`.
+Keys never live in source code and never reach the browser. A key saved in the Settings panel (keystore.py)
+wins; otherwise it is resolved, in order, from:
+  1. the process environment (GEMINI_API_KEY / GOOGLE_API_KEY, or ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN),
+  2. for Claude, an `ant auth login` profile (picked up by the SDK itself),
+  3. a local, git-ignored file `web/.env.local` with a line such as `GEMINI_API_KEY=...`.
 Nothing here ever prints or returns the secret.
 """
 import os
 from pathlib import Path
 
 LOCAL_ENV = Path(__file__).resolve().parent / ".env.local"
-_ALLOWED = {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "SAHNE_CLAUDE_MODEL", "SAHNE_CLAUDE_EFFORT"}
+_ALLOWED = {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "SAHNE_CLAUDE_MODEL", "SAHNE_CLAUDE_EFFORT",
+            "GEMINI_API_KEY", "GOOGLE_API_KEY", "SAHNE_PROVIDER", "SAHNE_GEMINI_MODEL"}
 
 
 def load_local_env() -> None:

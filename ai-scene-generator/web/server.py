@@ -89,21 +89,41 @@ def _ollama_ready() -> bool:
 
 @app.get("/api/health")
 def health():
-    claude = director.status()
-    return {"claude": claude["status"], "claudeModel": claude["detail"] if claude["status"] == "ready" else "",
+    ai = director.status()
+    return {"ai": ai["status"], "provider": ai["provider"], "model": ai["model"] if ai["status"] == "ready" else "",
             "localVision": _ollama_ready(), "queue": queue.pending.qsize()}
 
 
-# ------------------------------------------------------------------ settings: the user's own Claude key
-KEY_SHAPE = re.compile(r"^sk-ant-[A-Za-z0-9_\-]{20,200}$")
+# ------------------------------------------------------------------ settings: provider choice and the user's own keys
+KEY_SHAPE = {
+    "gemini": re.compile(r"^[A-Za-z0-9_\-.]{30,200}$"),
+    "claude": re.compile(r"^sk-ant-[A-Za-z0-9_\-]{20,200}$"),
+}
+KEY_HELP = {"gemini": "Bu bir Gemini API anahtarına benzemiyor (genelde AIza ile başlar).",
+            "claude": "Bu bir Claude API anahtarına benzemiyor (sk-ant- ile başlamalı)."}
+REJECT = {"invalid-key": "{name} bu anahtarı kabul etmedi.", "no-network": "{name} sunucusuna ulaşılamadı; internet bağlantısını kontrol et.",
+          "no-permission": "Anahtarın bu işlem için yetkisi yok.", "quota": "{name} kota sınırı: biraz sonra yeniden dene."}
+
+
+def _provider(value) -> str:
+    value = str(value or "")
+    if value not in director.PROVIDERS:
+        raise HTTPException(400, "Bilinmeyen sağlayıcı.")
+    return value
 
 
 def _settings_view() -> dict:
-    claude = director.status()
-    saved = keystore.load()
-    return {"hasKey": bool(saved), "keyHint": keystore.hint(saved), "source": claude.get("source", "none"),
-            "claude": claude["status"], "reason": "" if claude["status"] == "ready" else claude["detail"],
-            "model": director.MODEL, "storedAt": "Windows kullanıcı hesabına şifreli (DPAPI), proje klasörünün dışında"}
+    ai = director.status()
+    keys = {}
+    for name, label in director.PROVIDERS.items():
+        saved = keystore.load(name)
+        keys[name] = {"label": label, "hasKey": bool(saved), "keyHint": keystore.hint(saved)}
+    return {"provider": ai["provider"], "model": ai["model"], "status": ai["status"],
+            "reason": "" if ai["status"] == "ready" else ai["detail"], "source": ai.get("source", "none"),
+            "fallback": ai.get("fallback", ""), "keys": keys,
+            "geminiModels": [{"id": k, "label": v} for k, v in director.GEMINI_MODELS.items()],
+            "claudeModel": director.CLAUDE_MODEL,
+            "storedAt": "Windows kullanıcı hesabına şifreli (DPAPI), proje klasörünün dışında"}
 
 
 @app.get("/api/settings")
@@ -111,25 +131,39 @@ def get_settings():
     return _settings_view()
 
 
+@app.post("/api/settings/choice")
+async def set_choice(request: Request):
+    body = await request.json()
+    changes = {"provider": _provider(body.get("provider"))}
+    if body.get("geminiModel"):
+        if body["geminiModel"] not in director.GEMINI_MODELS:
+            raise HTTPException(400, "Bilinmeyen Gemini modeli.")
+        changes["gemini_model"] = body["geminiModel"]
+    keystore.save_prefs(**changes)
+    await asyncio.to_thread(director.probe)
+    return _settings_view()
+
+
 @app.post("/api/settings/key")
 async def set_key(request: Request):
     body = await request.json()
+    provider = _provider(body.get("provider"))
     key = str(body.get("key", "")).strip()
-    if not KEY_SHAPE.match(key):
-        raise HTTPException(400, "Bu bir Claude API anahtarına benzemiyor (sk-ant- ile başlamalı).")
-    reason = await asyncio.to_thread(director.check_key, key)
+    if not KEY_SHAPE[provider].match(key):
+        raise HTTPException(400, KEY_HELP[provider])
+    reason = await asyncio.to_thread(director.check_key, provider, key)
     if reason:
-        messages = {"invalid-key": "Anthropic bu anahtarı kabul etmedi.", "no-network": "Anthropic'e ulaşılamadı; internet bağlantısını kontrol et.",
-                    "no-permission": "Anahtarın bu işlem için yetkisi yok."}
-        raise HTTPException(400, messages.get(reason, f"Anahtar denenemedi ({reason})."))
-    keystore.save(key)
+        name = director.PROVIDERS[provider].split()[-1]
+        raise HTTPException(400, REJECT.get(reason, "Anahtar denenemedi ({reason}).").format(name=name, reason=reason))
+    keystore.save(provider, key)
+    keystore.save_prefs(provider=provider)  # a freshly added key becomes the active director
     await asyncio.to_thread(director.probe)
     return _settings_view()
 
 
 @app.delete("/api/settings/key")
-async def delete_key():
-    keystore.delete()
+async def delete_key(provider: str):
+    keystore.delete(_provider(provider))
     await asyncio.to_thread(director.probe)
     return _settings_view()
 
@@ -243,7 +277,7 @@ def sample(name: str):
 @app.post("/api/jobs")
 async def create_job(photo: UploadFile = File(...), request_text: str = Form(""), title: str = Form(""),
                      outdoor: str = Form("auto"), max_hotspots: int = Form(8), walking: bool = Form(False),
-                     use_claude: bool = Form(True)):
+                     use_ai: bool = Form(True)):
     suffix = Path(photo.filename or "").suffix.lower()
     if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
         raise HTTPException(415, "Yalnızca JPG, PNG veya WEBP fotoğraf yükleyin.")
@@ -261,7 +295,7 @@ async def create_job(photo: UploadFile = File(...), request_text: str = Form("")
         path.unlink(missing_ok=True)
         raise HTTPException(415, "Dosya okunabilir bir fotoğraf değil.")
     options = {"title": title.strip()[:60], "max_hotspots": max(1, min(12, max_hotspots)), "walking": walking,
-               "use_claude": use_claude, "outdoor": None if outdoor == "auto" else outdoor == "true"}
+               "use_ai": use_ai, "outdoor": None if outdoor == "auto" else outdoor == "true"}
     job = queue.submit(Job(path, request_text.strip()[:1200], options))
     return {"jobId": job.id}
 

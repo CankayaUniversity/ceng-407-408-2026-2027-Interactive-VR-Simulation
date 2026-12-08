@@ -76,18 +76,19 @@ document.addEventListener('pointerdown', () => sound.ensure(), { once: true });
 async function health() {
   try {
     const h = await (await fetch('/api/health')).json();
-    const cc = $('#chip-claude');
-    cc.dataset.state = h.claude;
-    $('b', cc).textContent = h.claude === 'ready' ? 'hazır' : h.claude === 'off' ? 'kapalı · yerel anlatım' : 'bakılıyor';
-    cc.title = h.claude === 'ready' ? `Sunucu tarafında ${h.claudeModel}` : 'Anahtar yok ya da ulaşılamıyor; anlatım yerel metinlerle sürer';
-    const useClaude = $('#use-claude');
-    if (h.claude === 'ready' && useClaude.disabled) useClaude.checked = true; // a key was just added
-    useClaude.disabled = h.claude !== 'ready';
-    if (h.claude === 'off') useClaude.checked = false;
+    const cc = $('#chip-ai');
+    cc.dataset.state = h.ai;
+    const who = h.provider === 'claude' ? 'Claude' : 'Gemini';
+    $('b', cc).textContent = h.ai === 'ready' ? `${who} · hazır` : h.ai === 'off' ? 'kapalı · yerel anlatım' : 'bakılıyor';
+    cc.title = h.ai === 'ready' ? `Sunucu tarafında ${h.model}` : 'Anahtar yok ya da ulaşılamıyor; anlatım yerel metinlerle sürer. Tıkla: Ayarlar';
+    const useAi = $('#use-ai');
+    if (h.ai === 'ready' && useAi.disabled) useAi.checked = true; // a key was just added
+    useAi.disabled = h.ai !== 'ready';
+    if (h.ai === 'off') useAi.checked = false;
     const lc = $('#chip-local');
     lc.dataset.state = h.localVision ? 'ready' : 'off';
     $('b', lc).textContent = h.localVision ? 'hazır' : 'kapalı';
-    if (h.claude === 'checking') setTimeout(health, 2500);
+    if (h.ai === 'checking') setTimeout(health, 2500);
   } catch {
     setTimeout(health, 4000);
   }
@@ -349,7 +350,7 @@ async function start() {
   form.append('outdoor', state.place);
   form.append('max_hotspots', range.value);
   form.append('walking', $('#walking').checked);
-  form.append('use_claude', $('#use-claude').checked && !$('#use-claude').disabled);
+  form.append('use_ai', $('#use-ai').checked && !$('#use-ai').disabled);
   $('#go').disabled = true;
   let jobId;
   try {
@@ -425,7 +426,7 @@ function handle(ev) {
         backdrop.setPalette(ev.palette);
         forge && forge.setPalette(ev.palette);
       }
-      if (ev.source === 'claude') logSys('YÖNETMEN', `“${ev.title_tr}” — ${ev.summary_tr}`);
+      if (ev.source !== 'local') logSys('YÖNETMEN', `“${ev.title_tr}” — ${ev.summary_tr}`);
       break;
     case 'voice':
       speak('perception', ev.text, '0', 4200);
@@ -506,14 +507,14 @@ function renderDossier() {
   const zones = p.editor.zones || [];
   const r = state.result || {};
   const plan = state.plan;
-  const claude = plan && plan.source === 'claude';
+  const director = plan && plan.source !== 'local' ? `${plan.source === 'claude' ? 'Claude' : 'Gemini'}${plan.model ? ' (' + plan.model + ')' : ''}` : '';
   const thumbs = state.source === 'job'
     ? `<div class="thumbs"><button data-img="${r.depth_url}"><img src="${r.depth_url}" alt=""><span>DERİNLİK</span></button>
        <button data-img="${r.preview_url}"><img src="${r.preview_url}" alt=""><span>NESNE KUTULARI</span></button></div>` : '';
   $('#dossier').innerHTML = `
     <h2>${escapeHtml(p.title)}</h2>
     ${r.summary ? `<p class="summary">${escapeHtml(r.summary)}</p>` : ''}
-    <div class="src">${state.source === 'job' ? (claude ? 'yönetmen: Claude (sunucu) · model: yerel derinlik + Qwen2.5-VL + low-poly' : 'anlatım: yerel · model: yerel derinlik + Qwen2.5-VL + low-poly') : 'arşivden · ' + escapeHtml(p.attribution?.author || '')}</div>
+    <div class="src">${state.source === 'job' ? (director ? `yönetmen: ${escapeHtml(director)} · model: yerel derinlik + Qwen2.5-VL + low-poly` : 'anlatım: yerel · model: yerel derinlik + Qwen2.5-VL + low-poly') : 'arşivden · ' + escapeHtml(p.attribution?.author || '')}</div>
     <div class="stats"><div class="stat"><b>${hs.length}</b><span>hotspot</span></div><div class="stat"><b>${zones.length}</b><span>alan</span></div><div class="stat"><b>${p.navigationMode === 'walking' ? 'YÜRÜ' : 'SEYİR'}</b><span>gezinme</span></div></div>
     ${thumbs}
     <ol class="hs-list">${hs.map((h, i) => `<li><button data-i="${i}"><span class="n">${i + 1}</span><span><span class="t">${escapeHtml(h.title)}</span><span class="d">${escapeHtml(h.description || '')}</span></span></button></li>`).join('')}</ol>
@@ -626,38 +627,98 @@ document.addEventListener('keydown', (e) => {
 
 wireSounds();
 
-// ------------------------------------------------------------------ settings: the user's own Claude key
+// ------------------------------------------------------------------ settings: provider, model and the user's own keys
 const REASONS = {
   'no-credentials': 'Anahtar yok — site yerel anlatımla çalışıyor.',
   'invalid-key': 'Kayıtlı anahtar artık geçerli değil.',
-  'no-network': 'Anthropic’e ulaşılamıyor (internet?).',
+  'no-network': 'Sağlayıcıya ulaşılamıyor (internet?).',
   'no-permission': 'Anahtarın yetkisi yetmiyor.',
+  'no-model': 'Bu anahtar seçili modeli göremiyor.',
+  'quota': 'Kota doldu; biraz sonra yeniden dene.',
 };
+const KEY_UI = {
+  gemini: {
+    label: 'Gemini API anahtarı', placeholder: 'AIza…', asking: 'Google’a soruluyor…',
+    help: 'Anahtar almak için: aistudio.google.com/apikey → Create API key. Kaydetmeden önce Google’a ücretsiz bir deneme isteği gider (model bilgisi okunur, token harcanmaz); geçersiz anahtar kaydedilmez. Gemini 4 Carbon’un ücretsiz kotası yok: anahtarın faturalı bir projede olmalı. Kota hatası gelirse o iş Gemini 3.8 Flash ile sürer.',
+  },
+  claude: {
+    label: 'Claude API anahtarı', placeholder: 'sk-ant-…', asking: 'Anthropic’e soruluyor…',
+    help: 'Anahtar almak için: console.anthropic.com → API Keys. Kaydetmeden önce Anthropic’e ücretsiz bir deneme isteği gider; geçersiz anahtar kaydedilmez. Anahtar girmezsen ortam değişkenine ya da ant auth login oturumuna bakılır.',
+  },
+};
+let settings = null;
+let editing = 'gemini'; // the provider whose key slot is shown
 
 function renderSettings(s) {
-  const box = $('#key-status');
-  box.dataset.state = s.claude;
+  settings = s;
+  editing = s.provider;
+  $$('#provider button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.value === s.provider)));
+  $('#gemini-model').innerHTML = s.geminiModels.map((m) => `<button type="button" role="radio" data-value="${m.id}"
+    aria-checked="${s.provider === 'gemini' && m.id === s.model}">${escapeHtml(m.label)}</button>`).join('');
+  $('#gemini-model-field').hidden = s.provider !== 'gemini';
+  const ui = KEY_UI[s.provider];
+  const slot = s.keys[s.provider];
+  $('#key-label').textContent = ui.label;
+  $('#key-input').placeholder = ui.placeholder;
+  $('#key-help').textContent = ui.help;
+  $('#key-status').dataset.state = s.status;
   let text;
-  if (s.claude === 'ready') {
-    text = s.source === 'settings'
-      ? `Hazır · senin anahtarın (${s.keyHint}) · ${s.model}`
-      : `Hazır · sistemdeki anahtar / ant oturumu · ${s.model}`;
-  } else if (s.claude === 'checking') {
+  if (s.status === 'ready') {
+    text = (s.source === 'settings' ? `Hazır · senin anahtarın (${slot.keyHint})` : 'Hazır · sistemdeki anahtar') + ` · ${s.model}`;
+    if (s.fallback) text += ` · son iş kota yüzünden ${s.fallback} ile yapıldı`;
+  } else if (s.status === 'checking') {
     text = 'Bakılıyor…';
   } else {
     text = REASONS[s.reason] || `Kapalı (${s.reason})`;
   }
   $('#key-status-text').textContent = text;
-  $('#key-delete').disabled = !s.hasKey;
+  $('#key-delete').disabled = !slot.hasKey;
 }
 
 async function loadSettings() {
   try {
     const s = await (await fetch('/api/settings')).json();
     renderSettings(s);
-    if (s.claude === 'checking' && !$('#settings').hidden) setTimeout(loadSettings, 1500);
+    if (s.status === 'checking' && !$('#settings').hidden) setTimeout(loadSettings, 1500);
   } catch { /* the toast on save covers errors */ }
 }
+
+async function sendJson(url, body, method = 'POST') {
+  const init = { method };
+  if (body) Object.assign(init, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(url, init);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || data.detail || r.statusText);
+  return data;
+}
+
+let choosing = false;
+async function choose(change) {
+  if (choosing) return; // one switch at a time: the server re-probes the provider in between
+  choosing = true;
+  $('#settings').classList.add('busy');
+  $('#key-status').dataset.state = 'checking';
+  $('#key-status-text').textContent = 'Yönetmen değişiyor…';
+  sound.click();
+  try {
+    renderSettings(await sendJson('/api/settings/choice', { provider: settings?.provider || 'gemini', ...change }));
+    health();
+  } catch (e) {
+    toast(e.message, true);
+    loadSettings();
+  } finally {
+    choosing = false;
+    $('#settings').classList.remove('busy');
+  }
+}
+
+$$('#provider button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.value !== settings?.provider) choose({ provider: b.dataset.value });
+}));
+$('#gemini-model').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b && b.dataset.value !== settings?.model) choose({ provider: 'gemini', geminiModel: b.dataset.value });
+});
 
 function openSettings() {
   sound.brush();
@@ -700,12 +761,10 @@ $('#key-save').addEventListener('click', async () => {
   btn.disabled = true;
   btn.textContent = 'DENENİYOR…';
   $('#key-status').dataset.state = 'checking';
-  $('#key-status-text').textContent = 'Anthropic’e soruluyor…';
+  $('#key-status-text').textContent = KEY_UI[editing].asking;
   sound.click();
   try {
-    const r = await fetch('/api/settings/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || r.statusText);
+    const data = await sendJson('/api/settings/key', { provider: editing, key });
     $('#key-input').value = '';
     renderSettings(data);
     toast('Anahtar kaydedildi; yönetmen hazır.');
@@ -722,11 +781,11 @@ $('#key-save').addEventListener('click', async () => {
 });
 
 $('#key-delete').addEventListener('click', async () => {
-  if (!confirm('Kayıtlı Claude anahtarı bu bilgisayardan silinsin mi? Sonra yeniden girmen gerekir.')) return;
+  const name = editing === 'claude' ? 'Claude' : 'Gemini';
+  if (!confirm(`Kayıtlı ${name} anahtarı bu bilgisayardan silinsin mi? Sonra yeniden girmen gerekir.`)) return;
   sound.click();
   try {
-    const data = await (await fetch('/api/settings/key', { method: 'DELETE' })).json();
-    renderSettings(data);
+    renderSettings(await sendJson(`/api/settings/key?provider=${editing}`, null, 'DELETE'));
     toast('Anahtar silindi.');
     health();
   } catch (e) {
@@ -735,5 +794,5 @@ $('#key-delete').addEventListener('click', async () => {
 });
 
 // the director chip opens the settings too: that is where the key lives
-$('#chip-claude').style.cursor = 'pointer';
-$('#chip-claude').addEventListener('click', openSettings);
+$('#chip-ai').style.cursor = 'pointer';
+$('#chip-ai').addEventListener('click', openSettings);

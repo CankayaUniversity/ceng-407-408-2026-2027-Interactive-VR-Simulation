@@ -12,12 +12,12 @@ from pathlib import Path
 from . import director
 
 PROGRESS_MARKS = [
-    ("Claude", 0.04), ("Fotoğraf:", 0.08), ("360° derinlik", 0.12), ("Derinlik tahmini", 0.12),
+    ("Yönetmen", 0.04), ("Fotoğraf:", 0.08), ("360° derinlik", 0.12), ("Derinlik tahmini", 0.12),
     ("Mesh oluşturuluyor", 0.30), ("Derinlik aralığı", 0.36), ("Mesh:", 0.40), ("Hotspot önerileri", 0.44),
     ("nesne bulundu", 0.62), ("Türkçeleştiriliyor", 0.66), ("Low-poly sahne", 0.72), ("Uçak kokpiti", 0.72),
     ("uyumluluk", 0.88), ("proje klasörüne", 0.92), ("Hotspot metinleri", 0.95), ("Bitti", 0.97),
 ]
-TAGS = [("Claude", "YÖNETMEN"), ("erinlik", "DERİNLİK"), ("Mesh", "GEOMETRİ"), ("otspot", "NESNE"),
+TAGS = [("Yönetmen", "YÖNETMEN"), ("erinlik", "DERİNLİK"), ("Mesh", "GEOMETRİ"), ("otspot", "NESNE"),
         ("nesne", "NESNE"), ("Türkçe", "DİL"), ("Low-poly", "MODEL"), ("kokpit", "MODEL"), ("oda", "MODEL"),
         ("uyumluluk", "DENETİM"), ("Studio", "STUDIO"), ("Bitti", "SON")]
 
@@ -118,16 +118,18 @@ def run_job(job: Job) -> None:
 
     opts = job.options
     job.emit("phase", phase="perception")
-    use_claude = opts.get("use_claude", True) and director.available()
+    use_ai = opts.get("use_ai", True) and director.available()
     plan = director.local_plan(job.request_text, opts.get("title", ""))
-    if use_claude:
-        job.emit("log", tag="YÖNETMEN", text=f"Claude fotoğrafı ve isteğini okuyor ({director.MODEL})...")
-        _bump(job, "Claude")
+    ai = director.status()
+    name = director.PROVIDERS.get(ai["provider"], "AI").split()[-1]
+    if use_ai:
+        job.emit("log", tag="YÖNETMEN", text=f"Yönetmen ({name} · {ai['model']}) fotoğrafı ve isteğini okuyor...")
+        _bump(job, "Yönetmen")
         try:
-            plan = {**director.analyse(str(job.photo), job.request_text), "source": "claude"}
+            plan = {**director.analyse(str(job.photo), job.request_text), "source": ai["provider"], "model": ai["model"]}
         except Exception as exc:
-            job.emit("log", tag="YÖNETMEN", text=f"Claude yanıt veremedi, yerel anlatıma geçildi ({type(exc).__name__}).")
-            use_claude = False
+            job.emit("log", tag="YÖNETMEN", text=f"{name} yanıt veremedi, yerel anlatıma geçildi ({type(exc).__name__}: {str(exc)[:120]}).")
+            use_ai = False
     job.emit("analysis", **plan)
     job.emit("voice", stage="perception", text=plan["voices"]["perception"], source=plan["source"])
 
@@ -146,8 +148,8 @@ def run_job(job: Job) -> None:
     result = run(str(job.photo), title, "outdoor" if outdoor else "indoor", True, int(opts.get("max_hotspots", 8)),
                  None, "walking" if opts.get("walking") else "spectator", True, log, context=context, style="lowpoly")
 
-    if use_claude and result["hotspots"]:
-        log("Hotspot metinleri Claude ile eğitim notuna çevriliyor...")
+    if use_ai and result["hotspots"]:
+        log(f"Yönetmen hotspot metinlerini {name} ile eğitim notuna çeviriyor...")
         try:
             updates = director.polish_hotspots(result["title"], plan.get("summary_tr") or result["summary"],
                                                job.request_text, result["hotspots"])

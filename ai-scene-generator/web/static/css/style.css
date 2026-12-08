@@ -428,3 +428,9 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18p
 .privacy { margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--teal-l); background: rgba(47, 111, 115, .12); }
 .privacy b { font-family: var(--display); letter-spacing: .2em; font-weight: 500; color: var(--teal-l); font-size: 13px; }
 .privacy p { margin: 4px 0 0; font-size: 14.5px; color: var(--paper); }
+
+.segmented.stacked { flex-direction: column; }
+.segmented.stacked button { text-align: left; padding: 9px 12px; }
+.segmented.stacked button + button { border-left: none; border-top: 1px solid rgba(239, 228, 203, .12); }
+.drawer .field + .field, .drawer .field + .key-status { margin-top: 14px; }
+#settings.busy #provider, #settings.busy #gemini-model { opacity: .55; pointer-events: none; }

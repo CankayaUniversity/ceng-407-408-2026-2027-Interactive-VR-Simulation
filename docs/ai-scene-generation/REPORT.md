@@ -272,13 +272,14 @@ Hotspots (Turkish in the app → English):
 The Gradio page was replaced by a custom web app, `ai-scene-generator/web` (details in `web/README.md`).
 
 1. The trainer drops a photo and writes a request in Turkish.
-2. On the **server**, Claude reads the photo and the request. It returns:
+2. On the **server**, the AI director (Google Gemini by default, or Claude; chosen in Settings) reads the photo
+   and the request. It returns:
    - a title
    - an English context line and the objects to focus on, both passed to the local hotspot detector
    - a colour palette
    - one short "inner voice" line per build stage
 3. The local GPU pipeline builds the low-poly scene.
-4. Claude rewrites the detected hotspot texts as short Turkish training notes.
+4. The director rewrites the detected hotspot texts as short Turkish training notes.
 5. `check_project` validates the project again before it is copied to Studio.
 
 The browser follows the job over Server-Sent Events. Then it plays the finished GLB in the **seven layers** of the
@@ -289,9 +290,13 @@ pipeline: form, colour, material, light, detail, atmosphere, camera.
   - Kuwahara oil-sketch post-process with ink contours
   - flow-field brush-stroke backdrop
   - Web Audio sounds synthesised in the browser
-- The API key never reaches the browser or the source code:
-  - it is read only from `ant auth login`, an environment variable, or a git-ignored `web/.env.local`
+- The API keys never reach the browser or the source code:
+  - they are entered in the Settings panel and stored DPAPI-encrypted outside the project folder, or read from an
+    environment variable or a git-ignored `web/.env.local`
   - with no key, the site still works and uses local narration
+- Director models: `gemini-4-carbon` (default, Google's strongest model; no free tier), `gemini-3.8-flash`
+  (free tier; also used automatically when Carbon answers "quota exceeded"), or `claude-opus-5-5`. Both providers
+  get the same prompts and JSON schemas, which also makes a side-by-side comparison possible.
 
 | Compose (photo + request) | Perception (live server log) |
 |---|---|
@@ -302,13 +307,15 @@ pipeline: form, colour, material, light, detail, atmosphere, camera.
 | ![](img/16_web_done_bedroom.jpg) | ![](img/17_web_done_photo_job.jpg) |
 
 Measured on the test machine: photo → validated Studio project in 47.6 s (Depth Anything V2 + Qwen2.5-VL 3B +
-low-poly). The reveal adds about 26 s at 1× (it can be skipped or played at 2×). The Claude calls were tested
-with a stubbed client:
+low-poly). The reveal adds about 26 s at 1× (it can be skipped or played at 2×). The director calls were tested
+with stubbed Claude and Gemini clients:
 - the analysis feeds the detector's context, which then found a "power socket" hotspot
 - the hotspot rewrite passed `check_project`
 - refusals fall back to local text
+- Gemini: a quota error on Carbon retries on Flash; a model that rejects the thinking level is retried without it
+- a fake Gemini key was sent to Google for real and rejected, and was not saved
 
-A live Claude run still needs a credential on the machine.
+A live director run still needs a key on the machine.
 
 ---
 
@@ -402,10 +409,12 @@ Use `living_room` instead of `bedroom` for the living room. Restart Studio and t
 
 ```powershell
 cd ai-scene-generator
-.venv\Scripts\pip install -r requirements.txt      # adds fastapi, uvicorn, python-multipart, anthropic
-ant auth login                                      # optional: enables the Claude director (or set ANTHROPIC_API_KEY)
+.venv\Scripts\pip install -r requirements.txt      # adds fastapi, uvicorn, python-multipart, anthropic, google-genai
 Baslat_Sahne_Atolyesi.cmd                           # or: .venv\Scripts\python.exe -m web.server  -> http://127.0.0.1:7862
 ```
+
+Then open **Ayarlar** (gear icon) and paste a Gemini key from https://aistudio.google.com/apikey, or pick Claude
+and paste a key from https://console.anthropic.com/settings/keys. Without a key the studio uses local narration.
 
 ### Files added in this branch
 
@@ -420,7 +429,7 @@ ai-scene-generator/
     to_studio.py       Studio project writer (zones, hotspots, validation)
     report_shots.py    renders project cameras + hotspot screen positions
   tools/draw_pins.py   draws numbered hotspot pins on snapshots
-  web/                 Sahne Atölyesi web studio (FastAPI server, Claude director, three.js 7-stage reveal)
+  web/                 Sahne Atölyesi web studio (FastAPI server, Gemini/Claude director, three.js 7-stage reveal)
   Baslat_Sahne_Atolyesi.cmd  starts the web studio on 127.0.0.1:7862
 docs/ai-scene-generation/
   REPORT.md            this report
