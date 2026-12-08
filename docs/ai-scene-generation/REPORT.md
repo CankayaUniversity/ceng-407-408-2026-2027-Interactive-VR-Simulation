@@ -267,6 +267,49 @@ Hotspots (Turkish in the app → English):
 
   So the images show exactly what the project file contains.
 
+### 3.5 Web studio: Sahne Atölyesi (Dec 2026)
+
+The Gradio page was replaced by a custom web app, `ai-scene-generator/web` (details in `web/README.md`).
+
+1. The trainer drops a photo and writes a request in Turkish.
+2. On the **server**, Claude reads the photo and the request. It returns:
+   - a title
+   - an English context line and the objects to focus on, both passed to the local hotspot detector
+   - a colour palette
+   - one short "inner voice" line per build stage
+3. The local GPU pipeline builds the low-poly scene.
+4. Claude rewrites the detected hotspot texts as short Turkish training notes.
+5. `check_project` validates the project again before it is copied to Studio.
+
+The browser follows the job over Server-Sent Events. Then it plays the finished GLB in the **seven layers** of the
+pipeline: form, colour, material, light, detail, atmosphere, camera.
+
+- Each layer is a shader patch on the scene's own glTF materials, so archived scenes replay the same way.
+- The look is a painterly, expressionist style made from original assets only:
+  - Kuwahara oil-sketch post-process with ink contours
+  - flow-field brush-stroke backdrop
+  - Web Audio sounds synthesised in the browser
+- The API key never reaches the browser or the source code:
+  - it is read only from `ant auth login`, an environment variable, or a git-ignored `web/.env.local`
+  - with no key, the site still works and uses local narration
+
+| Compose (photo + request) | Perception (live server log) |
+|---|---|
+| ![](img/12_web_compose.jpg) | ![](img/13_web_perception.jpg) |
+| **Stage I: form** (clay rises behind a burning cut line) | **Stage IV: light** (textures in, key light sweeping) |
+| ![](img/14_web_stage_form.jpg) | ![](img/15_web_stage_light.jpg) |
+| **Done: medium-poly bedroom** with pins and dossier | **Done: a new photo job** (47.6 s on the local GPU) |
+| ![](img/16_web_done_bedroom.jpg) | ![](img/17_web_done_photo_job.jpg) |
+
+Measured on the test machine: photo → validated Studio project in 47.6 s (Depth Anything V2 + Qwen2.5-VL 3B +
+low-poly). The reveal adds about 26 s at 1× (it can be skipped or played at 2×). The Claude calls were tested
+with a stubbed client:
+- the analysis feeds the detector's context, which then found a "power socket" hotspot
+- the hotspot rewrite passed `check_project`
+- refusals fall back to local text
+
+A live Claude run still needs a credential on the machine.
+
 ---
 
 ## 4. Comparison of the three approaches
@@ -355,6 +398,15 @@ Use `living_room` instead of `bedroom` for the living room. Restart Studio and t
 .venv\Scripts\python.exe tools\draw_pins.py <out_prefix>
 ```
 
+### D. Web studio (Sahne Atölyesi)
+
+```powershell
+cd ai-scene-generator
+.venv\Scripts\pip install -r requirements.txt      # adds fastapi, uvicorn, python-multipart, anthropic
+ant auth login                                      # optional: enables the Claude director (or set ANTHROPIC_API_KEY)
+Baslat_Sahne_Atolyesi.cmd                           # or: .venv\Scripts\python.exe -m web.server  -> http://127.0.0.1:7862
+```
+
 ### Files added in this branch
 
 ```
@@ -368,6 +420,8 @@ ai-scene-generator/
     to_studio.py       Studio project writer (zones, hotspots, validation)
     report_shots.py    renders project cameras + hotspot screen positions
   tools/draw_pins.py   draws numbered hotspot pins on snapshots
+  web/                 Sahne Atölyesi web studio (FastAPI server, Claude director, three.js 7-stage reveal)
+  Baslat_Sahne_Atolyesi.cmd  starts the web studio on 127.0.0.1:7862
 docs/ai-scene-generation/
   REPORT.md            this report
   img/                 snapshots used above

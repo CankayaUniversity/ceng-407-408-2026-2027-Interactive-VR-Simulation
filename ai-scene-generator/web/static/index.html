@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sahne Atölyesi — Fotoğraftan Eğitim Sahnesine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,700;1,400;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23c8502a'/%3E%3Cpath d='M9 20c5-9 9-10 14-9' stroke='%23efe4cb' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body data-screen="compose">
+  <!-- SVG filters: rough painted edges, ink bleed and the photo "settling" effect -->
+  <svg class="defs" aria-hidden="true" width="0" height="0">
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rough-strong" x="-8%" y="-20%" width="116%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="4" seed="8" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="settle" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="11" result="n"/>
+      <feDisplacementMap id="settle-map" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="B"/>
+    </filter>
+    <filter id="oil" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="2" result="grain"/>
+      <feColorMatrix in="grain" type="saturate" values="0" result="g"/>
+      <feComponentTransfer in="g" result="g2"><feFuncA type="table" tableValues="0 0.08"/></feComponentTransfer>
+      <feComposite in="g2" in2="SourceGraphic" operator="in" result="gg"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gg"/></feMerge>
+    </filter>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true">
+    <canvas id="backdrop"></canvas>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Sahne Atölyesi ana sayfa">
+      <span class="brand-mark">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#c8502a" filter="url(#rough)"/><path d="M15 42c10-17 20-21 34-18" stroke="#efe4cb" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#rough)"/><circle cx="45" cy="21" r="4" fill="#e2a53c"/></svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-title">SAHNE <em>ATÖLYESİ</em></span>
+        <span class="brand-sub">fotoğraftan eğitim sahnesine — yedi fırça darbesinde</span>
+      </span>
+    </a>
+    <div class="status">
+      <span class="chip" id="chip-claude" data-state="checking" title="Sunucu tarafında Claude bağlantısı"><i></i><span>YÖNETMEN</span><b>bakılıyor</b></span>
+      <span class="chip" id="chip-local" data-state="checking" title="Yerel görüntü modeli (Ollama)"><i></i><span>YEREL GÖZ</span><b>bakılıyor</b></span>
+      <button class="icon-btn" id="sound-toggle" aria-pressed="true" title="Ses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5c1.5 1.8 1.5 5.2 0 7M18.5 6c3 3.3 3 8.7 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============================================================ COMPOSE -->
+    <section class="screen" id="screen-compose" aria-label="Sahne hazırlığı">
+      <div class="compose-grid">
+        <div class="col-canvas">
+          <div class="label"><span class="roman">I</span>TUVAL</div>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp">
+            <div class="dz-empty">
+              <svg class="dz-icon" viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="10" width="104" height="70" rx="3" fill="none" stroke="currentColor" stroke-width="4" filter="url(#rough)"/><path d="M14 72l30-28 20 18 14-12 30 22" fill="none" stroke="currentColor" stroke-width="4" filter="url(#rough)"/><circle cx="84" cy="30" r="8" fill="currentColor" filter="url(#rough)"/></svg>
+              <p class="dz-title">Fotoğrafı tuvale bırak</p>
+              <p class="dz-sub">ya da tıkla — JPG, PNG, WEBP · normal fotoğraf veya 360° panorama</p>
+            </div>
+            <figure class="dz-photo">
+              <img id="photo-preview" alt="Yüklenen fotoğraf">
+              <figcaption id="photo-meta"></figcaption>
+            </figure>
+            <span class="frame" aria-hidden="true"></span>
+          </label>
+          <div class="samples" id="samples"></div>
+        </div>
+
+        <div class="col-brief panel">
+          <div class="label"><span class="roman">II</span>TALİMAT</div>
+          <h2 class="brief-title">Bu odadan ne istiyorsun?</h2>
+          <p class="brief-lead">Yönetmen fotoğrafı ve isteğini birlikte okur; hangi nesnelerin hotspot olacağını, sahnenin adını ve her aşamanın iç sesini buna göre yazar.</p>
+          <textarea id="request" rows="4" placeholder="Örn: Yeni gelen hemşireler için; defibrilatör, oksijen tüpü ve ilaç dolabı mutlaka işaretlensin. Güvenlik notları kısa olsun."></textarea>
+          <div class="suggestions" id="suggestions">
+            <button type="button" class="suggest">Güvenlik ekipmanlarını öne çıkar</button>
+            <button type="button" class="suggest">Yeni başlayanlar için sade anlat</button>
+            <button type="button" class="suggest">Cihazların kullanım adımlarını not et</button>
+            <button type="button" class="suggest">Acil durumda ilk bakılacak yerleri işaretle</button>
+          </div>
+          <div class="fields">
+            <label class="field">
+              <span>Sahnenin adı</span>
+              <input id="title" type="text" maxlength="60" placeholder="Boş bırakırsan yönetmen önerir">
+            </label>
+            <div class="field">
+              <span>Mekân</span>
+              <div class="segmented" id="place" role="radiogroup">
+                <button type="button" role="radio" aria-checked="true" data-value="auto">Kendisi anlasın</button>
+                <button type="button" role="radio" aria-checked="false" data-value="false">İç mekân</button>
+                <button type="button" role="radio" aria-checked="false" data-value="true">Dış mekân</button>
+              </div>
+            </div>
+            <label class="field range">
+              <span>Hotspot sayısı <output id="hs-out">8</output></span>
+              <input id="hotspots" type="range" min="2" max="12" value="8">
+            </label>
+            <div class="toggles">
+              <label class="toggle"><input type="checkbox" id="use-claude" checked><span class="knob"></span><span>Claude yönetmen</span></label>
+              <label class="toggle"><input type="checkbox" id="walking"><span class="knob"></span><span>Yürüyüş modunda aç</span></label>
+            </div>
+          </div>
+          <button class="paint-btn" id="go" disabled>
+            <span class="paint-btn-bg" aria-hidden="true"></span>
+            <span class="paint-btn-text">SAHNEYİ BOYA</span>
+            <span class="paint-btn-hint" id="go-hint">önce bir fotoğraf</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="archive">
+        <div class="label"><span class="roman">III</span>ARŞİV <small>önceki sahneleri yedi aşamada yeniden izle</small></div>
+        <div class="cards" id="cards"><div class="cards-empty">Arşiv yükleniyor…</div></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ FORGE -->
+    <section class="screen" id="screen-forge" aria-label="Sahnenin oluşumu" hidden>
+      <ol class="tracker" id="tracker"></ol>
+      <div class="forge-grid">
+        <div class="viewport" id="viewport">
+          <canvas id="gl"></canvas>
+          <div class="pins" id="pins"></div>
+          <div class="perception" id="perception">
+            <div class="perc-photo-wrap"><img id="perc-photo" alt=""><div class="sweep"></div></div>
+            <div class="perc-caption">
+              <div class="perc-step" id="perc-step">Fotoğraf okunuyor</div>
+              <div class="perc-bar"><i id="perc-bar"></i></div>
+              <div class="perc-meta"><span id="perc-time">0:00</span><span id="perc-pct">0%</span></div>
+              <div class="perc-found" id="perc-found"></div>
+            </div>
+          </div>
+          <div class="stage-banner" id="stage-banner"><span class="num"></span><span class="name"></span></div>
+          <div class="zone-card" id="zone-card" hidden>
+            <button class="zc-close" id="zc-close" aria-label="Kapat">×</button>
+            <div class="zc-num" id="zc-num"></div>
+            <h3 id="zc-title"></h3>
+            <p id="zc-desc"></p>
+          </div>
+          <div class="viewport-tools">
+            <button class="tool" id="t-brush" aria-pressed="true" title="Yağlıboya filtresi">FIRÇA</button>
+            <button class="tool" id="t-speed" title="Oluşum hızı">1×</button>
+            <button class="tool" id="t-skip" title="Sona atla">ATLA ⏭</button>
+            <button class="tool" id="t-replay" title="Yedi aşamayı yeniden oynat" disabled>YENİDEN</button>
+            <button class="tool" id="t-home" title="Genel bakışa dön" disabled>GENEL BAKIŞ</button>
+          </div>
+        </div>
+
+        <aside class="side panel">
+          <div class="side-tabs" role="tablist">
+            <button role="tab" aria-selected="true" data-tab="voices">İÇ SES</button>
+            <button role="tab" aria-selected="false" data-tab="dossier" id="tab-dossier" disabled>DOSYA</button>
+          </div>
+          <div class="tab" id="tab-voices">
+            <div class="voice-log" id="voice-log" aria-live="polite"></div>
+          </div>
+          <div class="tab" id="tab-dossierpane" hidden>
+            <div class="dossier" id="dossier"></div>
+          </div>
+          <button class="ghost-btn" id="new-scene">← YENİ SAHNE</button>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="lightbox" id="lightbox" hidden><img alt=""></div>
+
+  <script type="importmap">
+    { "imports": { "three": "/static/vendor/three/build/three.module.js", "three/addons/": "/static/vendor/three/examples/jsm/" } }
+  </script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
