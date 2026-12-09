@@ -128,6 +128,21 @@ sonrasında eski değerlerine döndürür. Eski build scene listesini değiştir
 Standalone'da `GLTFAST_KEEP_MESH_DATA`, `GLTFAST_SAFE` ve
 `GLTFAST_EDITOR_IMPORT_OFF` kullanılır; colliders için CPU mesh verisi korunur.
 
+## Fotoğraftan sahne (uygulama içinde)
+
+Panelde **Create scene from photo** düğmesi fotoğraf seçtirir, eğitim isteğini ve modu sorar:
+**Atelier** (Claude Code + Blender, Claude aboneliğiyle, API anahtarı gerekmez, ~15 dk) veya
+**Fast** (yerel derinlik hattı, ~1 dk). Studio, `ai-scene-generator` motorunu (`python -m web.engine run`)
+alt süreç olarak başlatır; satır başına bir JSON olayı okur. Atelier'de yedi katmanın render'ları
+(biçim, renk, malzeme, ışık, detay, atmosfer, kamera) ve Claude'un Türkçe cümleleri canlı görünür.
+Bitince proje `Projects` klasörüne yazılır ve **Open in Studio** ile açılır. Stop, motoru tüm alt
+süreçleriyle (`taskkill /T`) durdurur; uygulama kapanınca da motor durur.
+
+Motor klasörü sırasıyla `WORKPLACE_SCENE_ENGINE`, `Projects` klasörünün yanındaki `scene-engine.json`
+(uygulamada bir kez seçilen klasör) ve uygulama klasörünün üst klasörlerinde `ai-scene-generator` veya
+`ai3d` aranarak bulunur. Klasörde `web/engine.py` ve `.venv\Scripts\python.exe` bulunmalıdır.
+Bulma, komut satırı ve olay işleme `Core/SceneEngine.cs` içindedir ve `desktop-tests` ile sınanır.
+
 ## Kullanım ve kayıt
 
 - Dashboard'dan hastaneyi/kokpiti veya yerel GLB'yi açın.

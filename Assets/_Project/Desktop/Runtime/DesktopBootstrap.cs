@@ -170,6 +170,7 @@ namespace WorkplaceStudio.Desktop
         void RevealInspector() { inspectorOpen = true; focusView = false; UpdatePanels(); }
         void ShowDashboard()
         {
+            sceneOpen = false; StopForge();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
             loading?.Cancel(); navigationRevision++; navigation.CancelMove(); navigation.Ready = false; navigation.ReleasePointer();
@@ -191,9 +192,9 @@ namespace WorkplaceStudio.Desktop
                 card.Add(Button("Open environment  ↗", () => _ = Open(TrainingJson.Clone(item), LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + item.modelFile), null), "primary"));
                 cards.Add(card);
             }
-            var actions = Box("actions"); actions.Add(Button("Open local GLB model", ImportModel)); actions.Add(Button("Open training project", OpenProject)); dashboard.Add(actions);
+            var actions = Box("actions"); actions.Add(PhotoSceneButton()); actions.Add(Button("Open local GLB model", ImportModel)); actions.Add(Button("Open training project", OpenProject)); dashboard.Add(actions);
             dashboard.Add(Label("Saved projects", "section-title"));
-            var saved = new ScrollView(); saved.style.minHeight = 240; saved.style.flexShrink = 0; dashboard.Add(saved);
+            var saved = new ScrollView(); saved.style.minHeight = 160; saved.style.flexGrow = 1; saved.style.flexShrink = 1; dashboard.Add(saved);
             if (Directory.Exists(ProjectsDirectory))
                 foreach (var folder in Directory.GetDirectories(ProjectsDirectory).OrderByDescending(Directory.GetLastWriteTimeUtc))
                 {
@@ -211,7 +212,7 @@ namespace WorkplaceStudio.Desktop
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
             root.style.backgroundColor = new Color(.063f, .071f, .09f);
             titleLabel.text = next.title; Message("Loading environment…");
-            ResetHotspotVideo();
+            StopForge(); ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
             LoadedScene loaded = null;
             try
@@ -704,6 +705,7 @@ namespace WorkplaceStudio.Desktop
         }
         void OnDestroy()
         {
+            ClosePhotoScene();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();

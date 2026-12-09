@@ -905,6 +905,49 @@ static class Program
             var cleanGoto = PikoGeminiPayload.ExtractGotoHotspot("Seni hasta yatağı soketine götürüyorum. [GOTO_HOTSPOT:" + hospital.editor.hotspots[0].id + "]", out var gotoId);
             Check(cleanGoto == "Seni hasta yatağı soketine götürüyorum." && state.ResolveHotspotId(gotoId) == hospital.editor.hotspots[0].id);
         });
+        Test("scene engine command line quotes paths and finds the engine next to the app", () =>
+        {
+            Check(SceneEngine.Quote("plain") == "plain");
+            Check(SceneEngine.Quote(@"C:\My Photos\oda 1.jpg") == @"""C:\My Photos\oda 1.jpg""");
+            Check(SceneEngine.Quote(@"C:\dir with space\") == @"""C:\dir with space\\""");
+            Check(SceneEngine.Quote("say \"hi\"") == "\"say \\\"hi\\\"\"");
+            Check(SceneEngine.Quote("") == "\"\"");
+            var line = SceneEngine.Arguments(@"C:\a b\photo.jpg", @"C:\t\req.txt", true, "", 40);
+            Check(line == @"-m web.engine run --photo ""C:\a b\photo.jpg"" --mode atelier --max-hotspots 12 --request-file C:\t\req.txt", line);
+            Check(SceneEngine.Arguments("p.jpg", null, false).Contains("--mode fast") && !SceneEngine.Arguments("p.jpg", null, false).Contains("--request-file"));
+            var workspace = Path.Combine(Path.GetTempPath(), "workplace-scene-engine-" + Guid.NewGuid().ToString("N")); // outside the repository: its parents hold the real engine
+            var engine = Path.Combine(workspace, "ai3d");
+            Directory.CreateDirectory(Path.Combine(engine, "web")); Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
+            var app = Path.Combine(workspace, "WorkplaceStudio-Windows", "WorkplaceStudio-Windows"); Directory.CreateDirectory(app);
+            Check(SceneEngine.Locate(null, null, new[] { app }) == null, "a folder without engine.py must not count");
+            File.WriteAllText(Path.Combine(engine, "web", "engine.py"), ""); File.WriteAllText(SceneEngine.Python(engine), "");
+            Check(SceneEngine.Locate(null, null, new[] { app }) == Path.GetFullPath(engine));
+            Check(SceneEngine.Locate(engine, null, new string[0]) == Path.GetFullPath(engine));
+            Check(SceneEngine.Locate(Path.Combine(workspace, "missing"), engine, new string[0]) == Path.GetFullPath(engine), "a broken variable falls back to the saved folder");
+            Check(SceneEngine.RootFromEngineFile(Path.Combine(engine, "web", "engine.py")) == Path.GetFullPath(engine));
+        });
+        Test("scene job follows engine events: stages, voice, progress, result and failures", () =>
+        {
+            var job = new SceneJob();
+            job.Apply("{\"type\":\"started\",\"job_id\":\"abc\",\"mode\":\"atelier\"}");
+            job.Apply("{\"type\":\"progress\",\"value\":0.2}"); job.Apply("{\"type\":\"progress\",\"value\":0.1}");
+            Check(job.JobId == "abc" && Math.Abs(job.Progress - 0.2) < 1e-9, "progress never goes back");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Önce biçim.\",\"redo\":false,\"seconds\":12.5,\"path\":\"C:/s/1.jpg\"}");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Yeniden.\",\"redo\":true,\"path\":\"C:/s/1.jpg\"}");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":9,\"name\":\"bad\"}");
+            Check(job.LatestStage == 1 && job.Stages.Count == 1 && job.Stages[1].Redone && job.Voice == "Yeniden." && job.Stages[1].ImagePath == "C:/s/1.jpg");
+            job.Apply("{\"type\":\"log\",\"tag\":\"BLENDER\",\"text\":\"Katman 1 hazır\"}"); job.Apply("not json");
+            Check(job.Log.Count == 2 && job.Log[0] == "BLENDER · Katman 1 hazır" && job.Log[1] == "ENGINE · not json");
+            for (int i = 0; i < SceneJob.MaxLog + 20; i++) job.Apply("{\"type\":\"log\",\"tag\":\"T\",\"text\":\"" + i + "\"}");
+            Check(job.Log.Count == SceneJob.MaxLog);
+            job.Apply("{\"type\":\"result\",\"title\":\"Öğrenci Odası\",\"summary\":\"S\",\"studio_dir\":\"C:/P/x\",\"preview_path\":\"C:/o/7.jpg\"}");
+            job.Exited(0);
+            Check(job.Succeeded && job.Finished && job.Error == null && job.Title == "Öğrenci Odası" && job.StudioFolder == "C:/P/x" && job.Progress == 1);
+            var failed = new SceneJob(); failed.Exited(3);
+            Check(!failed.Succeeded && failed.Error.Contains("exit code 3"));
+            var reported = new SceneJob(); reported.Apply("{\"type\":\"error\",\"message\":\"Atölye modu hazır değil\"}"); reported.Exited(1);
+            Check(reported.Error == "Atölye modu hazır değil");
+        });
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>
         {
             var options = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: new[] { "UNITY_EDITOR", "UNITY_EDITOR_WIN", "UNITY_STANDALONE_WIN", "UNITY_6000_0_OR_NEWER" });

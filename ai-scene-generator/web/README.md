@@ -12,6 +12,15 @@ Run it from the `ai-scene-generator` folder with `Baslat_Sahne_Atolyesi.cmd`, or
 
 The server listens on `127.0.0.1` only. The old Gradio UI (`app.py`, port 7861) still works.
 
+> **Moving into Workplace Studio (December 2026).** Photo-to-scene now runs inside the Studio desktop app:
+> Dashboard → **Create scene from photo**. Studio starts `python -m web.engine run ...` from this folder as a
+> child process (no browser, no port) and reads one JSON event per line: `started`, `phase`, `log`, `progress`,
+> `stage_shot`, `analysis`, `voice`, `result`, `error`. Every `*_url` field also comes as a `*_path` file path.
+> `python -m web.engine status` reports whether Atelier (Claude Code login) and the AI director are ready.
+> Studio finds this folder next to the app or a parent folder (`ai-scene-generator` or `ai3d`, with `.venv`),
+> through `WORKPLACE_SCENE_ENGINE`, or from the folder picked once in the app. The web pages below are no
+> longer the main way in; the engine modules (`jobs`, `atelier`, `director`, `keystore`) are shared.
+
 ## Architecture
 
 ```

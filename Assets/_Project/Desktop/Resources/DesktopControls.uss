@@ -338,3 +338,45 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(92, 140, 255);
 .library-count { font-size: 11px; color: rgb(120, 200, 150); margin-top: 6px; }
 .library-turn { flex-direction: row; }
 .library-turn Button { flex-grow: 1; flex-basis: 0; }
+
+/* Create scene from photo */
+.scene-form { flex-direction: row; margin-top: 12px; }
+.scene-form-photo { width: 420px; margin-right: 24px; }
+.scene-form-photo Image { height: 300px; margin-bottom: 10px; background-color: rgb(18, 22, 29); border-radius: 10px; }
+.scene-form-options { flex-grow: 1; flex-basis: 0; }
+.scene-request { min-height: 96px; white-space: normal; }
+.scene-request #unity-text-input { min-height: 96px; -unity-text-align: upper-left; white-space: normal; }
+.scene-form-options .segmented { flex-direction: row; margin-bottom: 6px; }
+.scene-form-options .segmented Button { flex-grow: 1; }
+.scene-form-options Button.primary { margin-top: 12px; min-height: 40px; }
+.scene-run { flex-direction: row; flex-grow: 1; margin-top: 8px; }
+.scene-run-view { flex-grow: 1; flex-basis: 0; margin-right: 24px; }
+.scene-shot { height: 460px; background-color: rgb(12, 15, 20); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.scene-voice { white-space: normal; font-size: 16px; -unity-font-style: italic; color: rgb(214, 196, 160); margin-top: 6px; }
+.scene-run-side { width: 340px; }
+.scene-tracker { margin-bottom: 12px; }
+.scene-step { padding: 5px 10px; margin: 2px 0; border-radius: 6px; color: rgb(110, 120, 138); background-color: rgb(18, 22, 29); }
+.scene-step.done { color: rgb(196, 208, 228); }
+.scene-step.current { color: white; background-color: rgb(52, 78, 140); -unity-font-style: bold; }
+.scene-log { height: 220px; background-color: rgb(12, 15, 20); border-radius: 8px; padding: 6px; margin-bottom: 10px; }
+.scene-log-line { font-size: 11px; white-space: normal; color: rgb(160, 172, 190); margin: 1px 0; }
+
+.scene-shot-frame { position: relative; }
+.scene-shot-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.scene-shot-layer.animated { transition-property: opacity, scale; transition-duration: 0.9s, 14s; transition-timing-function: ease-in-out, linear; }
+.scene-banner { position: absolute; left: 28px; top: 24px; flex-direction: row; align-items: flex-end; opacity: 0; translate: -24px 0; }
+.scene-banner.in { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.6s, 0.6s; transition-timing-function: ease-out-cubic; }
+.scene-banner.in.out { opacity: 0; transition-duration: 1.2s, 1.2s; }
+.scene-banner-number { font-size: 54px; color: rgb(255, 154, 84); -unity-font-style: bold; margin-right: 14px; -unity-text-outline-width: 0.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
+.scene-banner-name { font-size: 30px; color: rgb(244, 236, 222); letter-spacing: 6px; margin-bottom: 9px; -unity-text-outline-width: 0.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
+.forge-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.forge-banner { left: 40px; top: 36px; }
+.forge-voice { position: absolute; left: 15%; right: 15%; bottom: 46px; white-space: normal; -unity-text-align: middle-center; font-size: 18px; -unity-font-style: italic; color: rgb(240, 226, 196); background-color: rgba(10, 12, 16, 0.55); border-radius: 10px; padding: 10px 18px; }
+.forge-skip { position: absolute; right: 24px; top: 24px; background-color: rgba(10, 12, 16, 0.6); color: white; border-color: rgba(255, 255, 255, 0.25); }
+
+/* The dashboard keeps its cards and buttons whole; the saved list takes the rest and scrolls. */
+.dashboard .cards, .dashboard .environment-card, .dashboard .actions { flex-shrink: 0; }
+.scene-run-side { margin-right: 84px; }
+.scene-run-side .unity-progress-bar__background { background-color: rgb(18, 22, 29); border-color: rgb(36, 43, 55); min-height: 22px; }
+.scene-run-side .unity-progress-bar__progress { background-color: rgb(92, 140, 255); }
+.scene-run-side .unity-progress-bar__title { color: white; -unity-font-style: bold; font-size: 12px; }

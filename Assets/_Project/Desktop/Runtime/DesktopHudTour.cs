@@ -25,6 +25,7 @@ namespace WorkplaceStudio.Desktop
         {
             var folder = HudTourFolder();
             if (folder != null) StartCoroutine(HudTour(Path.GetFullPath(folder)));
+            StartSceneTourIfRequested();
         }
 
         IEnumerator HudTour(string folder)

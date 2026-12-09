@@ -10,6 +10,10 @@ namespace WorkplaceStudio.Desktop
             ? SelectFile("Open training project", "Training project\0project.json\0\0")
             : SelectFile("Open local GLB model", "GLB 2.0 model\0*.glb\0\0");
 
+        public static string OpenPhoto() => SelectFile("Choose a workplace photo", "Photos\0*.jpg;*.jpeg;*.png;*.webp\0\0");
+
+        public static string OpenSceneEngine() => SelectFile(@"Locate the scene engine (ai-scene-generator\web\engine.py)", "Scene engine\0engine.py\0\0");
+
         public static string OpenVideo() => SelectFile("Choose a hotspot video", "Video files\0" + HotspotVideo.FileFilter + "\0\0");
 
         static string SelectFile(string title, string filter)
