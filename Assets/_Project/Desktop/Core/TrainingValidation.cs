@@ -96,8 +96,16 @@ namespace WorkplaceStudio.Core
                 if (item == null) throw new InvalidDataException("Equipment definition is missing.");
                 Text(item.id, 100, "Equipment ID"); Text(item.title, 100, "Equipment title"); Text(item.nodeName, 200, "Equipment node");
                 foreach (var node in new[] { item.screenNode, item.motionNode, item.auxiliaryNode }) Text(node, 200, "Equipment part", false);
-                if (!equipmentIds.Add(item.id) || !equipmentNodes.Add(item.nodeName) || !new[] { "monitor", "pump", "bed", "call" }.Contains(item.kind))
+                if (!equipmentIds.Add(item.id) || !equipmentNodes.Add(item.nodeName) || !EquipmentSession.Kinds.Contains(item.kind))
                     throw new InvalidDataException("Equipment ID, node or kind is invalid.");
+                if (item.library != null) DeviceLibrary.Validate(item);
+                else if (item.placement != null || item.nodeName.StartsWith(DeviceLibrary.NodePrefix, StringComparison.Ordinal))
+                    throw new InvalidDataException("Only library devices have a placement.");
+                if (item.task != null)
+                {
+                    var catalogue = PracticeTasks.For(item.kind) ?? throw new InvalidDataException("This equipment has no editable practice task.");
+                    catalogue.Validate(item.task);
+                }
             }
             ValidateBedLessons(project.bedTrainings, project.equipment);
             ValidateBedLessons(project.bedExams, project.equipment);
@@ -119,8 +127,8 @@ namespace WorkplaceStudio.Core
                 Text(lesson.title, 100, "Scenario title"); Text(lesson.patientRequest, 300, "Patient request");
                 if (!lessonTitles.Add(lesson.title) || !equipment.Any(e => e.id == lesson.equipmentId && e.kind == "bed"))
                     throw new InvalidDataException("A scenario requires a unique title and an existing bed.");
-                if (lesson.targetDegrees < 15 || lesson.targetDegrees > 60 || lesson.targetDegrees % 15 != 0)
-                    throw new InvalidDataException("Choose a backrest target of 15, 30, 45 or 60 degrees.");
+                if (lesson.targetDegrees < 15 || lesson.targetDegrees > EquipmentSession.MaximumBackrest || lesson.targetDegrees % 15 != 0)
+                    throw new InvalidDataException("Choose a backrest target between 15 and 90 degrees, in 15-degree steps.");
             }
         }
     }

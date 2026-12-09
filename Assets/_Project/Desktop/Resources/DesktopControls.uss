@@ -158,6 +158,61 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(92, 140, 255);
 .piko-input-row { flex-direction: row; align-items: center; padding: 8px; background-color: rgb(22, 27, 35); border-top-width: 1px; border-top-color: rgb(40, 47, 60); flex-shrink: 0; }
 .piko-input { flex-grow: 1; flex-shrink: 1; margin: 2px 6px 2px 0; }
 .piko-send { min-height: 32px; padding: 6px 14px; flex-shrink: 0; }
+.piko-practice-help {
+    position: absolute;
+    right: 18px;
+    bottom: 22px;
+    max-width: 94%;
+    flex-direction: row;
+    align-items: flex-end;
+    visibility: hidden;
+    opacity: 0;
+    translate: 146px 0;
+    transition-property: translate, opacity;
+    transition-duration: 660ms, 220ms;
+    transition-timing-function: ease-out;
+}
+.equipment-practice-active .piko-practice-help.visible { visibility: visible; opacity: 1; translate: 0 0; }
+.piko-practice-portrait { width: 116px; height: 145px; min-width: 70px; flex-shrink: 1; }
+.piko-practice-card {
+    width: 410px;
+    min-width: 0;
+    flex-shrink: 1;
+    padding: 12px 16px 16px;
+    margin-right: 6px;
+    border-radius: 15px;
+    border-width: 1px;
+    border-color: rgb(73, 152, 141);
+    background-color: rgb(18, 32, 38);
+}
+.piko-practice-header { flex-direction: row; justify-content: space-between; align-items: center; }
+#piko-practice-title { color: rgb(146, 222, 205); -unity-font-style: bold; font-size: 16px; }
+.piko-practice-dismiss { min-height: 26px; min-width: 26px; margin: 0; padding: 0; }
+.piko-practice-message { margin-top: 7px; white-space: normal; color: rgb(236, 243, 245); font-size: 16px; }
+.piko-control-highlight {
+    position: absolute;
+    border-radius: 15px;
+    border-width: 5px;
+    border-color: rgba(255, 210, 75, 0.45);
+}
+.piko-practice-control,
+.inspector Button.piko-practice-control,
+.inspector Button.piko-practice-control:hover,
+.inspector Button.piko-practice-control:focus {
+    border-width: 2px;
+    border-color: rgb(255, 210, 75);
+    background-color: rgb(63, 52, 24);
+}
+.piko-control-highlight-rim {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgb(255, 239, 161);
+}
 
 /* Keep navigation visible when the window has less vertical space. */
 .header, .toolbar, .statusbar { flex-shrink: 0; }
@@ -203,6 +258,8 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(92, 140, 255);
 .equipment-practice-active .piko, .equipment-practice-active .training-card,
 .equipment-practice-active .training-marker { display: none; }
 .equipment-practice-active .equipment-practice-toolbar { display: flex; }
+/* The bed training room can be walked, so its movement hint stays visible. */
+.equipment-practice-active.practice-walkable .stage-help { display: flex; }
 .exam-card { border-color: rgba(122, 164, 255, 0.35); }
 .lesson-menu-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .lesson-menu { position: absolute; padding: 4px; background-color: rgb(22, 27, 35); border-width: 1px; border-color: rgb(48, 58, 76); border-radius: 10px; }
@@ -211,3 +268,73 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(92, 140, 255);
 .lesson-menu .add-default { padding-right: 24px; color: rgb(165, 198, 255); }
 .submenu-arrow { position: absolute; right: 8px; top: 5px; }
 .training-marker { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 4px 10px; border-radius: 12px; background-color: rgb(22, 70, 72); color: white; border-width: 1px; border-color: rgb(147, 230, 209); font-size: 12px; }
+
+/* Practice task header: eyebrow, "Custom" chip and the Edit task button. */
+.practice-guide-header { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.practice-guide-header .eyebrow { margin-bottom: 0; }
+.practice-custom-chip { margin-left: 8px; padding: 2px 8px; border-radius: 10px; background-color: rgba(92, 140, 255, 0.16); color: rgb(168, 196, 255); font-size: 10px; -unity-font-style: bold; }
+.practice-guide .practice-edit-button { align-self: center; margin: 0; min-height: 26px; padding: 3px 12px; font-size: 12px; border-radius: 13px; border-color: rgba(76, 205, 180, 0.45); background-color: rgba(76, 205, 180, 0.08); color: rgb(150, 228, 206); }
+.practice-guide .practice-edit-button:hover { background-color: rgba(76, 205, 180, 0.2); border-color: rgb(76, 205, 180); color: white; }
+
+/* Task editor: a centred card over the training room. */
+.task-editor { width: 660px; max-width: 94%; max-height: 92%; background-color: rgb(20, 24, 32); border-radius: 16px; border-width: 1px; border-color: rgb(48, 58, 76); }
+.task-editor-header { flex-direction: row; align-items: flex-start; padding: 22px 22px 12px 24px; border-bottom-width: 1px; border-bottom-color: rgb(36, 43, 55); flex-shrink: 0; }
+.task-editor-titles { flex-grow: 1; flex-shrink: 1; }
+.task-editor-titles .eyebrow { color: rgb(126, 214, 190); margin-bottom: 6px; }
+.task-editor-title { font-size: 19px; -unity-font-style: bold; color: rgb(237, 244, 246); }
+.task-editor-intro { margin-top: 6px; color: rgb(160, 172, 194); font-size: 13px; }
+.task-editor .task-editor-close { width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0 0 0 12px; border-radius: 16px; font-size: 20px; -unity-text-align: middle-center; background-color: rgba(0, 0, 0, 0); border-width: 0; color: rgb(170, 181, 200); }
+.task-editor .task-editor-close:hover { background-color: rgba(255, 255, 255, 0.08); color: white; }
+.task-editor-scroll { flex-grow: 1; flex-shrink: 1; min-height: 120px; }
+.task-editor-list { position: relative; }
+.task-step { margin: 5px 0; padding: 10px 12px 10px 8px; border-radius: 12px; border-width: 1px; border-color: rgb(40, 48, 62); background-color: rgb(25, 30, 40); }
+.task-step:hover { border-color: rgb(58, 70, 92); }
+.task-step-sliding { transition-property: translate; transition-duration: 0.18s; transition-timing-function: ease-out-cubic; }
+.task-step.dragging { opacity: 0.32; border-color: rgb(92, 140, 255); background-color: rgba(92, 140, 255, 0.10); }
+.task-step.task-step-ghost { position: absolute; margin: 0; opacity: 0.97; border-width: 2px; border-color: rgb(92, 140, 255); background-color: rgb(33, 40, 54); scale: 1.02 1.02; }
+.task-step-line { flex-direction: row; align-items: center; }
+.task-step-handle { width: 18px; height: 26px; margin-right: 6px; flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; padding: 5px 2px; border-radius: 6px; }
+.task-step-handle:hover { background-color: rgba(255, 255, 255, 0.08); }
+.task-step-handle-dot { width: 4px; height: 4px; margin: 1px; border-radius: 2px; background-color: rgb(110, 122, 144); }
+.task-step-number { width: 26px; height: 26px; margin-right: 10px; border-radius: 13px; background-color: rgba(76, 205, 180, 0.16); color: rgb(150, 228, 206); -unity-font-style: bold; font-size: 13px; -unity-text-align: middle-center; flex-shrink: 0; }
+.task-editor DropdownField.task-step-type { flex-grow: 1; flex-shrink: 1; margin: 0 8px 0 0; }
+.task-editor .unity-base-popup-field__input { min-height: 32px; padding: 4px 10px; background-color: rgb(14, 17, 23); border-width: 1px; border-color: rgb(48, 58, 76); border-radius: 8px; color: rgb(234, 239, 248); }
+.task-editor .unity-base-popup-field__input:hover { border-color: rgb(78, 104, 160); }
+.task-editor .unity-base-popup-field__text { color: rgb(234, 239, 248); font-size: 14px; -unity-font-style: bold; }
+.task-editor .unity-base-popup-field__arrow { -unity-background-image-tint-color: rgb(170, 181, 200); }
+.task-editor .task-icon { width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0 0 0 4px; font-size: 12px; -unity-text-align: middle-center; border-radius: 8px; }
+.task-editor .task-remove { font-size: 18px; color: rgb(255, 160, 160); }
+.task-editor .task-remove:hover { background-color: rgb(58, 30, 34); border-color: rgb(110, 56, 62); }
+.task-step-values { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 9px 0 0 60px; }
+.task-step-values-label { font-size: 11px; color: rgb(146, 158, 178); -unity-font-style: bold; letter-spacing: 0.5px; margin-right: 8px; }
+.task-editor .task-value { min-height: 28px; padding: 3px 11px; margin: 2px 6px 2px 0; border-radius: 14px; font-size: 12px; }
+.task-editor .task-value.selected { background-color: rgb(76, 205, 180); border-color: rgb(76, 205, 180); color: rgb(10, 30, 28); -unity-font-style: bold; }
+.task-editor .task-value.selected:hover { background-color: rgb(104, 220, 196); border-color: rgb(104, 220, 196); }
+.task-step-preview { margin: 8px 0 0 60px; font-size: 12px; color: rgb(132, 146, 168); -unity-font-style: italic; }
+.task-warning { flex-direction: row; align-items: flex-start; margin: 8px 0 0 60px; padding: 6px 10px; border-radius: 8px; background-color: rgba(246, 190, 90, 0.08); border-width: 1px; border-color: rgba(246, 190, 90, 0.25); }
+.task-editor-scroll > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container > .task-warning { margin: 10px 0 4px 0; }
+.task-warning-icon { width: 16px; height: 16px; margin-right: 8px; border-radius: 8px; background-color: rgb(246, 190, 90); color: rgb(40, 28, 6); font-size: 11px; -unity-font-style: bold; -unity-text-align: middle-center; flex-shrink: 0; }
+.task-warning-text { flex-shrink: 1; font-size: 12px; color: rgb(246, 210, 140); }
+.task-add { margin: 8px 0 4px 0; }
+.task-editor .task-add-button { margin: 0; min-height: 40px; border-color: rgb(58, 70, 92); background-color: rgba(0, 0, 0, 0); color: rgb(150, 182, 255); -unity-font-style: bold; }
+.task-editor .task-add-button:hover { border-color: rgb(92, 140, 255); background-color: rgba(92, 140, 255, 0.08); }
+.task-add-title { font-size: 12px; color: rgb(146, 158, 178); margin: 4px 0 6px 2px; }
+.task-add-options { flex-direction: row; flex-wrap: wrap; padding: 8px; border-radius: 12px; background-color: rgb(14, 17, 23); border-width: 1px; border-color: rgb(40, 48, 62); }
+.task-editor .task-chip { margin: 3px; min-height: 30px; padding: 4px 12px; border-radius: 15px; font-size: 12px; }
+.task-editor .task-chip:hover { border-color: rgb(92, 140, 255); background-color: rgba(92, 140, 255, 0.14); }
+.task-editor-note { font-size: 12px; color: rgb(146, 158, 178); margin: 4px 2px; }
+.task-editor-footer { flex-direction: row; align-items: center; padding: 14px 20px 18px 20px; border-top-width: 1px; border-top-color: rgb(36, 43, 55); flex-shrink: 0; }
+.task-editor-footer Button { margin: 0 0 0 8px; min-height: 36px; padding: 6px 18px; }
+.task-editor-footer Button.quiet { margin-left: 0; padding: 6px 10px; }
+/* Device library: cards to pick a device to place in the room. */
+.modal-card.library-card { width: 760px; max-width: 92%; }
+.library-grid { flex-direction: row; flex-wrap: wrap; margin: 4px -5px 8px -5px; }
+.library-item { width: 172px; min-height: 150px; margin: 5px; padding: 12px; flex-direction: column; align-items: flex-start; justify-content: flex-start; white-space: normal; border-radius: 12px; background-color: rgb(24, 29, 38); border-color: rgb(44, 54, 70); }
+.library-item:hover { border-color: rgb(92, 140, 255); background-color: rgb(28, 35, 48); }
+.library-badge { font-size: 11px; -unity-font-style: bold; letter-spacing: 1px; color: rgb(150, 182, 255); background-color: rgba(92, 140, 255, 0.14); border-radius: 6px; padding: 3px 7px; margin-bottom: 8px; }
+.library-title { font-size: 14px; -unity-font-style: bold; white-space: normal; color: rgb(232, 238, 248); margin-bottom: 4px; }
+.library-mount { font-size: 11px; color: rgb(126, 160, 230); margin-bottom: 6px; white-space: normal; }
+.library-description { font-size: 12px; color: rgb(160, 172, 192); white-space: normal; flex-grow: 1; }
+.library-count { font-size: 11px; color: rgb(120, 200, 150); margin-top: 6px; }
+.library-turn { flex-direction: row; }
+.library-turn Button { flex-grow: 1; flex-basis: 0; }

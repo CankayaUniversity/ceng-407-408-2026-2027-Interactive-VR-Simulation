@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
@@ -61,6 +63,45 @@ namespace WorkplaceStudio.Desktop
             yield return Wait(90f, () => navigation.Ready && !busy);
             yield return Wait(1.5f);
             yield return Shot("02-environment");
+            // The entrance door from inside the room: no open strips beside or above it.
+            if (environment != null && environment.Nodes.TryGetValue("Entrance door", out var entrance))
+            {
+                var doorRenderer = entrance.GetComponentInChildren<Renderer>();
+                var doorCentre = doorRenderer != null ? doorRenderer.bounds.center : entrance.position;
+                var inward = environment.Bounds.center - doorCentre; inward.y = 0; inward.Normalize();
+                navigation.Apply(new Pose { position = Coordinates.ToSource(doorCentre + inward * 3.2f + Vector3.up * .35f),
+                    target = Coordinates.ToSource(doorCentre), fovDegrees = 60 });
+                yield return Wait(1.5f);
+                yield return Shot("02b-entrance");
+            }
+            if (environment != null && environment.Nodes.TryGetValue("Nursing workstation", out var workstation))
+            {
+                var focus = workstation.position + workstation.right * .65f + Vector3.up * .77f;
+                var eye = focus + workstation.forward * 1.46f + Vector3.up * .61f + workstation.right * .10f;
+                navigation.Apply(new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(focus), fovDegrees = 66 });
+                yield return Wait(1.5f);
+                yield return Shot("02f-nursing-workstation");
+            }
+            // The window: glass, the view outside and the sun coming in across the floor.
+            if (environment != null && environment.Nodes.TryGetValue("Window daylight", out var window))
+            {
+                var windowCentre = window.GetComponentInChildren<Renderer>(true)?.bounds.center ?? window.position;
+                var inward = environment.Bounds.center - windowCentre; inward.y = 0; inward.Normalize();
+                var side = Vector3.Cross(Vector3.up, inward);
+                Vector3 At(float inwards, float sideways, float height) { var p = windowCentre + inward * inwards + side * sideways; p.y = height; return p; }
+                navigation.Apply(new Pose { position = Coordinates.ToSource(At(5.8f, 2.2f, 1.6f)),
+                    target = Coordinates.ToSource(At(0, -.4f, 1.5f)), fovDegrees = 65 });
+                yield return Wait(1.5f);
+                yield return Shot("02c-window");
+                navigation.Apply(new Pose { position = Coordinates.ToSource(At(6.2f, -2.6f, 2.3f)),
+                    target = Coordinates.ToSource(At(2.8f, .8f, .2f)), fovDegrees = 70 });
+                yield return Wait(1.5f);
+                yield return Shot("02d-sunlight");
+                navigation.Apply(new Pose { position = Coordinates.ToSource(At(.45f, .6f, 1.6f)),
+                    target = Coordinates.ToSource(At(-1f, -1.2f, 1.3f)), fovDegrees = 70 });
+                yield return Wait(1.5f);
+                yield return Shot("02e-window-close");
+            }
 
             if (Press("• Infusion pump"))
             {
@@ -71,14 +112,245 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
                     yield return Shot("04-training");
+                    if (Press("Edit task"))
+                    {
+                        yield return Wait(.8f);
+                        yield return Shot("04d-pump-editor");
+                        Press("Cancel");
+                        yield return Wait(.3f);
+                    }
+                    // Close-ups of the pump itself: door open with the set loaded, then closed and running.
+                    var rig = equipmentPractice.Rig;
+                    var pumpId = rig.Definitions[0].id;
+                    foreach (var action in new[] { WorkplaceStudio.Core.EquipmentAction.TogglePower, WorkplaceStudio.Core.EquipmentAction.ToggleDoor,
+                        WorkplaceStudio.Core.EquipmentAction.ToggleSet })
+                        rig.Session.Execute(pumpId, action, out _);
+                    yield return Wait(1.5f);
+                    yield return Shot("04b-pump-open");
+                    rig.Session.Execute(pumpId, WorkplaceStudio.Core.EquipmentAction.ToggleDoor, out _);
+                    for (int i = 0; i < 4; i++) rig.Session.Execute(pumpId, WorkplaceStudio.Core.EquipmentAction.IncreaseRate, out _);
+                    rig.Session.Execute(pumpId, WorkplaceStudio.Core.EquipmentAction.ToggleRun, out _);
+                    yield return Wait(1.5f);
+                    yield return Shot("04c-pump-running");
                     Press("←  Back to environment");
                     yield return Wait(1f);
                 }
             }
+            if (Press("• Bed controls"))
+            {
+                yield return Wait(2.5f);
+                if (Press("Training", inspector))
+                {
+                    yield return Wait(15f, () => equipmentPractice != null && !busy);
+                    yield return Wait(1.5f);
+                    yield return Shot("06-bed-training");
+                    // Close-up of the foot end (brake pedals, handset with height keys), then the whole curtain.
+                    var rig = equipmentPractice.Rig;
+                    var bedId = rig.Definitions[0].id;
+                    if (Press("Use the hand-rub stand", inspector))
+                    {
+                        rig.Session.Execute(bedId, EquipmentAction.ToggleBrake, out _);
+                        rig.Session.Execute(bedId, EquipmentAction.ToggleRail, out _);
+                        rig.Session.Execute(bedId, EquipmentAction.ToggleRail, out _);
+                        yield return Wait(1.2f);
+                        yield return Shot("06a-piko-curtain");
+                        Press("Restart task", inspector);
+                    }
+                    var bed = rig.GetComponentInChildren<EquipmentTarget>().transform;
+                    var handset = bed.Find("NR_Bed_Controls");
+                    if (handset != null)
+                    {
+                        var foot = Vector3.ProjectOnPlane(handset.position - bed.position, Vector3.up).normalized;
+                        var side = Vector3.Cross(Vector3.up, foot);
+                        foreach (var action in new[] { WorkplaceStudio.Core.EquipmentAction.ToggleBrake, WorkplaceStudio.Core.EquipmentAction.RaiseBed,
+                            WorkplaceStudio.Core.EquipmentAction.RaiseBed, WorkplaceStudio.Core.EquipmentAction.RaiseBed,
+                            WorkplaceStudio.Core.EquipmentAction.RaiseBackrest, WorkplaceStudio.Core.EquipmentAction.RaiseBackrest })
+                            rig.Session.Execute(bedId, action, out _);
+                        var focus = handset.position + Vector3.down * .45f;
+                        navigation.Apply(new Pose { position = Coordinates.ToSource(focus + foot * 1.6f + side * 1.2f + Vector3.up * .75f), target = Coordinates.ToSource(focus), fovDegrees = 50 });
+                        yield return Wait(3f);
+                        yield return Shot("06b-bed-raised");
+                        rig.Session.Execute(bedId, WorkplaceStudio.Core.EquipmentAction.ToggleCurtain, out _);
+                        navigation.Apply(new Pose { position = Coordinates.ToSource(bed.position + foot * 2.9f + side * 2.5f + Vector3.up * 2.45f),
+                            target = Coordinates.ToSource(bed.position + Vector3.up * .5f), fovDegrees = 62 });
+                        yield return Wait(3.5f);
+                        yield return Shot("06c-curtain-closed");
+                    }
+                    // The instructor's task editor: the backrest to 60°, moved up, with the side rail added.
+                    if (Press("Edit task"))
+                    {
+                        yield return Wait(.8f);
+                        yield return Shot("06d-task-editor");
+                        // Drag step 1 down over step 3: the faded step and the sliding rows, then the drop.
+                        void Pointer(EventType type, Vector2 position)
+                        {
+                            var system = new Event { type = type, mousePosition = position, button = 0, clickCount = 1 };
+                            EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(system)
+                                : type == EventType.MouseUp ? PointerUpEvent.GetPooled(system) : (EventBase)PointerMoveEvent.GetPooled(system);
+                            using (evt) root.panel.visualTree.SendEvent(evt);
+                        }
+                        var handles = taskEditorList.Query(className: "task-step-handle").ToList();
+                        Vector2 grab = handles[0].worldBound.center;
+                        float target = handles[2].worldBound.center.y + 12;
+                        Pointer(EventType.MouseDown, grab);
+                        for (int i = 1; i <= 8; i++)
+                        {
+                            Pointer(EventType.MouseDrag, new Vector2(grab.x, Mathf.Lerp(grab.y, target, i / 8f)));
+                            yield return null;
+                        }
+                        yield return Wait(.5f);
+                        yield return Shot("06d2-task-dragging");
+                        Pointer(EventType.MouseUp, new Vector2(grab.x, target));
+                        yield return Wait(.5f);
+                        yield return Shot("06d3-task-dropped");
+                        taskDraft = taskCatalogue.Default();
+                        RenderTaskEditor(0);
+                        yield return Wait(.3f);
+                        taskDraft[4].value = 60;
+                        var backrest = taskDraft[4]; taskDraft.RemoveAt(4); taskDraft.Insert(2, backrest);
+                        taskDraft.Add(new PracticeTaskStep(BedTask.LowerRail));
+                        RenderTaskEditor();
+                        yield return Wait(.8f);
+                        yield return Shot("06e-task-editor-changed");
+                        Press("Save task");
+                        yield return Wait(1f);
+                        yield return Shot("06f-custom-task");
+                                                rig.Session.Execute(bedId, EquipmentAction.ToggleBrake, out _);
+                        for (int i = 0; i < 6; i++) rig.Session.Execute(bedId, EquipmentAction.RaiseBackrest, out _);
+                        yield return Wait(4f);
+                        yield return Shot("06g-backrest-90");
+                    }
+                    Press("←  Back to environment");
+                    yield return Wait(1f);
+                }
+            }
+            // The newer devices: their spot in the room, the training room, then the device in use.
+            IEnumerator Device(string hotspot, string prefix, Action<EquipmentRig, string> use, float settle)
+            {
+                // The previous training room must be fully closed and the environment reloaded first.
+                yield return Wait(30f, () => equipmentPractice == null && navigation.Ready && !busy);
+                yield return Wait(1f);
+                if (!Press("• " + hotspot)) yield break;
+                yield return Wait(2.5f);
+                yield return Shot(prefix + "-room");
+                if (!Press("Training", inspector)) yield break;
+                yield return Wait(15f, () => equipmentPractice != null && !busy);
+                yield return Wait(1.5f);
+                yield return Shot(prefix + "-training");
+                // Each device's task editor, closed again without saving.
+                if (Press("Edit task"))
+                {
+                    yield return Wait(.8f);
+                    yield return Shot(prefix + "c-editor");
+                    Press("Cancel");
+                    yield return Wait(.3f);
+                }
+                var rig = equipmentPractice.Rig;
+                use(rig, rig.Definitions[0].id);
+                yield return Wait(settle);
+                yield return Shot(prefix + "b-in-use");
+                Press("←  Back to environment");
+                yield return Wait(1f);
+            }
+            void Run(EquipmentRig rig, string id, params EquipmentAction[] actions) { foreach (var action in actions) rig.Session.Execute(id, action, out _); }
+            yield return Device("Oxygen flowmeter", "07-oxygen", (rig, id) => Run(rig, id, EquipmentAction.ToggleFlowmeter, EquipmentAction.ToggleCannula,
+                EquipmentAction.IncreaseFlow, EquipmentAction.IncreaseFlow), 1.5f);
+            yield return Device("Waste containers", "09-waste", (rig, id) =>
+            {
+                for (int i = 0; i < 2; i++) Run(rig, id, WasteItems.ActionFor(WasteItems.Current(rig.Session.Read(id)).Bin));
+            }, .35f);
+            yield return Device("Blood pressure monitor", "10-bp", (rig, id) => Run(rig, id, EquipmentAction.ToggleCuff, EquipmentAction.StartMeasurement),
+                EquipmentDisplay.MeasureSeconds + .8f);
             if (Press("Editor"))
             {
                 yield return Wait(1f);
                 yield return Shot("05-editor");
+
+                // The device library: pick a device, aim the see-through copy, click to place it.
+                bool Aim(Func<DevicePlacing, bool> wanted)
+                {
+                    var area = stage.worldBound;
+                    for (float y = .92f; y > .2f; y -= .04f)
+                        for (float x = .15f; x < .86f; x += .05f)
+                        {
+                            stagePointer = new Vector2(area.x + area.width * x, area.y + area.height * y);
+                            UpdateDevicePlacing();
+                            if (devicePlacing != null && devicePlacing.Ghost != null && devicePlacing.Ghost.gameObject.activeSelf && wanted(devicePlacing)) return true;
+                        }
+                    Debug.LogWarning("HUD tour: no spot for the device");
+                    return false;
+                }
+                IEnumerator Pick(string kind)
+                {
+                    navigation.Apply(project.overview);
+                    if (!Press("Add device")) yield break;
+                    yield return Wait(.6f);
+                    var tile = root.Q<Button>("library-" + kind);
+                    if (tile == null) { Debug.LogWarning("HUD tour: no library card " + kind); yield break; }
+                    tile.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) tile.SendEvent(evt);
+                    yield return Wait(20f, () => devicePlacing == null || devicePlacing.Ready);
+                }
+                navigation.Apply(project.overview);
+                Press("Add device");
+                yield return Wait(.6f);
+                yield return Shot("11a-library");
+                Press("Cancel");
+                yield return Pick("pump");
+                if (devicePlacing != null && Aim(p => p.Mount == DevicePlacement.Floor))
+                {
+                    yield return Wait(.2f);
+                    yield return Shot("11b-pump-preview");
+                    CommitDevicePlacing();
+                    yield return Wait(1f);
+                    yield return Shot("11c-pump-placed");
+                    Press("Turn right 15°"); Press("Turn right 15°"); Press("Turn right 15°");
+                    yield return Wait(.5f);
+                    yield return Shot("11d-pump-turned");
+                }
+                yield return Pick("oxygen");
+                if (devicePlacing != null && Aim(p => p.Mount == DevicePlacement.Wall))
+                {
+                    yield return Wait(.2f);
+                    yield return Shot("11e-oxygen-preview");
+                    CommitDevicePlacing();
+                    yield return Wait(1f);
+                }
+                yield return Pick("bed");
+                if (devicePlacing != null && Aim(p => p.Mount == null && p.Problem != null && p.Problem.Contains("stands on the floor")))
+                {
+                    yield return Wait(.2f);
+                    yield return Shot("11f-bed-not-on-wall");
+                }
+                CancelDevicePlacing(null);
+                SaveProject();
+                Debug.Log("HUD tour: library saved " + projectDirectory + " devices " + string.Join(",", project.equipment.Select(e => e.id)));
+                if (Press("Preview") && Press("• Infusion pump 2"))
+                {
+                    yield return Wait(2.5f);
+                    yield return Shot("11g-library-pump-hotspot");
+                    if (Press("Training", inspector))
+                    {
+                        yield return Wait(15f, () => equipmentPractice != null && !busy);
+                        yield return Wait(1.5f);
+                        yield return Shot("11h-library-pump-training");
+                        Press("←  Back to environment");
+                        yield return Wait(30f, () => equipmentPractice == null && navigation.Ready && !busy);
+                    }
+                }
+                if (projectDirectory != null)
+                {
+                    OpenSaved(projectDirectory);
+                    yield return Wait(1f);
+                    yield return Wait(60f, () => navigation.Ready && !busy);
+                    yield return Wait(1.5f);
+                    Debug.Log("HUD tour: reopened library devices " + string.Join(",", environment.Nodes.Keys.Where(k => k.StartsWith(DeviceLibrary.NodePrefix))));
+                    if (Press("• Oxygen flowmeter 2"))
+                    {
+                        yield return Wait(2.5f);
+                        yield return Shot("11i-reopened-oxygen");
+                    }
+                }
             }
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }

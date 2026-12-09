@@ -27,7 +27,7 @@ namespace WorkplaceStudio.Desktop
             ['Y']="10001100010101000100001000010000100", ['Z']="11111000010001000100010001000011111",
             ['0']="01110100011001110101110011000101110", ['1']="00100011000010000100001000010001110", ['2']="01110100010000100010001000100011111", ['3']="11110000010000101110000010000111110",
             ['4']="00010001100101010010111110001000010", ['5']="11111100001000011110000010000111110", ['6']="01110100001000011110100011000101110", ['7']="11111000010001000100010000100001000",
-            ['8']="01110100011000101110100011000101110", ['9']="01110100011000101111000010000101110", ['/']="00001000100001000100010000100010000", ['-']="00000000000000011111000000000000000", ['.']="00000000000000000000000000011000110", [':']="00000001100011000000001100011000000"
+            ['8']="01110100011000101110100011000101110", ['9']="01110100011000101111000010000101110", ['/']="00001000100001000100010000100010000", ['-']="00000000000000011111000000000000000", ['.']="00000000000000000000000000011000110", ['+']="00000001000010011111001000010000000", [':']="00000001100011000000001100011000000"
         };
         public static EquipmentDisplay Create(GameObject node, string kind)
         {
@@ -40,7 +40,43 @@ namespace WorkplaceStudio.Desktop
             node.GetComponent<Renderer>().sharedMaterial = display.material;
             return display;
         }
-        public void SetState(EquipmentState value) { state = value; }
+        public void SetState(EquipmentState value)
+        {
+            // A new blood pressure measurement starts the short inflate/deflate sequence on screen.
+            if (kind == "bp" && value != null && state != null && value.Measurements != state.Measurements) measuredAt = Time.unscaledTime;
+            state = value;
+        }
+        float measuredAt = -100;
+        public const float MeasureSeconds = 3.5f;
+
+        // A printed label (bins, buttons, outlets) drawn with the same pixel font, sized to the text.
+        internal static Texture2D Label(string text, Color32 background, Color32 ink, int scale = 4, int pad = 6)
+        {
+            int w = (text.Length * 6 - 1) * scale + pad * 2, h = 7 * scale + pad * 2;
+            var label = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Label " + text, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var data = new Color32[w * h];
+            for (int i = 0; i < data.Length; i++) data[i] = background;
+            DrawText(data, w, h, text, pad, pad, scale, ink);
+            label.SetPixels32(data); label.Apply(false, true);
+            return label;
+        }
+
+        // Draws text into a texture's pixels; x and y are measured from the top-left corner.
+        internal static void DrawText(Color32[] data, int w, int h, string text, int x, int y, int scale, Color32 ink)
+        {
+            foreach (char c in text)
+            {
+                if (Font.TryGetValue(char.ToUpperInvariant(c), out var glyph))
+                    for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++)
+                            if (glyph[j * 5 + i] == '1')
+                                for (int v = 0; v < scale; v++) for (int u = 0; u < scale; u++)
+                                {
+                                    int px = x + i * scale + u, py = y + j * scale + v;
+                                    if (px >= 0 && px < w && py >= 0 && py < h) data[(h - 1 - py) * w + px] = ink;
+                                }
+                x += scale * 6;
+            }
+        }
         void Pixel(int x, int y, Color32 color) { if (x >= 0 && x < W && y >= 0 && y < H) pixels[(H - 1 - y) * W + x] = color; }
         void Rect(int x, int y, int w, int h, Color32 color) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) Pixel(i, j, color); }
         void Text(string text, int x, int y, int size, Color32 color)
@@ -67,8 +103,36 @@ namespace WorkplaceStudio.Desktop
             if (state == null || Time.unscaledTime < nextFrame || texture == null) return;
             nextFrame = Time.unscaledTime + .08f;
             for (int i = 0; i < pixels.Length; i++) pixels[i] = Background;
-            Rect(0, 0, W, 38, new Color32(22, 48, 62, 255)); Text(kind == "monitor" ? "PATIENT MONITOR" : "INFUSION PUMP", 14, 11, 2, White);
+            Rect(0, 0, W, 38, new Color32(22, 48, 62, 255));
+            Text(kind == "monitor" ? "PATIENT MONITOR" : kind == "bp" ? "BLOOD PRESSURE" : "INFUSION PUMP", 14, 11, 2, White);
             if (!state.Powered) { Text("STANDBY", 75, 125, 6, Muted); Text("DEMO EQUIPMENT", 140, 275, 2, Muted); }
+            else if (kind == "bp")
+            {
+                float since = Time.unscaledTime - measuredAt;
+                if (since < MeasureSeconds)
+                {
+                    // Inflate to about 180 mmHg, then deflate while the unit measures.
+                    float t = since / MeasureSeconds;
+                    int pressure = t < .35f ? Mathf.RoundToInt(Mathf.Lerp(0, 180, t / .35f)) : Mathf.RoundToInt(Mathf.Lerp(180, 40, (t - .35f) / .65f));
+                    Text("MEASURING", 22, 60, 5, Yellow);
+                    Text(pressure.ToString(), 22, 130, 9, White); Text("MMHG", 230, 170, 3, Muted);
+                    Rect(22, 242, 468, 14, new Color32(31, 59, 70, 255)); Rect(22, 242, (int)(t * 468), 14, Cyan);
+                }
+                else if (state.Measurements == 0)
+                {
+                    Text("READY", 22, 60, 6, Green);
+                    Text(state.CuffApplied ? "CUFF ON ARM" : "APPLY THE CUFF", 22, 140, 3, state.CuffApplied ? Cyan : Yellow);
+                    Text("PRESS START", 22, 190, 3, White);
+                }
+                else
+                {
+                    Text("SYS", 22, 58, 3, Muted); Text(state.Systolic.ToString(), 120, 50, 9, White);
+                    Text("DIA", 22, 140, 3, Muted); Text(state.Diastolic.ToString(), 120, 132, 9, White);
+                    Text("MMHG", 330, 120, 3, Muted);
+                    Text("PULSE " + state.PulseRate, 22, 222, 3, Green);
+                }
+                Text("DEMO  -  ILLUSTRATIVE VALUES", 14, 300, 2, Muted);
+            }
             else if (kind == "monitor")
             {
                 // An active alarm flashes the header and the abnormal value; once silenced they stay red.
@@ -89,9 +153,11 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 Text(state.DoorOpen ? "DOOR OPEN" : state.Running ? "RUNNING" : "READY", 22, 52, 5, state.Running ? Green : Yellow);
-                Text("RATE " + state.RateMlPerHour + " ML/H", 22, 112, 4, White);
-                Text(state.SetLoaded ? "SET LOADED" : "NO SET", 22, 162, 3, state.SetLoaded ? Cyan : Yellow);
-                Text("NO FLUID DELIVERY", 22, 205, 2, Muted);
+                Text("RATE", 22, 126, 4, White);
+                Text(state.RateMlPerHour.ToString(), 138, 101, 9, White);
+                Text("ML/H", 318, 126, 4, White);
+                Text(state.SetLoaded ? "SET LOADED" : "NO SET", 22, 180, 3, state.SetLoaded ? Cyan : Yellow);
+                Text("NO FLUID DELIVERY", 22, 215, 2, Muted);
                 Rect(22, 242, 468, 14, new Color32(31, 59, 70, 255));
                 if (state.Running) Rect(22, 242, (int)(Mathf.Repeat(Time.unscaledTime * .25f, 1) * 468), 14, Green);
                 Text("PRACTICE MODE", 22, 282, 3, Cyan);

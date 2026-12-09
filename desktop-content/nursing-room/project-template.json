@@ -54,7 +54,10 @@
       "kind": "call",
       "nodeName": "NR_NurseCall",
       "auxiliaryNode": "NR_Call_Light"
-    }
+    },
+    { "id": "oxygen-01", "title": "Oxygen flowmeter", "kind": "oxygen", "nodeName": "NR_Oxygen" },
+    { "id": "waste-01", "title": "Waste containers", "kind": "waste", "nodeName": "NR_Waste" },
+    { "id": "bp-01", "title": "Blood pressure monitor", "kind": "bp", "nodeName": "NR_BloodPressure", "screenNode": "NR_BloodPressure_Display" }
   ],
   "bedExams": [
     {
@@ -173,7 +176,10 @@
           ],
           "fovDegrees": 65
         }
-      }
+      },
+      { "id": "nursing-oxygen", "title": "Oxygen flowmeter", "environmentId": "nursing-skills-room", "order": 4, "calibration": "reviewed", "camera": { "position": [-0.35, 1.6, -2.55], "target": [-0.65, 1.4, -3.45], "fovDegrees": 40 } },
+      { "id": "nursing-waste", "title": "Waste containers", "environmentId": "nursing-skills-room", "order": 5, "calibration": "reviewed", "camera": { "position": [1.55, 1.44, 0.58], "target": [3.19, 0.44, 0.27], "fovDegrees": 57 } },
+      { "id": "nursing-bp", "title": "Blood pressure monitor", "environmentId": "nursing-skills-room", "order": 6, "calibration": "reviewed", "camera": { "position": [-1.25, 1.75, -2.75], "target": [-1.45, 1.75, -3.6], "fovDegrees": 40 } }
     ],
     "hotspots": [
       {
@@ -243,7 +249,10 @@
           1.4199999570846558,
           -3.48799991607666
         ]
-      }
+      },
+      { "id": "nursing-oxygen-point", "title": "Oxygen flowmeter", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-oxygen", "targetNode": "NR_Oxygen_Tube", "targetPosition": [0, 0, 0], "position": [-0.65, 1.52, -3.43] },
+      { "id": "nursing-waste-point", "title": "Waste containers", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-waste", "targetNode": "NR_Waste_Medical", "targetPosition": [0, 0.56, 0], "position": [3.19, 0.56, 0.27] },
+      { "id": "nursing-bp-point", "title": "Blood pressure monitor", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-bp", "targetNode": "NR_BloodPressure_Display", "targetPosition": [0, 0, 0], "position": [-1.45, 1.9, -3.57] }
     ]
   }
 }

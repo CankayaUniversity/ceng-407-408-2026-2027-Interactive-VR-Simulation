@@ -24,6 +24,10 @@ namespace WorkplaceStudio.Desktop.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             PrepareContent();
+#if UNITY_EDITOR_WIN
+            try { BuildHost(Directory.GetParent(Application.dataPath).FullName, "PikoVoiceHost"); }
+            catch (Exception error) { Debug.LogWarning("Could not prepare Piko's practice voice: " + error.Message); }
+#endif
             EditorSceneManager.OpenScene(ScenePath);
             Debug.Log("Desktop scene ready. Enter Play mode to open Workplace Studio.");
         }
@@ -74,7 +78,8 @@ namespace WorkplaceStudio.Desktop.Editor
             string outputDirectory = Path.Combine(root, "Builds", outputFolder);
             string outputPath = Path.Combine(outputDirectory, "WorkplaceStudio.exe");
             Directory.CreateDirectory(outputDirectory);
-            string videoHost = BuildVideoHost(root);
+            string videoHost = BuildHost(root, "HotspotVideoHost");
+            string voiceHost = BuildHost(root, "PikoVoiceHost");
             var oldPipeline = GraphicsSettings.defaultRenderPipeline;
             var oldQualityPipeline = QualitySettings.renderPipeline;
             var oldProduct = PlayerSettings.productName;
@@ -108,6 +113,25 @@ namespace WorkplaceStudio.Desktop.Editor
                     if (shader == null || previousShaders.Contains(shader)) continue;
                     shaders.InsertArrayElementAtIndex(shaders.arraySize); shaders.GetArrayElementAtIndex(shaders.arraySize - 1).objectReferenceValue = shader;
                 }
+                // Clear plastic made at runtime (DetailMaterials.Clear) needs the glTF shader's transparent
+                // variant. Unused shader-feature variants are stripped, so a material in Resources keeps it.
+                var gltfShader = AssetDatabase.LoadAssetAtPath<Shader>("Packages/com.unity.cloud.gltfast/Runtime/Shader/glTF-pbrMetallicRoughness.shadergraph");
+                if (gltfShader == null) throw new InvalidOperationException("The glTF lit shader is unavailable.");
+                const string clearVariant = "Assets/_Project/Desktop/Resources/ClearPlasticVariant.mat";
+                var clear = AssetDatabase.LoadAssetAtPath<Material>(clearVariant);
+                if (clear == null)
+                {
+                    clear = new Material(gltfShader) { name = "ClearPlasticVariant" };
+                    DetailMaterials.ConfigureClear(clear);
+                    AssetDatabase.CreateAsset(clear, clearVariant);
+                }
+                else
+                {
+                    clear.shader = gltfShader;
+                    clear.shaderKeywords = new string[0];
+                    DetailMaterials.ConfigureClear(clear);
+                    EditorUtility.SetDirty(clear);
+                }
                 graphics.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -122,6 +146,9 @@ namespace WorkplaceStudio.Desktop.Editor
                     Directory.CreateDirectory(Path.GetDirectoryName(destination));
                     File.Copy(file, destination, true);
                 }
+                foreach (string fileName in new[] { "PikoVoiceHost.exe", "PikoVoiceHost.exe.config" })
+                    File.Copy(Path.Combine(voiceHost, fileName), Path.Combine(outputDirectory, fileName), true);
+                CopyPikoVoice(root, Path.Combine(outputDirectory, "PikoVoice"));
                 File.WriteAllText(Path.Combine(outputDirectory, "README.txt"),
                     "Workplace Studio - Windows desktop\r\nRun WorkplaceStudio.exe. Keep the complete folder together.\r\nModels and runtime content are bundled; no Node.js or web server is required.\r\nRight mouse: capture, WASD: move, Esc: release.\r\nSpectator: Shift up, Ctrl down. Walking: Shift faster.\r\n");
                 Debug.Log("Windows application built: " + outputPath);
@@ -139,10 +166,54 @@ namespace WorkplaceStudio.Desktop.Editor
             }
         }
 
-        static string BuildVideoHost(string root)
+        // Piko's natural voice (Kokoro "af_heart" run by sherpa-onnx, Apache 2.0) ships in a PikoVoice folder.
+        // Its files are large and not in the repository: desktop-tools/Get-PikoVoice.ps1 downloads them to
+        // ../.tools/sherpa-onnx (or set WORKPLACE_PIKO_VOICE_SOURCE). Without them Piko uses the Windows voice.
+        static void CopyPikoVoice(string root, string target)
         {
-            var output = Path.Combine(root, "Builds", "HotspotVideoHost");
-            var project = Path.Combine(root, "desktop-tools", "HotspotVideoHost", "HotspotVideoHost.csproj");
+            var source = Environment.GetEnvironmentVariable("WORKPLACE_PIKO_VOICE_SOURCE");
+            if (string.IsNullOrWhiteSpace(source)) source = Path.GetFullPath(Path.Combine(root, "..", ".tools", "sherpa-onnx"));
+            var program = Directory.Exists(source)
+                ? Directory.GetDirectories(source, "sherpa-onnx-*-win-x64-shared-MT-Release").OrderByDescending(d => d).FirstOrDefault()
+                : null;
+            // The full-quality model when it is there (a smoother voice), otherwise the compressed one.
+            var model = Path.Combine(source, "kokoro-multi-lang-v1_0");
+            string modelFile = "model.onnx";
+            if (!File.Exists(Path.Combine(model, modelFile))) { model = Path.Combine(source, "kokoro-int8-multi-lang-v1_0"); modelFile = "model.int8.onnx"; }
+            if (program == null || !File.Exists(Path.Combine(model, modelFile)))
+            {
+                Debug.LogWarning("Piko's natural voice files were not found in " + source + ". Piko will use the Windows voice. Run desktop-tools/Get-PikoVoice.ps1.");
+                return;
+            }
+            void Copy(string from, string to)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                var existing = new FileInfo(to);
+                var original = new FileInfo(from);
+                if (existing.Exists && existing.Length == original.Length && existing.LastWriteTimeUtc >= original.LastWriteTimeUtc) return;
+                File.Copy(from, to, true);
+            }
+            foreach (var file in new[] { "sherpa-onnx-offline-tts.exe", "onnxruntime.dll", "onnxruntime_providers_shared.dll" })
+                Copy(Path.Combine(program, "bin", file), Path.Combine(target, file));
+            // The same voice as a library, kept loaded by Piko's voice server.
+            Copy(Path.Combine(program, "lib", "sherpa-onnx-c-api.dll"), Path.Combine(target, "sherpa-onnx-c-api.dll"));
+            foreach (var file in new[] { modelFile, "voices.bin", "tokens.txt", "lexicon-us-en.txt", "LICENSE" })
+                Copy(Path.Combine(model, file), Path.Combine(target, "kokoro", file));
+            // Ship one model only.
+            foreach (var other in new[] { "model.onnx", "model.int8.onnx" })
+                if (other != modelFile && File.Exists(Path.Combine(target, "kokoro", other))) File.Delete(Path.Combine(target, "kokoro", other));
+            foreach (var folder in new[] { "espeak-ng-data", "dict" })
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(model, folder), "*", SearchOption.AllDirectories))
+                    Copy(file, Path.Combine(target, "kokoro", folder, file.Substring(Path.Combine(model, folder).Length + 1)));
+            File.WriteAllText(Path.Combine(target, "README.txt"),
+                "Piko's voice: Kokoro-82M v1.0 (" + modelFile + "), voice af_heart, run by sherpa-onnx. Both are Apache License 2.0.\r\n" +
+                "https://github.com/k2-fsa/sherpa-onnx  https://huggingface.co/hexgrad/Kokoro-82M\r\n");
+        }
+
+        static string BuildHost(string root, string name)
+        {
+            var output = Path.Combine(root, "Builds", name);
+            var project = Path.Combine(root, "desktop-tools", name, name + ".csproj");
             var sdk = Path.Combine(EditorApplication.applicationContentsPath, "DotNetSdk", "dotnet.exe");
             var start = new ProcessStartInfo(sdk, $"build \"{project}\" --configuration Release --output \"{output}\"")
             {
@@ -154,7 +225,7 @@ namespace WorkplaceStudio.Desktop.Editor
             var stderr = process.StandardError.ReadToEndAsync();
             process.WaitForExit();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException("Could not build the WebView2 video player.\n" + stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+                throw new InvalidOperationException("Could not build " + name + ".\n" + stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
             return output;
         }
     }

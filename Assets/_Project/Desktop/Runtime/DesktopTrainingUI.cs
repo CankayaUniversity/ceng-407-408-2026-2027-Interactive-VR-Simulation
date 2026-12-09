@@ -287,7 +287,7 @@ namespace WorkplaceStudio.Desktop
             var request = new TextField("Patient request") { value = lesson.patientRequest, maxLength = 300, multiline = true };
             var beds = project.equipment.Where(e => e.kind == "bed").ToList();
             var bed = new DropdownField("Patient bed", beds.Select(e => e.title).ToList(), beds.FindIndex(e => e.id == lesson.equipmentId));
-            var angle = new DropdownField("Target backrest angle", new List<string> { "15°", "30°", "45°", "60°" }, lesson.targetDegrees / 15 - 1);
+            var angle = new DropdownField("Target backrest angle", new List<string> { "15°", "30°", "45°", "60°", "75°", "90°" }, lesson.targetDegrees / 15 - 1);
             inspector.Add(title); inspector.Add(request); inspector.Add(bed); inspector.Add(angle);
             inspector.Add(Button("Apply " + kind, () =>
             {

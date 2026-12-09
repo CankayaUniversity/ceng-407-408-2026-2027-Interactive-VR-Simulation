@@ -15,6 +15,8 @@
 !desktop-tests/DesktopCoreTests.csproj
 !desktop-tools/HotspotVideoHost/HotspotVideoHost.csproj
 desktop-tools/HotspotVideoHost/bin/
+!desktop-tools/PikoVoiceHost/PikoVoiceHost.csproj
+desktop-tools/PikoVoiceHost/bin/
 !desktop-tools/Launcher/WorkplaceStudioLauncher.csproj
 desktop-tools/Launcher/bin/
 # Built locally by desktop-tools/Build-Launcher.ps1

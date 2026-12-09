@@ -2,6 +2,11 @@ param([string]$UnityEditor = 'C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Edito
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path -LiteralPath $UnityEditor)) { throw 'Unity Editor 6000.6.7f1 kurulu değil. -UnityEditor ile farklı bir Unity.exe yolu belirtebilirsiniz.' }
+if ($env:WORKPLACE_TEST_PIKO_VOICE -eq '1') {
+    $sdk = Join-Path (Split-Path -Parent $UnityEditor) 'Data\DotNetSdk\dotnet.exe'
+    & $sdk build (Join-Path $repoRoot 'desktop-tools\PikoVoiceHost\PikoVoiceHost.csproj') --configuration Release --output (Join-Path $repoRoot 'Builds\PikoVoiceHost')
+    if ($LASTEXITCODE -ne 0) { throw 'Piko ses yardımcı programı derlenemedi.' }
+}
 $results = Join-Path $repoRoot 'Builds\DesktopTests\editmode-results.xml'
 $log = Join-Path $repoRoot 'Logs\desktop-tests.log'
 New-Item -ItemType Directory -Path (Split-Path -Parent $results), (Split-Path -Parent $log) -Force | Out-Null

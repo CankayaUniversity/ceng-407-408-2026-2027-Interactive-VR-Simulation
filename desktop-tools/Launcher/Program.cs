@@ -18,7 +18,7 @@ namespace WorkplaceStudio.Launcher
         const string LauncherBuildFolder = "WorkplaceStudio-Windows-Latest";
         const string DefaultUnity = @"C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe";
         static readonly string[] SourceExtensions =
-            { ".cs", ".uss", ".tss", ".uxml", ".json", ".unity", ".prefab", ".mat", ".shader", ".asmdef", ".glb", ".png", ".jpg" };
+            { ".cs", ".csproj", ".uss", ".tss", ".uxml", ".json", ".unity", ".prefab", ".mat", ".shader", ".asmdef", ".glb", ".png", ".jpg" };
 
         [STAThread]
         static int Main(string[] args)
@@ -105,15 +105,19 @@ namespace WorkplaceStudio.Launcher
                 .FirstOrDefault();
         }
 
-        // Rebuilding into an existing folder keeps the unchanged player exe, so the build time
-        // is the newest of the exe and the compiled game code next to it.
+        // Unity can reuse the player and managed DLLs on a rebuild. The packager
+        // writes README.txt after copying the Windows helpers into the build.
         static DateTime BuildTimeUtc(FileInfo exe)
         {
             var newest = exe.LastWriteTimeUtc;
             var data = Path.Combine(exe.DirectoryName, "WorkplaceStudio_Data");
             var managed = Path.Combine(data, "Managed");
             var files = Directory.Exists(managed) ? Directory.GetFiles(managed, "*.dll") : new string[0];
-            foreach (var file in files.Concat(new[] { Path.Combine(data, "boot.config") }))
+            foreach (var file in files.Concat(new[]
+            {
+                Path.Combine(data, "boot.config"),
+                Path.Combine(exe.DirectoryName, "README.txt")
+            }))
             {
                 var info = new FileInfo(file);
                 if (info.Exists && info.LastWriteTimeUtc > newest) newest = info.LastWriteTimeUtc;
@@ -132,14 +136,21 @@ namespace WorkplaceStudio.Launcher
                 {
                     var path = file.FullName;
                     if (path.IndexOf(@"\Tests\", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        path.IndexOf(@"\Source~\", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                        path.IndexOf(@"\Source~\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        path.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        path.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     if (SourceExtensions.Contains(file.Extension.ToLowerInvariant())) candidates.Add(file);
                 }
             }
             Scan(Path.Combine(root, "Assets", "_Project"));
             Scan(Path.Combine(root, "desktop-content"));
-            var manifest = new FileInfo(Path.Combine(root, "Packages", "manifest.json"));
-            if (manifest.Exists) candidates.Add(manifest);
+            Scan(Path.Combine(root, "desktop-tools", "HotspotVideoHost"));
+            Scan(Path.Combine(root, "desktop-tools", "PikoVoiceHost"));
+            foreach (var relative in new[] { @"Packages\manifest.json", @"desktop-tools\Build-Windows.ps1", @"desktop-tools\Prepare-DesktopContent.ps1" })
+            {
+                var file = new FileInfo(Path.Combine(root, relative));
+                if (file.Exists) candidates.Add(file);
+            }
             return candidates.OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
         }
 

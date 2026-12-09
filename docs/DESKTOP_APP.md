@@ -103,11 +103,10 @@ Arayüz değişikliklerini önce/sonra karşılaştırmak için kullanılır; ö
 Kök klasördeki `WorkplaceStudio_EnSonSurum.exe`, `Builds/` altındaki tüm
 tam derlemeler arasından (`WorkplaceStudio.exe` + `WorkplaceStudio_Data`)
 en yeni olanı açar; derlemenin hangi klasöre veya hangi araçla yapıldığı
-önemli değildir. Derleme zamanı olarak exe ile `WorkplaceStudio_Data/Managed`
-DLL'lerinin en yenisi alınır; aynı klasöre yeniden derlemede Unity exe'yi
-değiştirmediği için yalnızca exe tarihine bakılmaz. `Assets/_Project`, `desktop-content` veya
-`Packages/manifest.json` içindeki uygulama dosyaları son derlemeden yeniyse
-(testler hariç) önce sorar: **Evet** yeni sürümü
+önemli değildir. Başlatıcı exe, Unity DLL'leri ve paketleme sonunda yazılan
+`README.txt` dosyasının tarihlerine bakar. Uygulama kaynağı, içerik, Windows
+ses veya video bileşenleri ya da derleme betikleri son derlemeden yeniyse
+(testler ve üretilmiş dosyalar hariç) önce sorar: **Evet** yeni sürümü
 `Builds/WorkplaceStudio-Windows-Latest` klasörüne derleyip açar, **Hayır** son
 derlemeyi açar. Proje Unity Editor'de açıksa derleme teklif edilmez.
 `--no-build` yalnız açar; `--dry-run` hiçbir şey açmadan kararını yazar.

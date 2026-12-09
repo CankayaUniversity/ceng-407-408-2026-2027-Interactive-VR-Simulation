@@ -20,6 +20,14 @@ devices placed on stands, the pump door given a hinge, and printed displays
 replaced by dedicated full-UV surfaces. The Unity application supplies live
 demo displays and equipment behaviour. No remote service is used at runtime.
 
+## Window courtyard
+
+Unity loads the courtyard photograph from [NursingCourtyard.png](../../Assets/_Project/Desktop/Resources/NursingCourtyard.png). The image was generated for this scene and is packaged locally with the application.
+
+Generation prompt
+
+> Use case: photorealistic-natural. A high-resolution wide background texture for a window in a 3D hospital training room. Photograph the landscaped courtyard of a modern hospital from a low upper-floor eye level about 3 m above the courtyard, camera level rather than tilted. A broad, calm exterior with a modest pale stone hospital wing and realistic rows of windows in the mid-distance, leafy trees, closely maintained lawn, small hedges and a light neutral pedestrian path. Sunny late morning, natural warm-neutral light, soft short shadows, clear soft blue sky with a few small white clouds. The pale hospital wing and trees should read clearly across a wide window, with interest distributed horizontally. Put the distant eye-level line about halfway down the canvas from the top, with the nearer lawn and paths reaching the lower edge. Native wide landscape aspect ratio around 2:1, sharp architectural photography, deep focus and resolved detail from grass to buildings, aligned vertical building edges. Exterior only: no room, glass, window frames, people, signs, text or logos. No bokeh, haze filter, motion blur, HDR halos or stylization.
+
 ## Authoring
 
 - `nursing-room.blend`: editable Blender source, packed source textures.

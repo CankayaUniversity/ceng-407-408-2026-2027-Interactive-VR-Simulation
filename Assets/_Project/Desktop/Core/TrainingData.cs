@@ -71,8 +71,43 @@ namespace WorkplaceStudio.Core
         // Older projects used their training list for both menus. An explicit
         // empty exam list in a newer save means the author deleted every exam.
         [OnDeserializing] void BeforeRead(StreamingContext _) => bedExams = null;
-        [OnDeserialized] void AfterRead(StreamingContext _) =>
-            bedExams ??= bedTrainings.Select(lesson => lesson?.Copy()).ToList();
+        [OnDeserialized] void AfterRead(StreamingContext _)
+        {
+            bedExams ??= bedTrainings?.Select(lesson => lesson?.Copy()).ToList();
+            if (formatVersion != 1 || equipment == null) return;
+
+            // Older saves may have an antiseptic step in a task that no longer offers a stand.
+            foreach (var device in equipment)
+            {
+                if (device?.task == null || PracticeTasks.For(device.kind) is not PracticeTaskCatalogue catalogue ||
+                    catalogue.Type(PracticeTasks.CleanHands) != null) continue;
+                if (device.task.RemoveAll(step => step?.action == PracticeTasks.CleanHands) > 0 && device.task.Count == 0)
+                    device.task = null;
+            }
+
+            if (environmentId != "nursing-skills-room" || editor?.environmentId != environmentId) return;
+            // Remove the original dispenser and viewpoint. The device library can still place its own.
+            equipment.RemoveAll(device => device?.id == "hygiene-01" && device.kind == "hygiene" &&
+                device.nodeName == "NR_HandRub" && device.library == null);
+            editor.hotspots?.RemoveAll(spot => spot?.id == "nursing-hygiene-point");
+            if (editor.hotspots != null && editor.hotspots.All(spot => spot != null) &&
+                editor.zones != null && editor.zones.All(area => area != null) &&
+                editor.zones.Any(area => area.id == "nursing-hygiene"))
+                AreaHierarchy.Remove(editor, "nursing-hygiene");
+
+            // Refresh the old stock waste view while keeping viewpoints an instructor has edited.
+            var wasteView = editor.zones?.Find(area => area?.id == "nursing-waste")?.camera;
+            if (wasteView?.position?.SequenceEqual(new[] { 1.55f, 1.55f, 2.6f }) == true &&
+                wasteView.target?.SequenceEqual(new[] { 3.05f, .45f, 2.75f }) == true && wasteView.fovDegrees == 50f)
+            {
+                wasteView.position = new[] { 1.55f, 1.44f, .58f };
+                wasteView.target = new[] { 3.19f, .44f, .27f };
+                wasteView.fovDegrees = 57f;
+            }
+            var wastePoint = editor.hotspots?.Find(spot => spot?.id == "nursing-waste-point" && spot.targetNode == "NR_Waste_Medical");
+            if (wastePoint?.position?.SequenceEqual(new[] { 3.05f, .56f, 2.75f }) == true)
+                wastePoint.position = new[] { 3.19f, .56f, .27f };
+        }
     }
     [Serializable] public sealed class Catalogue
     {

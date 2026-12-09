@@ -13,20 +13,23 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    public sealed class PikoPortrait : MonoBehaviour
+    public sealed partial class PikoPortrait : MonoBehaviour
     {
         const string ExpectedHash = "fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac";
         static readonly HttpClient GeminiClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(90)
         };
-        VisualElement container, portrait, chatPanel;
+        VisualElement container, portrait, chatPanel, practiceHelp;
+        Image practicePortrait;
+        PikoPracticeVoice practiceVoice;
         ScrollView messagesScroll;
         TextField inputField;
         Button chatToggle, sendButton;
-        Label progressBadge;
+        Label progressBadge, practiceHint;
         Camera portraitCamera;
         GameObject modelRoot, cameraRoot;
+        Vector3 portraitCenter, portraitRestPosition;
         GltfImport importer;
         RenderTexture texture;
         Animation animationPlayer;
@@ -38,6 +41,7 @@ namespace WorkplaceStudio.Desktop
         readonly PikoLearningState learningState = new PikoLearningState();
         readonly List<PikoChatMessage> history = new List<PikoChatMessage>();
         bool waving, minimized, chatOpen, sending;
+        public event Action PracticeHintDismissed;
 
         public void Initialize(VisualElement anchor, Action<string> message, Action onReleasePointer = null, Action<string> onNavigateHotspot = null)
         {
@@ -69,17 +73,75 @@ namespace WorkplaceStudio.Desktop
             {
                 minimized = !minimized;
                 portrait.style.display = minimized ? DisplayStyle.None : DisplayStyle.Flex;
-                if (portraitCamera != null) portraitCamera.enabled = !minimized;
-                if (animationPlayer != null) { if (minimized) animationPlayer.Stop(); else Idle(); }
+                UpdatePortraitPlayback();
             }) { text = "− / +", tooltip = "Piko portresini küçült / göster" };
             controls.Add(minimize);
             avatarColumn.Add(controls);
             container.Add(avatarColumn);
-            anchor.Add(container);
+            BuildPracticeHelp();
+            var voice = new GameObject("Piko practice voice");
+            voice.transform.SetParent(transform, false);
+            practiceVoice = voice.AddComponent<PikoPracticeVoice>();
+            Attach(anchor);
 
             UpdateProgressBadge();
             cancellation = new CancellationTokenSource();
             _ = Load(button, message, cancellation.Token);
+        }
+
+        void BuildPracticeHelp()
+        {
+            practiceHelp = new VisualElement { pickingMode = PickingMode.Ignore };
+            practiceHelp.AddToClassList("piko-practice-help");
+
+            var card = new VisualElement { pickingMode = PickingMode.Ignore };
+            card.AddToClassList("piko-practice-card");
+            card.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            var header = new VisualElement { pickingMode = PickingMode.Ignore };
+            header.AddToClassList("piko-practice-header");
+            header.Add(new Label("Piko") { name = "piko-practice-title", pickingMode = PickingMode.Ignore });
+            var close = new Button(() => PracticeHintDismissed?.Invoke()) { text = "×", tooltip = "Dismiss Piko's hint" };
+            close.AddToClassList("piko-practice-dismiss");
+            header.Add(close);
+            card.Add(header);
+
+            practiceHint = new Label { pickingMode = PickingMode.Ignore };
+            practiceHint.AddToClassList("piko-practice-message");
+            card.Add(practiceHint);
+            practiceHelp.Add(card);
+
+            practicePortrait = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+            practicePortrait.style.display = DisplayStyle.None;
+            practicePortrait.AddToClassList("piko-practice-portrait");
+            practiceHelp.Add(practicePortrait);
+        }
+
+        // Speaks the hint in the background now, so it plays at once if it is shown.
+        public void PreparePracticeHint(string hint) => practiceVoice?.Prepare(hint);
+        // Loads Piko's voice as the practice begins, so the first hint is not kept waiting.
+        public void WarmPracticeVoice() => practiceVoice?.Warm();
+
+        public void ShowPracticeHint(string hint, bool newArrival = false)
+        {
+            bool show = !string.IsNullOrWhiteSpace(hint);
+            bool entering = show && (newArrival || !practiceHelp.ClassListContains("visible") || practiceHint.text != hint);
+            if (show) practiceHint.text = hint;
+            practiceHelp.EnableInClassList("visible", show);
+            practiceVoice?.SetHint(show ? hint : null);
+            ShowPracticeModel(show);
+            if (!show) ClearPracticePresentation();
+            else if (entering) BeginPracticeEntrance();
+            UpdatePortraitPlayback();
+        }
+
+        bool PortraitActive => !minimized || practiceHelp.ClassListContains("visible");
+
+        void UpdatePortraitPlayback()
+        {
+            if (portraitCamera != null) portraitCamera.enabled = PortraitActive;
+            if (animationPlayer == null) return;
+            if (!PortraitActive) animationPlayer.Stop();
+            else if (!animationPlayer.isPlaying) Idle();
         }
 
         void BuildChatPanel()
@@ -443,6 +505,8 @@ namespace WorkplaceStudio.Desktop
             {
                 container.RemoveFromHierarchy();
                 anchor.Add(container);
+                practiceHelp.RemoveFromHierarchy();
+                anchor.Add(practiceHelp);
             }
         }
 
@@ -464,20 +528,33 @@ namespace WorkplaceStudio.Desktop
                 animationPlayer.Play("Idle"); animationPlayer["Idle"].time = 0; animationPlayer.Sample();
                 Bounds bounds = BoundsOfModel();
                 animationPlayer.Play("Wave");
-                for (int i = 0; i <= 10; i++) { animationPlayer["Wave"].time = animationPlayer["Wave"].length * i / 10; animationPlayer.Sample(); bounds.Encapsulate(BoundsOfModel()); }
+                for (int i = 0; i <= 10; i++)
+                {
+                    animationPlayer["Wave"].time = animationPlayer["Wave"].length * i / 10;
+                    animationPlayer.Sample();
+                    bounds.Encapsulate(BoundsOfModel());
+                }
                 Idle();
                 texture = new RenderTexture(256, 320, 24, RenderTextureFormat.ARGB32); texture.Create();
                 var image = new Image { image = texture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore }; image.AddToClassList("piko-image"); button.Add(image);
+                practicePortrait.image = texture;
                 cameraRoot = new GameObject("Piko portrait camera"); cameraRoot.transform.SetParent(transform);
                 portraitCamera = cameraRoot.AddComponent<Camera>(); portraitCamera.cullingMask = 1 << 30; portraitCamera.clearFlags = CameraClearFlags.SolidColor;
                 portraitCamera.backgroundColor = Color.clear; portraitCamera.targetTexture = texture; portraitCamera.nearClipPlane = .01f; portraitCamera.farClipPlane = 100;
                 portraitCamera.fieldOfView = 38;
-                float distance = Mathf.Max(bounds.size.y, bounds.size.x / .8f) / (2 * Mathf.Tan(portraitCamera.fieldOfView * Mathf.Deg2Rad / 2)) * 1.12f + bounds.size.z / 2;
+                float horizontalSpan = new Vector2(bounds.size.x, bounds.size.z).magnitude;
+                float distance = Mathf.Max(bounds.size.y, horizontalSpan / .8f) / (2 * Mathf.Tan(portraitCamera.fieldOfView * Mathf.Deg2Rad / 2)) * 1.12f + bounds.size.z / 2;
+                portraitCenter = bounds.center;
+                portraitHeight = bounds.size.y;
+                portraitRestPosition = modelRoot.transform.position;
                 cameraRoot.transform.position = bounds.center + new Vector3(.08f, .03f, 1).normalized * distance;
                 cameraRoot.transform.LookAt(bounds.center);
-                var lightRoot = new GameObject("Piko key light"); lightRoot.transform.SetParent(modelRoot.transform);
+                var lightRoot = new GameObject("Piko key light"); lightRoot.transform.SetParent(cameraRoot.transform);
                 var light = lightRoot.AddComponent<Light>(); light.type = LightType.Directional; light.intensity = 2; light.cullingMask = 1 << 30; lightRoot.transform.rotation = Quaternion.Euler(30, 150, 0);
-                portraitCamera.enabled = !minimized;
+                bool showingHint = practiceHelp.ClassListContains("visible");
+                ShowPracticeModel(showingHint);
+                if (showingHint) BeginPracticeEntrance();
+                UpdatePortraitPlayback();
             }
             catch (OperationCanceledException) { }
             catch (Exception error) { if (!token.IsCancellationRequested) { container.style.display = DisplayStyle.None; message("Could not open Piko: " + error.Message); } }
@@ -495,10 +572,9 @@ namespace WorkplaceStudio.Desktop
         }
         void Wave()
         {
-            if (animationPlayer == null || waving || minimized) return;
+            if (animationPlayer == null || waving || !PortraitActive) return;
             waving = true; animationPlayer["Wave"].wrapMode = WrapMode.Once; animationPlayer.Play("Wave");
         }
-        void Update() { if (waving && animationPlayer != null && !animationPlayer.IsPlaying("Wave")) Idle(); }
         void OnDestroy()
         {
             requestCancellation?.Cancel(); requestCancellation?.Dispose();

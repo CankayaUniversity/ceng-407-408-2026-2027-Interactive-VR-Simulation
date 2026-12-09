@@ -56,6 +56,14 @@ namespace WorkplaceStudio.Desktop
             vertical = 0; walkingNeedsGrounding = true; body.enabled = true;
         }
         public Pose Capture() => new Pose { position = Coordinates.ToSource(View.transform.position), target = Coordinates.ToSource(View.transform.position + View.transform.forward), fovDegrees = View.fieldOfView };
+        public Pose CaptureBeforeMove() => Moving
+            ? new Pose
+            {
+                position = Coordinates.ToSource(startPosition),
+                target = Coordinates.ToSource(startPosition + startRotation * Vector3.forward),
+                fovDegrees = startFov
+            }
+            : Capture();
         public void Apply(Pose pose)
         {
             CancelMove(); body.enabled = false;
