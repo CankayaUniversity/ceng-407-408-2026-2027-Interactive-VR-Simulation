@@ -25,13 +25,15 @@ STAGES = ["perception", "form", "colour", "material", "light", "detail", "atmosp
 PROVIDERS = {"gemini": "Google Gemini", "claude": "Anthropic Claude"}
 # Gemini models offered in Settings. Prices are Google's list prices per 1M input/output tokens (Dec 2026).
 GEMINI_MODELS = {
-    "gemini-4-carbon": "Gemini 4 Carbon — en güçlü (ücretsiz kotası yok, $4 / $20)",
-    "gemini-3.8-flash": "Gemini 3.8 Flash — hızlı, ücretsiz kotası var",
+    "gemini-3.8-flash": "Gemini 3.8 Flash — ücretsiz kotası var (önerilen)",
+    "gemini-4-carbon": "Gemini 4 Carbon — en güçlü, ücretli API faturası ister ($4 / $20)",
 }
 GEMINI_FALLBACK = "gemini-3.8-flash"  # used for a job when the chosen model answers "quota exceeded"
 CLAUDE_MODEL = os.environ.get("SAHNE_CLAUDE_MODEL", "claude-opus-5-5")
 DEFAULT_PROVIDER = os.environ.get("SAHNE_PROVIDER", "gemini")
-DEFAULT_GEMINI_MODEL = os.environ.get("SAHNE_GEMINI_MODEL", "gemini-4-carbon")
+# Flash by default: Carbon has no free tier (a Gemini app subscription does not cover API use), so without
+# billing every Carbon call answers 429 and the job falls back to Flash anyway.
+DEFAULT_GEMINI_MODEL = os.environ.get("SAHNE_GEMINI_MODEL", "gemini-3.8-flash")
 ENV_KEYS = {"gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"), "claude": ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
 
 _state = {"status": "checking", "detail": "", "source": "none", "provider": DEFAULT_PROVIDER, "model": ""}

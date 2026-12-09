@@ -294,8 +294,8 @@ pipeline: form, colour, material, light, detail, atmosphere, camera.
   - they are entered in the Settings panel and stored DPAPI-encrypted outside the project folder, or read from an
     environment variable or a git-ignored `web/.env.local`
   - with no key, the site still works and uses local narration
-- Director models: `gemini-4-carbon` (default, Google's strongest model; no free tier), `gemini-3.8-flash`
-  (free tier; also used automatically when Carbon answers "quota exceeded"), or `claude-opus-5-5`. Both providers
+- Director models: `gemini-3.8-flash` (default, free tier), `gemini-4-carbon` (Google's strongest model;
+  no free tier, needs API billing; a "quota exceeded" answer falls back to Flash), or `claude-opus-5-5`. Both providers
   get the same prompts and JSON schemas, which also makes a side-by-side comparison possible.
 
 | Compose (photo + request) | Perception (live server log) |
