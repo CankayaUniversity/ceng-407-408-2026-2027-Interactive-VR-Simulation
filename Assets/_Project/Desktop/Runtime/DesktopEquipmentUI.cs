@@ -16,14 +16,22 @@ namespace WorkplaceStudio.Desktop
         const float SurfaceHotspotDistance = .5f;
         EquipmentRig boundEquipment;
         Bounds? handsetBounds;
+        NursingDaylight daylight;
         void ConfigureEnvironmentLighting(string environmentId)
         {
             bool nursing = environmentId == "nursing-skills-room";
+            daylight?.Dispose(); daylight = null;
+            environmentLight.transform.rotation = Quaternion.Euler(45, -35, 0);
+            environmentLight.color = Color.white; environmentLight.shadows = LightShadows.None;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             environmentLight.intensity = nursing ? .7f : 1.6f;
             RenderSettings.ambientLight = nursing ? new Color(.45f, .48f, .52f) : new Color(.5f, .53f, .6f);
+            // The nursing room has a window: the sun shines in through it.
+            if (nursing) daylight = NursingDaylight.Apply(environmentLight, navigation.View);
         }
         void ClearEquipmentUI()
         {
+            CancelDevicePlacing(null);
             CloseLessonMenu();
             CloseExam();
             CloseTraining();
@@ -76,7 +84,7 @@ namespace WorkplaceStudio.Desktop
                 var area = project.editor.zones.Find(a => a.id == point?.zoneId);
                 if (area != null) { GoTo(area.camera, area.id, Show); return; }
             }
-            navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer();
+            StopPreviewMove(); navigation.ReleasePointer();
             Show();
         }
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
@@ -164,10 +172,9 @@ namespace WorkplaceStudio.Desktop
                 return node.TransformPoint(Coordinates.ToUnity(spot.targetPosition));
             return environment.Root.transform.TransformPoint(Coordinates.ToUnity(spot.position));
         }
-        bool PlaceHandsetMarker(ref Rect pin, Vector2 stageSize, bool preferSide = false)
+        bool TryProjectBounds(Bounds bounds, Vector2 stageSize, out Rect rect)
         {
-            if (!handsetBounds.HasValue) return true;
-            var bounds = handsetBounds.Value;
+            rect = default;
             var min = bounds.min;
             var max = bounds.max;
             Vector2 topLeft = Vector2.positiveInfinity, bottomRight = Vector2.negativeInfinity;
@@ -179,11 +186,18 @@ namespace WorkplaceStudio.Desktop
                 var pixel = new Vector2(point.x * stageSize.x, (1 - point.y) * stageSize.y);
                 topLeft = Vector2.Min(topLeft, pixel); bottomRight = Vector2.Max(bottomRight, pixel);
             }
+            rect = Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+            return true;
+        }
+        bool PlaceHandsetMarker(ref Rect pin, Vector2 stageSize, bool preferSide = false)
+        {
+            if (!handsetBounds.HasValue) return true;
+            if (!TryProjectBounds(handsetBounds.Value, stageSize, out var handset)) return false;
             if (stageSize.x < pin.width || stageSize.y < pin.height) return false;
             pin.x = Mathf.Clamp(pin.x, 0, stageSize.x - pin.width);
             pin.y = Mathf.Clamp(pin.y, 0, stageSize.y - pin.height);
             const float gap = 8f;
-            var keepClear = Rect.MinMaxRect(topLeft.x - gap, topLeft.y - gap, bottomRight.x + gap, bottomRight.y + gap);
+            var keepClear = Rect.MinMaxRect(handset.xMin - gap, handset.yMin - gap, handset.xMax + gap, handset.yMax + gap);
             if (!pin.Overlaps(keepClear)) return true;
             if (!preferSide && keepClear.yMin >= pin.height) pin.y = keepClear.yMin - pin.height;
             else if (keepClear.xMax + pin.width <= stageSize.x) pin.x = keepClear.xMax;
@@ -203,6 +217,7 @@ namespace WorkplaceStudio.Desktop
             if (activeExam == null) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
             inspector.Add(Label(d.title, "panel-title"));
             if (interactive) AddEquipmentControls(d);
+            else if (editing) AddDeviceEditing(d);
             else if (!editing && activeExam == null)
             {
                 var spot = HotspotForEquipment(d.id, null);
@@ -231,7 +246,9 @@ namespace WorkplaceStudio.Desktop
                     bool accepted = session.Execute(d.id, action, out var feedback);
                     Message(feedback); if (accepted) RenderInspector();
                 });
-                button.SetEnabled(enabled); inspector.Add(button);
+                button.SetEnabled(enabled);
+                if (practiceRig != null) PracticeHintControl(button, action);
+                inspector.Add(button);
             }
             // In the single-device training room every pump control stays available, so
             // the learner can discover the safety checks and the practice task can count them.
@@ -273,14 +290,75 @@ namespace WorkplaceStudio.Desktop
             if (d.kind == "bed")
             {
                 inspector.Add(Label("Backrest  /  " + s.BackrestDegrees + "°", "equipment-state"));
-                Control("Raise backrest +15°", EquipmentAction.RaiseBackrest, s.BackrestDegrees < 60);
+                Control("Raise backrest +15°", EquipmentAction.RaiseBackrest, s.BackrestDegrees < EquipmentSession.MaximumBackrest);
                 Control("Lower backrest −15°", EquipmentAction.LowerBackrest, s.BackrestDegrees > 0);
                 Control(s.RailLowered ? "Raise side rail" : "Lower side rail", EquipmentAction.ToggleRail);
+                if (practice)
+                {
+                    // Brake, height and curtain are hands-on in the training room only; room beds stay parked.
+                    inspector.Add(Label((s.BrakeLocked ? "Brake locked" : "Brake released") + "  ·  Height " + s.BedHeight + " / " + EquipmentSession.MaximumBedHeight, "equipment-state"));
+                    inspector.Add(Label(s.CurtainClosed ? "Curtain closed" : "Curtain open", "equipment-state"));
+                    Control(s.BrakeLocked ? "Release brake" : "Lock brake", EquipmentAction.ToggleBrake);
+                    Control("Raise bed ▲", EquipmentAction.RaiseBed, s.BedHeight < EquipmentSession.MaximumBedHeight);
+                    Control("Lower bed ▼", EquipmentAction.LowerBed, s.BedHeight > 0);
+                    Control(s.CurtainClosed ? "Open curtain" : "Close curtain", EquipmentAction.ToggleCurtain);
+                    inspector.Add(Label("On the bed: press a red pedal at a wheel to lock or release the brake, use the small ▲ ▼ bed-height keys under the backrest arrows on the handset, and click the curtain or its ceiling track to draw it. Adjusting the bed with the brake released is refused.", "description"));
+                }
             }
             if (d.kind == "call")
             {
                 inspector.Add(Label(s.CallActive ? "CALL ACTIVE" : "READY", "equipment-state"));
-                Control("Call nurse", EquipmentAction.Call, !s.CallActive); Control("Acknowledge call", EquipmentAction.Acknowledge, s.CallActive);
+                Control("Call nurse", EquipmentAction.Call, !s.CallActive);
+                Control("Acknowledge call", EquipmentAction.Acknowledge, practice || s.CallActive);
+            }
+            // The newer devices are hands-on in their training rooms; every control stays available
+            // there so the practice task can count unsafe or out-of-order use.
+            if (d.kind == "oxygen")
+            {
+                inspector.Add(Label((s.FlowmeterConnected ? "Flowmeter in outlet" : "Flowmeter in holder") + "  ·  " + (s.CannulaConnected ? "Cannula connected" : "Cannula not connected"), "equipment-state"));
+                inspector.Add(Label("FLOW  /  " + s.FlowLitresPerMinute + " L/min", "equipment-state"));
+                if (practice)
+                {
+                    Control(s.FlowmeterConnected ? "Remove flowmeter" : "Plug in flowmeter", EquipmentAction.ToggleFlowmeter);
+                    Control(s.CannulaConnected ? "Disconnect cannula" : "Connect cannula", EquipmentAction.ToggleCannula);
+                    Control("Flow +1 L/min", EquipmentAction.IncreaseFlow);
+                    Control("Flow −1 L/min", EquipmentAction.DecreaseFlow);
+                    Control("Read the flowmeter", EquipmentAction.CheckFlow);
+                    inspector.Add(Label("On the device: click the flowmeter to plug it into the green O2 outlet, click the coiled cannula to connect it to the nipple, use − and + beside the green knob, and click the clear tube to read the middle of the ball against the scale.", "description"));
+                }
+                inspector.Add(Label("Practice only: no gas is delivered and the target flow is illustrative, not a prescription.", "description"));
+            }
+            if (d.kind == "hygiene")
+            {
+                inspector.Add(Label("Doses taken  /  " + s.HandRubDoses, "equipment-state"));
+                if (practice)
+                {
+                    Control("Take a dose of hand rub", EquipmentAction.DispenseHandRub);
+                    inspector.Add(Label("Press the lever to take a palmful, then rub all surfaces of the hands until dry (20–30 s). Use soap and water when hands are visibly soiled.", "description"));
+                }
+            }
+            if (d.kind == "waste")
+            {
+                var item = WasteItems.Current(s);
+                inspector.Add(Label("Sorted  /  " + s.WasteSorted + " of " + s.WasteTotal, "equipment-state"));
+                inspector.Add(Label(item != null ? "On the tray: " + item.Title : "All items sorted", "equipment-state"));
+                if (practice && item != null)
+                    foreach (WasteBin bin in System.Enum.GetValues(typeof(WasteBin)))
+                        Control("Put in " + WasteItems.Title(bin).ToLowerInvariant(), WasteItems.ActionFor(bin));
+                if (practice) inspector.Add(Label("Drag the item from the tray onto a container, or use the buttons. Yellow: sharps and broken glass. Red: items contaminated with blood or body fluids. Black: general waste. Always follow local policy.", "description"));
+            }
+            if (d.kind == "bp")
+            {
+                inspector.Add(Label(s.CuffApplied ? "Cuff on the arm" : "Cuff in the basket", "equipment-state"));
+                // The learner reads the result on the unit's own screen.
+                inspector.Add(Label("Measurements  /  " + s.Measurements, "equipment-state"));
+                if (practice)
+                {
+                    Control(s.CuffApplied ? "Remove cuff" : "Wrap cuff on the arm", EquipmentAction.ToggleCuff);
+                    Control("Start measurement", EquipmentAction.StartMeasurement);
+                    inspector.Add(Label("Click the cuff in the basket to wrap it around the upper arm, press the green START key and wait for the reading. Remove the cuff when you are done.", "description"));
+                }
+                inspector.Add(Label("Illustrative values only, not clinical decision limits.", "description"));
             }
             if (activeExam != null) return;
             Control("Reset equipment", EquipmentAction.Reset);
@@ -312,8 +390,23 @@ namespace WorkplaceStudio.Desktop
                 case EquipmentAction.ToggleSet: return after.SetLoaded ? "Infusion set loaded" : "Infusion set removed";
                 case EquipmentAction.IncreaseRate:
                 case EquipmentAction.DecreaseRate: return "Rate " + after.RateMlPerHour + " mL/h";
+                case EquipmentAction.ToggleBrake: return after.BrakeLocked ? "Brake locked" : "Brake released";
+                case EquipmentAction.RaiseBed:
+                case EquipmentAction.LowerBed: return "Bed height " + after.BedHeight + " / " + EquipmentSession.MaximumBedHeight;
+                case EquipmentAction.ToggleCurtain: return after.CurtainClosed ? "Curtain closed" : "Curtain opened";
                 case EquipmentAction.StartAlarmDemo: return "Alarm demo started";
                 case EquipmentAction.SilenceAlarm: return "Alarm silenced";
+                case EquipmentAction.ToggleFlowmeter: return after.FlowmeterConnected ? "Flowmeter plugged into the outlet" : "Flowmeter back in its holder";
+                case EquipmentAction.ToggleCannula: return after.CannulaConnected ? "Nasal cannula connected" : "Nasal cannula disconnected";
+                case EquipmentAction.IncreaseFlow:
+                case EquipmentAction.DecreaseFlow: return "Flow " + after.FlowLitresPerMinute + " L/min";
+                case EquipmentAction.CheckFlow: return "The ball reads " + after.FlowLitresPerMinute + " L/min";
+                case EquipmentAction.DispenseHandRub: return "Hand rub taken: rub all surfaces until dry";
+                case EquipmentAction.DisposeGeneral:
+                case EquipmentAction.DisposeMedical:
+                case EquipmentAction.DisposeSharps: return "Put in " + WasteItems.Title(WasteItems.BinFor(action).Value).ToLowerInvariant();
+                case EquipmentAction.ToggleCuff: return after.CuffApplied ? "Cuff wrapped on the arm" : "Cuff removed";
+                case EquipmentAction.StartMeasurement: return "Measuring…";
                 default: return "Reset";
             }
         }

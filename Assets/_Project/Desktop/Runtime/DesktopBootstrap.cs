@@ -32,6 +32,7 @@ namespace WorkplaceStudio.Desktop
         CancellationTokenSource loading;
         readonly Dictionary<Hotspot, Button> pins = new Dictionary<Hotspot, Button>();
         readonly List<Pose> previousViews = new List<Pose>();
+        (Pose CloseUp, Pose RoomView, string RoomArea, int Revision)? previewFocus;
         string sourceModel, projectDirectory, activeArea, selectedArea, selectedHotspot;
         bool editing, dirty, placing, destroyed, allowQuit, busy;
         bool explorerOpen = true, inspectorOpen, focusView, explorerBeforeFocus, inspectorBeforeFocus;
@@ -41,7 +42,8 @@ namespace WorkplaceStudio.Desktop
         RenderPipelineAsset previousPipeline, previousQualityPipeline;
         AmbientMode previousAmbientMode;
         Color previousAmbientLight;
-        string ProjectsDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio", "Projects");
+        // WORKPLACE_STUDIO_PROJECTS points saving elsewhere, for example to a temporary folder in tests.
+        string ProjectsDirectory => Environment.GetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS") is string custom && custom.Length > 0 ? custom : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio", "Projects");
 
         void Awake()
         {
@@ -71,6 +73,9 @@ namespace WorkplaceStudio.Desktop
                 catalogue = TrainingJson.Read<Catalogue>(content.text);
                 if (catalogue.formatVersion != 1) throw new InvalidDataException("Unsupported content catalogue version.");
                 foreach (var item in catalogue.environments) TrainingValidation.Project(item);
+                // The device library takes the bed, monitor, pump and nurse call from the nursing skills room.
+                var nursing = catalogue.environments.FirstOrDefault(e => e.environmentId == "nursing-skills-room");
+                if (nursing != null) LibraryDevices.Configure(LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + nursing.modelFile), nursing.modelSha256);
                 BuildShell(); ShowDashboard();
                 piko = gameObject.AddComponent<PikoPortrait>();
                 piko.Initialize(root, Message, () => navigation?.ReleasePointer(), FocusHotspot);
@@ -135,6 +140,7 @@ namespace WorkplaceStudio.Desktop
             stage.RegisterCallback<PointerMoveEvent>(OnStagePointerMove);
             stage.RegisterCallback<PointerUpEvent>(OnStagePointerUp);
             stage.RegisterCallback<PointerCaptureOutEvent>(OnStagePointerCaptureOut);
+            RegisterDeviceLibraryInput();
             markerLayer = Box("marker-layer"); markerLayer.pickingMode = PickingMode.Ignore; stage.Add(markerLayer);
             movementHelp = Label("Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor", "stage-help"); movementHelp.pickingMode = PickingMode.Ignore; stage.Add(movementHelp);
             inspector = new ScrollView(); inspector.AddToClassList("inspector"); body.Add(inspector);
@@ -168,6 +174,7 @@ namespace WorkplaceStudio.Desktop
             ResetHotspotVideo(); ClearPendingVideos();
             loading?.Cancel(); navigationRevision++; navigation.CancelMove(); navigation.Ready = false; navigation.ReleasePointer();
             environment?.Dispose(); environment = null; project = null; dirty = false; pins.Clear(); previousViews.Clear();
+            previewFocus = null;
             ClearEquipmentUI();
             workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.Flex; navigation.View.enabled = false;
             root.style.backgroundColor = new Color(.063f, .071f, .09f);
@@ -217,6 +224,7 @@ namespace WorkplaceStudio.Desktop
                 project = next; sourceModel = model; projectDirectory = directory;
                 ConfigureEnvironmentLighting(next.environmentId);
                 activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; dirty = fit;
+                previewFocus = null;
                 if (fit)
                 {
                     var bounds = environment.Bounds; var eye = bounds.center + new Vector3(0, bounds.extents.y * .2f, Mathf.Max(2, bounds.extents.magnitude * 1.8f));
@@ -244,7 +252,9 @@ namespace WorkplaceStudio.Desktop
             if (project == null || busy || equipmentPractice != null) return;
             CloseLessonMenu();
             CloseTraining();
+            CancelDevicePlacing(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
+            if (edit) previewFocus = null;
             selectedArea = selectedHotspot = null; previewButton.EnableInClassList("selected", !edit); editorButton.EnableInClassList("selected", edit);
             selectedEquipment = null;
             inspectorOpen = edit; focusView = false; UpdatePanels();
@@ -258,6 +268,7 @@ namespace WorkplaceStudio.Desktop
             {
                 tree.Add(Button("Save an area", () => AreaForm(null, null), "tree-action"));
                 tree.Add(Button("Add information point", StartPlacing, "tree-action"));
+                tree.Add(Button("Add device", ShowDeviceLibrary, "tree-action"));
             }
             tree.Add(Button("Environment overview", ReturnToOverview, "tree-item"));
             var visible = new HashSet<string>(); string term = query.Trim();
@@ -305,12 +316,14 @@ namespace WorkplaceStudio.Desktop
         void GoTo(Pose pose, string area, Action after = null)
         {
             if (activeExam != null || equipmentPractice != null) return;
+            var (roomView, roomArea) = CaptureTrainingReturn();
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(pose, result =>
             {
-                if (destroyed || request != navigationRevision || result == DesktopMoveResult.Cancelled) return;
+                if (!FinishPreviewMove(request, result)) return;
                 if (result == DesktopMoveResult.Completed)
                 {
+                    previewFocus = area != null && !editing ? (navigation.Capture(), roomView, roomArea, request) : null;
                     previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
                     activeArea = area; selectedArea = selectedHotspot = selectedEquipment = null;
                     piko?.SetActiveArea(activeArea);
@@ -320,6 +333,39 @@ namespace WorkplaceStudio.Desktop
                 else Message("Equipment blocks the camera path. Information can be shown in the current view.");
                 after?.Invoke();
             });
+            if (navigation.Moving && area != null && !editing)
+                previewFocus = (pose, roomView, roomArea, request);
+        }
+
+        (Pose View, string Area) CaptureTrainingReturn()
+        {
+            var view = navigation.CaptureBeforeMove();
+            if (previewFocus is { } focus)
+            {
+                // During a transition the camera may still be between the room and the
+                // hotspot. After arrival, use the room view only while still at that zoom.
+                bool focusing = navigation.Moving && focus.Revision == navigationRevision;
+                bool atCloseUp = Mathf.Abs(view.fovDegrees - focus.CloseUp.fovDegrees) < .1f &&
+                    (Coordinates.ToUnity(view.position) - Coordinates.ToUnity(focus.CloseUp.position)).sqrMagnitude < .01f;
+                if (focusing || atCloseUp) return (focus.RoomView, focus.RoomArea);
+            }
+            return (view, activeArea);
+        }
+
+        bool FinishPreviewMove(int request, DesktopMoveResult result)
+        {
+            if (destroyed || request != navigationRevision) return false;
+            if (result != DesktopMoveResult.Cancelled) return true;
+            if (previewFocus is { } focus && focus.Revision == request)
+                previewFocus = (navigation.Capture(), focus.RoomView, focus.RoomArea, focus.Revision);
+            return false;
+        }
+
+        void StopPreviewMove()
+        {
+            // Cancel while the request is current so its callback can keep the room pose.
+            navigation.CancelMove();
+            navigationRevision++;
         }
         public void ActivateHotspot(string id) => ActivateHotspot(id, moveToArea: true);
 
@@ -337,7 +383,7 @@ namespace WorkplaceStudio.Desktop
             };
             var area = !editing && moveToArea ? project.editor.zones.Find(a => a.id == spot.zoneId) : null;
             if (area != null && activeArea != area.id) GoTo(area.camera, area.id, show);
-            else { navigationRevision++; navigation.CancelMove(); show(); }
+            else { StopPreviewMove(); show(); }
         }
         void FocusHotspot(string id)
         {
@@ -366,6 +412,7 @@ namespace WorkplaceStudio.Desktop
                 fovDegrees = area?.camera != null ? area.camera.fovDegrees : 45f
             };
 
+            var (roomView, roomArea) = CaptureTrainingReturn();
             activeArea = area?.id; selectedArea = selectedEquipment = null; selectedHotspot = id;
             piko?.SetActiveArea(activeArea);
             RenderInspector(); RenderMarkers(); UpdateContext();
@@ -373,14 +420,16 @@ namespace WorkplaceStudio.Desktop
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(focusPose, result =>
             {
-                if (destroyed || request != navigationRevision || result == DesktopMoveResult.Cancelled) return;
+                if (!FinishPreviewMove(request, result)) return;
                 if (result != DesktopMoveResult.Completed) navigation.Apply(focusPose);
+                previewFocus = (navigation.Capture(), roomView, roomArea, request);
                 previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
                 activeArea = area?.id; selectedArea = selectedEquipment = null; selectedHotspot = id;
                 piko?.SetActiveArea(activeArea);
                 RenderInspector(); RenderMarkers(); UpdateContext();
                 Message("Focused hotspot: " + spot.title);
             }, ignoreObstacles: true);
+            if (navigation.Moving) previewFocus = (focusPose, roomView, roomArea, request);
         }
         void UpdateContext()
         {
@@ -428,7 +477,7 @@ namespace WorkplaceStudio.Desktop
             {
                 inspector.Add(Label(editing ? "Create training content" : "Explore the training", "panel-title"));
                 inspector.Add(Label(editing ? "Frame the equipment, save a view, then add a hotspot to its surface." : "Choose a saved view or hotspot in Scene Explorer.", "description"));
-                if (editing) { inspector.Add(Button("Save a viewpoint", () => AreaForm(null, activeArea))); inspector.Add(Button("Add a hotspot", StartPlacing)); }
+                if (editing) { inspector.Add(Button("Save a viewpoint", () => AreaForm(null, activeArea))); inspector.Add(Button("Add a hotspot", StartPlacing)); inspector.Add(Button("Add a device from the library", ShowDeviceLibrary)); }
                 var siblings = AreaHierarchy.Children(project.editor, project.editor.zones.Find(a => a.id == activeArea)?.parentZoneId);
                 int index = siblings.FindIndex(a => a.id == activeArea);
                 if (!editing && activeArea != null)
@@ -477,13 +526,14 @@ namespace WorkplaceStudio.Desktop
         {
             selectedEquipment = null;
             if (!editing || busy || project.editor.hotspots.Count >= 100) return;
+            CancelDevicePlacing(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); placing = true;
             Message("Click a model surface to place a hotspot. Press Esc to cancel.");
         }
         void OnStagePointer(PointerDownEvent evt)
         {
             if (evt.target != stage || !navigation.Ready || busy) return;
-            if (evt.button == 1 && equipmentPractice == null)
+            if (evt.button == 1 && (equipmentPractice == null || equipmentPractice.Walkable))
             { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
             if (evt.button != 0 || environment == null) return;
             var bounds = stage.contentRect;
@@ -491,7 +541,8 @@ namespace WorkplaceStudio.Desktop
             var point = stage.WorldToLocal(evt.position) - bounds.min;
             var ray = navigation.View.ViewportPointToRay(new Vector3(point.x / bounds.width, 1 - point.y / bounds.height));
             if (equipmentPractice != null) { UsePracticeSurface(ray, evt.pointerId); return; }
-            if (!placing) { if (!editing) InspectEquipment(ray, pressHandsetKey: true); return; }
+            if (devicePlacing != null) { stagePointer = evt.position; UpdateDevicePlacing(); CommitDevicePlacing(); evt.StopPropagation(); return; }
+            if (!placing) { if (!editing) InspectEquipment(ray, pressHandsetKey: true); else SelectDeviceAt(ray); return; }
             if (!Physics.Raycast(ray, out var hit, 200, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) { Message("No model surface was selected."); return; }
             placing = false; inspector.Clear();
             HotspotForm(new Hotspot { id = Guid.NewGuid().ToString("N"), title = "", zoneId = selectedArea ?? activeArea, targetNode = hit.collider.name,
@@ -552,6 +603,7 @@ namespace WorkplaceStudio.Desktop
             inputGate?.SyncCapture();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
+            UpdateDevicePlacing();
             string hint = navigation.Spectator
                 ? (navigation.Captured
                     ? "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor"
@@ -657,8 +709,9 @@ namespace WorkplaceStudio.Desktop
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();
             inputGate?.Dispose();
             ClearEquipmentUI();
-            Application.wantsToQuit -= WantsToQuit; environment?.Dispose();
+            Application.wantsToQuit -= WantsToQuit; environment?.Dispose(); LibraryDevices.Release();
             GraphicsSettings.defaultRenderPipeline = previousPipeline; QualitySettings.renderPipeline = previousQualityPipeline;
+            daylight?.Dispose(); daylight = null;
             RenderSettings.ambientMode = previousAmbientMode; RenderSettings.ambientLight = previousAmbientLight;
             if (panel != null) Destroy(panel);
         }

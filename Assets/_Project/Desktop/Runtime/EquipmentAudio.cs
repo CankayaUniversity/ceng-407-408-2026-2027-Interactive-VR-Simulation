@@ -14,10 +14,11 @@ namespace WorkplaceStudio.Desktop
         const float AlarmInterval = 4f, CallInterval = 6f, PumpTickInterval = 2.5f, MotorVolume = .22f;
 
         EquipmentRig rig;
-        AudioSource effects, motor;
+        AudioSource effects, motor, gas;
         readonly List<AudioClip> clips = new List<AudioClip>();
         readonly Dictionary<string, float> nextRepeat = new Dictionary<string, float>(StringComparer.Ordinal);
-        AudioClip click, keyHigh, keyLow, powerOn, powerOff, runStart, runStop, doorOpen, doorClose, setClick, error, confirm, alarm, chime, pumpTick, motorLoop;
+        AudioClip click, keyHigh, keyLow, powerOn, powerOff, runStart, runStop, doorOpen, doorClose, setClick, error, confirm, alarm, chime, pumpTick, motorLoop, brake, curtain,
+            gasLoop, knobTick, handRub, binLid, velcro, bpCycle;
 
         public static EquipmentAudio Create(EquipmentRig rig)
         {
@@ -34,6 +35,8 @@ namespace WorkplaceStudio.Desktop
             effects.playOnAwake = false; effects.spatialBlend = 0; effects.volume = 1;
             motor = gameObject.AddComponent<AudioSource>();
             motor.playOnAwake = false; motor.spatialBlend = 0; motor.loop = true; motor.volume = 0; motor.clip = motorLoop;
+            gas = gameObject.AddComponent<AudioSource>();
+            gas.playOnAwake = false; gas.spatialBlend = 0; gas.loop = true; gas.volume = 0; gas.clip = gasLoop;
             rig.Session.Performed += OnPerformed;
             rig.Session.Rejected += OnRejected;
         }
@@ -45,6 +48,9 @@ namespace WorkplaceStudio.Desktop
 
         void OnRejected(EquipmentRejection rejection) => Play(error, .3f);
 
+        // The training room's hand-rub stand is not a device of the session, so it is played directly.
+        public void PlayHandRub() => Play(handRub, .45f);
+
         void OnPerformed(EquipmentEvent evt)
         {
             var a = evt.After;
@@ -52,7 +58,11 @@ namespace WorkplaceStudio.Desktop
             {
                 case EquipmentAction.RaiseBackrest:
                 case EquipmentAction.LowerBackrest:
-                case EquipmentAction.ToggleRail: Play(click, .35f); break; // the motor hum follows the movement
+                case EquipmentAction.ToggleRail:
+                case EquipmentAction.RaiseBed:
+                case EquipmentAction.LowerBed: Play(click, .35f); break; // the motor hum follows the movement
+                case EquipmentAction.ToggleBrake: Play(brake, .45f); break;
+                case EquipmentAction.ToggleCurtain: Play(curtain, .35f); break;
                 case EquipmentAction.TogglePower: Play(a.Powered ? powerOn : powerOff, .25f); break;
                 case EquipmentAction.ToggleRun: Play(a.Running ? runStart : runStop, .25f); break;
                 case EquipmentAction.ToggleDoor: Play(a.DoorOpen ? doorOpen : doorClose, .4f); break;
@@ -62,6 +72,17 @@ namespace WorkplaceStudio.Desktop
                 case EquipmentAction.SilenceAlarm:
                 case EquipmentAction.Acknowledge: Play(confirm, .25f); break;
                 case EquipmentAction.Reset: Play(keyLow, .2f); break;
+                case EquipmentAction.ToggleFlowmeter: Play(setClick, .4f); break;
+                case EquipmentAction.ToggleCannula: Play(click, .3f); break;
+                case EquipmentAction.IncreaseFlow:
+                case EquipmentAction.DecreaseFlow: Play(knobTick, .35f); break;
+                case EquipmentAction.CheckFlow: Play(confirm, .2f); break;
+                case EquipmentAction.DispenseHandRub: Play(handRub, .45f); break;
+                case EquipmentAction.DisposeGeneral:
+                case EquipmentAction.DisposeMedical:
+                case EquipmentAction.DisposeSharps: Play(binLid, .45f); break;
+                case EquipmentAction.ToggleCuff: Play(velcro, .35f); break;
+                case EquipmentAction.StartMeasurement: Play(bpCycle, .3f); break;
                 // StartAlarmDemo and Call are heard through the repeating alarm/chime below.
             }
         }
@@ -93,6 +114,20 @@ namespace WorkplaceStudio.Desktop
             motor.volume = Mathf.MoveTowards(motor.volume, target, Time.unscaledDeltaTime * 2f);
             if (motor.volume > 0 && !motor.isPlaying) motor.Play();
             else if (motor.volume <= 0 && motor.isPlaying) motor.Stop();
+
+            // A soft hiss while oxygen flows, louder at higher flow. Training rooms only, so the room stays quiet.
+            float hiss = 0;
+            if (rig.Practice)
+                foreach (var device in rig.Definitions)
+                {
+                    if (device.kind != "oxygen") continue;
+                    var s = rig.Session.Read(device.id);
+                    if (s.FlowmeterConnected && s.FlowLitresPerMinute > 0)
+                        hiss = Mathf.Max(hiss, Mathf.Lerp(.05f, .16f, s.FlowLitresPerMinute / (float)EquipmentSession.MaximumFlow));
+                }
+            gas.volume = Mathf.MoveTowards(gas.volume, hiss, Time.unscaledDeltaTime * .5f);
+            if (gas.volume > 0 && !gas.isPlaying) gas.Play();
+            else if (gas.volume <= 0 && gas.isPlaying) gas.Stop();
         }
 
         void OnDestroy()
@@ -132,6 +167,49 @@ namespace WorkplaceStudio.Desktop
             pumpTick = Make("Pump motor", .09f, t => (Sine(t, 180) * .6f + Noise() * .15f) * Envelope(t, .09f, .01f, .05f) * .4f);
             // One second loops seamlessly: every partial completes whole cycles and the noise is filtered.
             float filtered = 0;
+            brake = Make("Brake pedal", .2f, t => Thump(t, 0, 95) + Latch(t, .015f, Noise));
+            // Curtain runners sliding along the ceiling track: soft filtered noise with faint ticks.
+            float slide = 0;
+            curtain = Make("Curtain", .75f, t =>
+            {
+                slide += (Noise() - slide) * .1f;
+                float ticks = Mathf.Repeat(t, .09f) < .004f ? Noise() * .25f : 0;
+                return (slide * 1.1f + ticks) * Envelope(t, .75f, .08f, .35f) * .6f;
+            });
+            // Gas through the flowmeter: high-passed noise (noise minus its slow average), looping.
+            float low = 0;
+            gasLoop = Make("Oxygen hiss", 1f, t =>
+            {
+                float n = Noise();
+                low += (n - low) * .08f;
+                return (n - low) * .35f * (1 + .05f * Mathf.Sin(2 * Mathf.PI * 3 * t));
+            });
+            knobTick = Make("Flow knob", .05f, t => Latch(t, 0, Noise) * .8f + Sine(t, 2600) * Mathf.Exp(-t * 300) * .15f);
+            // A pump of gel: a short soft squelch.
+            float gel = 0;
+            handRub = Make("Hand rub", .32f, t =>
+            {
+                gel += (Noise() - gel) * .25f;
+                float press = Envelope(t, .14f, .01f, .08f) * (1 + Sine(t, 18) * .3f);
+                return gel * press * .7f + Thump(t, .16f, 140) * .4f;
+            });
+            binLid = Make("Bin lid", .5f, t => Thump(t, 0, 110) + Latch(t, .01f, Noise) * .5f + Thump(t, .32f, 85) * .8f);
+            float rasp = 0;
+            velcro = Make("Cuff velcro", .45f, t =>
+            {
+                rasp += (Noise() - rasp) * .6f;
+                float crackle = Mathf.Repeat(t * 140, 1) < .35f ? 1 : .3f;
+                return rasp * crackle * Envelope(t, .45f, .02f, .12f) * .45f;
+            });
+            // Automatic blood pressure cycle: a beep, the pump inflating, slow deflation with valve ticks, a final beep.
+            float air = 0;
+            bpCycle = Make("BP measurement", EquipmentDisplay.MeasureSeconds + .3f, t =>
+            {
+                air += (Noise() - air) * .05f;
+                float pump = t > .15f && t < 1.3f ? (Sine(t, 95) * .5f + Sine(t, 190) * .25f + air * .6f) * (1 + .3f * Sine(t, 24)) * .35f : 0;
+                float deflate = t > 1.3f && t < EquipmentDisplay.MeasureSeconds ? air * .5f * (1 - (t - 1.3f) / 2.4f) + (Mathf.Repeat(t, .45f) < .006f ? Noise() * .3f : 0) : 0;
+                return Note(t, 0, .08f, 1200) + pump + deflate + Note(t, EquipmentDisplay.MeasureSeconds, .2f, 1200);
+            });
             motorLoop = Make("Bed motor", 1f, t =>
             {
                 filtered += (Noise() - filtered) * .04f;

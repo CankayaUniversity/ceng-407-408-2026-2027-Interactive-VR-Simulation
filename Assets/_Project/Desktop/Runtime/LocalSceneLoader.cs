@@ -31,17 +31,24 @@ namespace WorkplaceStudio.Desktop
     {
         public GameObject Root { get; }
         public Bounds Bounds { get; }
-        public IReadOnlyDictionary<string, Transform> Nodes { get; }
+        public IReadOnlyDictionary<string, Transform> Nodes => nodes;
+        readonly Dictionary<string, Transform> nodes;
         public EquipmentRig Equipment { get; internal set; }
         readonly GltfImport importer;
         public LoadedScene(GameObject root, GltfImport importer, Bounds bounds)
         {
             Root = root; this.importer = importer; Bounds = bounds;
-            Nodes = root.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            // A library device contributes only its root: its parts repeat the names of the room's own devices.
+            nodes = root.GetComponentsInChildren<Transform>(true)
+                .Where(t => { var device = t.GetComponentInParent<LibraryDeviceMarker>(true); return device == null || device.transform == t; })
+                .GroupBy(t => t.name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
         public Task<EquipmentPracticeScene> CreatePractice(EquipmentDefinition definition, CancellationToken cancellation) =>
             EquipmentPracticeScene.Create(Root.transform, importer, definition, cancellation);
 
+        // A library device added or removed while the room is open.
+        internal void AddNode(Transform device) => nodes[device.name] = device;
+        internal void RemoveNode(string name) => nodes.Remove(name);
         public void Dispose() { if (Root != null) UnityEngine.Object.Destroy(Root); importer.Dispose(); }
     }
 
@@ -63,6 +70,12 @@ namespace WorkplaceStudio.Desktop
                 if (!await importer.InstantiateMainSceneAsync(instantiator, cancellation)) throw new InvalidDataException("Could not instantiate the GLB scene.");
                 if (logger.Items != null && logger.Items.Any(item => item.Type == LogType.Error)) throw new InvalidDataException("The model could not be opened because some geometry or materials failed to load.");
                 cancellation.ThrowIfCancellationRequested();
+                // Devices the model does not contain (oxygen, hand rub, waste, blood pressure) are built before colliders are added.
+                ProceduralEquipment.Ensure(root.transform, project.equipment, practice: false);
+                RoomRepairs.Apply(root.transform, project.environmentId == "nursing-skills-room");
+                var template = DetailMaterials.FindTemplate(root.transform);
+                foreach (var device in project.equipment.Where(d => d.library != null))
+                    await LibraryDevices.Create(device, root.transform, template, practice: false, cancellation);
                 var transform = project.editor.modelTransform;
                 root.transform.position = Coordinates.ToUnity(transform.position);
                 root.transform.rotation = Coordinates.Rotation(transform.rotation);
