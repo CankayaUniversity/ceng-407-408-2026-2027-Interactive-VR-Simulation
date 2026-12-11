@@ -10,9 +10,11 @@ using Pose = WorkplaceStudio.Core.Pose;
 namespace WorkplaceStudio.Desktop
 {
     // Developer aid: "WorkplaceStudio.exe --hud-tour <folder>" walks through the main screens
-    // (dashboard, nursing room, a hotspot, the pump training room, the editor) and saves a
+    // (home, nursing room, a hotspot, the pump training room, the editor) and saves a
     // screenshot of each, so interface changes can be compared without clicking by hand.
-    // "--hud-tour-only studio" stops after the Studio screens (desktop-tools/Run-HudTour.ps1 -Only studio).
+    // "--hud-tour-only studio" stops after the Studio screens (desktop-tools/Run-HudTour.ps1 -Only studio);
+    // "--hud-tour-only thumbnails" puts each team scene behind the home screen and copies its strip picture
+    // into the folder (the pictures in Resources/StudioThumbnails come from here).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -34,6 +36,23 @@ namespace WorkplaceStudio.Desktop
             var folder = HudTourFolder();
             if (folder != null) StartCoroutine(HudTour(Path.GetFullPath(folder)));
             StartSceneTourIfRequested();
+        }
+
+        IEnumerator ThumbnailTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
+        {
+            yield return wait(120f, () => !LoadRunning);
+            foreach (var entry in scenes.Where(s => !s.IsUserScene).ToList())
+            {
+                var file = StudioPaths.TeamThumbnail(entry.EnvironmentId);
+                // A fresh picture each run: the capture only happens when the file is missing.
+                if (File.Exists(file)) File.Delete(file);
+                var shown = ShowBackdrop(entry);
+                yield return wait(120f, () => shown.IsCompleted);
+                yield return wait(30f, () => File.Exists(file));
+                if (File.Exists(file)) File.Copy(file, Path.Combine(folder, entry.EnvironmentId + ".jpg"), true);
+                else Debug.LogWarning("HUD tour: no thumbnail for " + entry.EnvironmentId);
+            }
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
         IEnumerator HudTour(string folder)
@@ -60,18 +79,26 @@ namespace WorkplaceStudio.Desktop
                 return true;
             }
 
-            yield return Wait(1.5f);
-            yield return Shot("01-dashboard");
-
-            var open = root.Q(className: "environment-card")?.Q<Button>();
-            if (open != null)
+            if (HudTourOnly() == "thumbnails")
             {
-                open.Focus();
-                using (var evt = NavigationSubmitEvent.GetPooled()) open.SendEvent(evt);
+                yield return ThumbnailTour(folder, Wait);
+                yield break;
             }
+            // The home screen once the fog has parted and the headline has risen.
+            yield return Wait(120f, () => home.FogGone && backdrop != null);
+            yield return Wait(2f);
+            yield return Shot("studio-01-home");
+
+            var nursing = root.Query(className: "scene-item").ToList().FirstOrDefault(e => e.name == "nursing-skills-room");
+            if (nursing != null)
+            {
+                nursing.Focus();
+                using (var evt = NavigationSubmitEvent.GetPooled()) nursing.SendEvent(evt);
+            }
+            else Debug.LogWarning("HUD tour: the nursing room is not in the strip");
             yield return Wait(90f, () => navigation.Ready && !busy);
             yield return Wait(1.5f);
-            yield return Shot("02-environment");
+            yield return Shot("studio-02-scene");
             if (HudTourOnly() == "studio")
             {
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));

@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+
+namespace WorkplaceStudio.Desktop
+{
+    // How a scene is entered: opened, opened with its seven-layer build played, or opened in the editor.
+    public enum EnterMode { Open, WatchBuild, EditPoints }
+
+    // What the Studio screens (home, library, windows) need from the app. DesktopBootstrap implements it
+    // (DesktopStudioHost.cs), so the screens never reach into its fields.
+    public interface IStudioHost
+    {
+        VisualElement Root { get; }
+        DesktopNavigation Navigation { get; }
+        StudioShell Shell { get; }
+        StudioSettings Settings { get; }
+        // The team scenes and the user's scenes, most recent first (SceneLibrary).
+        IReadOnlyList<SceneEntry> Scenes { get; }
+        void RefreshScenes();
+        // The scene behind the home screen and its project; null while none is loaded.
+        SceneEntry Backdrop { get; }
+        TrainingProject BackdropProject { get; }
+        // Loads a scene behind the home screen without entering it; false when it cannot be opened.
+        Task<bool> ShowBackdrop(SceneEntry scene);
+        Vector3 PointWorldPosition(Hotspot spot);
+        Task EnterScene(SceneEntry scene, EnterMode mode);
+        void GoHome(bool openLibrary);
+        // The photo job running in the background, if any.
+        bool JobRunning { get; }
+        SceneJob Job { get; }
+        void ShowJobScreen();
+        void Notice(string title, string text);
+    }
+}

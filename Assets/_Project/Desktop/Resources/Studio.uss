@@ -50,3 +50,72 @@
 .studio-toast-text { color: var(--ink); font-size: 14px; }
 .studio-toast-action { margin: 0 0 0 14px; min-height: 0; padding: 6px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--amber); -unity-font-style: bold; }
 .studio-toast-action:hover, .studio-toast-action:focus { background-color: rgba(242, 169, 59, 0.12); border-width: 0; color: var(--amber); }
+
+/* Over the home screen the top bar is transparent; at the opening it appears with the headline. */
+.studio-topbar { transition-property: opacity, background-color, border-bottom-color; transition-duration: 0.6s, 0.4s, 0.4s; transition-timing-function: ease-out-cubic; }
+.studio--home .studio-topbar { background-color: rgba(13, 12, 10, 0); border-bottom-color: rgba(42, 39, 34, 0); }
+.studio-topbar--waiting { opacity: 0; }
+
+/* Home screen (spec "Ana sayfa"): fog, curtain, headline block and the scene strip over the live scene. */
+.home-screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: opacity; transition-duration: 0.4s; transition-timing-function: ease-out-cubic; }
+.home-screen--leaving { opacity: 0; }
+.home-curtain, .home-fog { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.home-fog { overflow: hidden; }
+.home-fog-layer { position: absolute; left: -20%; top: -20%; right: -20%; bottom: -20%; }
+
+/* Headline block: two lines that rise from under their masks (line height 0.92 comes from HomeScreen), the motto
+   and the actions. */
+.home-hero { position: absolute; left: 5%; top: 22%; align-items: flex-start; }
+.headline-mask { overflow: hidden; }
+.headline-line { margin: 0; padding: 0; color: var(--headline); letter-spacing: -1.5px; white-space: nowrap; translate: 0 105%; }
+.home-motto { margin: 22px 0 0 0; padding: 0; max-width: 760px; color: var(--on-scene); font-size: 15px; opacity: 0; }
+.home-actions { flex-direction: row; align-items: center; margin-top: 30px; opacity: 0; translate: 0 8px; }
+.home-hero--in .headline-line { translate: 0 0; transition-property: translate; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
+.home-hero--in .headline-mask--second .headline-line { transition-delay: 0.12s; }
+.home-hero--in .home-motto { opacity: 1; transition-property: opacity; transition-duration: 0.8s; transition-delay: 0.5s; }
+.home-hero--in .home-actions { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.6s; transition-timing-function: ease-out-cubic; }
+.home-hero--reset .headline-line, .home-hero--reset .home-motto, .home-hero--reset .home-actions { transition-duration: 0s; transition-delay: 0s; }
+
+.home-new { margin: 0; min-height: 0; padding: 14px 22px; border-width: 0; border-radius: 3px; background-color: var(--amber); color: var(--on-amber); font-size: 15px; -unity-font-style: bold; transition-property: background-color, translate, scale; transition-duration: 0.2s; }
+.home-new:hover, .home-new:focus { background-color: #f6b955; border-width: 0; }
+.home-new:hover { translate: 0 -1px; }
+.home-new:active { scale: 0.97 0.97; background-color: var(--amber); }
+.home-continue { flex-direction: row; align-items: center; margin: 0 0 0 28px; padding: 0; min-height: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); }
+.home-continue:hover, .home-continue:focus, .home-continue:active { background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.home-continue-thumb { width: 54px; height: 36px; margin-right: 12px; flex-shrink: 0; }
+.home-continue-line { flex-direction: row; align-items: center; }
+.home-continue-label { margin: 0; padding: 0; color: var(--headline); font-size: 14px; -unity-font-style: bold; }
+.home-continue-arrow { margin: 0 0 0 6px; padding: 0; color: var(--amber); font-size: 14px; transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
+.home-continue:hover .home-continue-arrow, .home-continue:focus .home-continue-arrow { translate: 4px 0; }
+.home-continue-scene { margin: 2px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
+
+/* Scene strip: ends at Piko's column (Piko is 136 px wide, 16 px from the edge, plus 16 px of air). */
+.home-strip { position: absolute; left: 5%; right: 168px; bottom: 30px; opacity: 0; translate: 0 12px; }
+.home-strip--shown { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.7s; transition-timing-function: ease-out-cubic; }
+.home-strip-head { flex-direction: row; align-items: flex-end; margin-bottom: 14px; }
+.home-strip-title { margin: 0; padding: 0; color: var(--headline); font-size: 15px; letter-spacing: 0.4px; }
+.home-strip-hint { margin: 0 0 1px 14px; padding: 0; color: var(--on-scene-2); font-size: 13px; }
+.strip-all { margin: 0 0 0 auto; padding: 0; min-height: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--on-scene); font-size: 13px; }
+.strip-all:hover, .strip-all:focus { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--headline); }
+.home-strip-row { flex-direction: row; }
+
+.scene-item { width: 232px; flex-shrink: 0; margin: 0 18px 0 0; }
+.scene-frame { height: 140px; overflow: hidden; border-radius: 2px; border-width: 0; border-color: var(--amber); background-color: #1a1814; transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
+.scene-item:hover .scene-frame { translate: 0 -2px; }
+.scene-item:focus .scene-frame { border-width: 2px; }
+.scene-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: scale; transition-duration: 0.6s; transition-timing-function: ease-out-cubic; }
+.scene-item:hover .scene-thumb { scale: 1.03 1.03; }
+.scene-placeholder { flex-grow: 1; align-items: center; justify-content: center; padding: 0 12px; }
+.scene-placeholder-name { margin: 8px 0 0 0; padding: 0; max-width: 100%; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-source { position: absolute; left: 8px; bottom: 8px; width: 38px; height: 38px; overflow: hidden; border-radius: 19px; border-width: 2px; border-color: var(--ground); transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.scene-item:hover .scene-source { scale: 1.12 1.12; }
+.scene-source-photo { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.scene-heading { flex-direction: row; align-items: center; margin-top: 9px; }
+.scene-current-dot { width: 6px; height: 6px; margin-right: 7px; flex-shrink: 0; border-radius: 3px; background-color: var(--amber); }
+.scene-title { margin: 0; padding: 0; flex-shrink: 1; color: var(--on-scene); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-meta { margin: 2px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
+
+/* Reduce motion: the headline block and the strip appear in place. */
+.home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .home-strip { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
+.home-screen--still .home-motto, .home-screen--still .home-actions { opacity: 1; }
+.home-screen--still .headline-mask--second .headline-line { transition-delay: 0s; }

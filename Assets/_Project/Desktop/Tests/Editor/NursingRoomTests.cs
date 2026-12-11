@@ -20,11 +20,28 @@ namespace WorkplaceStudio.Tests
         LoadedScene scene;
         GameObject player;
         InputGateTestWindow testWindow;
+        string dataFolder, savedData;
         [UnityTearDown] public IEnumerator CleanUp()
         {
             scene?.Dispose(); if (player != null) Object.Destroy(player);
             if (testWindow != null) testWindow.Close();
+            if (dataFolder != null)
+            {
+                yield return null;
+                System.Environment.SetEnvironmentVariable(StudioPaths.DataVariable, savedData);
+                try { if (Directory.Exists(dataFolder)) Directory.Delete(dataFolder, true); }
+                catch (IOException) { }
+            }
             if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+        // Studio's settings, recent scenes and pictures go to an empty folder, never to the user's own data. Set after
+        // entering play mode, which reloads the domain.
+        void UseTemporaryData()
+        {
+            savedData = System.Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
+            dataFolder = Path.Combine(Path.GetTempPath(), "WorkplaceStudioRoomTest-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dataFolder);
+            System.Environment.SetEnvironmentVariable(StudioPaths.DataVariable, dataFolder);
         }
         [UnityTest] public IEnumerator BedLessonCanBeEditedPractisedAndSubmittedAsAnExam()
         {
@@ -37,6 +54,7 @@ namespace WorkplaceStudio.Tests
             if (System.Environment.GetEnvironmentVariable("PIKO_TEST_LIVE_CHAT") != "1")
                 Assert.Ignore("Set PIKO_TEST_LIVE_CHAT=1 to send a sample question to Gemini.");
             yield return new EnterPlayMode();
+            UseTemporaryData();
             const string path = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
             var load = EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
@@ -73,6 +91,7 @@ namespace WorkplaceStudio.Tests
         IEnumerator ExerciseBedTraining()
         {
             const string scenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
+            UseTemporaryData();
             var opening = EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!opening.isDone) yield return null;
             player = SceneManager.GetSceneByPath(scenePath).GetRootGameObjects().First(o => o.GetComponent<DesktopBootstrap>() != null);
@@ -89,9 +108,9 @@ namespace WorkplaceStudio.Tests
                 using (var evt = NavigationSubmitEvent.GetPooled()) element.SendEvent(evt);
             }
             Button FindButton(string text) => ui.Query<Button>().ToList().First(b => b.text == text);
-            Submit(ui.Q(className: "environment-card").Q<Button>());
+            Submit(ui.Query(className: "scene-item").ToList().First(e => e.name == "nursing-skills-room"));
             var nav = player.GetComponentInChildren<DesktopNavigation>();
-            Assert.That(ui.Q(className: "dashboard").style.display.value, Is.EqualTo(DisplayStyle.None), "Open environment button");
+            Assert.That(ui.Q(className: "workspace").style.display.value, Is.EqualTo(DisplayStyle.Flex), "The nursing room in the scene strip");
             float deadline = Time.realtimeSinceStartup + 90f;
             while (!nav.Ready && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(nav.Ready, Is.True, ui.Q<Label>(className: "status").text);

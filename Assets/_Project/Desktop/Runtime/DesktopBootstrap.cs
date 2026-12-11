@@ -79,10 +79,14 @@ namespace WorkplaceStudio.Desktop
                 // The device library takes the bed, monitor, pump and nurse call from the nursing skills room.
                 var nursing = catalogue.environments.FirstOrDefault(e => e.environmentId == "nursing-skills-room");
                 if (nursing != null) LibraryDevices.Configure(LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + nursing.modelFile), nursing.modelSha256);
-                BuildShell(); ShowDashboard();
+                settings = StudioSettings.Load(StudioPaths.SettingsFile);
+                recent = RecentScenes.Load(StudioPaths.RecentFile);
+                BuildShell(); RefreshScenes();
+                home = new HomeScreen(this);
+                ShowHome();
                 piko = gameObject.AddComponent<PikoPortrait>();
                 piko.Initialize(root, Message, () => navigation?.ReleasePointer(), FocusHotspot);
-                piko.SetLanguage(PikoText.Parse(StudioSettings.Load(StudioPaths.SettingsFile).pikoLanguage));
+                piko.SetLanguage(PikoText.Parse(settings.pikoLanguage));
             }
             catch (Exception error) { root.Add(new Label("Could not start the application: " + error.Message)); }
             Application.wantsToQuit += WantsToQuit;
@@ -105,7 +109,8 @@ namespace WorkplaceStudio.Desktop
         {
             // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
             shell = new StudioShell(root);
-            shell.SetLinks(() => { if (practiceLoading == null) GuardChanges(ShowDashboard); }, ShowPhotoScene, null);
+            shell.SetLinks(() => GoHome(true), ShowPhotoScene, null);
+            // The dashboard element now carries only the photo screen; the home screen lives in the shell's Home layer.
             dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
             workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);
             // One toolbar: the project and its mode on the left, view tools in the middle,
@@ -170,50 +175,23 @@ namespace WorkplaceStudio.Desktop
             UpdatePanels();
         }
         void RevealInspector() { inspectorOpen = true; focusView = false; UpdatePanels(); }
-        void ShowDashboard()
-        {
-            sceneOpen = false; StopForge();
-            ClearEquipmentPractice();
-            ResetHotspotVideo(); ClearPendingVideos();
-            loading?.Cancel(); navigationRevision++; navigation.CancelMove(); navigation.Ready = false; navigation.ReleasePointer();
-            environment?.Dispose(); environment = null; project = null; dirty = false; pins.Clear(); previousViews.Clear();
-            previewFocus = null;
-            ClearEquipmentUI();
-            workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.Flex; navigation.View.enabled = false;
-            root.style.backgroundColor = StudioTheme.Ground;
-            piko?.SetProject(null);
-            piko?.Attach(root);
-            dashboard.Clear(); dashboard.Add(Label("Training environments", "hero-title"));
-            dashboard.Add(Label("Open a workplace to prepare views and equipment hotspots.", "hero-description"));
-            var cards = Box("cards"); dashboard.Add(cards);
-            foreach (var item in catalogue.environments)
-            {
-                var card = Box("environment-card"); card.Add(Label(item.environmentId == "nursing-skills-room" ? "NURSING SKILLS" : item.environmentId == "charite-operating-room" ? "OPERATING ROOM" : "COCKPIT", "eyebrow"));
-                card.Add(Label(item.title, "card-title"));
-                card.Add(Label(item.editor.hotspots.Count + " points · " + item.editor.zones.Count + " areas", "muted"));
-                card.Add(Button("Open environment  ↗", () => _ = Open(TrainingJson.Clone(item), LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + item.modelFile), null), "primary"));
-                cards.Add(card);
-            }
-            var actions = Box("actions"); actions.Add(PhotoSceneButton()); actions.Add(Button("Open local GLB model", ImportModel)); actions.Add(Button("Open training project", OpenProject)); dashboard.Add(actions);
-            dashboard.Add(Label("Saved projects", "section-title"));
-            var saved = new ScrollView(); saved.style.minHeight = 160; saved.style.flexGrow = 1; saved.style.flexShrink = 1; dashboard.Add(saved);
-            if (Directory.Exists(ProjectsDirectory))
-                foreach (var folder in Directory.GetDirectories(ProjectsDirectory).OrderByDescending(Directory.GetLastWriteTimeUtc))
-                {
-                    var manifest = Path.Combine(folder, "project.json"); if (!File.Exists(manifest)) continue;
-                    string name;
-                    try { if (new FileInfo(manifest).Length > 2 * 1024 * 1024) throw new InvalidDataException(); name = TrainingJson.Read<TrainingProject>(File.ReadAllText(manifest)).title; } catch { name = Path.GetFileName(folder) + " · record needs review"; }
-                    saved.Add(Button(name, () => OpenSaved(folder), "project-row"));
-                }
-            dashboard.Add(Label("Projects are saved on this computer. Review world scale and training content before use.", "muted"));
-        }
+        // Opens a project that is not in the strip (a generated scene, a saved folder or a model from disk).
         async Task Open(TrainingProject next, string model, string directory, bool fit = false)
         {
             loading?.Cancel(); loading?.Dispose(); loading = new CancellationTokenSource(); var token = loading.Token;
+            int revision = ++enterRevision; backdropRevision++;
+            loadForBackdrop = false; loadKey = directory != null ? SceneKeys.Folder(directory) : null; lastLoadError = null;
+            ShowLoading(next.title);
+            var load = loadTask = LoadEnvironment(next, model, directory, fit, token);
+            bool ready = await load;
+            if (destroyed || revision != enterRevision || token.IsCancellationRequested) return;
+            if (ready) EnterWorkspace(); else OpenFailed(lastLoadError);
+        }
+        // Loads a scene without entering it: checks the project, loads the model, sets the light and puts the camera at
+        // the overview. The previous scene is hidden meanwhile; it is disposed on success and shown again on failure.
+        async Task<bool> LoadEnvironment(TrainingProject next, string model, string directory, bool fit, CancellationToken token)
+        {
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); navigation.Ready = false; busy = true;
-            dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
-            root.style.backgroundColor = StudioTheme.Ground;
-            titleLabel.text = next.title; Message("Loading environment…");
             StopForge(); ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
             LoadedScene loaded = null;
@@ -222,32 +200,32 @@ namespace WorkplaceStudio.Desktop
                 TrainingValidation.Project(next);
                 await Task.Yield(); loaded = await LocalSceneLoader.Load(model, next, token);
                 token.ThrowIfCancellationRequested(); if (destroyed) throw new OperationCanceledException();
+                daylight?.Dispose(); daylight = null;
                 environment?.Dispose(); environment = loaded; loaded = null;
                 ClearPendingVideos();
-                project = next; sourceModel = model; projectDirectory = directory;
+                loadedProject = next; sourceModel = model; projectDirectory = directory;
+                loadedKey = KeyFor(next, directory, fit);
                 ConfigureEnvironmentLighting(next.environmentId);
                 activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; dirty = fit;
                 previewFocus = null;
                 if (fit)
                 {
                     var bounds = environment.Bounds; var eye = bounds.center + new Vector3(0, bounds.extents.y * .2f, Mathf.Max(2, bounds.extents.magnitude * 1.8f));
-                    project.overview = new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(bounds.center), fovDegrees = 60 };
+                    next.overview = new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(bounds.center), fovDegrees = 60 };
                 }
                 navigation.View.enabled = true; navigation.Spectator = next.navigationMode != "walking";
                 navigation.ConfigureForEnvironment(next.environmentId);
-                navigation.Apply(project.overview); navigation.Ready = true; busy = false;
-                BindEquipmentUI();
-                root.style.backgroundColor = Color.clear;
-                piko?.SetProject(project);
-                piko?.Attach(stage);
-                SetMode(false); Message("Environment loaded · Original model materials"); UpdateViewport();
+                navigation.Apply(next.overview); busy = false;
+                CaptureThumbnailSoon();
+                return true;
             }
-            catch (OperationCanceledException) { loaded?.Dispose(); }
+            catch (OperationCanceledException) { loaded?.Dispose(); return false; }
             catch (Exception error)
             {
-                loaded?.Dispose(); if (destroyed || token.IsCancellationRequested) return;
-                busy = false; if (environment != null) { environment.Root.SetActive(true); navigation.Ready = true; root.style.backgroundColor = Color.clear; titleLabel.text = project.title; UpdateContext(); }
-                Message("Could not open: " + error.Message); ShowNotice("Could not open environment", error.Message, () => { if (project == null) ShowDashboard(); });
+                loaded?.Dispose(); if (destroyed || token.IsCancellationRequested) return false;
+                busy = false; lastLoadError = error.Message;
+                if (environment != null) environment.Root.SetActive(true);
+                return false;
             }
         }
         void SetMode(bool edit)
@@ -645,6 +623,8 @@ namespace WorkplaceStudio.Desktop
         }
         void UpdateViewport()
         {
+            // Outside a scene (the home screen and its backdrop) the camera fills the window.
+            if (navigation?.View != null && project == null) { navigation.View.rect = new Rect(0, 0, 1, 1); return; }
             if (stage == null || navigation?.View == null || root.resolvedStyle.width <= 0 || stage.resolvedStyle.width <= 0) return;
             var bounds = stage.worldBound;
             navigation.View.rect = new Rect(bounds.x / root.resolvedStyle.width, 1 - bounds.yMax / root.resolvedStyle.height,
@@ -660,6 +640,11 @@ namespace WorkplaceStudio.Desktop
                 project.modelFile = "assets/" + project.modelSha256.ToLowerInvariant() + ".glb";
                 sourceModel = LocalPaths.Resolve(directory, project.modelFile); dirty = false; UpdateContext();
                 Message("Saved: " + directory);
+                // The saved scene is in the library now: it opens from the strip with a current picture.
+                loadedKey = SceneKeys.Folder(directory);
+                recent.Touch(loadedKey, DateTime.UtcNow); SaveRecent();
+                RefreshScenes();
+                CaptureThumbnailSoon();
             }
             catch (Exception error) { Message("Could not save: " + error.Message); }
         }
@@ -711,6 +696,7 @@ namespace WorkplaceStudio.Desktop
         void OnDestroy()
         {
             ClosePhotoScene();
+            home?.Dispose(); Curtain.Release(); FogLayer.Release();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();

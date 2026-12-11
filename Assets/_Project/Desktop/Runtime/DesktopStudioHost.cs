@@ -1,0 +1,319 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+using Pose = WorkplaceStudio.Core.Pose;
+
+namespace WorkplaceStudio.Desktop
+{
+    // The home screen's side of Studio (spec "Ana sayfa"): the scene library, the scene behind the home screen and
+    // entering a scene. `project` is set only while a scene is open in the workspace; on the home screen the loaded
+    // scene is only the backdrop (`loadedProject`), so the training paths, which all start from `project`, stay idle.
+    public sealed partial class DesktopBootstrap : IStudioHost
+    {
+        StudioSettings settings = new StudioSettings();
+        RecentScenes recent = new RecentScenes();
+        List<SceneEntry> scenes = new List<SceneEntry>();
+        HomeScreen home;
+        // The project of the loaded scene, entered or not, and its library key (null for a model opened but not saved).
+        TrainingProject loadedProject;
+        string loadedKey;
+        SceneEntry backdrop;
+        // The scene load in progress: its key and whether the home screen asked for it (then going home lets it finish).
+        Task<bool> loadTask;
+        string loadKey, lastLoadError;
+        bool loadForBackdrop;
+        int backdropRevision, enterRevision;
+
+        VisualElement IStudioHost.Root => root;
+        DesktopNavigation IStudioHost.Navigation => navigation;
+        StudioShell IStudioHost.Shell => shell;
+        StudioSettings IStudioHost.Settings => settings;
+        public IReadOnlyList<SceneEntry> Scenes => scenes;
+        public SceneEntry Backdrop => backdrop;
+        public TrainingProject BackdropProject => project == null && environment != null && !LoadRunning ? loadedProject : null;
+        public bool JobRunning => sceneJob != null && !sceneJob.Finished;
+        public SceneJob Job => sceneJob;
+        bool LoadRunning => loadTask != null && !loadTask.IsCompleted;
+
+        public void RefreshScenes()
+        {
+            var team = catalogue?.environments ?? new List<TrainingProject>();
+            try { scenes = SceneLibrary.Build(team, ProjectsDirectory, recent, StudioPaths.Thumbnails); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is ArgumentException)
+            {
+                Debug.LogWarning("Could not read the saved scenes: " + error.Message);
+                scenes = SceneLibrary.Build(team, null, recent, StudioPaths.Thumbnails);
+            }
+            if (home != null && home.Visible) home.Refresh();
+        }
+
+        // Puts a scene behind the home screen without entering it; false when it cannot be opened (the previous
+        // backdrop then stays).
+        public async Task<bool> ShowBackdrop(SceneEntry scene)
+        {
+            if (scene == null || scene.Problem != null || project != null || destroyed) return false;
+            if (environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key))
+            {
+                backdrop = scene; CaptureThumbnailSoon(); RefreshHome();
+                return true;
+            }
+            int revision = ++backdropRevision;
+            home.ShowFog();
+            bool shown = await StartLoad(scene, forBackdrop: true);
+            if (destroyed || revision != backdropRevision) return false;
+            if (shown) backdrop = scene;
+            else if (environment == null) { Forget(LoadBackdrop()); return false; }
+            else backdrop = scenes.FirstOrDefault(s => SceneKeys.Same(s.Key, loadedKey));
+            if (project == null) { home.ClearFog(); RefreshHome(); }
+            return shown;
+        }
+
+        public Vector3 PointWorldPosition(Hotspot spot) => environment != null ? HotspotWorldPosition(spot) : Coordinates.ToUnity(spot.position);
+
+        // From the strip (and later the library): a scene that is already behind the home screen opens at once,
+        // one that is still loading there is awaited, any other one loads first.
+        public async Task EnterScene(SceneEntry scene, EnterMode mode)
+        {
+            if (scene == null || destroyed || practiceLoading != null) return;
+            if (scene.Problem != null) { ShowNotice("This scene needs repair", scene.Problem); return; }
+            int revision = ++enterRevision;
+            ShowLoading(scene.Title);
+            bool ready;
+            if (LoadRunning && SceneKeys.Same(loadKey, scene.Key)) ready = await loadTask;
+            else if (environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key)) ready = true;
+            else { backdropRevision++; ready = await StartLoad(scene, forBackdrop: false); }
+            if (destroyed || revision != enterRevision) return;
+            if (!ready) { OpenFailed(lastLoadError); return; }
+            backdrop = scene;
+            EnterWorkspace();
+            if (mode == EnterMode.EditPoints) SetMode(true);
+            else if (mode == EnterMode.WatchBuild) PlayForge(StageVoices(scene.Folder));
+        }
+
+        public void GoHome(bool openLibrary)
+        {
+            if (practiceLoading != null) return;
+            GuardChanges(() => ShowHome(openLibrary));
+        }
+
+        public void ShowJobScreen() => ShowPhotoScene();
+
+        public void Notice(string title, string text) => ShowNotice(title, text);
+
+        // The home screen. Coming back from a scene keeps it loaded behind the home screen, unless its changes were
+        // discarded or it is not in the library (a model opened but not saved): then the backdrop loads again.
+        void ShowHome(bool openLibrary = false)
+        {
+            bool fromScene = project != null;
+            sceneOpen = false; StopForge();
+            ClearEquipmentPractice();
+            ResetHotspotVideo(); ClearPendingVideos();
+            enterRevision++;
+            navigationRevision++; navigation.CancelMove(); navigation.Ready = false; navigation.ReleasePointer();
+            // Entering another scene stops here; the backdrop's own load goes on under the fog.
+            if (LoadRunning && !loadForBackdrop) { loading?.Cancel(); loadTask = null; loadKey = null; }
+            if (fromScene && (dirty || loadedKey == null || !scenes.Any(s => SceneKeys.Same(s.Key, loadedKey) && s.Problem == null)))
+                UnloadEnvironment();
+            project = null; dirty = false; busy = LoadRunning; pins.Clear(); previousViews.Clear(); previewFocus = null;
+            ClearEquipmentUI(); markerLayer.Clear();
+            workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.None;
+            root.style.backgroundColor = Color.clear;
+            navigation.View.enabled = true; navigation.View.rect = new Rect(0, 0, 1, 1);
+            piko?.SetProject(null);
+            piko?.Attach(root);
+            bool ready = environment != null && !LoadRunning;
+            if (ready)
+            {
+                environment.Root.SetActive(true);
+                if (fromScene && loadedProject?.overview != null) navigation.Apply(loadedProject.overview);
+                backdrop = scenes.FirstOrDefault(s => SceneKeys.Same(s.Key, loadedKey)) ?? backdrop;
+            }
+            home.Show(openLibrary);
+            if (ready) home.RemoveFog();
+            else
+            {
+                home.ShowFog();
+                if (!LoadRunning) Forget(LoadBackdrop());
+            }
+        }
+
+        // The opening: the most recent scene that still opens, else the nursing room, else any team scene. When none
+        // opens, the fog parts to plain ground and no error is shown.
+        async Task LoadBackdrop()
+        {
+            int revision = ++backdropRevision;
+            var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (true)
+            {
+                var choice = HomeBackdrop.Choose(recent, scenes.Where(s => s.Problem == null && !tried.Contains(s.Key)).ToList());
+                if (choice == null) { backdrop = null; home.ClearFog(); return; }
+                tried.Add(choice.Key);
+                bool shown = await StartLoad(choice, forBackdrop: true);
+                if (destroyed || revision != backdropRevision) return;
+                if (shown) { backdrop = choice; RefreshHome(); home.ClearFog(); return; }
+                Debug.LogWarning("Could not open " + choice.Title + " behind the home screen: " + lastLoadError);
+            }
+        }
+
+        // Starts loading a scene in place of any other load. The previous scene stays loaded (hidden) until this one is
+        // ready, and comes back if this one fails.
+        Task<bool> StartLoad(SceneEntry scene, bool forBackdrop)
+        {
+            loading?.Cancel(); loading?.Dispose(); loading = new CancellationTokenSource();
+            loadForBackdrop = forBackdrop; loadKey = scene.Key; lastLoadError = null;
+            try
+            {
+                var (next, model, folder) = Resolve(scene);
+                return loadTask = LoadEnvironment(next, model, folder, false, loading.Token);
+            }
+            catch (Exception error)
+            {
+                lastLoadError = error.Message; loadTask = null; loadKey = null;
+                if (environment != null) environment.Root.SetActive(true);
+                return Task.FromResult(false);
+            }
+        }
+
+        (TrainingProject Project, string Model, string Folder) Resolve(SceneEntry scene)
+        {
+            if (scene.IsUserScene)
+            {
+                var saved = ProjectStore.Open(scene.Folder);
+                return (saved, LocalPaths.Resolve(scene.Folder, saved.modelFile), scene.Folder);
+            }
+            var item = catalogue.environments.FirstOrDefault(e => e.environmentId == scene.EnvironmentId)
+                ?? throw new InvalidDataException("This scene is not in the team catalogue.");
+            return (TrainingJson.Clone(item), LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + item.modelFile), null);
+        }
+
+        // A scene that is not loaded yet: the workspace waits on plain ground while the home screen fades away.
+        void ShowLoading(string title)
+        {
+            home.Hide(false);
+            dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
+            root.style.backgroundColor = StudioTheme.Ground;
+            titleLabel.text = title; Message("Loading environment…");
+            navigation.ReleasePointer();
+        }
+
+        // Opens the loaded scene in the workspace and remembers it as the most recent one.
+        void EnterWorkspace()
+        {
+            project = loadedProject;
+            home.Hide(false);
+            dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
+            environment.Root.SetActive(true);
+            titleLabel.text = project.title;
+            activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; previewFocus = null;
+            navigation.View.enabled = true; navigation.Spectator = project.navigationMode != "walking";
+            navigation.ConfigureForEnvironment(project.environmentId);
+            navigation.Apply(project.overview); navigation.Ready = true; busy = false;
+            BindEquipmentUI();
+            root.style.backgroundColor = Color.clear;
+            piko?.SetProject(project);
+            piko?.Attach(stage);
+            SetMode(false); Message("Environment loaded · Original model materials"); UpdateViewport();
+            if (loadedKey == null) return;
+            recent.Touch(loadedKey, DateTime.UtcNow); SaveRecent();
+            RefreshScenes();
+        }
+
+        void OpenFailed(string error)
+        {
+            if (string.IsNullOrEmpty(error)) error = "The scene could not be loaded.";
+            Message("Could not open: " + error);
+            ShowHome();
+            ShowNotice("Could not open the scene", error);
+        }
+
+        void UnloadEnvironment()
+        {
+            daylight?.Dispose(); daylight = null;
+            environment?.Dispose(); environment = null;
+            loadedProject = null; loadedKey = null; backdrop = null;
+        }
+
+        // Runs a task nobody waits for; a mistake in it still shows in the log.
+        static async void Forget(Task task)
+        {
+            try { await task; }
+            catch (Exception error) { Debug.LogException(error); }
+        }
+
+        void RefreshHome()
+        {
+            if (home != null && home.Visible) home.Refresh();
+        }
+
+        void SaveRecent()
+        {
+            try { recent.Save(StudioPaths.RecentFile); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            { Debug.LogWarning("Could not save the recent scenes: " + error.Message); }
+        }
+
+        // The library key of a loaded project: its folder, or the team scene it came from. A model opened from disk
+        // and not saved yet has none.
+        string KeyFor(TrainingProject loaded, string folder, bool imported)
+        {
+            if (folder != null) return SceneKeys.Folder(folder);
+            if (imported || loaded == null) return null;
+            return catalogue.environments.Any(e => e.environmentId == loaded.environmentId) ? SceneKeys.Team(loaded.environmentId) : null;
+        }
+
+        // The strip's picture of a scene: taken from its overview two frames after it loads (and after a save), when
+        // the picture is missing or older than the project file. The main camera is not touched.
+        void CaptureThumbnailSoon()
+        {
+            var file = ThumbnailFile(loadedKey, loadedProject, projectDirectory);
+            if (file == null || environment == null || loadedProject?.overview == null || !ThumbnailStale(file, projectDirectory)) return;
+            StartCoroutine(CaptureThumbnail(environment, loadedProject.overview, file, projectDirectory));
+        }
+
+        IEnumerator CaptureThumbnail(LoadedScene scene, Pose overview, string file, string folder)
+        {
+            yield return null; yield return null;
+            // The seven-layer reveal and the training rooms hide parts of the scene: wait for them to end.
+            while (!destroyed && environment == scene && (forge != null || equipmentPractice != null || practiceLoading != null)) yield return null;
+            if (destroyed || environment != scene || !scene.Root.activeInHierarchy) yield break;
+            if (folder != null && !Directory.Exists(folder)) yield break;
+            if (ThumbnailCapture.Capture(navigation.View, overview, file)) RefreshScenes();
+        }
+
+        static string ThumbnailFile(string key, TrainingProject loaded, string folder)
+        {
+            if (key == null || loaded == null) return null;
+            if (folder != null) return Path.Combine(folder, "thumbnail.jpg");
+            try { return StudioPaths.TeamThumbnail(loaded.environmentId); }
+            catch (ArgumentException) { return null; }
+        }
+
+        static bool ThumbnailStale(string file, string folder)
+        {
+            try
+            {
+                if (!File.Exists(file)) return true;
+                var manifest = folder != null ? Path.Combine(folder, "project.json") : null;
+                return manifest != null && File.Exists(manifest) && File.GetLastWriteTimeUtc(file) < File.GetLastWriteTimeUtc(manifest);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { return false; }
+        }
+
+        // The voices of the seven layers, as the engine wrote them for this scene; team scenes have none.
+        static Dictionary<int, string> StageVoices(string folder)
+        {
+            var voices = new Dictionary<int, string>();
+            if (folder == null) return voices;
+            foreach (var record in SceneSource.Read(folder)?.stages ?? new List<SceneStageRecord>())
+                if (record != null && record.number >= 1) voices[record.number - 1] = record.voice;
+            return voices;
+        }
+    }
+}

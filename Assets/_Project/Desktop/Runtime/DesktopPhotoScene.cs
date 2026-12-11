@@ -60,22 +60,26 @@ namespace WorkplaceStudio.Desktop
             return Button(text, ShowPhotoScene, "primary");
         }
 
+        // The photo screen covers the window; the scene behind the home screen stays loaded and waits.
         void ShowPhotoScene()
         {
             if (practiceLoading != null) return;
             GuardChanges(() =>
             {
-                if (workspace.style.display == DisplayStyle.Flex) ShowDashboard();
+                ShowHome();
+                home.Hide(true);
+                workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.Flex;
+                navigation.View.enabled = false; root.style.backgroundColor = StudioTheme.Ground;
                 sceneOpen = true; RenderPhotoScene();
             });
         }
 
-        void LeavePhotoScene() { sceneOpen = false; ShowDashboard(); }
+        void LeavePhotoScene() { sceneOpen = false; ShowHome(); }
 
         void RenderPhotoScene()
         {
             dashboard.Clear(); sceneShot = null; sceneLogShown = 0; sceneStagesShown = -1; sceneShotShown = null;
-            var top = Box("actions"); top.Add(Button("← Environments", LeavePhotoScene)); dashboard.Add(top);
+            var top = Box("actions"); top.Add(Button("← Home", LeavePhotoScene)); dashboard.Add(top);
             dashboard.Add(Label("Create a scene from a photo", "hero-title"));
             if (sceneJob == null) RenderSceneForm();
             else if (!sceneJob.Finished) RenderSceneRunning();
