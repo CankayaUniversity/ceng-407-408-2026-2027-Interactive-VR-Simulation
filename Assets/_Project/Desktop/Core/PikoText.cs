@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace WorkplaceStudio.Core
+{
+    public enum PikoLanguage { English, Turkish }
+
+    // Everything Piko shows or says on screen, in English and Turkish. The Turkish texts are the ones Piko
+    // always used; Settings picks the language ("en" or "tr").
+    public static class PikoText
+    {
+        static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            // key: { English, Turkish }
+            ["talk"] = new[] { "Talk to Piko / Wave", "Piko ile konuş / El salla" },
+            ["chat"] = new[] { "Chat", "Chat" },
+            ["toggleChat"] = new[] { "Open or close the Piko AI chat", "Piko AI sohbetini aç/kapat" },
+            ["minimize"] = new[] { "Hide or show Piko's portrait", "Piko portresini küçült / göster" },
+            ["dismissHint"] = new[] { "Dismiss Piko's hint", "Piko'nun ipucunu kapat" },
+            ["chatTitle"] = new[] { "Piko AI Assistant", "Piko AI Asistan" },
+            ["clear"] = new[] { "Clear", "Temizle" },
+            ["clearTip"] = new[] { "Start the conversation over", "Konuşma geçmişini sıfırla" },
+            ["closeChat"] = new[] { "Close the chat", "Sohbeti kapat" },
+            ["inputTip"] = new[] { "Type a question, or say 'quiz me' to test yourself", "Sorunuzu yazın veya 'bana quiz yap' diyerek kendinizi test edin" },
+            ["send"] = new[] { "Send", "Gönder" },
+            ["home"] = new[] { "Home", "Ana Menü (Dashboard)" },
+            ["progress"] = new[] { "Explored: {0}/{1} points ({2} more for the quiz)", "Keşif: {0}/{1} nokta (Quiz için {2} kaldı)" },
+            ["progressReady"] = new[] { "Explored: {0}/{1} points · Quiz ready ✓", "Keşif: {0}/{1} nokta · Quiz Hazır ✓" },
+            ["welcome"] = new[] { "Hi! I'm Piko. Ask me anything about the areas and equipment here.", "Merhaba! Ben Piko. Ortamdaki bölgeler ve ekipmanlar hakkında bana soru sorabilirsin." },
+            ["cleared"] = new[] { "Piko's chat history was cleared.", "Piko sohbet geçmişi temizlendi." },
+            ["quizReady"] = new[] { "Well done! You've looked at {0} points. If you like, I can quiz you on them.", "Tebrikler! {0} hotspotu inceledin, istersen bu hotspotlarla ilgili sana quiz yapabilirim." },
+            ["tookRandom"] = new[] { "I picked '{0}' at random and took you there. {1}", "Seni rastgele seçtiğim '{0}' bilgi noktasına götürdüm. {1}" },
+            ["took"] = new[] { "I took you to '{0}'. {1}", "Seni '{0}' bilgi noktasına götürdüm. {1}" },
+            ["taking"] = new[] { "Taking you to that point.", "Seni ilgili bilgi noktasına yönlendiriyorum." },
+            ["noKey"] = new[] { "Piko AI has no API key. Add a Gemini key in Settings, or set GEMINI_API_KEY.", "Piko AI servisi için API anahtarı bulunamadı (piko-ai.json veya GEMINI_API_KEY tanımlı değil)." },
+            ["thinking"] = new[] { "Piko is thinking…", "Piko düşünüyor…" },
+            ["noReply"] = new[] { "No reply: {0}", "Yanıt alınamadı: {0}" },
+            ["lockedNoScene"] = new[] { "You haven't opened a training scene yet! Open a scene (for example the Charité Operating Room) and look at at least {0} points, then I can quiz you.", "Henüz bir eğitim ortamı açmadın! Quiz yapabilmem için önce Dashboard'dan bir ortam (örneğin Charité Operating Room) açıp en az {0} bilgi noktasını incelemen gerekiyor." },
+            ["locked"] = new[] { "You've looked at {0}/{1} points so far. Look at {2} more and learn a little more, then I can quiz you!{3}", "Şu ana kadar {0}/{1} bilgi noktasını inceledin. Quiz yapabilmem için biraz daha öğrenmen ve en az {2} bilgi noktasını daha incelemen gerekiyor!{3}" },
+            ["lockedSuggest"] = new[] { " You could look at these points next: {0}.", " Örneğin henüz bakmadığın şu noktalara göz atabilirsin: {0}." },
+            ["fallbackModel"] = new[] { "Piko: {0} is busy ({1}), switching to the backup model {2}…", "Piko: {0} yoğun ({1}), {2} yedek modeline geçiliyor…" },
+            ["retrying"] = new[] { "Piko: the server is busy ({0}), trying again…", "Piko: Sunucu yoğun ({0}), yeniden deneniyor…" },
+            ["timeout"] = new[] { "Gemini did not answer within 90 seconds. You can try again.", "Gemini 90 saniye içinde yanıt vermedi. Tekrar deneyebilirsin." },
+            ["noConnection"] = new[] { "Could not reach Gemini: {0}", "Gemini bağlantısı kurulamadı: {0}" },
+            ["loadFailed"] = new[] { "Could not open Piko: {0}", "Piko açılamadı: {0}" },
+        };
+
+        public static IReadOnlyCollection<string> Keys => Table.Keys;
+
+        public static PikoLanguage Parse(string code) =>
+            string.Equals(code?.Trim(), "tr", StringComparison.OrdinalIgnoreCase) ? PikoLanguage.Turkish : PikoLanguage.English;
+
+        public static string Code(PikoLanguage language) => language == PikoLanguage.Turkish ? "tr" : "en";
+
+        public static string Get(PikoLanguage language, string key)
+        {
+            if (key == null || !Table.TryGetValue(key, out var texts)) throw new KeyNotFoundException("Unknown Piko text: " + key);
+            return texts[language == PikoLanguage.Turkish ? 1 : 0];
+        }
+
+        public static string Format(PikoLanguage language, string key, params object[] args) =>
+            string.Format(CultureInfo.InvariantCulture, Get(language, key), args ?? new object[0]);
+    }
+}

@@ -79,6 +79,7 @@ namespace WorkplaceStudio.Desktop
                 BuildShell(); ShowDashboard();
                 piko = gameObject.AddComponent<PikoPortrait>();
                 piko.Initialize(root, Message, () => navigation?.ReleasePointer(), FocusHotspot);
+                piko.SetLanguage(PikoText.Parse(StudioSettings.Load(StudioPaths.SettingsFile).pikoLanguage));
             }
             catch (Exception error) { root.Add(new Label("Could not start the application: " + error.Message)); }
             Application.wantsToQuit += WantsToQuit;

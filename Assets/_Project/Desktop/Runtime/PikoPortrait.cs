@@ -41,6 +41,9 @@ namespace WorkplaceStudio.Desktop
         readonly PikoLearningState learningState = new PikoLearningState();
         readonly List<PikoChatMessage> history = new List<PikoChatMessage>();
         bool waving, minimized, chatOpen, sending;
+        PikoLanguage language = PikoLanguage.English;
+        Button minimizeButton, dismissButton, clearButton, closeButton;
+        Label chatTitle, welcomeBubble;
         public event Action PracticeHintDismissed;
 
         public void Initialize(VisualElement anchor, Action<string> message, Action onReleasePointer = null, Action<string> onNavigateHotspot = null)
@@ -61,21 +64,21 @@ namespace WorkplaceStudio.Desktop
             {
                 Wave();
                 if (!chatOpen) ToggleChat(true);
-            }) { tooltip = "Piko ile konuş / El salla" };
+            });
             button.AddToClassList("piko-button");
             portrait = button; avatarColumn.Add(button);
 
             var controls = new VisualElement(); controls.AddToClassList("piko-controls");
             controls.Add(new Label("Piko"));
-            chatToggle = new Button(() => ToggleChat(!chatOpen)) { text = "Chat", tooltip = "Piko AI sohbetini aç/kapat" };
+            chatToggle = new Button(() => ToggleChat(!chatOpen));
             controls.Add(chatToggle);
-            var minimize = new Button(() =>
+            minimizeButton = new Button(() =>
             {
                 minimized = !minimized;
                 portrait.style.display = minimized ? DisplayStyle.None : DisplayStyle.Flex;
                 UpdatePortraitPlayback();
-            }) { text = "− / +", tooltip = "Piko portresini küçült / göster" };
-            controls.Add(minimize);
+            }) { text = "− / +" };
+            controls.Add(minimizeButton);
             avatarColumn.Add(controls);
             container.Add(avatarColumn);
             BuildPracticeHelp();
@@ -84,7 +87,7 @@ namespace WorkplaceStudio.Desktop
             practiceVoice = voice.AddComponent<PikoPracticeVoice>();
             Attach(anchor);
 
-            UpdateProgressBadge();
+            ApplyTexts();
             cancellation = new CancellationTokenSource();
             _ = Load(button, message, cancellation.Token);
         }
@@ -100,9 +103,9 @@ namespace WorkplaceStudio.Desktop
             var header = new VisualElement { pickingMode = PickingMode.Ignore };
             header.AddToClassList("piko-practice-header");
             header.Add(new Label("Piko") { name = "piko-practice-title", pickingMode = PickingMode.Ignore });
-            var close = new Button(() => PracticeHintDismissed?.Invoke()) { text = "×", tooltip = "Dismiss Piko's hint" };
-            close.AddToClassList("piko-practice-dismiss");
-            header.Add(close);
+            dismissButton = new Button(() => PracticeHintDismissed?.Invoke()) { text = "×" };
+            dismissButton.AddToClassList("piko-practice-dismiss");
+            header.Add(dismissButton);
             card.Add(header);
 
             practiceHint = new Label { pickingMode = PickingMode.Ignore };
@@ -152,16 +155,16 @@ namespace WorkplaceStudio.Desktop
 
             var header = new VisualElement(); header.AddToClassList("piko-chat-header");
             var titleGroup = new VisualElement(); titleGroup.AddToClassList("piko-chat-title-group");
-            var title = new Label("Piko AI Asistan"); title.AddToClassList("piko-chat-title");
-            progressBadge = new Label("Dashboard"); progressBadge.AddToClassList("piko-progress-badge");
-            titleGroup.Add(title); titleGroup.Add(progressBadge);
+            chatTitle = new Label(); chatTitle.AddToClassList("piko-chat-title");
+            progressBadge = new Label(); progressBadge.AddToClassList("piko-progress-badge");
+            titleGroup.Add(chatTitle); titleGroup.Add(progressBadge);
             header.Add(titleGroup);
 
-            var clearBtn = new Button(ResetConversation) { text = "Temizle", tooltip = "Konuşma geçmişini sıfırla" };
-            clearBtn.AddToClassList("piko-header-btn");
-            var closeBtn = new Button(() => ToggleChat(false)) { text = "×", tooltip = "Sohbeti kapat" };
-            closeBtn.AddToClassList("piko-header-btn");
-            header.Add(clearBtn); header.Add(closeBtn);
+            clearButton = new Button(ResetConversation);
+            clearButton.AddToClassList("piko-header-btn");
+            closeButton = new Button(() => ToggleChat(false)) { text = "×" };
+            closeButton.AddToClassList("piko-header-btn");
+            header.Add(clearButton); header.Add(closeButton);
             chatPanel.Add(header);
 
             messagesScroll = new ScrollView(); messagesScroll.AddToClassList("piko-messages");
@@ -170,7 +173,6 @@ namespace WorkplaceStudio.Desktop
             var inputRow = new VisualElement(); inputRow.AddToClassList("piko-input-row");
             inputField = new TextField { value = "" };
             inputField.AddToClassList("piko-input");
-            inputField.tooltip = "Sorunuzu yazın veya 'bana quiz yap' diyerek kendinizi test edin";
             ConfigureChatCaret(inputField);
             inputField.RegisterCallback<FocusInEvent>(_ => releasePointer?.Invoke());
             inputField.RegisterCallback<KeyDownEvent>(evt =>
@@ -181,7 +183,7 @@ namespace WorkplaceStudio.Desktop
                     SendFromInput();
                 }
             }, TrickleDown.TrickleDown);
-            sendButton = new Button(SendFromInput) { text = "Gönder" };
+            sendButton = new Button(SendFromInput);
             sendButton.AddToClassList("primary"); sendButton.AddToClassList("piko-send");
             inputRow.Add(inputField); inputRow.Add(sendButton);
             chatPanel.Add(inputRow);
@@ -226,7 +228,7 @@ namespace WorkplaceStudio.Desktop
 
         void AddWelcomeMessage()
         {
-            AddBubble("assistant", "Merhaba! Ben Piko. Ortamdaki bölgeler ve ekipmanlar hakkında bana soru sorabilirsin.");
+            welcomeBubble = AddBubble("assistant", T("welcome"));
         }
 
         void ResetConversation()
@@ -237,7 +239,32 @@ namespace WorkplaceStudio.Desktop
             history.Clear();
             messagesScroll.Clear();
             AddWelcomeMessage();
-            statusMessage?.Invoke("Piko sohbet geçmişi temizlendi.");
+            statusMessage?.Invoke(T("cleared"));
+        }
+
+        // Piko speaks the language chosen in Settings; a conversation already under way stays as it was written.
+        public void SetLanguage(PikoLanguage value)
+        {
+            language = value;
+            ApplyTexts();
+        }
+
+        string T(string key, params object[] args) => args.Length == 0 ? PikoText.Get(language, key) : PikoText.Format(language, key, args);
+
+        void ApplyTexts()
+        {
+            if (container == null) return;
+            portrait.tooltip = T("talk");
+            chatToggle.text = T("chat"); chatToggle.tooltip = T("toggleChat");
+            minimizeButton.tooltip = T("minimize");
+            dismissButton.tooltip = T("dismissHint");
+            chatTitle.text = T("chatTitle");
+            clearButton.text = T("clear"); clearButton.tooltip = T("clearTip");
+            closeButton.tooltip = T("closeChat");
+            inputField.tooltip = T("inputTip");
+            sendButton.text = T("send");
+            if (welcomeBubble != null && history.Count == 0) welcomeBubble.text = T("welcome");
+            UpdateProgressBadge();
         }
 
         void ToggleChat(bool open)
@@ -270,7 +297,7 @@ namespace WorkplaceStudio.Desktop
             UpdateProgressBadge();
             if (newlyVisited && learningState.VisitedHotspotCount == learningState.RequiredHotspotsForQuiz)
             {
-                AddBubble("assistant", "Tebrikler! 5 hotspotu inceledin, istersen bu hotspotlarla ilgili sana quiz yapabilirim.");
+                AddBubble("assistant", T("quizReady", learningState.RequiredHotspotsForQuiz));
                 Wave();
             }
         }
@@ -280,7 +307,7 @@ namespace WorkplaceStudio.Desktop
             if (progressBadge == null) return;
             if (learningState.Project == null)
             {
-                progressBadge.text = "Ana Menü (Dashboard)";
+                progressBadge.text = T("home");
                 progressBadge.EnableInClassList("ready", false);
                 return;
             }
@@ -289,8 +316,8 @@ namespace WorkplaceStudio.Desktop
             int total = learningState.TotalHotspots;
             bool unlocked = learningState.IsQuizUnlocked;
             progressBadge.text = unlocked
-                ? $"Keşif: {visited}/{total} nokta · Quiz Hazır ✓"
-                : $"Keşif: {visited}/{required} nokta (Quiz için {Math.Max(0, required - visited)} kaldı)";
+                ? T("progressReady", visited, total)
+                : T("progress", visited, required, Math.Max(0, required - visited));
             progressBadge.EnableInClassList("ready", unlocked);
         }
 
@@ -336,8 +363,8 @@ namespace WorkplaceStudio.Desktop
             if (learningState.TryMatchNavigationCommand(userText, out var matchedSpot, out bool isRandomSpot) && matchedSpot != null)
             {
                 string navReply = isRandomSpot
-                    ? $"Seni rastgele seçtiğim '{matchedSpot.title}' bilgi noktasına götürdüm. {matchedSpot.description}"
-                    : $"Seni '{matchedSpot.title}' bilgi noktasına götürdüm. {matchedSpot.description}";
+                    ? T("tookRandom", matchedSpot.title, matchedSpot.description)
+                    : T("took", matchedSpot.title, matchedSpot.description);
                 history.Add(new PikoChatMessage { role = "model", text = navReply });
                 AddBubble("assistant", navReply);
                 NotifyHotspotVisited(matchedSpot.id);
@@ -351,14 +378,14 @@ namespace WorkplaceStudio.Desktop
                 config = PikoAiConfig.Load();
                 if (string.IsNullOrWhiteSpace(config.apiKey))
                 {
-                    AddBubble("system", "Piko AI servisi için API anahtarı bulunamadı (piko-ai.json veya GEMINI_API_KEY tanımlı değil).");
+                    AddBubble("system", T("noKey"));
                     return;
                 }
             }
 
             sending = true;
             sendButton?.SetEnabled(false);
-            var thinkingBubble = AddBubble("assistant", "Piko düşünüyor…");
+            var thinkingBubble = AddBubble("assistant", T("thinking"));
 
             requestCancellation?.Cancel();
             requestCancellation?.Dispose();
@@ -367,11 +394,11 @@ namespace WorkplaceStudio.Desktop
 
             try
             {
-                string payloadJson = PikoGeminiPayload.BuildRequestJson(learningState, history);
+                string payloadJson = PikoGeminiPayload.BuildRequestJson(learningState, history, language);
                 string rawReply = await SendGeminiWithFallbackAsync(payloadJson, token);
                 if (token.IsCancellationRequested) return;
                 string cleanReply = PikoGeminiPayload.ExtractGotoHotspot(rawReply, out string gotoTarget);
-                if (string.IsNullOrWhiteSpace(cleanReply)) cleanReply = "Seni ilgili bilgi noktasına yönlendiriyorum.";
+                if (string.IsNullOrWhiteSpace(cleanReply)) cleanReply = T("taking");
                 thinkingBubble.text = cleanReply;
                 history.Add(new PikoChatMessage { role = "model", text = cleanReply });
                 Wave();
@@ -394,7 +421,7 @@ namespace WorkplaceStudio.Desktop
             {
                 if (history.Count > 0 && history[history.Count - 1].role == "user")
                     history.RemoveAt(history.Count - 1);
-                thinkingBubble.text = "Yanıt alınamadı: " + error.Message;
+                thinkingBubble.text = T("noReply", error.Message);
                 thinkingBubble.RemoveFromClassList("piko-msg-assistant");
                 thinkingBubble.AddToClassList("piko-msg-system");
             }
@@ -413,16 +440,14 @@ namespace WorkplaceStudio.Desktop
         string BuildQuizLockedReply()
         {
             if (learningState.Project == null)
-                return "Henüz bir eğitim ortamı açmadın! Quiz yapabilmem için önce Dashboard'dan bir ortam (örneğin Charité Operating Room) açıp en az 5 bilgi noktasını incelemen gerekiyor.";
+                return T("lockedNoScene", PikoLearningState.DefaultRequiredHotspots);
 
             int visited = learningState.VisitedHotspotCount;
             int required = learningState.RequiredHotspotsForQuiz;
             int remaining = Math.Max(1, required - visited);
             var unvisited = learningState.UnvisitedHotspots().Take(3).Select(h => "'" + h.title + "'").ToList();
-            string suggestions = unvisited.Count > 0
-                ? " Örneğin henüz bakmadığın şu noktalara göz atabilirsin: " + string.Join(", ", unvisited) + "."
-                : "";
-            return $"Şu ana kadar {visited}/{required} bilgi noktasını inceledin. Quiz yapabilmem için biraz daha öğrenmen ve en az {remaining} bilgi noktasını daha incelemen gerekiyor!{suggestions}";
+            string suggestions = unvisited.Count > 0 ? T("lockedSuggest", string.Join(", ", unvisited)) : "";
+            return T("locked", visited, required, remaining, suggestions);
         }
 
         async Task<string> SendGeminiWithFallbackAsync(string payloadJson, CancellationToken token)
@@ -436,7 +461,7 @@ namespace WorkplaceStudio.Desktop
                 primaryModel != PikoAiConfig.FallbackModel &&
                 IsTransientOrQuotaError(primaryError.StatusCode))
             {
-                statusMessage?.Invoke($"Piko: {primaryModel} yoğun ({primaryError.StatusCode}), {PikoAiConfig.FallbackModel} yedek modeline geçiliyor…");
+                statusMessage?.Invoke(T("fallbackModel", primaryModel, primaryError.StatusCode, PikoAiConfig.FallbackModel));
                 await Task.Delay(1200, token);
                 return await PostGeminiWithRetryAsync(PikoAiConfig.FallbackModel, payloadJson, token);
             }
@@ -454,7 +479,7 @@ namespace WorkplaceStudio.Desktop
             catch (GeminiHttpException firstError) when (
                 firstError.StatusCode == 503 || firstError.StatusCode == 429 || firstError.StatusCode == 500)
             {
-                statusMessage?.Invoke($"Piko: Sunucu yoğun ({firstError.StatusCode}), yeniden deneniyor…");
+                statusMessage?.Invoke(T("retrying", firstError.StatusCode));
                 await Task.Delay(1300, token);
                 return await PostGeminiRequestAsync(modelName, payloadJson, token);
             }
@@ -484,11 +509,11 @@ namespace WorkplaceStudio.Desktop
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
-                    throw new TimeoutException("Gemini 90 saniye içinde yanıt vermedi. Tekrar deneyebilirsin.");
+                    throw new TimeoutException(T("timeout"));
                 }
                 catch (HttpRequestException error)
                 {
-                    throw new IOException("Gemini bağlantısı kurulamadı: " + error.GetBaseException().Message, error);
+                    throw new IOException(T("noConnection", error.GetBaseException().Message), error);
                 }
             }
         }
@@ -557,7 +582,7 @@ namespace WorkplaceStudio.Desktop
                 UpdatePortraitPlayback();
             }
             catch (OperationCanceledException) { }
-            catch (Exception error) { if (!token.IsCancellationRequested) { container.style.display = DisplayStyle.None; message("Could not open Piko: " + error.Message); } }
+            catch (Exception error) { if (!token.IsCancellationRequested) { container.style.display = DisplayStyle.None; message(T("loadFailed", error.Message)); } }
         }
         Bounds BoundsOfModel()
         {

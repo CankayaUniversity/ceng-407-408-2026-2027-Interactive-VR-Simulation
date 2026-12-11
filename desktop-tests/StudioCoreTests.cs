@@ -73,6 +73,7 @@ static partial class Program
         TrashAndRenameTests();
         CameraAndLayoutTests();
         ReviseCommandTests();
+        PikoLanguageTests();
     }
 
     // A saved user project in projects/name, built from Sample() and edited first.
@@ -442,6 +443,62 @@ static partial class Program
             Check(job.Succeeded && job.JobFolder == "C:/E/output/_atelier/abc" && job.Dropped.SequenceEqual(new[] { "Bed", "Lamp" }));
             var plain = new SceneJob(); plain.Apply("{\"type\":\"result\",\"title\":\"x\",\"studio_dir\":\"C:/P/x\"}");
             Check(plain.Dropped.Count == 0 && plain.JobFolder == null && new SceneJob().Dropped.Count == 0);
+        });
+    }
+
+    static void PikoLanguageTests()
+    {
+        Test("every Piko text exists in English and Turkish", () =>
+        {
+            Check(PikoText.Keys.Count >= 20);
+            foreach (var key in PikoText.Keys)
+                Check(!string.IsNullOrWhiteSpace(PikoText.Get(PikoLanguage.English, key)) && !string.IsNullOrWhiteSpace(PikoText.Get(PikoLanguage.Turkish, key)), key);
+            Check(PikoText.Parse("tr") == PikoLanguage.Turkish && PikoText.Parse("de") == PikoLanguage.English && PikoText.Parse(null) == PikoLanguage.English);
+            Check(PikoText.Code(PikoLanguage.Turkish) == "tr" && PikoText.Code(PikoLanguage.English) == "en");
+            Check(PikoText.Format(PikoLanguage.Turkish, "took", "Yatak", "Açıklama") == "Seni 'Yatak' bilgi noktasına götürdüm. Açıklama");
+            Reject(() => PikoText.Get(PikoLanguage.English, "no-such-text"));
+        });
+        Test("Piko's portrait takes every text from the table", () =>
+        {
+            var source = File.ReadAllText(Path.Combine(root, "Assets", "_Project", "Desktop", "Runtime", "PikoPortrait.cs"));
+            var used = System.Text.RegularExpressions.Regex.Matches(source, @"\bT\(""(\w+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
+            Check(used.Count >= 20, used.Count.ToString());
+            foreach (var key in used) Check(PikoText.Keys.Contains(key), key);
+            foreach (System.Text.RegularExpressions.Match literal in System.Text.RegularExpressions.Regex.Matches(source, "\"(?:[^\"\\\\]|\\\\.)*\""))
+                Check(literal.Value.IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) < 0, literal.Value);
+        });
+        Test("the Gemini instruction follows the chosen language", () =>
+        {
+            var en = PikoGeminiPayload.BuildSystemInstruction(null, PikoLanguage.English);
+            Check(en.Contains("Answer in English unless the user writes in another language.") && !en.Contains("Sen 'Piko'"));
+            Check(PikoGeminiPayload.BuildSystemInstruction(null, PikoLanguage.Turkish).Contains("Sen 'Piko'"));
+            Check(PikoGeminiPayload.BuildSystemInstruction(null) == PikoGeminiPayload.BuildSystemInstruction(null, PikoLanguage.Turkish));
+            Check(PikoGeminiPayload.BuildRequestJson(null, new List<PikoChatMessage>(), PikoLanguage.English).Contains("Answer in English"));
+            var quiz = new List<PikoChatMessage> { new PikoChatMessage { role = "user", text = "quiz me" } };
+            var english = PikoGeminiPayload.BuildRequestJson(null, quiz, PikoLanguage.English);
+            Check(english.Contains("System note") && !english.Contains("Sistem Notu"));
+        });
+        Test("a key from the environment is never written to piko-ai.json", () =>
+        {
+            var file = Path.Combine(temporary, "piko", "piko-ai.json");
+            var previous = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            Environment.SetEnvironmentVariable("GEMINI_API_KEY", "env-key-123");
+            try
+            {
+                Check(PikoAiConfig.KeyFromEnvironment());
+                Check(PikoAiConfig.Load(file).apiKey == "env-key-123" && !PikoAiConfig.HasStoredKey(file) && !File.Exists(file));
+                PikoAiConfig.StoreKey(file, " typed-key ");
+                Check(PikoAiConfig.HasStoredKey(file) && File.ReadAllText(file).Contains("\"typed-key\"") && !File.ReadAllText(file).Contains("env-key-123"));
+                Check(PikoAiConfig.Load(file).apiKey == "typed-key");
+                PikoAiConfig.StoreKey(file, ""); Check(!PikoAiConfig.HasStoredKey(file) && PikoAiConfig.Load(file).apiKey == "env-key-123");
+                File.WriteAllText(file, "{\"apiKey\":\"\",\"model\":\"gemini-2.5-flash\"}");
+                var migrated = PikoAiConfig.Load(file);
+                Check(migrated.apiKey == "env-key-123" && migrated.model == PikoAiConfig.DefaultModel);
+                Check(File.ReadAllText(file).Contains(PikoAiConfig.DefaultModel) && !File.ReadAllText(file).Contains("env-key-123"));
+                File.WriteAllText(file, "{\"apiKey\":\"k\",\"model\":\"gemini-3.5-flash-lite\"}");
+                PikoAiConfig.StoreKey(file, "new"); Check(PikoAiConfig.Load(file).model == PikoAiConfig.FallbackModel);
+            }
+            finally { Environment.SetEnvironmentVariable("GEMINI_API_KEY", previous); }
         });
     }
 }

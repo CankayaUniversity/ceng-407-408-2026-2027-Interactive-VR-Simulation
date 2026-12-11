@@ -146,41 +146,64 @@ namespace WorkplaceStudio.Core
             return value;
         }
 
-        public static PikoAiConfig Load()
+        public static PikoAiConfig Load() => Load(ConfigFilePath);
+
+        // The key typed in Settings wins; otherwise GEMINI_API_KEY or PIKO_API_KEY is used. A key from the
+        // environment is only held in memory and never written to the file.
+        public static PikoAiConfig Load(string file)
         {
-            var config = new PikoAiConfig();
-            bool hadFile = false;
-            try
-            {
-                var path = ConfigFilePath;
-                if (File.Exists(path) && new FileInfo(path).Length <= 64 * 1024)
-                {
-                    var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(File.ReadAllText(path, Encoding.UTF8));
-                    if (loaded != null) { config = loaded; hadFile = true; }
-                }
-            }
-            catch { }
-            if (string.IsNullOrWhiteSpace(config.apiKey))
-            {
-                var envKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-                if (string.IsNullOrWhiteSpace(envKey)) envKey = Environment.GetEnvironmentVariable("PIKO_API_KEY");
-                if (!string.IsNullOrWhiteSpace(envKey)) config.apiKey = envKey.Trim();
-            }
+            var config = ReadStored(file, out bool hadFile);
             config.model = NormalizeModel(config.model, out bool migrated);
             if (hadFile && migrated)
             {
-                try { config.Save(); } catch { }
+                try { Write(file, config); } catch { }
+            }
+            if (string.IsNullOrWhiteSpace(config.apiKey))
+            {
+                var envKey = EnvironmentKey();
+                if (!string.IsNullOrWhiteSpace(envKey)) config.apiKey = envKey.Trim();
             }
             return config;
         }
 
-        public void Save()
+        public static bool HasStoredKey(string file) => !string.IsNullOrWhiteSpace(ReadStored(file, out _).apiKey);
+
+        // Saves the key typed in Settings; an empty key removes it. Reads only the file and keeps its model.
+        public static void StoreKey(string file, string key)
         {
-            var path = ConfigFilePath;
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            model = NormalizeModel(model, out _);
-            apiKey = apiKey?.Trim() ?? "";
-            File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented), new UTF8Encoding(false));
+            var config = ReadStored(file, out _);
+            config.apiKey = key?.Trim() ?? "";
+            Write(file, config);
+        }
+
+        public static bool KeyFromEnvironment() => !string.IsNullOrWhiteSpace(EnvironmentKey());
+
+        static string EnvironmentKey()
+        {
+            var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            return string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("PIKO_API_KEY") : key;
+        }
+
+        static PikoAiConfig ReadStored(string file, out bool found)
+        {
+            found = false;
+            try
+            {
+                if (File.Exists(file) && new FileInfo(file).Length <= 64 * 1024)
+                {
+                    var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(File.ReadAllText(file, Encoding.UTF8));
+                    if (loaded != null) { found = true; loaded.apiKey = loaded.apiKey?.Trim() ?? ""; return loaded; }
+                }
+            }
+            catch { }
+            return new PikoAiConfig();
+        }
+
+        static void Write(string file, PikoAiConfig config)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
+            var stored = new PikoAiConfig { apiKey = config.apiKey?.Trim() ?? "", model = NormalizeModel(config.model, out _) };
+            AtomicFile.WriteAllText(file, JsonConvert.SerializeObject(stored, Formatting.Indented));
         }
     }
 
@@ -457,83 +480,111 @@ namespace WorkplaceStudio.Core
             return cleaned.Trim();
         }
 
-        public static string BuildSystemInstruction(PikoLearningState state)
+        public static string BuildSystemInstruction(PikoLearningState state) => BuildSystemInstruction(state, PikoLanguage.Turkish);
+
+        public static string BuildSystemInstruction(PikoLearningState state, PikoLanguage language)
         {
+            bool tr = language == PikoLanguage.Turkish;
+            string L(string english, string turkish) => tr ? turkish : english;
             var sb = new StringBuilder();
-            sb.AppendLine("Sen 'Piko' adında, Workplace Studio 3B VR/Masaüstü eğitim simülasyonunun yapay zeka eğitim asistanısın.");
-            sb.AppendLine("Görevin: Kullanıcının çalışma ortamındaki bölgeler ve ekipman bilgi noktaları (hotspot) hakkındaki sorularını yanıtlamak, istediğinde onu ilgili bilgi noktasına götürmek ve yeterli bilgi noktasını incelediğinde doğal sohbet tabanlı quiz yapmaktır.");
-            sb.AppendLine("Dil ve Üslup: Kullanıcı Türkçe yazıyorsa akıcı ve samimi bir Türkçe ile, başka dilde yazıyorsa o dilde yanıt ver.");
-            sb.AppendLine("Yanıt Uzunluğu: Cevaplarını gereksiz uzatma; en fazla 2-3 kısa ve net paragrafta tut ve cümleleri yarım bırakmadan tamamla.");
+            sb.AppendLine(L("You are 'Piko', the AI training assistant of Workplace Studio, a 3D VR/desktop training simulation.",
+                "Sen 'Piko' adında, Workplace Studio 3B VR/Masaüstü eğitim simülasyonunun yapay zeka eğitim asistanısın."));
+            sb.AppendLine(L("Your job: answer the user's questions about the areas and equipment information points (hotspots) in their workplace, take them to a point when they ask, and run a natural, chat-based quiz once they have looked at enough points.",
+                "Görevin: Kullanıcının çalışma ortamındaki bölgeler ve ekipman bilgi noktaları (hotspot) hakkındaki sorularını yanıtlamak, istediğinde onu ilgili bilgi noktasına götürmek ve yeterli bilgi noktasını incelediğinde doğal sohbet tabanlı quiz yapmaktır."));
+            sb.AppendLine(L("Language and tone: Answer in English unless the user writes in another language. If they do, answer in their language. Be clear and friendly.",
+                "Dil ve Üslup: Kullanıcı Türkçe yazıyorsa akıcı ve samimi bir Türkçe ile, başka dilde yazıyorsa o dilde yanıt ver."));
+            sb.AppendLine(L("Length: Keep answers short, at most 2-3 short, clear paragraphs, and always finish your sentences.",
+                "Yanıt Uzunluğu: Cevaplarını gereksiz uzatma; en fazla 2-3 kısa ve net paragrafta tut ve cümleleri yarım bırakmadan tamamla."));
             sb.AppendLine();
 
             if (state == null || state.Project == null)
             {
-                sb.AppendLine("MEVCUT DURUM: Kullanıcı şu anda ana menüde (Dashboard). Henüz bir 3B eğitim ortamı açmadı.");
-                sb.AppendLine("Kullanıcıya 'Charité Hospital · Operating Room' (Ameliyathane) veya 'Boeing 737-800 Cockpit' (Kokpit) ortamlarından birini açarak ekipmanları inceleyebileceğini söyleyebilirsin.");
-                sb.AppendLine("QUIZ DURUMU: KİLİTLİ (Henüz bir ortam açılmadı ve hiçbir bilgi noktası incelenmedi). Kullanıcı quiz isterse önce bir ortam açıp en az 5 bilgi noktasını incelemesi gerektiğini söyle.");
+                sb.AppendLine(L("CURRENT STATE: The user is on the home screen. No 3D training scene is open yet.",
+                    "MEVCUT DURUM: Kullanıcı şu anda ana menüde (Dashboard). Henüz bir 3B eğitim ortamı açmadı."));
+                sb.AppendLine(L("You can tell the user they can open a scene such as 'Charité Hospital · Operating Room' or 'Boeing 737-800 Cockpit' to explore its equipment.",
+                    "Kullanıcıya 'Charité Hospital · Operating Room' (Ameliyathane) veya 'Boeing 737-800 Cockpit' (Kokpit) ortamlarından birini açarak ekipmanları inceleyebileceğini söyleyebilirsin."));
+                sb.AppendLine(L("QUIZ STATUS: LOCKED (no scene is open and no point has been looked at). If the user asks for a quiz, tell them to open a scene and look at at least 5 points first.",
+                    "QUIZ DURUMU: KİLİTLİ (Henüz bir ortam açılmadı ve hiçbir bilgi noktası incelenmedi). Kullanıcı quiz isterse önce bir ortam açıp en az 5 bilgi noktasını incelemesi gerektiğini söyle."));
                 return sb.ToString();
             }
 
             var project = state.Project;
-            sb.AppendLine("AÇIK EĞİTİM ORTAMI: " + project.title + " (" + project.environmentId + ")");
+            sb.AppendLine(L("OPEN TRAINING SCENE: ", "AÇIK EĞİTİM ORTAMI: ") + project.title + " (" + project.environmentId + ")");
             if (!string.IsNullOrWhiteSpace(state.ActiveAreaId))
             {
                 var areaPath = string.Join(" / ", AreaHierarchy.Path(project.editor, state.ActiveAreaId).Select(a => a.title));
-                if (!string.IsNullOrWhiteSpace(areaPath)) sb.AppendLine("AKTİF BÖLGE (Kamera Bakışı): " + areaPath);
+                if (!string.IsNullOrWhiteSpace(areaPath)) sb.AppendLine(L("ACTIVE AREA (camera view): ", "AKTİF BÖLGE (Kamera Bakışı): ") + areaPath);
             }
             if (!string.IsNullOrWhiteSpace(state.SelectedHotspotId))
             {
                 var currentSpot = project.editor.hotspots.Find(h => h.id == state.SelectedHotspotId);
-                if (currentSpot != null) sb.AppendLine($"ŞU AN SEÇİLİ BİLGİ NOKTASI: ID={currentSpot.id} | Başlık={currentSpot.title} — {currentSpot.description}");
+                if (currentSpot != null) sb.AppendLine(tr
+                    ? $"ŞU AN SEÇİLİ BİLGİ NOKTASI: ID={currentSpot.id} | Başlık={currentSpot.title} — {currentSpot.description}"
+                    : $"SELECTED POINT NOW: ID={currentSpot.id} | Title={currentSpot.title} — {currentSpot.description}");
             }
 
             var visited = state.VisitedHotspots();
             var unvisited = state.UnvisitedHotspots();
             int required = state.RequiredHotspotsForQuiz;
+            string Item(Hotspot spot)
+            {
+                var areaName = project.editor.zones.Find(a => a.id == spot.zoneId)?.title ?? L("General", "Genel");
+                return tr
+                    ? $"- ID: {spot.id} | Başlık: {spot.title} | Bölge: {areaName} | Açıklama: {spot.description}"
+                    : $"- ID: {spot.id} | Title: {spot.title} | Area: {areaName} | Description: {spot.description}";
+            }
 
-            sb.AppendLine($"KEŞİF İLERLEMESİ: Kullanıcı bu ortamda toplam {state.TotalHotspots} bilgi noktasından {visited.Count} tanesini inceledi (Quiz için gereken minimum: {required}).");
+            sb.AppendLine(tr
+                ? $"KEŞİF İLERLEMESİ: Kullanıcı bu ortamda toplam {state.TotalHotspots} bilgi noktasından {visited.Count} tanesini inceledi (Quiz için gereken minimum: {required})."
+                : $"EXPLORATION: The user has looked at {visited.Count} of the {state.TotalHotspots} points in this scene (minimum for the quiz: {required}).");
             sb.AppendLine();
 
             if (visited.Count > 0)
             {
-                sb.AppendLine("KULLANICININ ŞU ANA KADAR İNCELEDİĞİ BİLGİ NOKTALARI (ID, Başlık ve Açıklama — Quiz soruları için kaynak):");
-                foreach (var spot in visited)
-                {
-                    var areaName = project.editor.zones.Find(a => a.id == spot.zoneId)?.title ?? "Genel";
-                    sb.AppendLine($"- ID: {spot.id} | Başlık: {spot.title} | Bölge: {areaName} | Açıklama: {spot.description}");
-                }
+                sb.AppendLine(L("POINTS THE USER HAS LOOKED AT SO FAR (ID, title and description — the source for quiz questions):",
+                    "KULLANICININ ŞU ANA KADAR İNCELEDİĞİ BİLGİ NOKTALARI (ID, Başlık ve Açıklama — Quiz soruları için kaynak):"));
+                foreach (var spot in visited) sb.AppendLine(Item(spot));
                 sb.AppendLine();
             }
 
             if (unvisited.Count > 0)
             {
-                sb.AppendLine("KULLANICININ HENÜZ İNCELEMEDİĞİ BİLGİ NOKTALARI (ID, Başlık ve Açıklama):");
-                foreach (var spot in unvisited)
-                {
-                    var areaName = project.editor.zones.Find(a => a.id == spot.zoneId)?.title ?? "Genel";
-                    sb.AppendLine($"- ID: {spot.id} | Başlık: {spot.title} | Bölge: {areaName} | Açıklama: {spot.description}");
-                }
+                sb.AppendLine(L("POINTS THE USER HAS NOT LOOKED AT YET (ID, title and description):",
+                    "KULLANICININ HENÜZ İNCELEMEDİĞİ BİLGİ NOKTALARI (ID, Başlık ve Açıklama):"));
+                foreach (var spot in unvisited) sb.AppendLine(Item(spot));
                 sb.AppendLine();
             }
 
-            sb.AppendLine("KESİN KURALLAR:");
-            sb.AppendLine("1. GENEL SORU-CEVAP: Kullanıcı ortamdaki herhangi bir ekipman, bölge veya prosedür hakkında soru sorarsa yukarıdaki ortam bilgilerine dayanarak 2-3 kısa paragrafta doğru ve net şekilde yanıtla.");
-            sb.AppendLine("2. HOTSPOT'A GÖTÜRME (KAMERA YÖNLENDİRME): Kullanıcı 'beni rastgele bir hotspota götür', 'beni başka bir noktaya götür' veya 'beni [hotspot adı / Türkçe karşılığı / kısmi adı] noktasına götür' derse, yukarıdaki listeden en uygun hotspot'u eşleştir (rastgele istendiyse öncelikle henüz incelenmemiş bir hotspot seç), kullanıcıya o noktaya götürdüğünü kısaca söyle ve cevabının EN SONUNA tam olarak [GOTO_HOTSPOT:ilgili_hotspot_id] etiketini ekle.");
+            sb.AppendLine(L("STRICT RULES:", "KESİN KURALLAR:"));
+            sb.AppendLine(L("1. QUESTIONS: If the user asks about any equipment, area or procedure in the scene, answer correctly and clearly from the scene information above, in 2-3 short paragraphs.",
+                "1. GENEL SORU-CEVAP: Kullanıcı ortamdaki herhangi bir ekipman, bölge veya prosedür hakkında soru sorarsa yukarıdaki ortam bilgilerine dayanarak 2-3 kısa paragrafta doğru ve net şekilde yanıtla."));
+            sb.AppendLine(L("2. TAKING THE USER TO A HOTSPOT (CAMERA): If the user says 'take me to a random hotspot', 'take me to another point' or 'take me to [hotspot name / a translation / part of the name]', match the best hotspot from the lists above (for a random request, prefer one they have not looked at yet), tell the user briefly that you are taking them there, and put exactly [GOTO_HOTSPOT:hotspot_id] at the VERY END of your answer.",
+                "2. HOTSPOT'A GÖTÜRME (KAMERA YÖNLENDİRME): Kullanıcı 'beni rastgele bir hotspota götür', 'beni başka bir noktaya götür' veya 'beni [hotspot adı / Türkçe karşılığı / kısmi adı] noktasına götür' derse, yukarıdaki listeden en uygun hotspot'u eşleştir (rastgele istendiyse öncelikle henüz incelenmemiş bir hotspot seç), kullanıcıya o noktaya götürdüğünü kısaca söyle ve cevabının EN SONUNA tam olarak [GOTO_HOTSPOT:ilgili_hotspot_id] etiketini ekle."));
             if (!state.IsQuizUnlocked)
             {
-                sb.AppendLine($"3. QUIZ KİLİTLİ (visited={visited.Count} < required={required}): Kullanıcı senden quiz yapmanı, soru sormanı veya kendisini test etmeni isterse KESİNLİKLE quiz başlatma ve soru sorma! Şu ana kadar {visited.Count} bilgi noktasına baktığını, quiz yapabilmen için en az {required} bilgi noktasını inceleyip biraz daha öğrenmesi gerektiğini söyle ve henüz bakmadığı bilgi noktalarından 2-3 tanesini öner.");
+                sb.AppendLine(tr
+                    ? $"3. QUIZ KİLİTLİ (visited={visited.Count} < required={required}): Kullanıcı senden quiz yapmanı, soru sormanı veya kendisini test etmeni isterse KESİNLİKLE quiz başlatma ve soru sorma! Şu ana kadar {visited.Count} bilgi noktasına baktığını, quiz yapabilmen için en az {required} bilgi noktasını inceleyip biraz daha öğrenmesi gerektiğini söyle ve henüz bakmadığı bilgi noktalarından 2-3 tanesini öner."
+                    : $"3. QUIZ LOCKED (visited={visited.Count} < required={required}): If the user asks you for a quiz, for questions or to test them, do NOT start a quiz and do not ask questions! Tell them they have looked at {visited.Count} points so far, that they need to look at at least {required} points and learn a little more before you can quiz them, and suggest 2-3 points they have not looked at yet.");
             }
             else
             {
-                sb.AppendLine($"3. QUIZ AÇIK (visited={visited.Count} >= required={required}): Kullanıcı yazarak quiz/test/soru isterse doğal sohbet akışında 3 soruluk (kullanıcı farklı bir soru sayısı istemediyse 3 soruluk) bir quiz başlat.");
-                sb.AppendLine("4. QUIZ İÇERİĞİ: Quiz sorularını YALNIZCA 'KULLANICININ ŞU ANA KADAR İNCELEDİĞİ BİLGİ NOKTALARI' listesindeki konulardan ve önceki sohbet geçmişinizde konuştuğunuz bilgilerden üret. Henüz incelemediği noktalardan soru sorma.");
-                sb.AppendLine("5. TEK TEK SORU AKIŞI: Tüm soruları tek mesajda alt alta yazma! Her mesajda yalnızca 1 soru sor (örneğin 'Soru 1/3:' şeklinde, A/B/C/D şıklı veya kısa cevaplı) ve kullanıcının cevabını bekle. Kullanıcı cevap verdikçe doğru/yanlış olduğunu kısaca açıkla ve sıradaki soruyu ('Soru 2/3:', 'Soru 3/3:') sor.");
-                sb.AppendLine("6. QUIZ SONU SKOR VE EKSİK ÖZETİ: Son soru cevaplandığında kullanıcıya kısa bir skor özeti ver (örneğin 'Skorun: 3/3' veya 'Skorun: 2/3'). Yanlış yaptığı veya eksik kaldığı noktaları kısaca hatırlatıp doğrusunu özetle; ayrıca sahnede henüz bakmadığı bilgi noktaları varsa onları da keşfetmesini öner.");
+                sb.AppendLine(tr
+                    ? $"3. QUIZ AÇIK (visited={visited.Count} >= required={required}): Kullanıcı yazarak quiz/test/soru isterse doğal sohbet akışında 3 soruluk (kullanıcı farklı bir soru sayısı istemediyse 3 soruluk) bir quiz başlat."
+                    : $"3. QUIZ OPEN (visited={visited.Count} >= required={required}): If the user asks in writing for a quiz, a test or questions, start a 3-question quiz in the natural flow of the chat (3 questions unless the user asks for a different number).");
+                sb.AppendLine(L("4. QUIZ CONTENT: Make quiz questions ONLY from the topics in the 'POINTS THE USER HAS LOOKED AT SO FAR' list and from what you discussed earlier in this chat. Do not ask about points the user has not looked at yet.",
+                    "4. QUIZ İÇERİĞİ: Quiz sorularını YALNIZCA 'KULLANICININ ŞU ANA KADAR İNCELEDİĞİ BİLGİ NOKTALARI' listesindeki konulardan ve önceki sohbet geçmişinizde konuştuğunuz bilgilerden üret. Henüz incelemediği noktalardan soru sorma."));
+                sb.AppendLine(L("5. ONE QUESTION AT A TIME: Do not write all the questions in one message! Ask only 1 question per message (for example 'Question 1/3:', with A/B/C/D choices or a short answer) and wait for the user's answer. After each answer, say briefly whether it was right or wrong and ask the next question ('Question 2/3:', 'Question 3/3:').",
+                    "5. TEK TEK SORU AKIŞI: Tüm soruları tek mesajda alt alta yazma! Her mesajda yalnızca 1 soru sor (örneğin 'Soru 1/3:' şeklinde, A/B/C/D şıklı veya kısa cevaplı) ve kullanıcının cevabını bekle. Kullanıcı cevap verdikçe doğru/yanlış olduğunu kısaca açıkla ve sıradaki soruyu ('Soru 2/3:', 'Soru 3/3:') sor."));
+                sb.AppendLine(L("6. SCORE AND GAPS AT THE END: When the last question is answered, give the user a short score summary (for example 'Your score: 3/3' or 'Your score: 2/3'). Briefly go over what they got wrong or missed and give the right answer; if there are points in the scene they have not looked at yet, suggest exploring them too.",
+                    "6. QUIZ SONU SKOR VE EKSİK ÖZETİ: Son soru cevaplandığında kullanıcıya kısa bir skor özeti ver (örneğin 'Skorun: 3/3' veya 'Skorun: 2/3'). Yanlış yaptığı veya eksik kaldığı noktaları kısaca hatırlatıp doğrusunu özetle; ayrıca sahnede henüz bakmadığı bilgi noktaları varsa onları da keşfetmesini öner."));
             }
             return sb.ToString();
         }
 
-        public static string BuildRequestJson(PikoLearningState state, IReadOnlyList<PikoChatMessage> history)
+        public static string BuildRequestJson(PikoLearningState state, IReadOnlyList<PikoChatMessage> history) =>
+            BuildRequestJson(state, history, PikoLanguage.Turkish);
+
+        public static string BuildRequestJson(PikoLearningState state, IReadOnlyList<PikoChatMessage> history, PikoLanguage language)
         {
             var contents = new JArray();
             if (history != null)
@@ -549,7 +600,9 @@ namespace WorkplaceStudio.Core
                     {
                         int visitedCount = state?.VisitedHotspotCount ?? 0;
                         int requiredCount = state?.RequiredHotspotsForQuiz ?? PikoLearningState.DefaultRequiredHotspots;
-                        text += $"\n\n[Sistem Notu: Kullanıcı quiz istedi ancak şu ana kadar yalnızca {visitedCount}/{requiredCount} bilgi noktasını inceledi. Quiz kilidi AÇIK DEĞİL. Kesinlikle quiz sorusu sorma; biraz daha bilgi noktası incelemesi gerektiğini belirt ve henüz bakmadığı noktalardan öner.]";
+                        text += language == PikoLanguage.Turkish
+                            ? $"\n\n[Sistem Notu: Kullanıcı quiz istedi ancak şu ana kadar yalnızca {visitedCount}/{requiredCount} bilgi noktasını inceledi. Quiz kilidi AÇIK DEĞİL. Kesinlikle quiz sorusu sorma; biraz daha bilgi noktası incelemesi gerektiğini belirt ve henüz bakmadığı noktalardan öner.]"
+                            : $"\n\n[System note: The user asked for a quiz but has looked at only {visitedCount}/{requiredCount} points so far. The quiz is NOT unlocked. Do not ask any quiz question; say they need to look at a few more points and suggest some they have not looked at yet.]";
                     }
                     contents.Add(new JObject
                     {
@@ -563,7 +616,7 @@ namespace WorkplaceStudio.Core
             {
                 ["system_instruction"] = new JObject
                 {
-                    ["parts"] = new JArray { new JObject { ["text"] = BuildSystemInstruction(state) } }
+                    ["parts"] = new JArray { new JObject { ["text"] = BuildSystemInstruction(state, language) } }
                 },
                 ["contents"] = contents,
                 ["generationConfig"] = new JObject
