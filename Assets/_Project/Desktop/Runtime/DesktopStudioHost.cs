@@ -30,6 +30,8 @@ namespace WorkplaceStudio.Desktop
         string loadKey, lastLoadError;
         bool loadForBackdrop;
         int backdropRevision, enterRevision;
+        // The pin into a scene while it still covers the home screen.
+        PinTransition entering;
 
         VisualElement IStudioHost.Root => root;
         DesktopNavigation IStudioHost.Navigation => navigation;
@@ -51,7 +53,7 @@ namespace WorkplaceStudio.Desktop
                 Debug.LogWarning("Could not read the saved scenes: " + error.Message);
                 scenes = SceneLibrary.Build(team, null, recent, StudioPaths.Thumbnails);
             }
-            if (home != null && home.Visible) home.Refresh();
+            RefreshHome();
         }
 
         // Puts a scene behind the home screen without entering it; false when it cannot be opened (the previous
@@ -78,23 +80,40 @@ namespace WorkplaceStudio.Desktop
         public Vector3 PointWorldPosition(Hotspot spot) => environment != null ? HotspotWorldPosition(spot) : Coordinates.ToUnity(spot.position);
 
         // From the strip (and later the library): a scene that is already behind the home screen opens at once,
-        // one that is still loading there is awaited, any other one loads first.
-        public async Task EnterScene(SceneEntry scene, EnterMode mode)
+        // one that is still loading there is awaited, any other one loads first. With a picture to rise from, the pin
+        // covers the home screen while the scene loads and the screens swap behind it once it is full; the home
+        // screen holds a still of its old scene meanwhile, since loading hides that scene at once.
+        public async Task EnterScene(SceneEntry scene, EnterMode mode, VisualElement from = null)
         {
-            if (scene == null || destroyed || practiceLoading != null) return;
+            if (scene == null || destroyed || practiceLoading != null || entering != null) return;
             if (scene.Problem != null) { ShowNotice("This scene needs repair", scene.Problem); return; }
             int revision = ++enterRevision;
-            ShowLoading(scene.Title);
-            bool ready;
-            if (LoadRunning && SceneKeys.Same(loadKey, scene.Key)) ready = await loadTask;
-            else if (environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key)) ready = true;
+            bool loadingIt = LoadRunning && SceneKeys.Same(loadKey, scene.Key);
+            bool behind = environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key);
+            bool loaded = false, ready = false;
+            PinTransition pin = null;
+            if (from?.panel != null && home.Visible)
+            {
+                if (!loadingIt && !behind && environment != null && !LoadRunning) home.ShowStill(ThumbnailCapture.Still(navigation.View));
+                pin = entering = PinTransition.Play(root, from.worldBound, home.Picture(scene), scene.Title, () => loaded, Arrive, settings.reduceMotion);
+            }
+            else ShowLoading(scene.Title);
+            if (loadingIt) ready = await loadTask;
+            else if (behind) ready = true;
             else { backdropRevision++; ready = await StartLoad(scene, forBackdrop: false); }
-            if (destroyed || revision != enterRevision) return;
-            if (!ready) { OpenFailed(lastLoadError); return; }
-            backdrop = scene;
-            EnterWorkspace();
-            if (mode == EnterMode.EditPoints) SetMode(true);
-            else if (mode == EnterMode.WatchBuild) PlayForge(StageVoices(scene.Folder));
+            loaded = true;
+            if (pin == null) Arrive();
+
+            void Arrive()
+            {
+                if (entering == pin) entering = null;
+                if (destroyed || revision != enterRevision) return;
+                if (!ready) { OpenFailed(lastLoadError); return; }
+                backdrop = scene;
+                EnterWorkspace();
+                if (mode == EnterMode.EditPoints) SetMode(true);
+                else if (mode == EnterMode.WatchBuild) PlayForge(StageVoices(scene.Folder));
+            }
         }
 
         public void GoHome(bool openLibrary)
@@ -112,6 +131,7 @@ namespace WorkplaceStudio.Desktop
         void ShowHome(bool openLibrary = false)
         {
             bool fromScene = project != null;
+            entering?.Stop(); entering = null;
             sceneOpen = false; StopForge();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
@@ -247,9 +267,10 @@ namespace WorkplaceStudio.Desktop
             catch (Exception error) { Debug.LogException(error); }
         }
 
+        // Not under the pin: the home screen is going, and rebuilding the strip could free the picture the pin shows.
         void RefreshHome()
         {
-            if (home != null && home.Visible) home.Refresh();
+            if (home != null && home.Visible && entering == null) home.Refresh();
         }
 
         void SaveRecent()

@@ -89,11 +89,28 @@ namespace WorkplaceStudio.Desktop
             yield return Wait(2f);
             yield return Shot("studio-01-home");
 
+            // A scene made from a photo plays how it was built: the photo, then the layers (five are up at 2.5 s).
+            var layered = root.Query<FilmstripItem>().ToList().FirstOrDefault(i => i.HasLayers && i.resolvedStyle.display != DisplayStyle.None);
+            if (layered != null)
+            {
+                layered.PlayLayers();
+                yield return Wait(2.2f);
+                yield return Shot("studio-04-strip-layers");
+                layered.ResetLayers();
+                yield return Wait(.6f);
+            }
+            else Debug.LogWarning("HUD tour: no scene in the strip has its photo and layers");
+
+            // Into the scene behind the home screen through the pin: two shots while it rises and grows.
             var nursing = root.Query(className: "scene-item").ToList().FirstOrDefault(e => e.name == "nursing-skills-room");
             if (nursing != null)
             {
                 nursing.Focus();
                 using (var evt = NavigationSubmitEvent.GetPooled()) nursing.SendEvent(evt);
+                yield return Wait(.45f);
+                yield return Shot("studio-03-pin-mid");
+                yield return Wait(.3f);
+                yield return Shot("studio-03b-pin-later");
             }
             else Debug.LogWarning("HUD tour: the nursing room is not in the strip");
             yield return Wait(90f, () => navigation.Ready && !busy);
@@ -101,6 +118,24 @@ namespace WorkplaceStudio.Desktop
             yield return Shot("studio-02-scene");
             if (HudTourOnly() == "studio")
             {
+                // Home again, then into a team scene that is not behind it: the nursing room holds still around the
+                // pin while the other scene loads.
+                GoHome(false);
+                yield return Wait(10f, () => home.Visible && home.FogGone);
+                yield return Wait(1.5f);
+                var other = root.Query<FilmstripItem>().ToList().FirstOrDefault(i => !i.Entry.IsUserScene && i.Entry.Problem == null
+                    && i.resolvedStyle.display != DisplayStyle.None && !SceneKeys.Same(i.Entry.Key, backdrop?.Key));
+                if (other != null)
+                {
+                    other.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) other.SendEvent(evt);
+                    yield return Wait(.6f);
+                    yield return Shot("studio-03c-pin-still");
+                    yield return Wait(90f, () => navigation.Ready && !busy && entering == null);
+                    yield return Wait(1.5f);
+                    yield return Shot("studio-02b-other-scene");
+                }
+                else Debug.LogWarning("HUD tour: no other team scene in the strip");
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

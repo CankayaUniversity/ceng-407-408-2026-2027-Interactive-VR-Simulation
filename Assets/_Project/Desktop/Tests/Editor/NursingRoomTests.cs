@@ -110,10 +110,13 @@ namespace WorkplaceStudio.Tests
             Button FindButton(string text) => ui.Query<Button>().ToList().First(b => b.text == text);
             Submit(ui.Query(className: "scene-item").ToList().First(e => e.name == "nursing-skills-room"));
             var nav = player.GetComponentInChildren<DesktopNavigation>();
-            Assert.That(ui.Q(className: "workspace").style.display.value, Is.EqualTo(DisplayStyle.Flex), "The nursing room in the scene strip");
+            Assert.That(ui.Q(className: "pin-layer"), Is.Not.Null, "The pin rises from the scene strip");
+            // The scene opens once the pin has covered the window (1.9 s) and the pin has faded (0.5 s).
             float deadline = Time.realtimeSinceStartup + 90f;
-            while (!nav.Ready && Time.realtimeSinceStartup < deadline) yield return null;
+            while ((!nav.Ready || ui.Q(className: "pin-layer") != null) && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(nav.Ready, Is.True, ui.Q<Label>(className: "status").text);
+            Assert.That(ui.Q(className: "pin-layer"), Is.Null, "The pin fades once the room shows");
+            Assert.That(ui.Q(className: "workspace").style.display.value, Is.EqualTo(DisplayStyle.Flex), "The nursing room in the scene strip");
             yield return null;
             const string backrest = "Adjust the bed backrest";
             IEnumerator SelectLesson(string title = backrest, string menuButton = "Training ▾")

@@ -18,8 +18,9 @@ namespace WorkplaceStudio.Desktop
         const float ItemGap = 18;
         // Space kept between the headline block and the strip, and the smallest headline in a very small window.
         const float HeroGap = 32, MinHeadline = 40;
-        // The texture width kept for a thumbnail and for the small source photo circle (twice its size).
-        const int ThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96;
+        // The texture width kept for a thumbnail and for the small source photo circle (twice its size); the strip's
+        // build layers keep at most 512 px on their long side.
+        const int ThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96, LayerSide = 512;
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
         readonly IStudioHost host;
@@ -32,6 +33,9 @@ namespace WorkplaceStudio.Desktop
         readonly Dictionary<string, (DateTime Stamp, Texture2D Texture)> textures = new Dictionary<string, (DateTime, Texture2D)>();
         readonly IVisualElementScheduledItem jobTick;
         FogLayer fog;
+        // The last picture of the scene behind the home screen, held while another scene loads in its place.
+        Texture2D still;
+        Image stillImage;
         SceneEntry continueEntry;
         float headlineSize;
         bool opened;
@@ -87,6 +91,7 @@ namespace WorkplaceStudio.Desktop
 
         public void Show(bool openLibrary)
         {
+            RemoveStill();
             host.Root.AddToClassList("studio--home");
             screen.RemoveFromClassList("home-screen--leaving");
             screen.style.display = DisplayStyle.Flex;
@@ -114,9 +119,13 @@ namespace WorkplaceStudio.Desktop
             host.Root.RemoveFromClassList("studio--home");
             host.Shell.TopBar.RemoveFromClassList("studio-topbar--waiting");
             jobTick.Pause();
-            if (immediately) { screen.style.display = DisplayStyle.None; return; }
+            if (immediately) { screen.style.display = DisplayStyle.None; RemoveStill(); return; }
             screen.AddToClassList("home-screen--leaving");
-            screen.schedule.Execute(() => { if (!Visible) screen.style.display = DisplayStyle.None; }).ExecuteLater(420);
+            screen.schedule.Execute(() =>
+            {
+                if (Visible) return;
+                screen.style.display = DisplayStyle.None; RemoveStill();
+            }).ExecuteLater(420);
         }
 
         // Rebuilds the strip and the Continue line from the host's scenes.
@@ -128,7 +137,7 @@ namespace WorkplaceStudio.Desktop
             row.Clear(); items.Clear();
             foreach (var entry in scenes.Take(StripLength))
             {
-                var item = new FilmstripItem(entry, Thumbnail(entry, used), Photo(entry, used), current != null && SceneKeys.Same(entry.Key, current), Open);
+                var item = new FilmstripItem(entry, Thumbnail(entry, used), Photo(entry, used), current != null && SceneKeys.Same(entry.Key, current), Open, LayerImage);
                 row.Add(item); items.Add(item);
             }
             continueEntry = scenes.Where(s => s.LastOpenedUtc != null && s.Problem == null).OrderByDescending(s => s.LastOpenedUtc).FirstOrDefault();
@@ -155,7 +164,26 @@ namespace WorkplaceStudio.Desktop
             fog?.RemoveFromHierarchy();
             var shown = new FogLayer();
             shown.Gone += () => { if (fog == shown) fog = null; };
-            fog = shown; screen.Insert(0, shown);
+            fog = shown; screen.Insert(stillImage != null ? 1 : 0, shown);
+        }
+
+        // Another scene loads where the home screen's scene was: the screen keeps its last picture until it goes.
+        public void ShowStill(Texture2D picture)
+        {
+            RemoveStill();
+            if (picture == null) return;
+            still = picture;
+            stillImage = new Image { image = picture, scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore };
+            stillImage.AddToClassList("home-still");
+            screen.Insert(0, stillImage);
+        }
+
+        // The picture the pin into a scene shows: its thumbnail, else the photo it was made from.
+        public Texture Picture(SceneEntry entry)
+        {
+            if (entry == null) return null;
+            var used = new HashSet<string>();
+            return Thumbnail(entry, used) ?? (entry.SourcePhoto != null ? Cached(entry.SourcePhoto, ThumbnailWidth, used) : null);
         }
 
         // The scene is ready, or none could be opened: the fog parts once it has been up for 1.2 s.
@@ -177,6 +205,7 @@ namespace WorkplaceStudio.Desktop
         public void Dispose()
         {
             jobTick.Pause();
+            RemoveStill();
             foreach (var cached in textures.Values) if (cached.Texture != null) Object.Destroy(cached.Texture);
             textures.Clear();
         }
@@ -190,14 +219,24 @@ namespace WorkplaceStudio.Desktop
             return stage >= 1 && stage <= Roman.Length ? "Building · " + Roman[stage - 1] + " " + SceneEngine.StageNames[stage - 1] : "Building · reading the photo";
         }
 
-        void Open(SceneEntry entry)
+        // The pin rises from the item's picture, or from the Continue thumbnail.
+        void Open(FilmstripItem item)
         {
-            if (Visible) Forget(host.EnterScene(entry, EnterMode.Open));
+            if (Visible) Forget(host.EnterScene(item.Entry, EnterMode.Open, item.Frame));
         }
 
         void Continue()
         {
-            if (Visible && continueEntry != null) Forget(host.EnterScene(continueEntry, EnterMode.Open));
+            if (!Visible || continueEntry == null) return;
+            var from = continueThumb.resolvedStyle.display != DisplayStyle.None ? continueThumb : (VisualElement)continueButton;
+            Forget(host.EnterScene(continueEntry, EnterMode.Open, from));
+        }
+
+        void RemoveStill()
+        {
+            stillImage?.RemoveFromHierarchy(); stillImage = null;
+            if (still == null) return;
+            Object.Destroy(still); still = null;
         }
 
         // Runs a task nobody waits for; a mistake in it still shows in the log.
@@ -278,9 +317,12 @@ namespace WorkplaceStudio.Desktop
 
         Texture Photo(SceneEntry entry, HashSet<string> used) => entry.SourcePhoto != null ? Cached(entry.SourcePhoto, PhotoWidth, used) : null;
 
-        Texture2D Cached(string path, int maxWidth, HashSet<string> used)
+        // A build layer or the photo under them, read on the first hover; kept until the strip is rebuilt.
+        Texture LayerImage(string path) => Cached(path, LayerSide, new HashSet<string>(), LayerSide);
+
+        Texture2D Cached(string path, int maxWidth, HashSet<string> used, int maxHeight = int.MaxValue)
         {
-            var key = maxWidth + "|" + path;
+            var key = maxWidth + "|" + maxHeight + "|" + path;
             DateTime stamp;
             try { stamp = File.GetLastWriteTimeUtc(path); }
             catch (Exception) { return null; }
@@ -290,7 +332,7 @@ namespace WorkplaceStudio.Desktop
                 if (cached.Texture != null) Object.Destroy(cached.Texture);
                 textures.Remove(key);
             }
-            var loaded = ThumbnailCapture.Load(path, maxWidth);
+            var loaded = ThumbnailCapture.Load(path, maxWidth, maxHeight);
             if (loaded == null) return null;
             textures[key] = (stamp, loaded); used.Add(key);
             return loaded;

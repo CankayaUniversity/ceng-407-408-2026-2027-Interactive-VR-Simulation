@@ -26,7 +26,9 @@ namespace WorkplaceStudio.Desktop
         // Loads a scene behind the home screen without entering it; false when it cannot be opened.
         Task<bool> ShowBackdrop(SceneEntry scene);
         Vector3 PointWorldPosition(Hotspot spot);
-        Task EnterScene(SceneEntry scene, EnterMode mode);
+        // Enters a scene. The pin rises from `from` (a picture on the home screen); without it the scene opens with a
+        // plain fade.
+        Task EnterScene(SceneEntry scene, EnterMode mode, VisualElement from = null);
         void GoHome(bool openLibrary);
         // The photo job running in the background, if any.
         bool JobRunning { get; }

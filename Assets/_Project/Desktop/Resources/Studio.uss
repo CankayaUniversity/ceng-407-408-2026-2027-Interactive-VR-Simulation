@@ -103,9 +103,9 @@
 .scene-frame { height: 140px; overflow: hidden; border-radius: 2px; border-width: 0; border-color: var(--amber); background-color: #1a1814; transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-frame { translate: 0 -2px; }
 .scene-item:focus .scene-frame { border-width: 2px; }
-.scene-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: scale; transition-duration: 0.6s; transition-timing-function: ease-out-cubic; }
+.scene-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: scale, opacity; transition-duration: 0.6s, 0.3s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
 .scene-item:hover .scene-thumb { scale: 1.03 1.03; }
-.scene-placeholder { flex-grow: 1; align-items: center; justify-content: center; padding: 0 12px; }
+.scene-placeholder { flex-grow: 1; align-items: center; justify-content: center; padding: 0 12px; background-color: #1a1814; transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .scene-placeholder-name { margin: 8px 0 0 0; padding: 0; max-width: 100%; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-source { position: absolute; left: 8px; bottom: 8px; width: 38px; height: 38px; overflow: hidden; border-radius: 19px; border-width: 2px; border-color: var(--ground); transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-source { scale: 1.12 1.12; }
@@ -115,7 +115,30 @@
 .scene-title { margin: 0; padding: 0; flex-shrink: 1; color: var(--on-scene); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-meta { margin: 2px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
 
+/* Hovering a scene made from a photo: the picture fades to the photo and the seven layers rise over it from the
+   bottom, one every 420 ms; the corner names each one. */
+.scene-cover--hidden { opacity: 0; }
+.scene-layers { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.scene-layer-photo { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.scene-layer { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; overflow: hidden; transition-property: height; transition-duration: 0.5s; transition-timing-function: ease-in-out-cubic; }
+.scene-layer--up { height: 100%; }
+.scene-layers--still .scene-layer { transition-duration: 0s; }
+.scene-layer-image { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; }
+.scene-step { position: absolute; right: 8px; top: 7px; margin: 0; padding: 2px 6px; color: var(--ink); background-color: rgba(13, 12, 10, 0.6); font-size: 11px; white-space: nowrap; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.scene-item--layers .scene-step { opacity: 1; }
+
+/* The home screen's last picture of its scene while another scene loads in its place. */
+.home-still { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* The pin into a scene: a window over the scene's picture, placed and sized from code each frame. */
+.pin-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.pin-window { position: absolute; overflow: hidden; }
+.pin-picture { position: absolute; background-color: var(--ground); }
+.pin-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.pin-title { position: absolute; left: 0; margin: 0; padding: 0 40px; color: var(--headline); font-size: 30px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); opacity: 0; }
+
 /* Reduce motion: the headline block and the strip appear in place. */
 .home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .home-strip { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
 .home-screen--still .home-motto, .home-screen--still .home-actions { opacity: 1; }
 .home-screen--still .headline-mask--second .headline-line { transition-delay: 0s; }
+.home-screen--still .scene-layer { transition-duration: 0s; }
