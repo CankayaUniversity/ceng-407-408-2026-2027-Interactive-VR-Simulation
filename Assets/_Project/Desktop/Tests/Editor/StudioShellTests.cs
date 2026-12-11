@@ -51,6 +51,14 @@ namespace WorkplaceStudio.Tests
             var texts = ui.Query<TextElement>().ToList().Select(t => t.text).ToList();
             foreach (var gone in new[] { "Environments", "Offline", "Exit", "six students", "Çankaya" })
                 Assert.That(texts.Any(t => t != null && t.Contains(gone)), Is.False, gone);
+
+            // The tour glides to the first point and its card shows beside it, clear of the top bar, headline and strip.
+            yield return WaitUntil(() => ui.Q(className: "point-card")?.resolvedStyle.opacity > .9f, 20f);
+            var card = ui.Q(className: "point-card");
+            Assert.That(card.Query<Label>().ToList().Any(l => l.text.StartsWith("POINT 1 OF ")), Is.True);
+            Assert.That(card.Query<Label>().ToList().Any(l => l.text == host.BackdropProject.editor.hotspots[0].title), Is.True);
+            foreach (var zone in new[] { "studio-topbar", "home-hero", "home-strip" })
+                Assert.That(card.worldBound.Overlaps(ui.Q(className: zone).worldBound), Is.False, zone);
         }
 
         // Empty data folders (set after entering play mode, which reloads the domain), then the desktop scene with its

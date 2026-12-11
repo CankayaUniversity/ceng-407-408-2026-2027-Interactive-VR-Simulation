@@ -68,7 +68,7 @@ namespace WorkplaceStudio.Desktop
                 yield return Wait(.3f);
                 ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
                 yield return null; yield return null;
-                Debug.Log("HUD tour: " + name);
+                Debug.Log("HUD tour: " + name + " (frame " + Time.frameCount + ", " + Time.realtimeSinceStartup.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s)");
             }
             bool Press(string text, VisualElement scope = null)
             {
@@ -84,10 +84,32 @@ namespace WorkplaceStudio.Desktop
                 yield return ThumbnailTour(folder, Wait);
                 yield break;
             }
+            // The camera coming down onto the overview while the fog parts (about halfway).
+            yield return Wait(120f, () => home.FogParting);
+            if (home.FogParting)
+            {
+                yield return Wait(1.1f);
+                yield return Shot("studio-00-descent");
+            }
             // The home screen once the fog has parted and the headline has risen.
             yield return Wait(120f, () => home.FogGone && backdrop != null);
             yield return Wait(2f);
             yield return Shot("studio-01-home");
+
+            // The tour: the first point's card, 1.5 s after it shows (a pointer resting on the window must not hold
+            // the tour).
+            home.Tour.Pause(false);
+            yield return Wait(30f, () => home.Tour.CardShown);
+            if (home.Tour.CardShown)
+            {
+                yield return Wait(1.5f);
+                yield return Shot("studio-05-tour-card");
+                // A card's glass taken in the same frame as a screenshot: the screenshot must stay whole (not black).
+                SceneSnapshot.CaptureBlurred(this, SceneSnapshot.Release);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "studio-05b-same-frame.png"));
+                yield return null; yield return null;
+            }
+            else Debug.LogWarning("HUD tour: no point card showed");
 
             // A scene made from a photo plays how it was built: the photo, then the layers (five are up at 2.5 s).
             var layered = root.Query<FilmstripItem>().ToList().FirstOrDefault(i => i.HasLayers && i.resolvedStyle.display != DisplayStyle.None);
@@ -136,6 +158,26 @@ namespace WorkplaceStudio.Desktop
                     yield return Shot("studio-02b-other-scene");
                 }
                 else Debug.LogWarning("HUD tour: no other team scene in the strip");
+
+                // Ask Piko from a point card: the nursing room comes back behind the home screen, its first card shows
+                // and the link opens the room at the point with Piko asked about it.
+                GoHome(false);
+                yield return Wait(10f, () => home.Visible);
+                var nursingRoom = scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room");
+                if (nursingRoom != null)
+                {
+                    var shown = ShowBackdrop(nursingRoom);
+                    yield return Wait(120f, () => shown.IsCompleted);
+                    home.Tour.Pause(false);
+                    yield return Wait(40f, () => home.Tour.CardShown);
+                    if (home.Tour.CardShown && Press("Ask Piko about this"))
+                    {
+                        yield return Wait(30f, () => project != null && navigation.Ready && !busy && !navigation.Moving);
+                        yield return Wait(1f);
+                        yield return Shot("studio-05c-ask-piko");
+                    }
+                    else Debug.LogWarning("HUD tour: could not ask Piko from a point card");
+                }
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

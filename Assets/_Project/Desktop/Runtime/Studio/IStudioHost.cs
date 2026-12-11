@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
+using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
@@ -26,6 +28,11 @@ namespace WorkplaceStudio.Desktop
         // Loads a scene behind the home screen without entering it; false when it cannot be opened.
         Task<bool> ShowBackdrop(SceneEntry scene);
         Vector3 PointWorldPosition(Hotspot spot);
+        // Glides the camera to a pose along the camera curve, through anything in the way. `done` comes only for the
+        // latest move: a newer one, going home or entering a scene drops it.
+        void Glide(Pose pose, float seconds, Action<DesktopMoveResult> done);
+        // A point card's "Ask Piko about this": enters the scene, turns to the point and asks Piko about it.
+        void AskPiko(SceneEntry scene, Hotspot spot);
         // Enters a scene. The pin rises from `from` (a picture on the home screen); without it the scene opens with a
         // plain fade.
         Task EnterScene(SceneEntry scene, EnterMode mode, VisualElement from = null);

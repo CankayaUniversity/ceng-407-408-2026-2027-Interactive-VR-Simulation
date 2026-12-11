@@ -6,11 +6,13 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
 using Object = UnityEngine.Object;
+using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
     // The home screen (spec "Ana sayfa"): the live scene behind the curtain, the headline block on the left and the
-    // scene strip at the bottom; the fog covers the scene while it loads. The scene itself is the host's: the home
+    // scene strip at the bottom; the fog covers the scene while it loads and the camera comes down onto the overview as
+    // it parts. Then the tour shows the scene's points (HomeTour, PointCard). The scene itself is the host's: the home
     // screen only asks it to enter one.
     public sealed class HomeScreen
     {
@@ -18,13 +20,15 @@ namespace WorkplaceStudio.Desktop
         const float ItemGap = 18;
         // Space kept between the headline block and the strip, and the smallest headline in a very small window.
         const float HeroGap = 32, MinHeadline = 40;
+        // How far above the overview the camera starts when the fog parts.
+        const float DescentMetres = 1.5f;
         // The texture width kept for a thumbnail and for the small source photo circle (twice its size); the strip's
         // build layers keep at most 512 px on their long side.
         const int ThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96, LayerSide = 512;
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
         readonly IStudioHost host;
-        readonly VisualElement screen, hero, secondMask, strip, row;
+        readonly VisualElement screen, hero, secondMask, strip, row, sceneHit;
         readonly Label[] lines;
         readonly Button newScene, continueButton;
         readonly Image continueThumb;
@@ -32,6 +36,7 @@ namespace WorkplaceStudio.Desktop
         readonly List<FilmstripItem> items = new List<FilmstripItem>();
         readonly Dictionary<string, (DateTime Stamp, Texture2D Texture)> textures = new Dictionary<string, (DateTime, Texture2D)>();
         readonly IVisualElementScheduledItem jobTick;
+        readonly PointCard card;
         FogLayer fog;
         // The last picture of the scene behind the home screen, held while another scene loads in its place.
         Texture2D still;
@@ -42,6 +47,8 @@ namespace WorkplaceStudio.Desktop
 
         public bool Visible { get; private set; }
         public bool FogGone => fog == null;
+        public bool FogParting => fog != null && fog.Parting;
+        public HomeTour Tour { get; }
 
         public HomeScreen(IStudioHost host)
         {
@@ -79,6 +86,17 @@ namespace WorkplaceStudio.Desktop
             all.AddToClassList("strip-all"); all.style.display = DisplayStyle.None; head.Add(all);
             row = Box("home-strip-row"); strip.Add(row);
 
+            // The scene under the headline block and the strip: pointing at it pauses the tour. The block and the
+            // strip take the pointer themselves, so they do not count as the scene.
+            sceneHit = new VisualElement { name = "home-scene-hit" };
+            sceneHit.AddToClassList("home-scene-hit");
+            screen.Insert(screen.IndexOf(hero), sceneHit);
+            hero.pickingMode = PickingMode.Position; strip.pickingMode = PickingMode.Position;
+            card = new PointCard(screen, KeepOut);
+            Tour = new HomeTour(host, card, () => Visible && FogGone);
+            sceneHit.RegisterCallback<PointerEnterEvent>(_ => Tour.Pause(true));
+            sceneHit.RegisterCallback<PointerLeaveEvent>(_ => Tour.Pause(false));
+
             screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
             lines[0].RegisterCallback<GeometryChangedEvent>(_ => Layout());
             hero.RegisterCallback<GeometryChangedEvent>(_ => Layout());
@@ -100,6 +118,7 @@ namespace WorkplaceStudio.Desktop
             screen.EnableInClassList("home-screen--still", host.Settings?.reduceMotion == true);
             Refresh();
             jobTick.Resume();
+            Tour.Start();
             if (opened) { Rise(); return; }
             // The opening: the top bar, the headline block and the strip appear over the fog after about a second.
             opened = true;
@@ -116,6 +135,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (!Visible && !immediately) return;
             Visible = false;
+            Tour.Stop();
             host.Root.RemoveFromClassList("studio--home");
             host.Shell.TopBar.RemoveFromClassList("studio-topbar--waiting");
             jobTick.Pause();
@@ -186,14 +206,24 @@ namespace WorkplaceStudio.Desktop
             return Thumbnail(entry, used) ?? (entry.SourcePhoto != null ? Cached(entry.SourcePhoto, ThumbnailWidth, used) : null);
         }
 
-        // The scene is ready, or none could be opened: the fog parts once it has been up for 1.2 s.
+        // The scene is ready, or none could be opened: the fog parts once it has been up for 1.2 s, and the camera comes
+        // down onto the overview from 1.5 m above it meanwhile (not with reduce motion).
         public void ClearFog()
         {
             var current = fog;
             if (current == null || current.Parting) return;
             float wait = Mathf.Max(0, StudioTheme.FogDelaySeconds - current.Age);
-            screen.schedule.Execute(() => { if (fog == current) current.Part(host.Settings?.reduceMotion == true); }).ExecuteLater((long)(wait * 1000));
+            screen.schedule.Execute(() =>
+            {
+                if (fog != current) return;
+                bool still = host.Settings?.reduceMotion == true;
+                current.Part(still);
+                if (!still) Descend();
+            }).ExecuteLater((long)(wait * 1000));
         }
+
+        // Entering a scene stops the tour at once; the screen itself goes later.
+        public void StopTour() => Tour.Stop();
 
         // Back to a scene that is already loaded: no fog.
         public void RemoveFog()
@@ -204,6 +234,7 @@ namespace WorkplaceStudio.Desktop
 
         public void Dispose()
         {
+            Tour.Stop();
             jobTick.Pause();
             RemoveStill();
             foreach (var cached in textures.Values) if (cached.Texture != null) Object.Destroy(cached.Texture);
@@ -230,6 +261,29 @@ namespace WorkplaceStudio.Desktop
             if (!Visible || continueEntry == null) return;
             var from = continueThumb.resolvedStyle.display != DisplayStyle.None ? continueThumb : (VisualElement)continueButton;
             Forget(host.EnterScene(continueEntry, EnterMode.Open, from));
+        }
+
+        void Descend()
+        {
+            var overview = host.BackdropProject?.overview;
+            if (overview == null) return;
+            host.Navigation.Apply(new Pose
+            {
+                position = new[] { overview.position[0], overview.position[1] + DescentMetres, overview.position[2] },
+                target = new[] { overview.target[0], overview.target[1] + DescentMetres, overview.target[2] },
+                fovDegrees = overview.fovDegrees
+            });
+            host.Glide(overview, StudioTheme.FogSeconds, null);
+        }
+
+        // Where a point card may not go: the top bar, the headline block, the strip and Piko.
+        IEnumerable<Rect> KeepOut()
+        {
+            yield return host.Shell.TopBar.worldBound;
+            yield return hero.worldBound;
+            yield return strip.worldBound;
+            var piko = host.Root.Q(className: "piko");
+            if (piko != null && piko.resolvedStyle.display != DisplayStyle.None) yield return piko.worldBound;
         }
 
         void RemoveStill()

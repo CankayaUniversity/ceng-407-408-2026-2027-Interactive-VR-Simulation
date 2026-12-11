@@ -137,6 +137,33 @@
 .pin-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .pin-title { position: absolute; left: 0; margin: 0; padding: 0 40px; color: var(--headline); font-size: 30px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); opacity: 0; }
 
+/* Point tour (spec "Nokta turu", "Nokta kartı"): a pin at the point, a thin amber line and the card on smoked glass.
+   The card fades in over 0.5 s, sliding from its far side, and out over 0.3 s. The hit area under the headline block
+   and the strip is the scene: pointing at it pauses the tour. */
+.home-scene-hit { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.point-layer, .point-leader { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.point-marker { position: absolute; }
+.point-marker, .point-leader, .point-label { opacity: 0; transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.point-card { position: absolute; overflow: hidden; padding: 20px 20px 16px 20px; border-radius: 2px; opacity: 0; translate: -10px 0; transition-property: opacity, translate; transition-duration: 0.3s, 0.3s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
+.point-card--left { translate: 10px 0; }
+.point-layer--shown .point-card { opacity: 1; translate: 0 0; transition-duration: 0.5s, 0.5s; }
+.point-layer--shown .point-marker, .point-layer--shown .point-leader, .point-layer--shown .point-label { opacity: 1; transition-duration: 0.5s; }
+.point-card-glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.point-card-blur { position: absolute; }
+.point-card-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(13, 12, 10, 0.55); }
+.point-card--plain { background-color: rgba(13, 12, 10, 0.86); }
+.point-card--plain .point-card-glass { display: none; }
+.point-card-rule { position: absolute; left: 0; top: 0; right: 0; height: 2px; background-color: var(--amber); }
+.point-card-kicker { margin: 0; padding: 0; color: var(--amber); font-size: 12px; letter-spacing: 0.5px; white-space: nowrap; }
+.point-card-title { margin: 9px 0 0 0; padding: 0; color: var(--headline); font-size: 26px; }
+.point-card-text { margin: 8px 0 0 0; padding: 0; color: #cfc9bd; font-size: 14px; }
+.point-card-actions { flex-direction: row; margin-top: 14px; }
+.point-card-ask { margin: 0; padding: 0 0 2px 0; min-height: 0; border-width: 0 0 1px 0; border-radius: 0; border-color: rgba(236, 231, 220, 0.45); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 13px; transition-property: color, border-color; transition-duration: 0.2s; }
+.point-card-ask:hover, .point-card-ask:focus { border-width: 0 0 1px 0; border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--amber); }
+.point-card-ask:active { background-color: rgba(0, 0, 0, 0); }
+.point-label { position: absolute; justify-content: center; padding: 0 14px 0 12px; border-radius: 2px; border-left-width: 2px; border-color: var(--amber); background-color: rgba(13, 12, 10, 0.86); }
+.point-label-title { margin: 0; padding: 0; color: var(--headline); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Reduce motion: the headline block and the strip appear in place. */
 .home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .home-strip { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
 .home-screen--still .home-motto, .home-screen--still .home-actions { opacity: 1; }

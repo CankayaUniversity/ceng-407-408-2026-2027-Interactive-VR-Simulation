@@ -33,6 +33,7 @@ namespace WorkplaceStudio.Core
             ["tookRandom"] = new[] { "I picked '{0}' at random and took you there. {1}", "Seni rastgele seçtiğim '{0}' bilgi noktasına götürdüm. {1}" },
             ["took"] = new[] { "I took you to '{0}'. {1}", "Seni '{0}' bilgi noktasına götürdüm. {1}" },
             ["taking"] = new[] { "Taking you to that point.", "Seni ilgili bilgi noktasına yönlendiriyorum." },
+            ["askAbout"] = new[] { "Tell me about {0}.", "Bana {0} hakkında bilgi ver." },
             ["noKey"] = new[] { "Piko AI has no API key. Add a Gemini key in Settings, or set GEMINI_API_KEY.", "Piko AI servisi için API anahtarı bulunamadı (piko-ai.json veya GEMINI_API_KEY tanımlı değil)." },
             ["thinking"] = new[] { "Piko is thinking…", "Piko düşünüyor…" },
             ["noReply"] = new[] { "No reply: {0}", "Yanıt alınamadı: {0}" },

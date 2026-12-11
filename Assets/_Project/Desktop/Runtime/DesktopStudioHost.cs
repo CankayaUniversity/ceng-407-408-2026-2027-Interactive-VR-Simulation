@@ -79,6 +79,37 @@ namespace WorkplaceStudio.Desktop
 
         public Vector3 PointWorldPosition(Hotspot spot) => environment != null ? HotspotWorldPosition(spot) : Coordinates.ToUnity(spot.position);
 
+        public void Glide(Pose pose, float seconds, Action<DesktopMoveResult> done)
+        {
+            if (pose == null || destroyed) return;
+            int request = ++navigationRevision;
+            navigation.MoveTo(pose, result => { if (!destroyed && request == navigationRevision) done?.Invoke(result); },
+                ignoreObstacles: true, seconds: seconds, ease: Easing.Camera);
+        }
+
+        public void AskPiko(SceneEntry scene, Hotspot spot) => Forget(AskAbout(scene, spot));
+
+        // The scene behind the home screen opens where the tour left the camera, at the point, without going back to
+        // the overview; the camera then turns to the point as when it is picked in the scene, and Piko is asked.
+        async Task AskAbout(SceneEntry scene, Hotspot spot)
+        {
+            if (scene == null || spot == null || destroyed || practiceLoading != null || entering != null || scene.Problem != null) return;
+            bool behind = project == null && environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key);
+            if (behind)
+            {
+                home.StopTour();
+                enterRevision++;
+                backdrop = scene;
+                EnterWorkspace(keepView: true);
+            }
+            else await EnterScene(scene, EnterMode.Open);
+            if (destroyed || project == null || !SceneKeys.Same(loadedKey, scene.Key)) return;
+            var point = project.editor.hotspots.Find(s => s.id == spot.id);
+            if (point == null) return;
+            FocusHotspot(point.id);
+            piko?.AskAbout(point.title);
+        }
+
         // From the strip (and later the library): a scene that is already behind the home screen opens at once,
         // one that is still loading there is awaited, any other one loads first. With a picture to rise from, the pin
         // covers the home screen while the scene loads and the screens swap behind it once it is full; the home
@@ -87,6 +118,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (scene == null || destroyed || practiceLoading != null || entering != null) return;
             if (scene.Problem != null) { ShowNotice("This scene needs repair", scene.Problem); return; }
+            home.StopTour();
             int revision = ++enterRevision;
             bool loadingIt = LoadRunning && SceneKeys.Same(loadKey, scene.Key);
             bool behind = environment != null && !LoadRunning && SceneKeys.Same(loadedKey, scene.Key);
@@ -95,6 +127,9 @@ namespace WorkplaceStudio.Desktop
             if (from?.panel != null && home.Visible)
             {
                 if (!loadingIt && !behind && environment != null && !LoadRunning) home.ShowStill(ThumbnailCapture.Still(navigation.View));
+                // The scene behind the home screen: the camera glides back to the overview while the pin fills, so the
+                // thumbnail in the pin meets the live scene in the same frame.
+                else if (behind && loadedProject?.overview != null && !settings.reduceMotion) Glide(loadedProject.overview, PinTransition.Seconds, null);
                 pin = entering = PinTransition.Play(root, from.worldBound, home.Picture(scene), scene.Title, () => loaded, Arrive, settings.reduceMotion);
             }
             else ShowLoading(scene.Title);
@@ -223,8 +258,9 @@ namespace WorkplaceStudio.Desktop
             navigation.ReleasePointer();
         }
 
-        // Opens the loaded scene in the workspace and remembers it as the most recent one.
-        void EnterWorkspace()
+        // Opens the loaded scene in the workspace, at its overview unless the camera should stay where it is, and
+        // remembers it as the most recent one.
+        void EnterWorkspace(bool keepView = false)
         {
             project = loadedProject;
             home.Hide(false);
@@ -234,7 +270,8 @@ namespace WorkplaceStudio.Desktop
             activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; previewFocus = null;
             navigation.View.enabled = true; navigation.Spectator = project.navigationMode != "walking";
             navigation.ConfigureForEnvironment(project.environmentId);
-            navigation.Apply(project.overview); navigation.Ready = true; busy = false;
+            if (!keepView) navigation.Apply(project.overview);
+            navigation.Ready = true; busy = false;
             BindEquipmentUI();
             root.style.backgroundColor = Color.clear;
             piko?.SetProject(project);

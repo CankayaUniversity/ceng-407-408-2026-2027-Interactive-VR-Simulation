@@ -27,7 +27,8 @@ namespace WorkplaceStudio.Desktop
         Pose destination;
         Vector3 startPosition;
         Quaternion startRotation;
-        float startFov, progress;
+        float startFov, progress, moveSeconds = .8f;
+        Func<float, float> moveEase;
         Action<DesktopMoveResult> moveCompleted;
 
         public void Initialize()
@@ -84,7 +85,8 @@ namespace WorkplaceStudio.Desktop
         {
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; vertical = 0; Released?.Invoke();
         }
-        public void MoveTo(Pose pose, Action<DesktopMoveResult> completed, bool ignoreObstacles = false)
+        // A move of `seconds` along `ease` (smoothstep when null), in real time so a paused game does not stop it.
+        public void MoveTo(Pose pose, Action<DesktopMoveResult> completed, bool ignoreObstacles = false, float seconds = .8f, Func<float, float> ease = null)
         {
             CancelMove(); ReleasePointer();
             Vector3 to = Coordinates.ToUnity(pose.position), from = View.transform.position;
@@ -94,7 +96,8 @@ namespace WorkplaceStudio.Desktop
                 foreach (var offset in new[] { Vector3.zero, Vector3.right * .08f, Vector3.left * .08f, Vector3.up * .08f, Vector3.down * .08f })
                     if (Physics.Raycast(from + offset, delta.normalized, delta.magnitude, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) { completed(DesktopMoveResult.Blocked); return; }
             startPosition = from; startRotation = View.transform.rotation; startFov = View.fieldOfView;
-            destination = pose; progress = 0; Moving = true; body.enabled = false; moveCompleted = completed;
+            destination = pose; progress = 0; moveSeconds = Mathf.Max(.01f, seconds); moveEase = ease;
+            Moving = true; body.enabled = false; moveCompleted = completed;
         }
         public void CancelMove()
         {
@@ -108,8 +111,8 @@ namespace WorkplaceStudio.Desktop
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) { CancelMove(); ReleasePointer(); }
             if (Moving)
             {
-                progress = Mathf.Min(1, progress + Time.unscaledDeltaTime / .8f);
-                float t = progress * progress * (3 - 2 * progress);
+                progress = Mathf.Min(1, progress + Time.unscaledDeltaTime / moveSeconds);
+                float t = moveEase != null ? moveEase(progress) : progress * progress * (3 - 2 * progress);
                 Vector3 eye = Vector3.Lerp(startPosition, Coordinates.ToUnity(destination.position), t);
                 transform.position = eye - Vector3.up * EyeHeight;
                 var targetRotation = Quaternion.LookRotation(Coordinates.ToUnity(destination.target) - Coordinates.ToUnity(destination.position), Vector3.up);

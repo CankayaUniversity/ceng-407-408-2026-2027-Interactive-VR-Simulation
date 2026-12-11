@@ -335,6 +335,16 @@ namespace WorkplaceStudio.Desktop
             return bubble;
         }
 
+        // Opens the chat and asks about a point as if the user had typed it (a point card's "Ask Piko about this" on the
+        // home screen). Nothing is sent while an answer is still on its way.
+        public void AskAbout(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return;
+            if (!chatOpen) ToggleChat(true);
+            if (sending) return;
+            _ = ProcessUserMessageAsync(T("askAbout", title.Trim()));
+        }
+
         void SendFromInput()
         {
             if (sending || inputField == null) return;
