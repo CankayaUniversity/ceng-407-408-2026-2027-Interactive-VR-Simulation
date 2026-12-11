@@ -71,6 +71,7 @@ static partial class Program
         SceneLibraryTests();
         VersionAndActionTests();
         TrashAndRenameTests();
+        CameraAndLayoutTests();
     }
 
     // A saved user project in projects/name, built from Sample() and edited first.
@@ -369,6 +370,56 @@ static partial class Program
             Check(File.Exists(Path.Combine(dir, "project.previous.json")));
             Reject(() => ProjectStore.Rename(dir, "  ")); Reject(() => ProjectStore.Rename(dir, new string('x', 101)));
             Check(ProjectStore.Open(dir).title == "Yeni ad · v2" && !Directory.GetFiles(dir).Any(f => f.EndsWith(".tmp")));
+        });
+    }
+
+    static void CameraAndLayoutTests()
+    {
+        Test("easing curves match the spec", () =>
+        {
+            Check(Math.Abs(Easing.Camera(.5f) - .5f) < 1e-3f && Easing.Camera(0) == 0 && Easing.Camera(1) == 1 && Easing.Camera(.25f) < .1f);
+            Check(Easing.Arrive(.5f) > .9f && Easing.Arrive(0) == 0 && Easing.Arrive(1) == 1 && Easing.Camera(-1) == 0 && Easing.Camera(2) == 1);
+            float last = 0; for (int i = 1; i <= 100; i++) { var v = Easing.Camera(i / 100f); Check(v >= last); last = v; }
+            Check(Math.Abs(Easing.CubicBezier(0, 0, 1, 1, .3f) - .3f) < 1e-3f); // linear control points give a straight line
+        });
+        Test("close-up pose looks at the point from its area camera", () =>
+        {
+            var area = new Pose { position = new[] { 0f, 1.6f, 4f }, target = new[] { 0f, 1f, 0f }, fovDegrees = 55 };
+            var pose = CloseUpPose.For(new[] { 1f, 1f, 0f }, area, new Pose());
+            Check(pose.position.SequenceEqual(area.position) && pose.target.SequenceEqual(new[] { 1f, 1f, 0f }) && pose.fovDegrees == 55);
+            Check(CloseUpPose.For(new[] { 0f, 1.6f, 4.1f }, area, new Pose()).target.SequenceEqual(area.target));
+            var fallback = CloseUpPose.For(new[] { 1f, 1f, 0f }, null, new Pose());
+            Check(fallback.fovDegrees == 45 && fallback.position.SequenceEqual(new Pose().position));
+            Check(CloseUpPose.For(new[] { 0f, 1.65f, 4.55f }, null, new Pose()).target.SequenceEqual(new[] { 0f, 1.65f, 5.5f }));
+        });
+        Test("framing puts the point at 58% across and 46% down", () =>
+        {
+            var pose = new Pose { position = new[] { 0f, 1.6f, 4f }, target = new[] { 1f, 1f, 0f }, fovDegrees = 55 };
+            var framed = CloseUpPose.Framed(pose, .58f, .46f, 16f / 9f);
+            var (x, y) = CloseUpPose.Project(framed, pose.target, 16f / 9f);
+            Check(Math.Abs(x - .58f) < .005f && Math.Abs(y - .46f) < .005f, x + "," + y);
+            Check(framed.position.SequenceEqual(pose.position) && framed.fovDegrees == 55);
+            var front = new Pose { position = new[] { 0f, 0f, 5f }, target = new[] { 0f, 0f, 0f }, fovDegrees = 60 };
+            Check(CloseUpPose.Project(front, new[] { 1f, 0f, 0f }, 1).x > .5f && CloseUpPose.Project(front, new[] { 0f, 1f, 0f }, 1).y < .5f);
+            var (cx, cy) = CloseUpPose.Project(front, new[] { 0f, 0f, 0f }, 1); Check(Math.Abs(cx - .5f) < 1e-4f && Math.Abs(cy - .5f) < 1e-4f);
+        });
+        Test("cards sit beside the point and never enter the keep-out zones", () =>
+        {
+            var screen = new ScreenRect(0, 0, 1440, 900); var card = new ScreenSize(340, 220);
+            var keepOut = new[] { new ScreenRect(0, 0, 1440, 64), new ScreenRect(0, 64, 640, 560), new ScreenRect(0, 690, 1250, 210), new ScreenRect(1250, 620, 190, 280) };
+            var right = CardPlacement.Place(new ScreenPoint(835, 414), card, screen, keepOut);
+            Check(right.Kind == CardKind.Card && right.Rect.X > 835 && !keepOut.Any(k => k.Intersects(right.Rect)) && screen.Contains(right.Rect));
+            var left = CardPlacement.Place(new ScreenPoint(1300, 300), card, screen, keepOut);
+            Check(left.Kind == CardKind.Card && left.Rect.Right < 1300 && !keepOut.Any(k => k.Intersects(left.Rect)));
+            var label = CardPlacement.Place(new ScreenPoint(700, 600), card, new ScreenRect(0, 0, 1280, 720), keepOut);
+            Check(label.Kind == CardKind.LabelOnly && label.Rect.Width == 260 && label.Rect.Height == 36 && label.Rect.Bottom <= 600);
+            Check(new ScreenRect(0, 0, 10, 10).Intersects(new ScreenRect(5, 5, 10, 10)) && !new ScreenRect(0, 0, 10, 10).Intersects(new ScreenRect(10, 0, 5, 5)));
+        });
+        Test("the curtain darkens the left and the bottom and leaves the right clear", () =>
+        {
+            Check(Math.Abs(CurtainShade.Alpha(0, .5f) - .93f) < .01f && CurtainShade.Alpha(.9f, .5f) < .01f);
+            Check(Math.Abs(CurtainShade.Alpha(.9f, 1f) - .98f) < .01f && Math.Abs(CurtainShade.Alpha(.9f, 0f) - .70f) < .01f);
+            Check(CurtainShade.Alpha(.6f, .5f) < CurtainShade.Alpha(.3f, .5f) && Math.Abs(CurtainShade.Alpha(.34f, .5f) - .80f) < .01f);
         });
     }
 }
