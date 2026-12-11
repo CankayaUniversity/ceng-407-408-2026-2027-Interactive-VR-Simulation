@@ -47,13 +47,30 @@ namespace WorkplaceStudio.Core
                 }
                 else video.VerifyFile(target);
             }
+            WriteManifest(directory, saved);
+        }
+        // Changes only the title; the old manifest stays as project.previous.json.
+        public static void Rename(string directory, string title)
+        {
+            title = title?.Trim();
+            TrainingValidation.Text(title, 100, "Project name");
+            var path = LocalPaths.Resolve(directory, "project.json");
+            if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new InvalidDataException("The project file is too large.");
+            var project = TrainingJson.Read<TrainingProject>(File.ReadAllText(path, Encoding.UTF8));
+            TrainingValidation.Project(project);
+            project.title = title;
+            TrainingValidation.Project(project);
+            WriteManifest(directory, project);
+        }
+        static void WriteManifest(string directory, TrainingProject project)
+        {
             var manifest = LocalPaths.Resolve(directory, "project.json");
             var temporary = LocalPaths.Resolve(directory, "project-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    var bytes = new UTF8Encoding(false).GetBytes(TrainingJson.Write(saved)); stream.Write(bytes, 0, bytes.Length); stream.Flush(true);
+                    var bytes = new UTF8Encoding(false).GetBytes(TrainingJson.Write(project)); stream.Write(bytes, 0, bytes.Length); stream.Flush(true);
                 }
                 if (File.Exists(manifest)) File.Replace(temporary, manifest, LocalPaths.Resolve(directory, "project.previous.json"));
                 else File.Move(temporary, manifest);

@@ -70,6 +70,7 @@ static partial class Program
         SceneSourceTests();
         SceneLibraryTests();
         VersionAndActionTests();
+        TrashAndRenameTests();
     }
 
     // A saved user project in projects/name, built from Sample() and edited first.
@@ -311,6 +312,63 @@ static partial class Program
             SceneSource.Write(recorded, new SceneBuildRecord { mode = "atelier", version = 4 });
             var list = SceneLibrary.Build(new TrainingProject[0], projects, null, null);
             Check(list.Single(e => e.Folder.EndsWith("titled")).Version == 3 && list.Single(e => e.Folder.EndsWith("recorded")).Version == 4);
+        });
+    }
+
+    static void TrashAndRenameTests()
+    {
+        var t = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        Test("delete moves a scene to the trash and undo brings it back", () =>
+        {
+            var projects = Path.Combine(temporary, "trash-move", "Projects"); var folder = UserProject(projects, "scene");
+            var trashed = SceneTrash.Move(projects, folder, null, t);
+            Check(!Directory.Exists(folder) && Path.GetDirectoryName(trashed) == Path.Combine(projects, ".trash") && trashed.EndsWith("scene@20261201T000000Z"));
+            Check(SceneTrash.Restore(trashed, projects) == folder && File.Exists(Path.Combine(folder, "project.json")) && !Directory.Exists(trashed));
+        });
+        Test("the open scene and folders outside Projects cannot be deleted", () =>
+        {
+            var projects = Path.Combine(temporary, "trash-guard", "Projects"); var folder = UserProject(projects, "scene");
+            Reject(() => SceneTrash.Move(projects, folder, folder, t));
+            Reject(() => SceneTrash.Move(projects, folder, folder.ToUpperInvariant() + "\\", t));
+            Reject(() => SceneTrash.Move(projects, temporary, null, t));
+            Reject(() => SceneTrash.Move(projects, Path.Combine(folder, "assets"), null, t));
+            Reject(() => SceneTrash.Move(projects, Path.Combine(projects, ".trash"), null, t));
+            Reject(() => SceneTrash.Move(projects, Path.Combine(projects, "missing"), null, t));
+            Check(Directory.Exists(folder));
+        });
+        Test("restoring next to a new folder with the same name keeps both", () =>
+        {
+            var projects = Path.Combine(temporary, "trash-restore", "Projects"); var folder = UserProject(projects, "scene");
+            var trashed = SceneTrash.Move(projects, folder, null, t); Directory.CreateDirectory(folder);
+            Check(SceneTrash.Restore(trashed, projects) == folder + "-restored" && Directory.Exists(folder));
+            Reject(() => SceneTrash.Restore(folder, projects));
+        });
+        Test("deleting two scenes with the same name in the same second keeps both", () =>
+        {
+            var projects = Path.Combine(temporary, "trash-twice", "Projects");
+            var first = SceneTrash.Move(projects, UserProject(projects, "scene"), null, t);
+            var second = SceneTrash.Move(projects, UserProject(projects, "scene"), null, t);
+            Check(first != second && Directory.Exists(first) && Directory.Exists(second));
+            Check(SceneTrash.Restore(second, projects) == Path.Combine(projects, "scene"));
+        });
+        Test("purge removes only trash older than 30 days", () =>
+        {
+            var projects = Path.Combine(temporary, "trash-purge", "Projects");
+            SceneTrash.Move(projects, UserProject(projects, "old"), null, t.AddDays(-31));
+            SceneTrash.Move(projects, UserProject(projects, "new"), null, t.AddDays(-2));
+            Directory.CreateDirectory(Path.Combine(projects, ".trash", "no-stamp"));
+            Check(SceneTrash.Purge(projects, t, TimeSpan.FromDays(30)) == 1 && Directory.GetDirectories(Path.Combine(projects, ".trash")).Length == 2);
+            Check(SceneTrash.Purge(Path.Combine(temporary, "trash-none"), t, TimeSpan.FromDays(30)) == 0);
+        });
+        Test("rename writes only the title, atomically, and validates it", () =>
+        {
+            var dir = UserProject(Path.Combine(temporary, "rename", "Projects"), "scene");
+            var before = TrainingJson.Read<TrainingProject>(File.ReadAllText(Path.Combine(dir, "project.json")));
+            ProjectStore.Rename(dir, "  Yeni ad · v2 "); var after = ProjectStore.Open(dir);
+            Check(after.title == "Yeni ad · v2"); before.title = after.title; Check(TrainingJson.Write(before) == TrainingJson.Write(after));
+            Check(File.Exists(Path.Combine(dir, "project.previous.json")));
+            Reject(() => ProjectStore.Rename(dir, "  ")); Reject(() => ProjectStore.Rename(dir, new string('x', 101)));
+            Check(ProjectStore.Open(dir).title == "Yeni ad · v2" && !Directory.GetFiles(dir).Any(f => f.EndsWith(".tmp")));
         });
     }
 }
