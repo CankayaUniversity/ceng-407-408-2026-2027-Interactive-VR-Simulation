@@ -101,7 +101,7 @@ namespace WorkplaceStudio.Core
                 entry.Problem = "Needs repair: " + error.Message;
                 entry.Kind = KindOf(null, record, teamIds);
             }
-            entry.Version = record?.version ?? 1;
+            entry.Version = record?.version ?? SceneVersions.VersionOf(entry.Title);
             entry.SourcePhoto = SceneSource.Photo(folder);
             entry.Stages = SceneSource.Stages(folder);
             return entry;

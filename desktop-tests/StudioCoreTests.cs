@@ -69,6 +69,7 @@ static partial class Program
         });
         SceneSourceTests();
         SceneLibraryTests();
+        VersionAndActionTests();
     }
 
     // A saved user project in projects/name, built from Sample() and edited first.
@@ -252,6 +253,64 @@ static partial class Program
             Check(SceneLibrary.Ago(now.AddHours(-2), now) == "2 h ago" && SceneLibrary.Ago(now.AddDays(-1), now) == "yesterday");
             Check(SceneLibrary.Ago(now.AddDays(-3), now) == "3 days ago" && SceneLibrary.Ago(now.AddDays(-30), now) == "11 Nov");
             Check(SceneLibrary.Ago(now.AddMinutes(3), now) == "just now");
+        });
+    }
+
+    static void VersionAndActionTests()
+    {
+        Test("version titles count up from the highest existing version", () =>
+        {
+            Check(SceneVersions.Next("Öğrenci Odası", new string[0]) == "Öğrenci Odası · v2");
+            Check(SceneVersions.Next("Öğrenci Odası · v2", new[] { "Öğrenci Odası", "Öğrenci Odası · v2", "Öğrenci Odası · v3" }) == "Öğrenci Odası · v4");
+            Check(SceneVersions.Next("Arena", new[] { "arena · V2", "Arena · rebuilt" }) == "Arena · v3");
+            Check(SceneVersions.VersionOf("Arena · v12") == 12 && SceneVersions.BaseOf("Arena · v12") == "Arena" && SceneVersions.VersionOf("Arena") == 1);
+            Check(SceneVersions.BaseOf("Arena · rebuilt 3") == "Arena" && SceneVersions.VersionOf("Arena · version 2") == 1);
+            Check(SceneVersions.Rebuilt("Arena", new[] { "Arena · rebuilt" }) == "Arena · rebuilt 2");
+            Check(SceneVersions.Rebuilt("Arena · v2", new[] { "Arena · rebuilt", "Arena · rebuilt 2" }) == "Arena · rebuilt 3");
+        });
+        Test("version titles stay within 100 characters and keep their suffix", () =>
+        {
+            var title = new string('ş', 100);
+            var next = SceneVersions.Next(title, new string[0]); var rebuilt = SceneVersions.Rebuilt(title, new string[0]);
+            Check(next.Length <= 100 && next.EndsWith("… · v2") && rebuilt.Length <= 100 && rebuilt.EndsWith("… · rebuilt"));
+            var third = SceneVersions.Next(title, new[] { next }); Check(third.Length <= 100 && third.EndsWith("… · v3"));
+            Check(SceneVersions.Next(next, new[] { next }).EndsWith("… · v3"));
+        });
+        Test("scene actions follow the kind, the sources and the engine", () =>
+        {
+            ActionState A(SceneEntry e, EngineState s, SceneAction a) => SceneActions.For(e, s).Single(x => x.Action == a);
+            var ready = new EngineState { Found = true, Checked = true, AtelierReady = true };
+            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = "C:\\P\\a", SourcePhoto = "C:\\P\\a\\source\\photo.jpg" };
+            var team = new SceneEntry { Kind = SceneKind.Team };
+            Check(SceneActions.For(atelier, ready).Select(x => x.Action).SequenceEqual((SceneAction[])Enum.GetValues(typeof(SceneAction))));
+            Check(A(atelier, ready, SceneAction.Revise).Enabled && A(atelier, ready, SceneAction.Rebuild).Enabled && A(atelier, ready, SceneAction.Delete).Enabled);
+            Check(!A(team, ready, SceneAction.Revise).Visible && !A(team, ready, SceneAction.Delete).Visible && !A(team, ready, SceneAction.Rename).Visible);
+            Check(A(team, ready, SceneAction.WatchBuild).Enabled && A(team, ready, SceneAction.EditPoints).Enabled && A(team, ready, SceneAction.Open).Enabled);
+            var off = new EngineState { Found = true, Checked = true, AtelierReady = false };
+            Check(A(atelier, off, SceneAction.Revise) is var r && r.Visible && !r.Enabled && r.Reason == "Needs the scene engine on this computer");
+            Check(A(atelier, off, SceneAction.Rebuild) is var rb && rb.Visible && !rb.Enabled && rb.Reason == "Needs the scene engine on this computer");
+            var fast = new SceneEntry { Kind = SceneKind.Fast, Folder = "C:\\P\\f", SourcePhoto = "C:\\P\\f\\source\\photo.png" };
+            Check(A(fast, off, SceneAction.Rebuild).Enabled && !A(fast, off, SceneAction.Revise).Enabled);
+            Check(!A(atelier, new EngineState(), SceneAction.Rebuild).Visible && A(atelier, new EngineState(), SceneAction.Revise).Reason == "Needs the scene engine on this computer");
+            Check(A(atelier, new EngineState { Found = true }, SceneAction.Revise).Reason == "Checking the scene engine…");
+            Check(A(fast, new EngineState { Found = true }, SceneAction.Rebuild).Reason == "Checking the scene engine…");
+            var busy = new EngineState { Found = true, Checked = true, AtelierReady = true, JobRunning = true };
+            Check(A(atelier, busy, SceneAction.Revise).Reason == "Another scene is being built." && A(fast, busy, SceneAction.Rebuild).Reason == "Another scene is being built.");
+            Check(A(atelier, ready, SceneAction.Revise).Reason == null);
+            Check(!A(new SceneEntry { Kind = SceneKind.Imported, Folder = "C:\\P\\i" }, ready, SceneAction.Revise).Visible);
+            Check(!A(new SceneEntry { Kind = SceneKind.Atelier, Folder = "C:\\P\\n" }, ready, SceneAction.Revise).Visible);
+            var broken = new SceneEntry { Kind = SceneKind.Fast, Folder = "C:\\P\\b", Problem = "Needs repair: x", SourcePhoto = "C:\\P\\b\\source\\photo.jpg" };
+            Check(SceneActions.For(broken, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open, SceneAction.Delete }));
+            Check(SceneActions.For(new SceneEntry { Kind = SceneKind.Team, Problem = "Needs repair: x" }, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open }));
+        });
+        Test("library versions come from build.json, then from the title", () =>
+        {
+            var projects = Path.Combine(temporary, "versions", "Projects");
+            UserProject(projects, "titled", p => p.title = "Oda · v3");
+            var recorded = UserProject(projects, "recorded", p => p.title = "Oda · v5");
+            SceneSource.Write(recorded, new SceneBuildRecord { mode = "atelier", version = 4 });
+            var list = SceneLibrary.Build(new TrainingProject[0], projects, null, null);
+            Check(list.Single(e => e.Folder.EndsWith("titled")).Version == 3 && list.Single(e => e.Folder.EndsWith("recorded")).Version == 4);
         });
     }
 }
