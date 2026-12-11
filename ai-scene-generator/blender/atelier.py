@@ -70,7 +70,7 @@ def hotspots() -> int:
         _vec(data["overview"]["eye"], "overview.eye")
         _vec(data["overview"]["target"], "overview.target")
         spots = data["hotspots"]
-        assert 3 <= len(spots) <= 16, "use 3-16 hotspots"
+        assert 3 <= len(spots) <= 24, "use 3-24 hotspots"
         for i, h in enumerate(spots, 1):
             assert h.get("title", "").strip() and h.get("description", "").strip(), f"hotspot {i}: title/description"
             _vec(h["position"], f"hotspot {i}.position")

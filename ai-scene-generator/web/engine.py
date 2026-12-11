@@ -6,6 +6,9 @@ page used are kept, and each one also gets a matching *_path field with the abso
 
     python -m web.engine run --photo room.jpg --mode atelier --request "..." [--title ...] [--max-hotspots 8]
                              [--request-file request.txt] [--walking] [--no-ai] [--outdoor auto|true|false]
+    python -m web.engine revise --project <Studio scene folder> [--request "..."] [--request-file request.txt]
+                                [--photo extra.jpg (up to 3)] [--title ...]
+                                    # changes a saved Atelier scene; the result is a new project, the old one stays
     python -m web.engine status        # one JSON line: what is ready (Atelier login, AI director, local vision)
 
 Anything else the pipeline prints (Blender, model loading) goes to stderr, so stdout stays clean JSON lines.
@@ -97,6 +100,40 @@ def status() -> dict:
             "model": ai["model"], "localVision": _ollama_up()}
 
 
+def _request(args) -> str | None:
+    """The request text (--request or --request-file); None after an error event."""
+    try:
+        request = Path(args.request_file).read_text(encoding="utf-8-sig") if args.request_file else args.request or ""
+    except OSError as exc:
+        send({"type": "error", "message": f"The request file could not be read: {exc}"})
+        return None
+    return request.strip()[:1200]
+
+
+def _drive(job, started: dict) -> int:
+    """Runs a job, writing every event to stdout. Exit code 0 when it produced a project."""
+    from . import jobs
+
+    produced = False
+    original = job.emit
+
+    def emit(kind: str, **data) -> None:
+        nonlocal produced
+        original(kind, **data)
+        produced = produced or kind == "result"
+        send(with_paths(job.events[-1]))
+
+    job.emit = emit
+    send(started)
+    try:
+        jobs.run_job(job)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        job.emit("error", message=str(exc) or type(exc).__name__)
+    return 0 if produced else 1
+
+
 def run(args) -> int:
     from . import jobs
 
@@ -116,31 +153,59 @@ def run(args) -> int:
         if not args.no_ai:  # connect the AI director (Settings key) before the job asks whether it is ready
             from . import director
             director.probe()
-    options = {"title": (args.title or "").strip()[:60], "max_hotspots": max(1, min(12, args.max_hotspots)),
+    options = {"title": (args.title or "").strip()[:100], "max_hotspots": max(1, min(12, args.max_hotspots)),
                "walking": args.walking, "use_ai": not args.no_ai, "mode": args.mode,
                "outdoor": None if args.outdoor == "auto" else args.outdoor == "true"}
-    request = args.request or ""
-    if args.request_file:
-        request = Path(args.request_file).read_text(encoding="utf-8-sig")
-    job = jobs.Job(photo, request.strip()[:1200], options)
-    produced = False
-    original = job.emit
+    request = _request(args)
+    if request is None:
+        return 1
+    job = jobs.Job(photo, request, options)
+    return _drive(job, {"type": "started", "job_id": job.id, "mode": args.mode, "photo": str(photo),
+                        "t": round(time.time(), 2)})
 
-    def emit(kind: str, **data) -> None:
-        nonlocal produced
-        original(kind, **data)
-        produced = produced or kind == "result"
-        send(with_paths(job.events[-1]))
 
-    job.emit = emit
-    send({"type": "started", "job_id": job.id, "mode": args.mode, "photo": str(photo), "t": round(time.time(), 2)})
-    try:
-        jobs.run_job(job)
-    except Exception as exc:
-        import traceback
-        traceback.print_exc()
-        job.emit("error", message=str(exc) or type(exc).__name__)
-    return 0 if produced else 1
+def revise_scene(args) -> int:
+    """Checks the scene and the new photos first, then whether Atelier is ready; then runs the revision."""
+    from PIL import Image
+
+    from . import jobs, revise
+
+    project = Path(args.project).resolve()
+    if not (project / "project.json").is_file():
+        send({"type": "error", "message": f"This folder is not a Workplace Studio scene: {project}"})
+        return 1
+    sources = revise.source_photos(project)
+    if not sources:
+        send({"type": "error", "message": "This scene has no source photo."})
+        return 1
+    photos = [Path(p).resolve() for p in args.photo]
+    if len(photos) > revise.MAX_NEW_PHOTOS:
+        send({"type": "error", "message": "At most three new photos can be added."})
+        return 1
+    for photo in sources + photos:
+        if not photo.is_file():
+            send({"type": "error", "message": f"Photo not found: {photo}"})
+            return 1
+        try:
+            with Image.open(photo) as image:
+                image.verify()
+        except Exception:  # noqa: BLE001  (any decoder error means it is not a usable photo)
+            send({"type": "error", "message": f"This file is not a photo: {photo.name}"})
+            return 1
+    request = _request(args)
+    if request is None:
+        return 1
+    from . import atelier
+    atelier.probe()
+    if atelier.status().get("state") != "ready":
+        send({"type": "error", "message": "Atelier is not ready: Claude Code must be logged in "
+                                          "(run `claude` in a terminal, then /login)."})
+        return 1
+    options = {"title": (args.title or "").strip()[:100], "mode": "atelier", "revise": True,
+               "project": str(project), "photos": [str(p) for p in photos]}
+    job = jobs.Job(sources[0], request, options)
+    return _drive(job, {"type": "started", "job_id": job.id, "mode": "atelier", "revise": True,
+                        "project": str(project), "photo": str(sources[0]), "t": round(time.time(), 2)})
 
 
 def main(argv=None) -> int:
@@ -157,6 +222,12 @@ def main(argv=None) -> int:
     r.add_argument("--walking", action="store_true")
     r.add_argument("--no-ai", action="store_true")
     r.add_argument("--outdoor", choices=("auto", "true", "false"), default="auto")
+    v = sub.add_parser("revise")
+    v.add_argument("--project", required=True, help="the Studio scene folder (project.json and source/photo.*)")
+    v.add_argument("--request", default="")
+    v.add_argument("--request-file", default="", help="UTF-8 text file with the request")
+    v.add_argument("--photo", action="append", default=[], help="a new photo of the same place (up to 3)")
+    v.add_argument("--title", default="")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -164,6 +235,8 @@ def main(argv=None) -> int:
     if args.command == "status":
         send(status())
         return 0
+    if args.command == "revise":
+        return revise_scene(args)
     return run(args)
 
 

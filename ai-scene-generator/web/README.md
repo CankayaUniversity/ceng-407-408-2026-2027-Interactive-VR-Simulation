@@ -17,6 +17,9 @@ The server listens on `127.0.0.1` only. The old Gradio UI (`app.py`, port 7861) 
 > child process (no browser, no port) and reads one JSON event per line: `started`, `phase`, `log`, `progress`,
 > `stage_shot`, `analysis`, `voice`, `result`, `error`. Every `*_url` field also comes as a `*_path` file path.
 > `python -m web.engine status` reports whether Atelier (Claude Code login) and the AI director are ready.
+> `python -m web.engine revise --project <scene folder> [--request-file f.txt] [--photo extra.jpg]` changes a saved
+> Atelier scene (a request, up to 3 new photos, or both) and saves the result as a new project; the old one stays.
+> Its `result` event adds `job_dir` and `dropped` (titles of points removed with their objects).
 > Studio finds this folder next to the app or a parent folder (`ai-scene-generator` or `ai3d`, with `.venv`),
 > through `WORKPLACE_SCENE_ENGINE`, or from the folder picked once in the app. The web pages below are no
 > longer the main way in; the engine modules (`jobs`, `atelier`, `director`, `keystore`) are shared.

@@ -105,10 +105,15 @@ def prepare(job_id: str, photo: Path, request_text: str) -> Path:
     image.thumbnail((1600, 1600), Image.LANCZOS)
     image.save(work / "photo.jpg", quality=90)
     (work / "request.txt").write_text(request_text.strip() or "(boş)", encoding="utf-8")
+    write_launcher(work)
+    return work
+
+
+def write_launcher(work: Path) -> None:
+    """atelier.py in the job folder: runs the kit's atelier.py, so Claude only ever runs `python atelier.py ...`."""
     real = (KIT / "atelier.py").as_posix()
     (work / "atelier.py").write_text(
         f'import runpy, sys\nsys.argv[0] = {real!r}\nrunpy.run_path({real!r}, run_name="__main__")\n', encoding="utf-8")
-    return work
 
 
 def brief(request_text: str) -> str:
@@ -139,10 +144,19 @@ def run(job, log, progress) -> dict:
     work = prepare(job.id, job.photo, job.request_text)
     job.emit("analysis", title_tr=job.options.get("title", ""), summary_tr="", context_en="", outdoor=False,
              focus_objects_en=[], palette=palette(work / "photo.jpg"), voices={}, source="atelier", model="Claude Code")
+    final = drive_claude(work, brief(job.request_text), job, log, progress)
+    r = bake_and_export(work, job, log, progress)
+    return {"env_id": r["env_id"], "title": r["title"], "summary": r["summary"], "studio_dir": r["studio_dir"],
+            "turns": final.get("num_turns"), "minutes": round(final.get("duration_ms", 0) / 60000, 1),
+            "job_dir": str(work)}
+
+
+def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
+    """Runs Claude Code headless in the job folder until scene.blend and hotspots.json exist; returns its result."""
     exe = claude_exe()
     if not exe:
         raise RuntimeError("Claude Code bulunamadı. Kurulum: npm i -g @anthropic-ai/claude-code, sonra `claude` ve /login.")
-    args = [exe, "-p", brief(job.request_text), "--output-format", "stream-json", "--verbose",
+    args = [exe, "-p", brief_text, "--output-format", "stream-json", "--verbose",
             "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk",
             "--allowedTools", "Read", "Glob", "Grep", "Edit(./**)", "Write(./**)", "Bash(python atelier.py:*)",
             "--max-turns", "150"]
@@ -221,8 +235,11 @@ def run(job, log, progress) -> dict:
         log("CLAUDE", f"{len(denied)} izin dışı işlem engellendi.")
     if not (work / "scene.blend").is_file() or not (work / "hotspots.json").is_file():
         raise RuntimeError("Claude Code sahneyi tamamlamadı (scene.blend ya da hotspots.json yok).")
+    return final
 
-    # ---- bake + Studio project
+
+def bake_and_export(work: Path, job, log, progress, export: bool = True) -> dict:
+    """Bakes scene.blend into a GLB and writes output/<env_id> (copied to Studio Projects when export is set)."""
     log("MODEL", "Sahne GLB'ye pişiriliyor (renk, ortam gölgesi, normal; Cycles)...")
     progress(0.86)
     glb = work / "out" / "scene.glb"
@@ -243,7 +260,7 @@ def run(job, log, progress) -> dict:
     data["title"] = title
     (work / "hotspots.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     env_id = f"ai-{slug(title)}-atolye-{job.id[:6]}"
-    _, out_dir, studio = to_studio.from_hotspots_json(work / "hotspots.json", glb, env_id, True,
+    _, out_dir, studio = to_studio.from_hotspots_json(work / "hotspots.json", glb, env_id, export,
                                                      lambda m: log("STUDIO", m))
     for n in range(1, 8):
         shot = work / "stages" / f"{n}.jpg"
@@ -252,5 +269,4 @@ def run(job, log, progress) -> dict:
     if (work / "stages" / "7.jpg").is_file():
         shutil.copy2(work / "stages" / "7.jpg", out_dir / "thumb.jpg")
     return {"env_id": env_id, "title": title, "summary": data.get("summary", ""),
-            "studio_dir": str(studio) if studio else "", "turns": final.get("num_turns"),
-            "minutes": round(final.get("duration_ms", 0) / 60000, 1)}
+            "studio_dir": str(studio) if studio else "", "out_dir": str(out_dir)}

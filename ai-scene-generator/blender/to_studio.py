@@ -5,6 +5,7 @@
 Positions below are Blender coordinates (x right, y into the room, z up) taken from
 living_room.py; glTF/Studio uses y-up, so (x, y, z) becomes (x, z, -y).
 """
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ from photo2scene.pipeline import OUTPUT, _check_and_export, _pose, _sha256, _wri
 
 def g(x, y, z):
     return [x, z, -y]
+
+
+ID = re.compile(r"^[A-Za-z0-9_-]{1,100}\Z")  # Studio hotspot ids that a revised scene keeps
 
 
 # title, description, hotspot (Blender xyz), camera eye (Blender xyz), extra sub-hotspots
@@ -84,12 +88,55 @@ SCENES = {
 }
 
 
+def project_dict(data, env_id):
+    """Overview, zones and hotspots for hotspots.json-shaped data (Blender coordinates, see atelier.py).
+
+    One area per hotspot, its subs in the same area. A hotspot keeps its "id" when the id is valid and not taken
+    yet (a revised scene keeps its points); the others get hotspot-n / hotspot-n-k, never an id already in use."""
+    pose = _pose(g(*data["overview"]["eye"]), g(*data["overview"]["target"]), 70)
+    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
+              "calibration": "reviewed", "camera": pose}]
+    spots = []  # (hotspot without id, wanted id, fallback id)
+    for n, h in enumerate(data["hotspots"], start=1):
+        zid = f"area-{n}"
+        name = h["title"].strip()
+        zones.append({"id": zid, "title": name[:100], "environmentId": env_id, "parentZoneId": "overview", "order": n,
+                      "calibration": "reviewed", "camera": _pose(g(*h["eye"]), g(*h["position"]), 55)})
+        spots.append(({"title": name[:100], "description": h.get("description", "").strip()[:2000], "zoneId": zid,
+                       "position": [round(v, 4) for v in g(*h["position"])]}, h.get("id"), f"hotspot-{n}"))
+        for k, s in enumerate(h.get("subs", []), start=1):
+            spots.append(({"title": s["title"].strip()[:100], "description": s.get("description", "").strip()[:2000],
+                           "zoneId": zid, "position": [round(v, 4) for v in g(*s["position"])]},
+                          s.get("id"), f"hotspot-{n}-{k}"))
+    kept = []
+    for _, wanted, _ in spots:
+        keep = isinstance(wanted, str) and ID.match(wanted) is not None and wanted not in kept
+        kept.append(wanted if keep else None)
+    used = {i for i in kept if i}
+    hotspots = []
+    for (spot, _, fallback), chosen in zip(spots, kept):
+        if chosen is None:
+            chosen, n = fallback, 2
+            while chosen in used:
+                chosen, n = f"{fallback}-{n}", n + 1
+            used.add(chosen)
+        hotspots.append({"id": chosen, **spot})
+    return {"title": data["title"].strip()[:100], "overview": pose, "editor": {"zones": zones, "hotspots": hotspots}}
+
+
 def build(glb, env_id, title, objects, overview, export=True, log=print,
           author="Claude + Blender 5.2 (prosedürel, medium-poly)"):
     """Write output/<env_id>/project.json + the GLB, validate it, and copy it to Studio Projects.
 
     objects: [(title, description, hotspot xyz, camera eye xyz, [(sub title, sub description, sub xyz), ...]), ...]
+    or hotspots.json hotspot dicts (whose ids are kept, see project_dict).
     overview: (eye xyz, target xyz). All coordinates in Blender space (x right, y forward, z up)."""
+    spots = [o if isinstance(o, dict) else
+             {"title": o[0], "description": o[1], "position": list(o[2]), "eye": list(o[3]),
+              "subs": [{"title": t, "description": d, "position": list(q)} for t, d, q in o[4]]} for o in objects]
+    scene = project_dict({"title": title, "overview": {"eye": list(overview[0]), "target": list(overview[1])},
+                          "hotspots": spots}, env_id)
+    zones, hotspots = scene["editor"]["zones"], scene["editor"]["hotspots"]
     glb = Path(glb)
     out_dir = OUTPUT / env_id
     if out_dir.exists():
@@ -99,21 +146,7 @@ def build(glb, env_id, title, objects, overview, export=True, log=print,
     model_file = f"assets/{sha}.glb"
     shutil.copy2(glb, out_dir / model_file)
 
-    pose = _pose(g(*overview[0]), g(*overview[1]), 70)
-    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
-              "calibration": "reviewed", "camera": pose}]
-    hotspots = []
-    for n, (name, desc, spot, eye, subs) in enumerate(objects, start=1):
-        zid = f"area-{n}"
-        zones.append({"id": zid, "title": name[:100], "environmentId": env_id, "parentZoneId": "overview", "order": n,
-                      "calibration": "reviewed", "camera": _pose(g(*eye), g(*spot), 55)})
-        hotspots.append({"id": f"hotspot-{n}", "title": name[:100], "description": desc[:2000], "zoneId": zid,
-                         "position": [round(v, 4) for v in g(*spot)]})
-        for k, (t, d, q) in enumerate(subs, start=1):
-            hotspots.append({"id": f"hotspot-{n}-{k}", "title": t[:100], "description": d[:2000], "zoneId": zid,
-                             "position": [round(v, 4) for v in g(*q)]})
-
-    _write_project(out_dir, env_id, title, model_file, sha, "spectator", pose, zones, hotspots,
+    _write_project(out_dir, env_id, title, model_file, sha, "spectator", scene["overview"], zones, hotspots,
                    author, "Proje ekibi, CC0 benzeri iç kullanım")
     studio = _check_and_export(out_dir, env_id, model_file, out_dir / model_file, export, log)
     log(f"OK {len(zones)} zones, {len(hotspots)} hotspots -> {studio or out_dir}")
@@ -121,13 +154,10 @@ def build(glb, env_id, title, objects, overview, export=True, log=print,
 
 
 def from_hotspots_json(path, glb, env_id, export=True, log=print):
-    """Build a project from an Atelier job's hotspots.json (see atelier.py)."""
+    """Build a project from an Atelier job's hotspots.json (see atelier.py); hotspot and sub ids are kept."""
     import json
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    objects = [(h["title"].strip(), h["description"].strip(), h["position"], h["eye"],
-                [(s["title"].strip(), s.get("description", "").strip(), s["position"]) for s in h.get("subs", [])])
-               for h in data["hotspots"]]
-    out_dir, studio = build(glb, env_id, data["title"].strip()[:100], objects,
+    out_dir, studio = build(glb, env_id, data["title"].strip()[:100], data["hotspots"],
                             (data["overview"]["eye"], data["overview"]["target"]), export, log)
     return data, out_dir, studio
 

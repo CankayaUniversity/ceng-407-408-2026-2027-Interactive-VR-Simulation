@@ -113,7 +113,7 @@ def _rewrite_hotspots(folder: Path, updates: dict[str, dict]) -> None:
 
 
 def run_atelier_job(job: Job) -> None:
-    from . import atelier
+    from . import atelier, revise
 
     job.emit("phase", phase="perception", mode="atelier")
 
@@ -125,7 +125,7 @@ def run_atelier_job(job: Job) -> None:
         job.emit("progress", value=round(job.progress, 3))
 
     progress(0.03)
-    r = atelier.run(job, log, progress)
+    r = (revise if job.options.get("revise") else atelier).run(job, log, progress)
     env_id = r["env_id"]
     log("SON", f"Bitti: {r['minutes']} dk, {r['turns']} adım. Studio'da: {r['title']}")
     job.progress = 1.0
@@ -133,7 +133,7 @@ def run_atelier_job(job: Job) -> None:
     job.emit("result", env_id=env_id, title=r["title"], summary=r["summary"], studio_dir=r["studio_dir"],
              project_url=f"/api/projects/{env_id}/project.json", model_url=f"/api/projects/{env_id}/model",
              depth_url=f"/api/projects/{env_id}/file/stage_1.jpg", preview_url=f"/api/projects/{env_id}/file/stage_7.jpg",
-             mode="atelier")
+             mode="atelier", job_dir=r.get("job_dir", ""), dropped=r.get("dropped", []))
     job.emit("phase", phase="built")
 
 
