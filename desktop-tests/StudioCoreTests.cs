@@ -67,5 +67,191 @@ static partial class Program
                 Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, oldProjects);
             }
         });
+        SceneSourceTests();
+        SceneLibraryTests();
+    }
+
+    // A saved user project in projects/name, built from Sample() and edited first.
+    static string UserProject(string projects, string name, Action<TrainingProject> edit = null)
+    {
+        var project = Sample(); edit?.Invoke(project);
+        var folder = Path.Combine(projects, name); ProjectStore.Save(folder, project, model);
+        return folder;
+    }
+    static TrainingProject ProjectWith(string environmentId, string sha = null)
+    {
+        var project = Sample(); Retarget(project, environmentId);
+        if (sha != null) project.modelSha256 = sha;
+        return project;
+    }
+    static void Retarget(TrainingProject project, string environmentId)
+    {
+        project.environmentId = environmentId; project.editor.environmentId = environmentId;
+        foreach (var zone in project.editor.zones) zone.environmentId = environmentId;
+    }
+    static TrainingProject TeamProject(string environmentId, string title)
+    {
+        var project = ProjectWith(environmentId); project.id = environmentId; project.title = title;
+        return project;
+    }
+    static string Bytes(string file, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, text);
+        return file;
+    }
+    // An engine folder with one finished Atelier job per id; the job whose GLB is `glb` matches the project.
+    static string AtelierJob(string engine, string id, string glb, string request)
+    {
+        var job = Path.Combine(engine, "output", "_atelier", id);
+        Directory.CreateDirectory(Path.Combine(job, "out")); File.Copy(glb, Path.Combine(job, "out", "scene.glb"));
+        Bytes(Path.Combine(job, "photo.jpg"), "photo " + id); Bytes(Path.Combine(job, "scene.py"), "# scene " + id);
+        Bytes(Path.Combine(job, "request.txt"), request);
+        var names = new[] { "form", "colour", "material", "light", "detail", "atmosphere", "camera" };
+        var events = new List<string>();
+        for (int n = 1; n <= 7; n++)
+        {
+            Bytes(Path.Combine(job, "stages", n + ".jpg"), "stage " + n);
+            events.Add("{\"type\":\"stage\",\"stage\":" + n + ",\"name\":\"" + names[n - 1] + "\",\"image\":\"stages/" + n + ".jpg\",\"voice\":\"first " + n + "\"}");
+        }
+        events.Add("{\"type\":\"stage\",\"stage\":3,\"name\":\"material\",\"image\":\"stages/3.jpg\",\"voice\":\"redone 3\"}");
+        events.Add("not json");
+        File.WriteAllLines(Path.Combine(job, "events.jsonl"), events);
+        return job;
+    }
+
+    static void SceneSourceTests()
+    {
+        var sources = Path.Combine(temporary, "sources"); Directory.CreateDirectory(sources);
+        Test("job sources are copied into source/ with a build record", () =>
+        {
+            var dir = UserProject(Path.Combine(sources, "Projects"), "from-job");
+            var job = Path.Combine(sources, "job"); Bytes(Path.Combine(job, "scene.py"), "# scene");
+            var first = Bytes(Path.Combine(sources, "in", "photo.jpeg"), "first"); var extra = Bytes(Path.Combine(sources, "in", "extra.png"), "extra");
+            var stages = Enumerable.Range(1, 7).Select(n => new SceneStage { Number = n, Name = "stage" + n, Voice = "voice " + n, ImagePath = Bytes(Path.Combine(sources, "in", "s" + n + ".jpg"), "s" + n) }).ToList();
+            SceneSource.SaveFromJob(dir, new SceneJobSources { Mode = "atelier", Request = "Add a lamp", JobId = "abc", JobFolder = job, Photos = new[] { first, extra }, Stages = stages });
+            Check(File.Exists(Path.Combine(dir, "source", "photo.jpeg")) && File.Exists(Path.Combine(dir, "source", "photo-2.png")));
+            Check(SceneSource.Photo(dir) == Path.Combine(dir, "source", "photo.jpeg") && SceneSource.Photos(dir).Count == 2);
+            Check(SceneSource.Stages(dir).Count == 7 && SceneSource.ScenePy(dir) != null);
+            var r = SceneSource.Read(dir);
+            Check(r.mode == "atelier" && r.request == "Add a lamp" && r.atelierJob == "abc" && r.version == 1 && r.derivedFrom == null);
+            Check(r.photos.SequenceEqual(new[] { "source/photo.jpeg", "source/photo-2.png" }) && r.stages.Count == 7 && r.stages[2].voice == "voice 3" && r.stages[2].number == 3);
+            SceneSource.SaveFromJob(dir, new SceneJobSources { Mode = "fast", Request = "other", Photos = new[] { extra } });
+            Check(File.ReadAllText(Path.Combine(dir, "source", "photo.jpeg")) == "first" && SceneSource.Read(dir).mode == "atelier");
+        });
+        Test("a missing or corrupt build record reads as null and the project still opens", () =>
+        {
+            var dir = UserProject(Path.Combine(sources, "Projects"), "corrupt");
+            Check(SceneSource.Read(dir) == null && SceneSource.Photo(dir) == null && SceneSource.Stages(dir).Count == 0 && SceneSource.ScenePy(dir) == null);
+            Bytes(Path.Combine(dir, "source", "build.json"), "{ garbage"); Check(SceneSource.Read(dir) == null);
+            ProjectStore.Open(dir);
+        });
+        Test("old atelier projects find their job folder by id suffix and model digest", () =>
+        {
+            var engine = Path.Combine(sources, "engine-a"); var other = Bytes(Path.Combine(sources, "other.glb"), "not the model");
+            AtelierJob(engine, "40d1ab000001", other, "(boş)"); AtelierJob(engine, "40d1ab000002", model, "Make it warmer\n");
+            AtelierJob(engine, "99aa00000001", model, "unrelated");
+            var found = SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-40d1ab", GlbFiles.Sha256(model)));
+            Check(found.JobId == "40d1ab000002" && found.Mode == "atelier" && found.Request == "Make it warmer");
+            Check(found.JobFolder == Path.Combine(engine, "output", "_atelier", "40d1ab000002") && found.Photos.Single().EndsWith("photo.jpg"));
+            Check(found.Stages.Count == 7 && found.Stages[2].Voice == "redone 3" && found.Stages[0].Name == "form" && found.Stages[6].ImagePath.EndsWith("7.jpg"));
+            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-40d1ab", new string('0', 64))) == null); // two candidates, no digest match
+            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-99aa00", new string('0', 64))).JobId == "99aa00000001"); // the only candidate
+            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-123456")) == null && SourceLocator.Find(null, ProjectWith("ai-oda-atolye-40d1ab")) == null);
+        });
+        Test("old fast projects find their photo through ai_report.json and reject paths", () =>
+        {
+            var engine = Path.Combine(sources, "engine-f");
+            Bytes(Path.Combine(engine, "output", "_uploads", "1796748343_40721119.jpeg"), "upload");
+            Bytes(Path.Combine(engine, "output", "ai-arena-ee3fe7", "ai_report.json"), "{\"photo\":\"1796748343_40721119.jpeg\",\"title\":\"Arena\"}");
+            var found = SourceLocator.Find(engine, ProjectWith("ai-arena-ee3fe7"));
+            Check(found.Mode == "fast" && found.Photos.Single().EndsWith("1796748343_40721119.jpeg") && found.Stages.Count == 0);
+            Bytes(Path.Combine(engine, "samples", "oda.png"), "sample");
+            Bytes(Path.Combine(engine, "output", "ai-oda-123abc", "ai_report.json"), "{\"photo\":\"oda.png\"}");
+            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-123abc")).Photos.Single().EndsWith(Path.Combine("samples", "oda.png")));
+            foreach (var bad in new[] { "..\\evil.jpg", "../evil.jpg", "C:\\evil.jpg", "sub/evil.jpg" })
+            {
+                Bytes(Path.Combine(engine, "output", "ai-bad-000000", "ai_report.json"), "{\"photo\":" + Newtonsoft.Json.JsonConvert.SerializeObject(bad) + "}");
+                Check(SourceLocator.Find(engine, ProjectWith("ai-bad-000000")) == null, bad);
+            }
+            Bytes(Path.Combine(engine, "output", "ai-text-000000", "ai_report.json"), "{\"text\":\"a room\"}");
+            Check(SourceLocator.Find(engine, ProjectWith("ai-text-000000")) == null);
+        });
+        Test("backfill fills an empty source folder and never overwrites", () =>
+        {
+            var engine = Path.Combine(sources, "engine-b"); AtelierJob(engine, "abcdef000001", model, "Make it warmer");
+            var project = ProjectWith("ai-oda-atolye-abcdef", GlbFiles.Sha256(model));
+            var dir = UserProject(Path.Combine(sources, "Projects"), "backfill", p => Retarget(p, project.environmentId));
+            Check(SourceLocator.Backfill(dir, project, engine) && SceneSource.Photo(dir) != null && SceneSource.ScenePy(dir) != null && SceneSource.Stages(dir).Count == 7);
+            Check(SceneSource.Read(dir).request == "Make it warmer" && SceneSource.Read(dir).atelierJob == "abcdef000001");
+            File.WriteAllText(SceneSource.Photo(dir), "kept"); Check(SourceLocator.Backfill(dir, project, engine));
+            Check(File.ReadAllText(SceneSource.Photo(dir)) == "kept");
+            var none = UserProject(Path.Combine(sources, "Projects"), "no-source"); Check(!SourceLocator.Backfill(none, ProjectWith("imported-scene"), engine));
+        });
+    }
+
+    static void SceneLibraryTests()
+    {
+        var team = new List<TrainingProject> { TeamProject("nursing-skills-room", "Nursing Skills Room"), TeamProject("office-room", "Office") };
+        Test("scene library lists team and user scenes with kinds, counts and newest first", () =>
+        {
+            var projects = Path.Combine(temporary, "library", "Projects"); var thumbs = Path.Combine(temporary, "library", "Thumbnails");
+            var atelier = UserProject(projects, "atelier", p => { p.title = "Atelier scene"; p.attribution = new Attribution { author = "Claude + Blender 5.2 (prosedürel, medium-poly)" }; });
+            var fast = UserProject(projects, "fast", p => { p.title = "Fast scene"; p.attribution = new Attribution { author = "Yerel AI (Depth Anything V2 + Qwen2.5-VL)" }; });
+            UserProject(projects, "imported", p => p.title = "Imported scene");
+            UserProject(projects, "copy", p => { p.title = "Copy"; Retarget(p, "office-room"); });
+            var recorded = UserProject(projects, "recorded", p => { p.title = "Recorded"; p.attribution = new Attribution { author = "Claude + Blender" }; });
+            SceneSource.Write(recorded, new SceneBuildRecord { mode = "fast", createdUtc = DateTime.UtcNow });
+            UserProject(Path.Combine(projects, ".trash"), "old@20261201T000000Z");
+            Directory.CreateDirectory(Path.Combine(projects, "empty"));
+            Bytes(Path.Combine(atelier, "thumbnail.jpg"), "thumb"); Bytes(Path.Combine(thumbs, "nursing-skills-room.jpg"), "team thumb");
+            Bytes(Path.Combine(atelier, "source", "photo.jpg"), "photo");
+            var recent = new RecentScenes(); recent.Touch(SceneKeys.Folder(fast), DateTime.UtcNow.AddMinutes(5));
+            var list = SceneLibrary.Build(team, projects, recent, thumbs);
+            Check(list[0].Kind == SceneKind.Fast && list[0].Title == "Fast scene" && list[0].LastOpenedUtc != null);
+            Check(list.Count(e => e.IsUserScene) == 5 && !list.Any(e => e.Folder != null && e.Folder.Contains(".trash")) && !list.Any(e => e.Title == "empty"));
+            Check(list.Single(e => e.Title == "Copy").Kind == SceneKind.Team && list.Single(e => e.Title == "Copy").IsUserScene);
+            Check(list.Single(e => e.Title == "Imported scene").Kind == SceneKind.Imported && list.Single(e => e.Title == "Recorded").Kind == SceneKind.Fast);
+            var a = list.Single(e => e.Kind == SceneKind.Atelier);
+            Check(a.Points == Sample().editor.hotspots.Count && a.Areas == Sample().editor.zones.Count && a.Key == SceneKeys.Folder(atelier) && a.ProjectId == "test");
+            Check(a.Thumbnail == Path.Combine(atelier, "thumbnail.jpg") && a.SourcePhoto == Path.Combine(atelier, "source", "photo.jpg") && a.Version == 1 && a.Problem == null);
+            Check(list.Last().Kind == SceneKind.Team && list.Last().Folder == null && list.Last().LastOpenedUtc == null && list.Last().Title == "Office");
+            var nursing = list.Single(e => e.Key == HomeBackdrop.NursingKey);
+            Check(nursing.Thumbnail == Path.Combine(thumbs, "nursing-skills-room.jpg") && nursing.EnvironmentId == "nursing-skills-room" && !nursing.IsUserScene);
+            Check(list.IndexOf(nursing) == list.Count - 2); // never opened team scenes keep catalogue order at the end
+        });
+        Test("a broken project is listed as needing repair and the others still load", () =>
+        {
+            var projects = Path.Combine(temporary, "broken", "Projects");
+            Bytes(Path.Combine(projects, "invalid", "project.json"), "{ not json");
+            Bytes(Path.Combine(projects, "huge", "project.json"), new string(' ', 3 * 1024 * 1024));
+            var missing = UserProject(projects, "missing"); Directory.Delete(Path.Combine(missing, "assets"), true);
+            var valid = UserProject(projects, "valid");
+            var list = SceneLibrary.Build(team, projects, new RecentScenes(), Path.Combine(temporary, "broken", "Thumbnails"));
+            Check(list.Count(e => e.Problem != null && e.Problem.StartsWith("Needs repair")) == 3 && list.Any(e => e.Problem == null && e.IsUserScene));
+            Check(list.Single(e => e.Folder == missing).Problem == "Needs repair: the model file is missing");
+            Check(list.Single(e => e.Folder == Path.Combine(projects, "invalid")).Title == "invalid");
+            Check(SceneLibrary.Build(team, Path.Combine(temporary, "no-such-projects"), new RecentScenes(), null).Count == 2);
+        });
+        Test("home backdrop skips missing and broken recent scenes, then falls back to the nursing room", () =>
+        {
+            var projects = Path.Combine(temporary, "backdrop", "Projects");
+            var broken = Path.Combine(projects, "broken"); Bytes(Path.Combine(broken, "project.json"), "{ not json");
+            var valid = UserProject(projects, "valid");
+            var t = DateTime.UtcNow; var recent = new RecentScenes();
+            recent.Touch("folder:C:\\gone", t); recent.Touch(SceneKeys.Folder(broken), t.AddSeconds(1));
+            var list = SceneLibrary.Build(team, projects, recent, null);
+            Check(HomeBackdrop.Choose(recent, list).Key == HomeBackdrop.NursingKey);
+            recent.Touch(SceneKeys.Folder(valid), t.AddSeconds(2)); Check(HomeBackdrop.Choose(recent, list).Folder == valid);
+            var noNursing = list.Where(e => e.Key != HomeBackdrop.NursingKey && e.Problem == null && e.IsUserScene == false).ToList();
+            Check(HomeBackdrop.Choose(new RecentScenes(), noNursing).EnvironmentId == "office-room");
+        });
+        Test("relative times read naturally", () =>
+        {
+            var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+            Check(SceneLibrary.Ago(now.AddSeconds(-20), now) == "just now" && SceneLibrary.Ago(now.AddMinutes(-5), now) == "5 min ago");
+            Check(SceneLibrary.Ago(now.AddHours(-2), now) == "2 h ago" && SceneLibrary.Ago(now.AddDays(-1), now) == "yesterday");
+            Check(SceneLibrary.Ago(now.AddDays(-3), now) == "3 days ago" && SceneLibrary.Ago(now.AddDays(-30), now) == "11 Nov");
+            Check(SceneLibrary.Ago(now.AddMinutes(3), now) == "just now");
+        });
     }
 }
