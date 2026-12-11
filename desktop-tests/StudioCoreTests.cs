@@ -72,6 +72,7 @@ static partial class Program
         VersionAndActionTests();
         TrashAndRenameTests();
         CameraAndLayoutTests();
+        ReviseCommandTests();
     }
 
     // A saved user project in projects/name, built from Sample() and edited first.
@@ -420,6 +421,27 @@ static partial class Program
             Check(Math.Abs(CurtainShade.Alpha(0, .5f) - .93f) < .01f && CurtainShade.Alpha(.9f, .5f) < .01f);
             Check(Math.Abs(CurtainShade.Alpha(.9f, 1f) - .98f) < .01f && Math.Abs(CurtainShade.Alpha(.9f, 0f) - .70f) < .01f);
             Check(CurtainShade.Alpha(.6f, .5f) < CurtainShade.Alpha(.3f, .5f) && Math.Abs(CurtainShade.Alpha(.34f, .5f) - .80f) < .01f);
+        });
+    }
+
+    static void ReviseCommandTests()
+    {
+        Test("revise command line quotes paths and allows at most three photos", () =>
+        {
+            Check(SceneEngine.ReviseArguments(@"C:\P\my scene", @"C:\T\r.txt", new[] { @"C:\a b.jpg" }, "Oda · v2") ==
+                  "-m web.engine revise --project \"C:\\P\\my scene\" --request-file C:\\T\\r.txt --photo \"C:\\a b.jpg\" --title \"Oda · v2\"");
+            Check(SceneEngine.ReviseArguments(@"C:\P\x", null, new[] { @"C:\1.jpg", @"C:\2.jpg" }, "") == "-m web.engine revise --project C:\\P\\x --photo C:\\1.jpg --photo C:\\2.jpg");
+            Reject(() => SceneEngine.ReviseArguments(@"C:\P", @"C:\r.txt", new[] { "1", "2", "3", "4" }, "x"));
+            Check(!SceneEngine.CanRevise("  ", 0) && SceneEngine.CanRevise("", 1) && SceneEngine.CanRevise("Add a lamp", 0) && !SceneEngine.CanRevise(null, 0));
+        });
+        Test("a revision result reports its job folder and dropped points", () =>
+        {
+            var job = new SceneJob();
+            job.Apply("{\"type\":\"result\",\"title\":\"Oda · v2\",\"studio_dir\":\"C:/P/y\",\"job_dir\":\"C:/E/output/_atelier/abc\",\"dropped\":[\"Bed\",\"Lamp\"]}");
+            job.Exited(0);
+            Check(job.Succeeded && job.JobFolder == "C:/E/output/_atelier/abc" && job.Dropped.SequenceEqual(new[] { "Bed", "Lamp" }));
+            var plain = new SceneJob(); plain.Apply("{\"type\":\"result\",\"title\":\"x\",\"studio_dir\":\"C:/P/x\"}");
+            Check(plain.Dropped.Count == 0 && plain.JobFolder == null && new SceneJob().Dropped.Count == 0);
         });
     }
 }

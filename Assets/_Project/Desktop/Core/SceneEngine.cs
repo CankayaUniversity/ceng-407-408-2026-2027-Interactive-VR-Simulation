@@ -58,6 +58,22 @@ namespace WorkplaceStudio.Core
             return string.Join(" ", parts.Select(Quote));
         }
 
+        public const int MaxRevisePhotos = 3;
+
+        // Changes a saved scene: a request, up to three new photos, or both. The engine makes a new project.
+        public static string ReviseArguments(string projectFolder, string requestFile, IReadOnlyList<string> photos, string title)
+        {
+            photos = photos ?? new string[0];
+            if (photos.Count > MaxRevisePhotos) throw new ArgumentException("At most three new photos can be added.", nameof(photos));
+            var parts = new List<string> { "-m", "web.engine", "revise", "--project", projectFolder };
+            if (!string.IsNullOrEmpty(requestFile)) { parts.Add("--request-file"); parts.Add(requestFile); }
+            foreach (var photo in photos) { parts.Add("--photo"); parts.Add(photo); }
+            if (!string.IsNullOrWhiteSpace(title)) { parts.Add("--title"); parts.Add(title.Trim()); }
+            return string.Join(" ", parts.Select(Quote));
+        }
+
+        public static bool CanRevise(string request, int newPhotos) => !string.IsNullOrWhiteSpace(request) || newPhotos > 0;
+
         // Windows command-line quoting (CommandLineToArgvW rules): backslashes double only before a quote.
         public static string Quote(string value)
         {
@@ -85,6 +101,8 @@ namespace WorkplaceStudio.Core
     {
         public const int MaxLog = 300;
         public string Mode = "atelier", JobId, Title, Summary, StudioFolder, PreviewPath, Error, Voice;
+        public string JobFolder;                                   // the engine's job folder (Atelier)
+        public IReadOnlyList<string> Dropped = new string[0];      // revision: points removed with their objects
         public double Progress;
         public bool Finished, Succeeded;
         public int LatestStage;
@@ -117,7 +135,8 @@ namespace WorkplaceStudio.Core
                 }
                 case "result":
                     Title = (string)e["title"] ?? Title; Summary = (string)e["summary"] ?? Summary;
-                    StudioFolder = (string)e["studio_dir"]; PreviewPath = (string)e["preview_path"];
+                    StudioFolder = (string)e["studio_dir"]; PreviewPath = (string)e["preview_path"]; JobFolder = (string)e["job_dir"];
+                    Dropped = e["dropped"] is JArray dropped ? dropped.Where(t => t.Type == JTokenType.String).Select(t => (string)t).ToList() : new List<string>();
                     Progress = 1; Succeeded = true; break;
                 case "error": Error = (string)e["message"] ?? "The scene engine stopped."; Finished = true; break;
             }
