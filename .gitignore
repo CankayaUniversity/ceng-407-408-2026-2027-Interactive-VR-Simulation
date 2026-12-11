@@ -51,3 +51,6 @@ desktop-tests/obj/
 desktop-tools/.cache/
 *.app
 crashlytics-build.properties
+
+# Brainstorm mockups (superpowers visual companion)
+.superpowers/
