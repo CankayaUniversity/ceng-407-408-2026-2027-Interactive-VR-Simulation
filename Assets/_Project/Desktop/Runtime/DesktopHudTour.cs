@@ -178,6 +178,26 @@ namespace WorkplaceStudio.Desktop
                     }
                     else Debug.LogWarning("HUD tour: could not ask Piko from a point card");
                 }
+
+                // The library: Scenes in the top bar takes the scene home with the library open; then the ⋯ menu of a
+                // scene made from a photo (Revise and Rebuild stay hidden until they are wired).
+                GoHome(true);
+                yield return Wait(10f, () => home.Visible && home.Library.IsOpen);
+                yield return Wait(1f);
+                yield return Shot("studio-06-library");
+                var withMenu = home.Library.Items.FirstOrDefault(i => i.Entry.IsUserScene && i.HasLayers && i.style.display != DisplayStyle.None)
+                    ?? home.Library.Items.FirstOrDefault(i => i.style.display != DisplayStyle.None && i.Q<Button>(className: "item-more") != null);
+                var more = withMenu?.Q<Button>(className: "item-more");
+                if (more != null)
+                {
+                    more.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) more.SendEvent(evt);
+                    yield return Wait(.3f);
+                    yield return Shot("studio-07-item-menu");
+                    shell.HandleEscape();
+                }
+                else Debug.LogWarning("HUD tour: no scene in the library has a ⋯ menu");
+                shell.HandleEscape();
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

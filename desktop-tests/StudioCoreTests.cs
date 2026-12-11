@@ -258,6 +258,17 @@ static partial class Program
             Check(SceneLibrary.Ago(now.AddDays(-3), now) == "3 days ago" && SceneLibrary.Ago(now.AddDays(-30), now) == "11 Nov");
             Check(SceneLibrary.Ago(now.AddMinutes(3), now) == "just now");
         });
+        Test("library lines show the kind, version, counts and when the scene was opened", () =>
+        {
+            var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = @"C:\p\a", Version = 2, Points = 12, Areas = 1, LastOpenedUtc = now.AddHours(-2) };
+            Check(SceneLibrary.Details(atelier) == "Atelier · v2 · 12 points · 1 area" && SceneLibrary.Opened(atelier, now) == "opened 2 h ago");
+            var team = new SceneEntry { Kind = SceneKind.Team, Points = 1, Areas = 7 };
+            Check(SceneLibrary.Details(team) == "Team · 1 point · 7 areas" && SceneLibrary.Opened(team, now) == "never opened");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Team, Folder = @"C:\p\copy", Points = 7, Areas = 7 }) == "Team · copy · 7 points · 7 areas");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Fast, Folder = @"C:\p\b", Problem = "Needs repair: the model file is missing" }) == "Needs repair");
+            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Imported, Folder = @"C:\p\c" }) == "Imported");
+        });
     }
 
     static void VersionAndActionTests()

@@ -61,9 +61,94 @@ namespace WorkplaceStudio.Tests
                 Assert.That(card.worldBound.Overlaps(ui.Q(className: zone).worldBound), Is.False, zone);
         }
 
+        [UnityTest] public IEnumerator LibraryOpensSearchesDeletesAndUndoes()
+        {
+            yield return new EnterPlayMode();
+            yield return LibraryOpensSearchesDeletesAndUndoesInPlayMode();
+        }
+
+        // Apart from the test itself: entering play mode reloads the domain, which would drop the variables the
+        // lambda below captures.
+        IEnumerator LibraryOpensSearchesDeletesAndUndoesInPlayMode()
+        {
+            string folder = null;
+            yield return LoadStudio(projects =>
+            {
+                // A saved copy of the nursing room, so the library has a scene of the user's own to delete.
+                var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
+                var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
+                copy.title = "Practice copy";
+                folder = Path.Combine(projects, "practice-copy");
+                ProjectStore.Save(folder, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+            });
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "practice-copy"), 30f);
+
+            // Scenes in the top bar opens the strip into the library, where every scene shows.
+            Press(ui.Q<Button>("topbar-scenes"));
+            var sheet = ui.Q(className: "scenes-sheet");
+            Assert.That(sheet, Is.Not.Null, "The strip is the scenes sheet.");
+            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open") && Shown(sheet, "scene-item").Count >= 4, 5f,
+                () => "Open: " + sheet.ClassListContains("scenes-sheet--open") + ", scenes shown: " + Shown(sheet, "scene-item").Count
+                    + " of " + sheet.Query(className: "scene-item").ToList().Count + ".");
+
+            // The scenes start at the library's left edge, none cut off by its scroll view.
+            var scroll = sheet.Q<ScrollView>(className: "library-scroll");
+            var firstMore = Shown(sheet, "scene-item")[0].Q<Button>(className: "item-more");
+            yield return WaitUntil(() => firstMore.canGrabFocus, 5f, () => "The ⋯ button does not show.");
+            yield return null;
+            Assert.That(Shown(sheet, "scene-item")[0].worldBound.x, Is.EqualTo(scroll.contentViewport.worldBound.x).Within(.5f), Placement(scroll));
+
+            // The search keeps the scenes whose name holds the text.
+            sheet.Q<TextField>(className: "library-search").value = "Practice";
+            yield return WaitUntil(() => Shown(sheet, "scene-item").Count == 1, 5f,
+                () => "Shown: " + string.Join(", ", Shown(sheet, "scene-item").Select(i => i.name)) + ".");
+            var items = Shown(sheet, "scene-item");
+            Assert.That(items.Select(i => i.name), Is.EqualTo(new[] { "practice-copy" }));
+
+            // Delete in the ⋯ menu moves the folder to the trash; Undo in the toast brings it back. A scene's display is
+            // set from code and shows at once; its ⋯ shows by the open library's style, on the panel's next update.
+            var more = items[0].Q<Button>(className: "item-more");
+            yield return WaitUntil(() => more.canGrabFocus, 5f, () => "The ⋯ button does not show.");
+            Press(more);
+            yield return WaitUntil(() => ui.Q(className: "item-menu") != null, 5f, () => "No ⋯ menu.");
+            Press(ui.Q(className: "item-menu").Query<Button>().ToList().First(b => b.text == "Delete"));
+            yield return WaitUntil(() => !Directory.Exists(folder), 5f, () => "The folder is still there.");
+            var trash = Path.Combine(Path.GetDirectoryName(folder), SceneTrash.FolderName);
+            Assert.That(Directory.GetDirectories(trash).Length, Is.EqualTo(1));
+            Assert.That(ui.Q(className: "item-menu"), Is.Null);
+            Press(ui.Q(className: "studio-toast").Query<Button>().ToList().First(b => b.text == "Undo"));
+            yield return WaitUntil(() => Directory.Exists(folder), 5f, () => "The folder did not come back.");
+            Assert.That(Directory.GetDirectories(trash), Is.Empty);
+
+            // Esc closes the library back into the strip.
+            host.Shell.HandleEscape();
+            yield return null;
+            Assert.That(sheet.ClassListContains("scenes-sheet--open"), Is.False);
+        }
+
+        static string Placement(ScrollView scroll) => "viewport " + scroll.contentViewport.worldBound + ", container " + scroll.contentContainer.worldBound
+            + " at " + scroll.contentContainer.transform.position + ", offset " + scroll.scrollOffset + ", horizontal " + scroll.horizontalScroller.value
+            + " of " + scroll.horizontalScroller.highValue + ", vertical shown " + scroll.verticalScroller.resolvedStyle.display + ", row "
+            + scroll.contentContainer[0].worldBound + ", first scene " + scroll.contentContainer[0][0].worldBound + ".";
+
+        static System.Collections.Generic.List<VisualElement> Shown(VisualElement scope, string className) =>
+            scope.Query(className: className).ToList().Where(e => e.resolvedStyle.display != DisplayStyle.None).ToList();
+
+
+        // Navigation events go to the focused element: a button that cannot take the keyboard yet (not shown) would
+        // hand the event to whatever has it.
+        static void Press(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            button.Focus();
+            Assert.That(button.focusController?.focusedElement, Is.SameAs(button), "The button did not take the keyboard.");
+            using (var evt = NavigationSubmitEvent.GetPooled()) button.SendEvent(evt);
+        }
+
         // Empty data folders (set after entering play mode, which reloads the domain), then the desktop scene with its
-        // interface hosted in an editor window so UI Toolkit dispatches events in batch runs.
-        IEnumerator LoadStudio()
+        // interface hosted in an editor window so UI Toolkit dispatches events in batch runs. `prepare` may put scenes in
+        // the projects folder before the app reads it.
+        IEnumerator LoadStudio(Action<string> prepare = null)
         {
             savedData = Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
             savedProjects = Environment.GetEnvironmentVariable(StudioPaths.ProjectsVariable);
@@ -71,6 +156,7 @@ namespace WorkplaceStudio.Tests
             Directory.CreateDirectory(Path.Combine(dataFolder, "Projects"));
             Environment.SetEnvironmentVariable(StudioPaths.DataVariable, dataFolder);
             Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, Path.Combine(dataFolder, "Projects"));
+            prepare?.Invoke(Path.Combine(dataFolder, "Projects"));
             var opening = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!opening.isDone) yield return null;
             player = SceneManager.GetSceneByPath(ScenePath).GetRootGameObjects().First(o => o.GetComponent<DesktopBootstrap>() != null);
@@ -83,11 +169,12 @@ namespace WorkplaceStudio.Tests
 
         bool FogGone() => ui.Q(className: "home-fog") == null;
 
-        static IEnumerator WaitUntil(Func<bool> done, float seconds)
+        // `state` describes what was being waited for when the time runs out.
+        static IEnumerator WaitUntil(Func<bool> done, float seconds, Func<string> state = null)
         {
             float deadline = Time.realtimeSinceStartup + seconds;
             while (!done() && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(done(), Is.True, "Still waiting after " + seconds + " s.");
+            Assert.That(done(), Is.True, "Still waiting after " + seconds + " s." + (state != null ? " " + state() : ""));
         }
     }
 }

@@ -90,14 +90,19 @@
 .home-continue-scene { margin: 2px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
 
 /* Scene strip: ends at Piko's column (Piko is 136 px wide, 16 px from the edge, plus 16 px of air). */
-.home-strip { position: absolute; left: 5%; right: 168px; bottom: 30px; opacity: 0; translate: 0 12px; }
-.home-strip--shown { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.7s; transition-timing-function: ease-out-cubic; }
+/* The scenes sheet has the library's size (from just below the top bar down to the strip's bottom margin) and takes no
+   pointer; the strip inside it is moved down from code until only its head and first row show. */
+.scenes-sheet { position: absolute; left: 5%; right: 168px; top: 80px; bottom: 30px; opacity: 0; translate: 0 12px; }
+.scenes-sheet--shown { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.7s; transition-timing-function: ease-out-cubic; }
+.home-strip { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: column; }
 .home-strip-head { flex-direction: row; align-items: flex-end; margin-bottom: 14px; }
 .home-strip-title { margin: 0; padding: 0; color: var(--headline); font-size: 15px; letter-spacing: 0.4px; }
 .home-strip-hint { margin: 0 0 1px 14px; padding: 0; color: var(--on-scene-2); font-size: 13px; }
 .strip-all { margin: 0 0 0 auto; padding: 0; min-height: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--on-scene); font-size: 13px; }
 .strip-all:hover, .strip-all:focus { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--headline); }
-.home-strip-row { flex-direction: row; }
+/* The row keeps its own height inside the scroll view (which would squeeze it, and the strip is measured from it); the
+   4 px above keep a scene's hover lift and focus border inside the view. */
+.home-strip-row { flex-direction: row; flex-shrink: 0; padding-top: 4px; }
 
 .scene-item { width: 232px; flex-shrink: 0; margin: 0 18px 0 0; }
 .scene-frame { height: 140px; overflow: hidden; border-radius: 2px; border-width: 0; border-color: var(--amber); background-color: #1a1814; transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
@@ -126,6 +131,54 @@
 .scene-layer-image { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; }
 .scene-step { position: absolute; right: 8px; top: 7px; margin: 0; padding: 2px 6px; color: var(--ink); background-color: rgba(13, 12, 10, 0.6); font-size: 11px; white-space: nowrap; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
 .scene-item--layers .scene-step { opacity: 1; }
+
+/* Scenes (spec "Scenes kütüphanesi"): the strip opens upward into the library of every scene while the shade darkens
+   the scene. It moves (0.6 s) only while scenes-sheet--moving is on, so resizing the window does not animate it. */
+.scenes-sheet--moving > .home-strip { transition-property: translate; transition-duration: 0.6s; transition-timing-function: ease-in-out-cubic; }
+.scenes-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(13, 12, 10, 0.75); opacity: 0; transition-property: opacity; transition-duration: 0.6s; transition-timing-function: ease-in-out-cubic; }
+.scenes-shade--shown { opacity: 1; }
+.scenes-shade--still { transition-duration: 0s; }
+.home-hero { transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.home-screen--library .home-hero { opacity: 0; }
+.library-scroll { flex-grow: 1; flex-shrink: 1; }
+/* Not library-grid: that is the device library's grid, with its own margins. */
+.scenes-grid { flex-wrap: wrap; }
+.scenes-sheet--open .scene-item { margin-bottom: 26px; }
+.library-search, .library-close { display: none; }
+.scenes-sheet--open .library-search, .scenes-sheet--open .library-close { display: flex; }
+.scenes-sheet--open .home-strip-hint, .scenes-sheet--open .strip-all { display: none; }
+.scenes-sheet--open .home-strip-head { align-items: center; margin-bottom: 20px; }
+.scenes-sheet--open .home-strip-title { font-size: 34px; letter-spacing: 0; }
+.library-search { width: 280px; margin: 0 0 0 auto; }
+.library-close { margin: 0 0 0 12px; min-height: 0; padding: 4px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--on-scene); font-size: 18px; }
+.library-close:hover, .library-close:focus { border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--amber); }
+.library-empty { flex-shrink: 0; margin: 12px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 14px; }
+
+/* A scene's library lines and controls show only while the sheet is open: Watch build over the picture's bottom right
+   on hover or keyboard focus (and while its menu is open), the ⋯ button beside its name. */
+.scene-meta--library, .scene-opened { display: none; }
+.scenes-sheet--open .scene-meta--library, .scenes-sheet--open .scene-opened { display: flex; }
+.scenes-sheet--open .scene-meta--strip { display: none; }
+.scene-opened { margin: 1px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
+.item-actions { position: absolute; right: 8px; bottom: 8px; flex-direction: row; display: none; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.scenes-sheet--open .item-actions { display: flex; }
+.scene-item:hover .item-actions, .scene-item--active .item-actions, .scene-item--menu .item-actions { opacity: 1; }
+.item-action { margin: 0 0 0 6px; min-height: 0; padding: 5px 10px; border-width: 0; border-radius: 3px; background-color: rgba(13, 12, 10, 0.86); color: var(--ink); font-size: 12px; }
+.item-action:hover, .item-action:focus { border-width: 0; background-color: var(--amber); color: var(--on-amber); }
+.item-action:disabled { background-color: rgba(13, 12, 10, 0.86); color: var(--dim); }
+.item-more { display: none; flex-shrink: 0; margin: 0 0 0 auto; min-height: 0; padding: 0 2px 3px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--on-scene-2); font-size: 16px; }
+.scenes-sheet--open .item-more { display: flex; }
+.item-more:hover, .item-more:focus { border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--amber); }
+.scene-rename { flex-grow: 1; flex-shrink: 1; margin: -3px 0 -3px -2px; }
+.scene-rename .unity-base-text-field__input { padding: 2px 6px; border-radius: 3px; font-size: 13.5px; }
+
+/* The ⋯ menu, on raised ground in the overlay; an action that is off says why in a small line under it. */
+.item-menu-catcher { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.item-menu { position: absolute; width: 210px; padding: 6px 0; border-width: 1px; border-radius: 6px; border-color: var(--line-strong); background-color: var(--raised); }
+.item-menu-entry { margin: 0; min-height: 0; padding: 8px 16px; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 13.5px; -unity-text-align: middle-left; }
+.item-menu-entry:hover, .item-menu-entry:focus { border-width: 0; background-color: rgba(242, 169, 59, 0.12); color: var(--headline); }
+.item-menu-entry:disabled { background-color: rgba(0, 0, 0, 0); color: var(--dim); }
+.item-menu-reason { margin: -6px 0 4px 0; padding: 0 16px; color: var(--muted); font-size: 11.5px; white-space: normal; }
 
 /* The home screen's last picture of its scene while another scene loads in its place. */
 .home-still { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -165,7 +218,8 @@
 .point-label-title { margin: 0; padding: 0; color: var(--headline); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Reduce motion: the headline block and the strip appear in place. */
-.home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .home-strip { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
+.home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .scenes-sheet { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
 .home-screen--still .home-motto, .home-screen--still .home-actions { opacity: 1; }
 .home-screen--still .headline-mask--second .headline-line { transition-delay: 0s; }
 .home-screen--still .scene-layer { transition-duration: 0s; }
+.home-screen--still .home-hero { transition-duration: 0s; }

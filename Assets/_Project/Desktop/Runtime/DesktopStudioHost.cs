@@ -38,6 +38,9 @@ namespace WorkplaceStudio.Desktop
         StudioShell IStudioHost.Shell => shell;
         StudioSettings IStudioHost.Settings => settings;
         public IReadOnlyList<SceneEntry> Scenes => scenes;
+        public RecentScenes Recent => recent;
+        // Checked and AtelierReady come with the engine check in Settings (Task 15); until then they stay false.
+        public EngineState Engine => new EngineState { Found = SceneEngineRoot() != null, JobRunning = JobRunning };
         public SceneEntry Backdrop => backdrop;
         public TrainingProject BackdropProject => project == null && environment != null && !LoadRunning ? loadedProject : null;
         public bool JobRunning => sceneJob != null && !sceneJob.Finished;
@@ -154,7 +157,17 @@ namespace WorkplaceStudio.Desktop
         public void GoHome(bool openLibrary)
         {
             if (practiceLoading != null) return;
+            // Already home: nothing to leave, the library opens in place.
+            if (openLibrary && project == null && home.Visible && entering == null) { home.Library.Open(); return; }
             GuardChanges(() => ShowHome(openLibrary));
+        }
+
+        // The top bar's Scenes: on the home screen it opens or closes the library; anywhere else it goes home (past the
+        // unsaved changes warning) and opens it there.
+        void ScenesLink()
+        {
+            if (project == null && home != null && home.Visible && entering == null) home.Library.Toggle();
+            else GoHome(true);
         }
 
         public void ShowJobScreen() => ShowPhotoScene();

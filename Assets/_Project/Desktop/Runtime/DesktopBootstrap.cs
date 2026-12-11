@@ -81,6 +81,9 @@ namespace WorkplaceStudio.Desktop
                 if (nursing != null) LibraryDevices.Configure(LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + nursing.modelFile), nursing.modelSha256);
                 settings = StudioSettings.Load(StudioPaths.SettingsFile);
                 recent = RecentScenes.Load(StudioPaths.RecentFile);
+                // Scenes deleted more than 30 days ago leave the trash, off the main thread.
+                var projects = ProjectsDirectory;
+                Forget(System.Threading.Tasks.Task.Run(() => SceneTrash.Purge(projects, DateTime.UtcNow, TimeSpan.FromDays(30))));
                 BuildShell(); RefreshScenes();
                 home = new HomeScreen(this);
                 ShowHome();
@@ -109,7 +112,7 @@ namespace WorkplaceStudio.Desktop
         {
             // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
             shell = new StudioShell(root);
-            shell.SetLinks(() => GoHome(true), ShowPhotoScene, null);
+            shell.SetLinks(ScenesLink, ShowPhotoScene, null);
             // The dashboard element now carries only the photo screen; the home screen lives in the shell's Home layer.
             dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
             workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);

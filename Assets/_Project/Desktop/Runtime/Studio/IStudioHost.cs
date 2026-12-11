@@ -22,6 +22,10 @@ namespace WorkplaceStudio.Desktop
         // The team scenes and the user's scenes, most recent first (SceneLibrary).
         IReadOnlyList<SceneEntry> Scenes { get; }
         void RefreshScenes();
+        // The scenes opened most recently: the library forgets a deleted scene and remembers it again on Undo.
+        RecentScenes Recent { get; }
+        // What the scene engine allows now (SceneActions): whether it is on this computer and whether a job runs.
+        EngineState Engine { get; }
         // The scene behind the home screen and its project; null while none is loaded.
         SceneEntry Backdrop { get; }
         TrainingProject BackdropProject { get; }

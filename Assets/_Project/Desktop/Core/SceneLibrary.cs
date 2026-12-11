@@ -76,6 +76,31 @@ namespace WorkplaceStudio.Core
             return thenUtc.ToString("d MMM", CultureInfo.InvariantCulture);
         }
 
+        // The library's two lines under a scene: "Atelier · v2 · 12 points · 4 areas" (a saved copy of a team scene is
+        // "Team · copy", one that cannot be read "Needs repair") and "opened 2 h ago" or "never opened".
+        public static string Details(SceneEntry entry)
+        {
+            if (entry.Problem != null) return "Needs repair";
+            var kind = KindText(entry) + (entry.Version > 1 ? " · v" + entry.Version : "");
+            return kind + " · " + Count(entry.Points, "point") + " · " + Count(entry.Areas, "area");
+        }
+
+        public static string Opened(SceneEntry entry, DateTime nowUtc) =>
+            entry.LastOpenedUtc is DateTime opened ? "opened " + Ago(opened, nowUtc) : "never opened";
+
+        public static string KindText(SceneEntry entry)
+        {
+            switch (entry.Kind)
+            {
+                case SceneKind.Team: return entry.IsUserScene ? "Team · copy" : "Team";
+                case SceneKind.Atelier: return "Atelier";
+                case SceneKind.Fast: return "Fast";
+                default: return "Imported";
+            }
+        }
+
+        static string Count(int count, string word) => count + " " + word + (count == 1 ? "" : "s");
+
         static SceneEntry UserScene(string folder, RecentScenes recent, ISet<string> teamIds)
         {
             var key = SceneKeys.Folder(folder);

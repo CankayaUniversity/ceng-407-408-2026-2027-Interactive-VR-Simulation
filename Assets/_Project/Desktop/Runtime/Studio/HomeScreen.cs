@@ -16,25 +16,20 @@ namespace WorkplaceStudio.Desktop
     // screen only asks it to enter one.
     public sealed class HomeScreen
     {
-        public const int StripLength = 8;
-        const float ItemGap = 18;
         // Space kept between the headline block and the strip, and the smallest headline in a very small window.
         const float HeroGap = 32, MinHeadline = 40;
         // How far above the overview the camera starts when the fog parts.
         const float DescentMetres = 1.5f;
-        // The texture width kept for a thumbnail and for the small source photo circle (twice its size); the strip's
-        // build layers keep at most 512 px on their long side.
-        const int ThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96, LayerSide = 512;
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
         readonly IStudioHost host;
-        readonly VisualElement screen, hero, secondMask, strip, row, sceneHit;
+        readonly VisualElement screen, hero, secondMask, sceneHit;
         readonly Label[] lines;
         readonly Button newScene, continueButton;
         readonly Image continueThumb;
         readonly Label continueScene;
-        readonly List<FilmstripItem> items = new List<FilmstripItem>();
-        readonly Dictionary<string, (DateTime Stamp, Texture2D Texture)> textures = new Dictionary<string, (DateTime, Texture2D)>();
+        readonly SceneImages images = new SceneImages();
+        readonly ScenesLibrary library;
         readonly IVisualElementScheduledItem jobTick;
         readonly PointCard card;
         FogLayer fog;
@@ -42,13 +37,17 @@ namespace WorkplaceStudio.Desktop
         Texture2D still;
         Image stillImage;
         SceneEntry continueEntry;
-        float headlineSize;
-        bool opened;
+        // The headline's line height per pixel of font size, measured once (again only if the font changes): measured
+        // anew at every size, its rounding made the size flip between two values and the layout never settle.
+        float headlineSize, lineRatio;
+        bool opened, refreshPending;
 
         public bool Visible { get; private set; }
         public bool FogGone => fog == null;
         public bool FogParting => fog != null && fog.Parting;
         public HomeTour Tour { get; }
+        // The strip, which opens into the library of every scene.
+        public ScenesLibrary Library => library;
 
         public HomeScreen(IStudioHost host)
         {
@@ -76,22 +75,19 @@ namespace WorkplaceStudio.Desktop
             continueLine.Add(Text("→", "home-continue-arrow"));
             continueScene = Text("", "home-continue-scene"); continueText.Add(continueScene);
 
-            // The strip: the last eight scenes, ending at Piko's column.
-            strip = Box("home-strip"); screen.Add(strip);
-            var head = Box("home-strip-head"); strip.Add(head);
-            var title = Text("Scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
-            head.Add(Text("hover to see the photo it came from", "home-strip-hint"));
-            // The full library comes with the Scenes window; until then the link stays hidden.
-            var all = new Button(() => { if (Visible) host.GoHome(true); }) { name = "strip-all", text = "All scenes ↑" };
-            all.AddToClassList("strip-all"); all.style.display = DisplayStyle.None; head.Add(all);
-            row = Box("home-strip-row"); strip.Add(row);
+            // The strip: the last eight scenes, ending at Piko's column; it opens upward into the library.
+            library = new ScenesLibrary(host, screen, images, () => Visible);
+            library.Toggled += LibraryToggled;
+            library.Deleted += SceneDeleted;
+            library.BusyEnded += () => screen.schedule.Execute(() => { if (refreshPending && Visible && !library.Busy) Refresh(); });
+            library.Resized += Layout;
 
             // The scene under the headline block and the strip: pointing at it pauses the tour. The block and the
             // strip take the pointer themselves, so they do not count as the scene.
             sceneHit = new VisualElement { name = "home-scene-hit" };
             sceneHit.AddToClassList("home-scene-hit");
             screen.Insert(screen.IndexOf(hero), sceneHit);
-            hero.pickingMode = PickingMode.Position; strip.pickingMode = PickingMode.Position;
+            hero.pickingMode = PickingMode.Position; library.Strip.pickingMode = PickingMode.Position;
             card = new PointCard(screen, KeepOut);
             Tour = new HomeTour(host, card, () => Visible && FogGone);
             sceneHit.RegisterCallback<PointerEnterEvent>(_ => Tour.Pause(true));
@@ -100,8 +96,7 @@ namespace WorkplaceStudio.Desktop
             screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
             lines[0].RegisterCallback<GeometryChangedEvent>(_ => Layout());
             hero.RegisterCallback<GeometryChangedEvent>(_ => Layout());
-            strip.RegisterCallback<GeometryChangedEvent>(_ => Layout());
-            row.RegisterCallback<GeometryChangedEvent>(_ => FitStrip());
+            library.Sheet.RegisterCallback<GeometryChangedEvent>(_ => Layout());
             host.Shell.Home.Add(screen);
             jobTick = screen.schedule.Execute(UpdateJob).Every(500);
             jobTick.Pause();
@@ -117,8 +112,10 @@ namespace WorkplaceStudio.Desktop
             // Reduce motion: the headline and the strip appear without moving.
             screen.EnableInClassList("home-screen--still", host.Settings?.reduceMotion == true);
             Refresh();
+            // The library opens at once over a screen that was not showing; the tour waits while it is open.
+            if (openLibrary) library.Open(false); else library.Close(false);
             jobTick.Resume();
-            Tour.Start();
+            if (!library.IsOpen) Tour.Start();
             if (opened) { Rise(); return; }
             // The opening: the top bar, the headline block and the strip appear over the fog after about a second.
             opened = true;
@@ -136,6 +133,7 @@ namespace WorkplaceStudio.Desktop
             if (!Visible && !immediately) return;
             Visible = false;
             Tour.Stop();
+            library.Leave();
             host.Root.RemoveFromClassList("studio--home");
             host.Shell.TopBar.RemoveFromClassList("studio-topbar--waiting");
             jobTick.Pause();
@@ -148,32 +146,24 @@ namespace WorkplaceStudio.Desktop
             }).ExecuteLater(420);
         }
 
-        // Rebuilds the strip and the Continue line from the host's scenes.
+        // Rebuilds the strip and the Continue line from the host's scenes. Not while a scene's menu or name field is open
+        // in the library: then once it closes.
         public void Refresh()
         {
+            if (library.Busy) { refreshPending = true; return; }
+            refreshPending = false;
             var scenes = host.Scenes ?? new SceneEntry[0];
-            var used = new HashSet<string>();
-            var current = host.Backdrop?.Key;
-            row.Clear(); items.Clear();
-            foreach (var entry in scenes.Take(StripLength))
-            {
-                var item = new FilmstripItem(entry, Thumbnail(entry, used), Photo(entry, used), current != null && SceneKeys.Same(entry.Key, current), Open, LayerImage);
-                row.Add(item); items.Add(item);
-            }
+            images.Begin();
+            library.Refresh(scenes, host.Backdrop?.Key);
             continueEntry = scenes.Where(s => s.LastOpenedUtc != null && s.Problem == null).OrderByDescending(s => s.LastOpenedUtc).FirstOrDefault();
             continueButton.style.display = continueEntry != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (continueEntry != null)
             {
                 continueScene.text = continueEntry.Title + " · " + continueEntry.Areas + (continueEntry.Areas == 1 ? " area" : " areas");
-                continueThumb.image = Thumbnail(continueEntry, used);
+                continueThumb.image = images.Thumbnail(continueEntry);
                 continueThumb.style.display = continueThumb.image != null ? DisplayStyle.Flex : DisplayStyle.None;
             }
-            foreach (var key in textures.Keys.Where(k => !used.Contains(k)).ToList())
-            {
-                if (textures[key].Texture != null) Object.Destroy(textures[key].Texture);
-                textures.Remove(key);
-            }
-            FitStrip();
+            images.End();
             UpdateJob();
         }
 
@@ -199,12 +189,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The picture the pin into a scene shows: its thumbnail, else the photo it was made from.
-        public Texture Picture(SceneEntry entry)
-        {
-            if (entry == null) return null;
-            var used = new HashSet<string>();
-            return Thumbnail(entry, used) ?? (entry.SourcePhoto != null ? Cached(entry.SourcePhoto, ThumbnailWidth, used) : null);
-        }
+        public Texture Picture(SceneEntry entry) => images.Picture(entry);
 
         // The scene is ready, or none could be opened: the fog parts once it has been up for 1.2 s, and the camera comes
         // down onto the overview from 1.5 m above it meanwhile (not with reduce motion).
@@ -237,8 +222,7 @@ namespace WorkplaceStudio.Desktop
             Tour.Stop();
             jobTick.Pause();
             RemoveStill();
-            foreach (var cached in textures.Values) if (cached.Texture != null) Object.Destroy(cached.Texture);
-            textures.Clear();
+            images.Dispose();
         }
 
         // "Building · III Material" while an Atelier job runs, "Building · 40%" for a Fast job.
@@ -250,12 +234,7 @@ namespace WorkplaceStudio.Desktop
             return stage >= 1 && stage <= Roman.Length ? "Building · " + Roman[stage - 1] + " " + SceneEngine.StageNames[stage - 1] : "Building · reading the photo";
         }
 
-        // The pin rises from the item's picture, or from the Continue thumbnail.
-        void Open(FilmstripItem item)
-        {
-            if (Visible) Forget(host.EnterScene(item.Entry, EnterMode.Open, item.Frame));
-        }
-
+        // The pin rises from the Continue thumbnail (from a scene's picture in the strip: ScenesLibrary).
         void Continue()
         {
             if (!Visible || continueEntry == null) return;
@@ -281,7 +260,7 @@ namespace WorkplaceStudio.Desktop
         {
             yield return host.Shell.TopBar.worldBound;
             yield return hero.worldBound;
-            yield return strip.worldBound;
+            yield return library.Strip.worldBound;
             var piko = host.Root.Q(className: "piko");
             if (piko != null && piko.resolvedStyle.display != DisplayStyle.None) yield return piko.worldBound;
         }
@@ -294,10 +273,26 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Runs a task nobody waits for; a mistake in it still shows in the log.
-        static async void Forget(System.Threading.Tasks.Task task)
+        internal static async void Forget(System.Threading.Tasks.Task task)
         {
             try { await task; }
             catch (Exception error) { Debug.LogException(error); }
+        }
+
+        // Open, the library covers the headline block and the tour waits; closed, both come back.
+        void LibraryToggled(bool open)
+        {
+            screen.EnableInClassList("home-screen--library", open);
+            if (open) Tour.Stop();
+            else if (Visible) Tour.Start();
+        }
+
+        // The scene behind the home screen went to the trash: the next one comes in its place.
+        void SceneDeleted(SceneEntry entry)
+        {
+            if (host.Backdrop == null || !SceneKeys.Same(host.Backdrop.Key, entry.Key)) return;
+            var next = HomeBackdrop.Choose(host.Recent, (host.Scenes ?? new SceneEntry[0]).Where(s => s.Problem == null).ToList());
+            if (next != null) Forget(host.ShowBackdrop(next));
         }
 
         void UpdateJob()
@@ -309,7 +304,7 @@ namespace WorkplaceStudio.Desktop
         // The headline lines rise again each time the home screen is shown.
         void Rise()
         {
-            hero.AddToClassList("home-hero--shown"); strip.AddToClassList("home-strip--shown");
+            hero.AddToClassList("home-hero--shown"); library.Sheet.AddToClassList("scenes-sheet--shown");
             hero.AddToClassList("home-hero--reset"); hero.RemoveFromClassList("home-hero--in");
             hero.schedule.Execute(() =>
             {
@@ -327,10 +322,15 @@ namespace WorkplaceStudio.Desktop
             if (!Measured(width) || !Measured(height)) return;
             float previous = headlineSize;
             float size = Mathf.Round(StudioTheme.HeadlineSize(width)), top = Mathf.Round(height * .22f);
-            float line = lines[0].layout.height, block = secondMask.layout.yMax, heroHeight = hero.layout.height, stripTop = strip.layout.y;
-            if (previous > 0 && Measured(line) && Measured(block) && Measured(heroHeight) && Measured(stripTop))
+            float line = lines[0].layout.height, block = secondMask.layout.yMax, heroHeight = hero.layout.height, stripTop = library.Place(height);
+            if (previous > 0 && Measured(line))
             {
-                float perPixel = line / previous + .92f;    // height of the two headline lines per pixel of font size
+                float ratio = line / previous;
+                if (lineRatio <= 0 || Mathf.Abs(ratio - lineRatio) > .03f * lineRatio) lineRatio = ratio;
+            }
+            if (lineRatio > 0 && Measured(block) && Measured(heroHeight) && Measured(stripTop))
+            {
+                float perPixel = lineRatio + .92f;          // height of the two headline lines per pixel of font size
                 float rest = heroHeight - block;            // the motto and the actions below them
                 float bottom = stripTop - HeroGap, highest = StudioTheme.TopBarHeight + 24;
                 if (top + rest + perPixel * size > bottom)
@@ -341,56 +341,12 @@ namespace WorkplaceStudio.Desktop
             }
             if (size != headlineSize) { headlineSize = size; foreach (var label in lines) label.style.fontSize = size; }
             if (hero.resolvedStyle.top != top) hero.style.top = top;
-            if (previous <= 0 || !Measured(line)) return;
-            float margin = Mathf.Round(size * .92f - line / previous * size);
+            if (lineRatio <= 0) return;
+            float margin = Mathf.Round(size * .92f - lineRatio * size);
             if (secondMask.resolvedStyle.marginTop != margin) secondMask.style.marginTop = margin;
         }
 
         static bool Measured(float value) => !float.IsNaN(value) && value > 0;
-
-        // Only whole items: as many of the eight as fit before Piko's column.
-        void FitStrip()
-        {
-            float width = row.layout.width;
-            int fit = float.IsNaN(width) || width <= 0 ? StripLength
-                : Mathf.Clamp(Mathf.FloorToInt((width + ItemGap) / (FilmstripItem.ItemWidth + ItemGap)), 1, StripLength);
-            for (int i = 0; i < items.Count; i++)
-            {
-                var display = i < fit ? DisplayStyle.Flex : DisplayStyle.None;
-                if (items[i].style.display != display) items[i].style.display = display;
-            }
-        }
-
-        Texture Thumbnail(SceneEntry entry, HashSet<string> used)
-        {
-            var captured = entry.Thumbnail != null ? Cached(entry.Thumbnail, ThumbnailWidth, used) : null;
-            if (captured != null) return captured;
-            // A team scene that has not been opened on this computer yet shows the picture that ships with the app.
-            return !entry.IsUserScene && entry.EnvironmentId != null ? Resources.Load<Texture2D>("StudioThumbnails/" + entry.EnvironmentId) : null;
-        }
-
-        Texture Photo(SceneEntry entry, HashSet<string> used) => entry.SourcePhoto != null ? Cached(entry.SourcePhoto, PhotoWidth, used) : null;
-
-        // A build layer or the photo under them, read on the first hover; kept until the strip is rebuilt.
-        Texture LayerImage(string path) => Cached(path, LayerSide, new HashSet<string>(), LayerSide);
-
-        Texture2D Cached(string path, int maxWidth, HashSet<string> used, int maxHeight = int.MaxValue)
-        {
-            var key = maxWidth + "|" + maxHeight + "|" + path;
-            DateTime stamp;
-            try { stamp = File.GetLastWriteTimeUtc(path); }
-            catch (Exception) { return null; }
-            if (textures.TryGetValue(key, out var cached))
-            {
-                if (cached.Stamp == stamp && cached.Texture != null) { used.Add(key); return cached.Texture; }
-                if (cached.Texture != null) Object.Destroy(cached.Texture);
-                textures.Remove(key);
-            }
-            var loaded = ThumbnailCapture.Load(path, maxWidth, maxHeight);
-            if (loaded == null) return null;
-            textures[key] = (stamp, loaded); used.Add(key);
-            return loaded;
-        }
 
         static VisualElement Box(string className)
         {

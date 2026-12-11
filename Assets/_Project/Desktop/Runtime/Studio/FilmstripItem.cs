@@ -7,9 +7,10 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // One scene in the home strip (232x140): its thumbnail, or the pin logo and its name while it has none; the photo
-    // it was made from in a circle at the bottom left; below, its name and "<kind> · <n> points". Click or Enter opens it.
-    // Hovering a scene made from a photo plays how it was built (spec "Film şeridi"): the picture fades to the photo,
+    // One scene in the home strip and the library (232x140): its thumbnail, or the pin logo and its name while it has
+    // none; the photo it was made from in a circle at the bottom left; below, its name and "<kind> · <n> points" (the
+    // open library shows "<kind>[ · v<n>] · <n> points · <n> areas" and when it was opened instead). Click or Enter opens
+    // it. Hovering a scene made from a photo plays how it was built (spec "Film şeridi"): the picture fades to the photo,
     // then the seven layers rise over it one by one from the bottom while the corner names each one.
     public sealed class FilmstripItem : VisualElement
     {
@@ -19,9 +20,13 @@ namespace WorkplaceStudio.Desktop
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
         readonly Func<string, Texture> layerImage;
-        readonly VisualElement cover;
+        readonly VisualElement cover, heading;
+        readonly Label title, stripMeta, libraryMeta;
         readonly List<Layer> layers = new List<Layer>();
-        VisualElement layerBox;
+        VisualElement layerBox, actions;
+        Button more;
+        TextField renameField;
+        Action<string> renameCommit;
         Image photo;
         Label step;
         IVisualElementScheduledItem layerTick;
@@ -32,6 +37,9 @@ namespace WorkplaceStudio.Desktop
         public VisualElement Frame { get; }
         // Only a scene made from a photo has layers to show; the others only zoom in a little.
         public bool HasLayers => Entry.SourcePhoto != null;
+        // The item's height in the strip: down to the end of its first line under the name (the library's second line
+        // is not counted). NaN until laid out.
+        public float StripHeight => (stripMeta.resolvedStyle.display != DisplayStyle.None ? stripMeta : libraryMeta).layout.yMax;
 
         sealed class Layer
         {
@@ -71,18 +79,106 @@ namespace WorkplaceStudio.Desktop
                 circle.AddToClassList("scene-source-photo"); ring.Add(circle); Frame.Add(ring);
             }
 
-            var heading = new VisualElement(); heading.AddToClassList("scene-heading"); heading.pickingMode = PickingMode.Ignore; Add(heading);
+            heading = new VisualElement(); heading.AddToClassList("scene-heading"); heading.pickingMode = PickingMode.Ignore; Add(heading);
             if (current) { var dot = new VisualElement(); dot.AddToClassList("scene-current-dot"); dot.pickingMode = PickingMode.Ignore; heading.Add(dot); }
-            var label = new Label(entry.Title); label.AddToClassList("scene-title"); label.pickingMode = PickingMode.Ignore; heading.Add(label);
-            var meta = new Label(Meta(entry)); meta.AddToClassList("scene-meta"); meta.pickingMode = PickingMode.Ignore; Add(meta);
+            title = new Label(entry.Title); title.AddToClassList("scene-title"); title.pickingMode = PickingMode.Ignore; heading.Add(title);
+            // The strip's line, then the library's two lines; the sheet's class shows one or the other.
+            stripMeta = Line(Meta(entry), "scene-meta", "scene-meta--strip");
+            libraryMeta = Line(SceneLibrary.Details(entry), "scene-meta", "scene-meta--library");
+            Line(SceneLibrary.Opened(entry, DateTime.UtcNow), "scene-opened");
             EnableInClassList("scene-item--current", current);
 
-            RegisterCallback<ClickEvent>(e => { if (e.button == 0) open?.Invoke(this); });
-            RegisterCallback<NavigationSubmitEvent>(e => { open?.Invoke(this); e.StopPropagation(); });
+            // Only the scene's own click or Enter opens it, not one on its buttons or its name field (stopping those
+            // events on a button kept the button itself from acting on them).
+            RegisterCallback<ClickEvent>(e => { if (e.button == 0 && e.target == this) open?.Invoke(this); });
+            RegisterCallback<NavigationSubmitEvent>(e => { if (e.target != this) return; open?.Invoke(this); e.StopPropagation(); });
             RegisterCallback<PointerEnterEvent>(_ => PlayLayers());
             RegisterCallback<PointerLeaveEvent>(_ => ResetLayers());
             RegisterCallback<DetachFromPanelEvent>(_ => layerTick?.Pause());
+            // The item or one of its buttons has the keyboard: its buttons show as on hover.
+            RegisterCallback<FocusInEvent>(_ => AddToClassList("scene-item--active"));
+            RegisterCallback<FocusOutEvent>(_ => RemoveFromClassList("scene-item--active"));
         }
+
+        // The open library's controls (spec "Scenes kütüphanesi"): Watch build and Revise over the picture's bottom
+        // right while the pointer is on the scene, and the ⋯ button beside its name for the rest. An action that is off
+        // keeps its reason as its tooltip.
+        public void SetActions(IEnumerable<ActionState> hover, Action<SceneAction> run, Action<Button> menu)
+        {
+            actions?.RemoveFromHierarchy(); more?.RemoveFromHierarchy(); more = null;
+            actions = new VisualElement { pickingMode = PickingMode.Ignore };
+            actions.AddToClassList("item-actions"); Frame.Add(actions);
+            foreach (var state in hover ?? new ActionState[0])
+            {
+                var action = state.Action;
+                var chip = Control(ActionText(action), "item-action", () => run?.Invoke(action));
+                if (!state.Enabled) { chip.SetEnabled(false); chip.tooltip = state.Reason; }
+                actions.Add(chip);
+            }
+            if (menu == null) return;
+            more = Control("⋯", "item-more", null);
+            more.clicked += () => menu(more);
+            more.tooltip = "More for this scene";
+            heading.Add(more);
+        }
+
+        // Rename in place: the name becomes a field with the text selected. Enter, or leaving the field, hands the text
+        // to `commit`; EndEditTitle puts the name back without it (Esc is the library's).
+        public void EditTitle(Action<string> commit)
+        {
+            if (renameField != null) return;
+            renameCommit = commit;
+            var field = renameField = new TextField { value = Entry.Title, maxLength = SceneVersions.MaxTitle };
+            field.AddToClassList("scene-rename");
+            title.style.display = DisplayStyle.None;
+            heading.Insert(heading.IndexOf(title) + 1, field);
+            // Not the scene's own click or Enter, which open it.
+            field.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            field.RegisterCallback<NavigationSubmitEvent>(e => { e.StopPropagation(); FinishTitle(field); });
+            field.RegisterCallback<KeyDownEvent>(e =>
+            {
+                // Esc is the library's (it puts the name back): the field must not take it first, put its text back
+                // and lose its focus, which would save the name.
+                if (e.keyCode == KeyCode.Escape) { e.StopPropagation(); return; }
+                if (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) return;
+                e.StopPropagation(); FinishTitle(field);
+            }, TrickleDown.TrickleDown);
+            field.RegisterCallback<FocusOutEvent>(_ => FinishTitle(field));
+            field.schedule.Execute(() => { if (renameField != field) return; field.Focus(); field.SelectAll(); });
+        }
+
+        public void EndEditTitle()
+        {
+            renameCommit = null;
+            if (renameField == null) return;
+            var field = renameField; renameField = null;
+            field.RemoveFromHierarchy();
+            title.style.display = DisplayStyle.Flex;
+        }
+
+        void FinishTitle(TextField field)
+        {
+            if (field != renameField || renameCommit == null) return;
+            var commit = renameCommit; renameCommit = null;
+            commit(field.value);
+        }
+
+        Label Line(string text, params string[] classes)
+        {
+            var line = new Label(text) { pickingMode = PickingMode.Ignore };
+            foreach (var name in classes) line.AddToClassList(name);
+            Add(line);
+            return line;
+        }
+
+        static Button Control(string text, string className, Action click)
+        {
+            var button = new Button(click) { text = text };
+            button.AddToClassList(className);
+            return button;
+        }
+
+        static string ActionText(SceneAction action) => action == SceneAction.WatchBuild ? "Watch build" : action.ToString();
 
         // From the start: the photo, then the layers. The images are read the first time they are needed.
         public void PlayLayers()
@@ -172,18 +268,7 @@ namespace WorkplaceStudio.Desktop
         public static string Meta(SceneEntry entry)
         {
             if (entry.Problem != null) return "Needs repair";
-            return KindLabel(entry.Kind) + " · " + entry.Points + (entry.Points == 1 ? " point" : " points");
-        }
-
-        public static string KindLabel(SceneKind kind)
-        {
-            switch (kind)
-            {
-                case SceneKind.Team: return "Team";
-                case SceneKind.Atelier: return "Atelier";
-                case SceneKind.Fast: return "Fast";
-                default: return "Imported";
-            }
+            return SceneLibrary.KindText(entry) + " · " + entry.Points + (entry.Points == 1 ? " point" : " points");
         }
     }
 }
