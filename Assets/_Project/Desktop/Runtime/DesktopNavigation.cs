@@ -38,7 +38,7 @@ namespace WorkplaceStudio.Desktop
             var cameraObject = new GameObject("Desktop camera"); cameraObject.transform.SetParent(transform, false);
             cameraObject.transform.localPosition = Vector3.up * EyeHeight;
             View = cameraObject.AddComponent<Camera>(); View.tag = "MainCamera"; View.nearClipPlane = .02f; View.farClipPlane = 200;
-            View.backgroundColor = new Color(.05f, .06f, .08f); View.clearFlags = CameraClearFlags.SolidColor;
+            View.backgroundColor = StudioTheme.Ground; View.clearFlags = CameraClearFlags.SolidColor;
             View.cullingMask = ~(1 << 30);
         }
         public void ConfigureForEnvironment(string environmentId)

@@ -38,12 +38,13 @@ namespace WorkplaceStudio.Desktop
         bool explorerOpen = true, inspectorOpen, focusView, explorerBeforeFocus, inspectorBeforeFocus;
         int navigationRevision;
         PikoPortrait piko;
+        StudioShell shell;
         Light environmentLight;
         RenderPipelineAsset previousPipeline, previousQualityPipeline;
         AmbientMode previousAmbientMode;
         Color previousAmbientLight;
-        // WORKPLACE_STUDIO_PROJECTS points saving elsewhere, for example to a temporary folder in tests.
-        string ProjectsDirectory => Environment.GetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS") is string custom && custom.Length > 0 ? custom : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio", "Projects");
+        // WORKPLACE_STUDIO_PROJECTS (or WORKPLACE_STUDIO_DATA) points saving elsewhere, for example to a temporary folder in tests.
+        string ProjectsDirectory => StudioPaths.Projects;
 
         void Awake()
         {
@@ -66,6 +67,8 @@ namespace WorkplaceStudio.Desktop
             panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("DesktopRuntimeTheme"); document.panelSettings = panel;
             root = document.rootVisualElement; root.name = "studio";
             var style = Resources.Load<StyleSheet>("DesktopControls"); if (style != null) root.styleSheets.Add(style);
+            var studioStyle = Resources.Load<StyleSheet>("Studio"); if (studioStyle != null) root.styleSheets.Add(studioStyle);
+            StudioTheme.LoadFonts(); StudioTheme.ApplyBody(root);
             try
             {
                 var content = Resources.Load<TextAsset>("DesktopCatalogue");
@@ -100,13 +103,11 @@ namespace WorkplaceStudio.Desktop
         }
         void BuildShell()
         {
-            var header = Box("header"); header.Add(Label("w", "brand-mark")); header.Add(Label("Workplace Studio", "brand"));
-            header.Add(Button("Environments", () => { if (practiceLoading == null) GuardChanges(ShowDashboard); }, "nav-link"));
-            header.Add(Box("header-spacer"));
-            var offline = Label("●  Offline · saved on this computer", "status-chip"); offline.AddToClassList("offline"); header.Add(offline);
-            header.Add(Button("Exit", () => Application.Quit(), "quiet")); root.Add(header);
-            dashboard = Box("dashboard"); root.Add(dashboard);
-            workspace = Box("workspace"); root.Add(workspace);
+            // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
+            shell = new StudioShell(root);
+            shell.SetLinks(() => { if (practiceLoading == null) GuardChanges(ShowDashboard); }, ShowPhotoScene, null);
+            dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
+            workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);
             // One toolbar: the project and its mode on the left, view tools in the middle,
             // lessons and saving on the right.
             var toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
@@ -179,7 +180,7 @@ namespace WorkplaceStudio.Desktop
             previewFocus = null;
             ClearEquipmentUI();
             workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.Flex; navigation.View.enabled = false;
-            root.style.backgroundColor = new Color(.063f, .071f, .09f);
+            root.style.backgroundColor = StudioTheme.Ground;
             piko?.SetProject(null);
             piko?.Attach(root);
             dashboard.Clear(); dashboard.Add(Label("Training environments", "hero-title"));
@@ -211,7 +212,7 @@ namespace WorkplaceStudio.Desktop
             loading?.Cancel(); loading?.Dispose(); loading = new CancellationTokenSource(); var token = loading.Token;
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); navigation.Ready = false; busy = true;
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
-            root.style.backgroundColor = new Color(.063f, .071f, .09f);
+            root.style.backgroundColor = StudioTheme.Ground;
             titleLabel.text = next.title; Message("Loading environment…");
             StopForge(); ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
@@ -603,6 +604,9 @@ namespace WorkplaceStudio.Desktop
         void LateUpdate()
         {
             inputGate?.SyncCapture();
+            // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
+            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !navigation.Captured && !placing && devicePlacing == null)
+                shell.HandleEscape();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             UpdateDevicePlacing();

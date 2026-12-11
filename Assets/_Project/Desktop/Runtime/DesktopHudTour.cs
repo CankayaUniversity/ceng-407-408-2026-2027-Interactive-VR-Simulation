@@ -12,12 +12,20 @@ namespace WorkplaceStudio.Desktop
     // Developer aid: "WorkplaceStudio.exe --hud-tour <folder>" walks through the main screens
     // (dashboard, nursing room, a hotspot, the pump training room, the editor) and saves a
     // screenshot of each, so interface changes can be compared without clicking by hand.
+    // "--hud-tour-only studio" stops after the Studio screens (desktop-tools/Run-HudTour.ps1 -Only studio).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
         {
             var args = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(args, "--hud-tour");
+            return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+        }
+
+        static string HudTourOnly()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "--hud-tour-only");
             return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
         }
 
@@ -64,6 +72,11 @@ namespace WorkplaceStudio.Desktop
             yield return Wait(90f, () => navigation.Ready && !busy);
             yield return Wait(1.5f);
             yield return Shot("02-environment");
+            if (HudTourOnly() == "studio")
+            {
+                File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+                yield break;
+            }
             // The entrance door from inside the room: no open strips beside or above it.
             if (environment != null && environment.Nodes.TryGetValue("Entrance door", out var entrance))
             {

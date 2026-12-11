@@ -87,8 +87,9 @@ Sahnenin üstünde gri yazı kullanılmaz. Gradyan yok; tek istisna perdedir, o 
 
 ### Yazı
 
-- **Başlık:** Bahnschrift, kalın ve dar (SemiCondensed). Windows'un sistem yazısıdır; çalışma anında işletim sisteminden yüklenir, lisans gereği pakete konmaz.
-  - Bulunamazsa pakete konan, OFL lisanslı dar bir grotesk kullanılır (örneğin Barlow Semi Condensed).
+- **Başlık:** Barlow Semi Condensed Bold, kalın ve dar. OFL lisanslıdır; uygulamayla gelir (`Resources/Fonts`, lisansı yanında `OFL.txt`).
+  - İlk tercih Bahnschrift Bold SemiCondensed idi. Unity'nin metin sistemi değişken fontun bu adlı örneğini çizemiyor (yazı görünmez oluyor), bu yüzden Barlow seçildi.
+  - Barlow yüklenemezse Bahnschrift (Unity kalınlaştırır), o da yoksa Segoe UI Bold kullanılır.
   - Yazı çalışma anında yüklendiği için USS'te adıyla anılamaz. C# ilgili sınıflara `-unity-font-definition` atar.
 - **Gövde:** Segoe UI, işletim sisteminden yüklenir. Yoksa bugünkü tema yazısı kullanılır.
 - **Ölçek:**

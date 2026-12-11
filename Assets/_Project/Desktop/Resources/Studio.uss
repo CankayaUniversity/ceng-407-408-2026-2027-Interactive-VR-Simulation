@@ -1,0 +1,52 @@
+/* Workplace Studio look (spec "Kimlik").
+   ground #0d0c0a · raised #1b1915 · line #2a2722 · line-strong #34302a
+   ink #ece7dc on plain ground · headline #f6f1e8 · on-scene rgba(246,241,232,.88) / .72 over the 3D scene
+   muted #9b958a and dim #858075 only on plain ground · amber #f2a93b the one accent · on-amber #17130c
+   No gradients; the curtain is the only exception and it carries darkness, not colour.
+   Fonts are loaded from Windows at run time (StudioTheme), so they are set from C#, not here. */
+#studio {
+    --ground: #0d0c0a;
+    --raised: #1b1915;
+    --line: #2a2722;
+    --line-strong: #34302a;
+    --ink: #ece7dc;
+    --headline: #f6f1e8;
+    --on-scene: rgba(246, 241, 232, 0.88);
+    --on-scene-2: rgba(246, 241, 232, 0.72);
+    --muted: #9b958a;
+    --dim: #858075;
+    --amber: #f2a93b;
+    --on-amber: #17130c;
+    background-color: var(--ground);
+    color: var(--ink);
+}
+
+/* Layers the screens draw into; empty layers let clicks through. */
+.studio-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* Screens that still use the page flow start below the top bar. */
+.studio-below-bar { margin-top: 56px; }
+
+/* Top bar: pin logo and name on the left; Scenes, Create and the settings gear on the right. */
+.studio-topbar { position: absolute; left: 0; top: 0; right: 0; height: 56px; flex-direction: row; align-items: center; padding: 0 28px; background-color: var(--ground); border-bottom-width: 1px; border-bottom-color: var(--line); }
+.topbar-brand { flex-direction: row; align-items: center; flex-shrink: 0; }
+.topbar-name { margin-left: 10px; font-size: 20px; color: var(--headline); white-space: nowrap; }
+.topbar-spacer { flex-grow: 1; }
+.topbar-link { margin: 0 0 0 28px; padding: 6px 0 8px 0; min-height: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 15px; transition-property: color; transition-duration: 0.2s; }
+.topbar-link:hover, .topbar-link:focus, .topbar-link:active { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--headline); }
+.topbar-link-text { margin: 0; padding: 0; color: var(--ink); font-size: 15px; white-space: nowrap; transition-property: color; transition-duration: 0.2s; }
+.topbar-link:hover .topbar-link-text, .topbar-link:focus .topbar-link-text { color: var(--headline); }
+.topbar-underline { position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; background-color: var(--amber); scale: 0 1; transform-origin: left; transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.topbar-link:hover .topbar-underline, .topbar-link:focus .topbar-underline { scale: 1 1; }
+.topbar-settings { width: 36px; height: 36px; min-height: 0; margin: 0 0 0 22px; padding: 0; align-items: center; justify-content: center; border-width: 0; border-radius: 18px; background-color: rgba(0, 0, 0, 0); color: var(--ink); }
+.topbar-settings:hover, .topbar-settings:focus, .topbar-settings:active { background-color: rgba(246, 241, 232, 0.06); border-width: 0; color: var(--headline); }
+.gear-icon { transition-property: rotate; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.topbar-settings:hover .gear-icon { rotate: 60deg; }
+
+/* Toast: bottom centre, fades in; its action (for example Undo) is amber. */
+.studio-toast-row { position: absolute; left: 0; right: 0; bottom: 32px; align-items: center; opacity: 0; translate: 0 12px; transition-property: opacity, translate; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.studio-toast-row--shown { opacity: 1; translate: 0 0; }
+.studio-toast { flex-direction: row; align-items: center; padding: 8px 10px 8px 18px; border-radius: 10px; border-width: 1px; border-color: var(--line-strong); background-color: rgba(13, 12, 10, 0.94); }
+.studio-toast-text { color: var(--ink); font-size: 14px; }
+.studio-toast-action { margin: 0 0 0 14px; min-height: 0; padding: 6px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--amber); -unity-font-style: bold; }
+.studio-toast-action:hover, .studio-toast-action:focus { background-color: rgba(242, 169, 59, 0.12); border-width: 0; color: var(--amber); }
