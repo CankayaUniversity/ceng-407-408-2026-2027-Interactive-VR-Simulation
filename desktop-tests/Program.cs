@@ -7,7 +7,7 @@ using WorkplaceStudio.Core;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-static class Program
+static partial class Program
 {
     static int passed, failed;
     static string root, temporary, model;
@@ -948,6 +948,7 @@ static class Program
             var reported = new SceneJob(); reported.Apply("{\"type\":\"error\",\"message\":\"Atölye modu hazır değil\"}"); reported.Exited(1);
             Check(reported.Error == "Atölye modu hazır değil");
         });
+        StudioCoreTests();
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>
         {
             var options = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: new[] { "UNITY_EDITOR", "UNITY_EDITOR_WIN", "UNITY_STANDALONE_WIN", "UNITY_6000_0_OR_NEWER" });
