@@ -348,7 +348,7 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .scene-tracker { margin-bottom: 12px; }
 .scene-step { padding: 5px 10px; margin: 2px 0; border-radius: 6px; color: rgb(119, 113, 102); background-color: rgb(13, 12, 10); }
 .scene-step.done { color: rgb(208, 202, 188); }
-.scene-step.current { color: rgb(246, 241, 232); background-color: rgb(117, 90, 50); -unity-font-style: bold; }
+.scene-step.current { color: rgb(23, 19, 12); background-color: rgb(242, 169, 59); -unity-font-style: bold; }
 .scene-log { height: 220px; background-color: rgb(13, 12, 10); border-radius: 8px; padding: 6px; margin-bottom: 10px; }
 .scene-log-line { font-size: 11px; white-space: normal; color: rgb(170, 163, 149); margin: 1px 0; }
 
@@ -358,7 +358,7 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .scene-banner { position: absolute; left: 28px; top: 24px; flex-direction: row; align-items: flex-end; opacity: 0; translate: -24px 0; }
 .scene-banner.in { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.6s, 0.6s; transition-timing-function: ease-out-cubic; }
 .scene-banner.in.out { opacity: 0; transition-duration: 1.2s, 1.2s; }
-.scene-banner-number { font-size: 54px; color: rgb(255, 154, 84); -unity-font-style: bold; margin-right: 14px; -unity-text-outline-width: 0.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
+.scene-banner-number { font-size: 54px; color: rgb(242, 169, 59); -unity-font-style: bold; margin-right: 14px; -unity-text-outline-width: 0.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
 .scene-banner-name { font-size: 30px; color: rgb(244, 236, 222); letter-spacing: 6px; margin-bottom: 9px; -unity-text-outline-width: 0.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
 .forge-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .forge-banner { left: 40px; top: 36px; }

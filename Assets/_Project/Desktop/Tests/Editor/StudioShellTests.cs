@@ -126,6 +126,38 @@ namespace WorkplaceStudio.Tests
             Assert.That(sheet.ClassListContains("scenes-sheet--open"), Is.False);
         }
 
+        [UnityTest] public IEnumerator CreateOpensAsAnIrisAndClosesWithEscape()
+        {
+            yield return new EnterPlayMode();
+            yield return CreateOpensAsAnIrisAndClosesWithEscapeInPlayMode();
+        }
+
+        IEnumerator CreateOpensAsAnIrisAndClosesWithEscapeInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+
+            // Create in the top bar opens the window as a circle from the link; it covers the whole window, top bar too.
+            Press(ui.Q<Button>("topbar-create"));
+            var window = ui.Q(className: "create-window");
+            Assert.That(window, Is.Not.Null, "No Create window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            var texts = window.Query<Label>().ToList().Select(l => l.text).ToList();
+            foreach (var text in new[] { "From a photo", "Import a GLB model", "Open a project folder" })
+                Assert.That(texts.Any(t => string.Equals(t, text, StringComparison.OrdinalIgnoreCase)), Is.True, text);
+            var start = window.Query<Button>().ToList().FirstOrDefault(b => b.text == "Start");
+            Assert.That(start, Is.Not.Null, "No Start button.");
+            Assert.That(start.enabledSelf, Is.False, "Start is on without a photo.");
+            yield return WaitUntil(() => window.worldBound.Contains(new Vector2(ui.worldBound.xMax - 2, ui.worldBound.yMax - 2))
+                && window.worldBound.Contains(ui.worldBound.position + Vector2.one * 2), 3f, () => "Window " + window.worldBound + ", panel " + ui.worldBound + ".");
+            Assert.That(window.panel.Pick(ui.Q<Button>("topbar-scenes").worldBound.center)?.FindCommonAncestor(window), Is.SameAs(window), "The top bar is not covered.");
+
+            // Esc closes it back to the link.
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return null;
+            Assert.That(window.ClassListContains("iris--open"), Is.False);
+        }
+
         static string Placement(ScrollView scroll) => "viewport " + scroll.contentViewport.worldBound + ", container " + scroll.contentContainer.worldBound
             + " at " + scroll.contentContainer.transform.position + ", offset " + scroll.scrollOffset + ", horizontal " + scroll.horizontalScroller.value
             + " of " + scroll.horizontalScroller.highValue + ", vertical shown " + scroll.verticalScroller.resolvedStyle.display + ", row "

@@ -4,11 +4,12 @@ using UnityEngine.UIElements;
 
 namespace WorkplaceStudio.Desktop
 {
-    // The frame every screen shares: the top bar, the layers the screens draw into (Home under Windows under
-    // Overlay, the top bar above them), the Esc order of open windows and the toast.
+    // The frame every screen shares: the top bar, the layers the screens draw into (Home, then the top bar, then
+    // Windows and Overlay: an iris window covers the bar too), the Esc order of open windows and the toast.
     public sealed class StudioShell
     {
         readonly List<Func<bool>> escapes = new List<Func<bool>>();
+        readonly HashSet<object> openWindows = new HashSet<object>();
         readonly Button settingsButton;
         Action scenes, create, settings;
         VisualElement toast;
@@ -17,13 +18,14 @@ namespace WorkplaceStudio.Desktop
         public VisualElement Windows { get; }
         public VisualElement Overlay { get; }
         public VisualElement TopBar { get; }
+        // An iris window is open (or still closing): the top bar under it takes no clicks and the home tour waits.
+        public bool WindowOpen => openWindows.Count > 0;
+        public event Action<bool> WindowToggled;
 
         public StudioShell(VisualElement root)
         {
             if (root == null) throw new ArgumentNullException(nameof(root));
             Home = Layer(root, "studio-home-layer");
-            Windows = Layer(root, "studio-windows-layer");
-            Overlay = Layer(root, "studio-overlay-layer");
 
             TopBar = new VisualElement(); TopBar.AddToClassList("studio-topbar");
             var brand = new VisualElement(); brand.AddToClassList("topbar-brand"); brand.pickingMode = PickingMode.Ignore;
@@ -31,13 +33,15 @@ namespace WorkplaceStudio.Desktop
             var name = new Label("Workplace Studio"); name.AddToClassList("topbar-name"); StudioTheme.ApplyDisplay(name); brand.Add(name);
             TopBar.Add(brand);
             var spacer = new VisualElement(); spacer.AddToClassList("topbar-spacer"); spacer.pickingMode = PickingMode.Ignore; TopBar.Add(spacer);
-            TopBar.Add(Link("Scenes", "topbar-scenes", () => scenes?.Invoke()));
-            TopBar.Add(Link("Create", "topbar-create", () => create?.Invoke()));
-            settingsButton = new Button(() => settings?.Invoke()) { name = "topbar-settings", tooltip = "Settings" };
+            TopBar.Add(Link("Scenes", "topbar-scenes", () => { if (!WindowOpen) scenes?.Invoke(); }));
+            TopBar.Add(Link("Create", "topbar-create", () => { if (!WindowOpen) create?.Invoke(); }));
+            settingsButton = new Button(() => { if (!WindowOpen) settings?.Invoke(); }) { name = "topbar-settings", tooltip = "Settings" };
             settingsButton.AddToClassList("topbar-settings"); settingsButton.Add(new GearIcon(20));
             settingsButton.style.display = DisplayStyle.None;
             TopBar.Add(settingsButton);
             root.Add(TopBar);
+            Windows = Layer(root, "studio-windows-layer");
+            Overlay = Layer(root, "studio-overlay-layer");
         }
 
         // What the top bar opens. Without a settings action the gear stays hidden.
@@ -55,6 +59,14 @@ namespace WorkplaceStudio.Desktop
         }
 
         public void PopEscape(Func<bool> close) => escapes.Remove(close);
+
+        // An iris window says when it opens and when it has finished closing.
+        public void SetWindowOpen(object window, bool open)
+        {
+            bool was = WindowOpen;
+            if (open) openWindows.Add(window); else openWindows.Remove(window);
+            if (WindowOpen != was) WindowToggled?.Invoke(WindowOpen);
+        }
 
         public bool HandleEscape()
         {

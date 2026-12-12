@@ -63,7 +63,7 @@ namespace WorkplaceStudio.Desktop
             lines = new[] { Headline("Out of the frame,", firstMask), Headline("into the scene.", secondMask) };
             hero.Add(Text("Photograph any workplace. Walk into it. Train in it.", "home-motto"));
             var actions = Box("home-actions"); hero.Add(actions);
-            newScene = new Button(() => { if (Visible) host.ShowJobScreen(); }) { name = "home-new", text = "New scene from photo" };
+            newScene = new Button(() => { if (Visible) host.ShowCreate(newScene); }) { name = "home-new", text = "New scene from photo" };
             newScene.AddToClassList("home-new"); actions.Add(newScene);
             continueButton = new Button(Continue) { name = "home-continue" };
             continueButton.AddToClassList("home-continue"); actions.Add(continueButton);
@@ -89,7 +89,9 @@ namespace WorkplaceStudio.Desktop
             screen.Insert(screen.IndexOf(hero), sceneHit);
             hero.pickingMode = PickingMode.Position; library.Strip.pickingMode = PickingMode.Position;
             card = new PointCard(screen, KeepOut);
-            Tour = new HomeTour(host, card, () => Visible && FogGone);
+            // The tour waits while the library or an iris window (Create, Settings) covers the scene.
+            Tour = new HomeTour(host, card, () => Visible && FogGone && !library.IsOpen && !host.Shell.WindowOpen);
+            host.Shell.WindowToggled += WindowToggled;
             sceneHit.RegisterCallback<PointerEnterEvent>(_ => Tour.Pause(true));
             sceneHit.RegisterCallback<PointerLeaveEvent>(_ => Tour.Pause(false));
 
@@ -277,6 +279,12 @@ namespace WorkplaceStudio.Desktop
         {
             try { await task; }
             catch (Exception error) { Debug.LogException(error); }
+        }
+
+        void WindowToggled(bool open)
+        {
+            if (open) Tour.Stop();
+            else if (Visible && !library.IsOpen) Tour.Start();
         }
 
         // Open, the library covers the headline block and the tour waits; closed, both come back.

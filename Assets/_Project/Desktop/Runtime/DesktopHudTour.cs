@@ -198,6 +198,26 @@ namespace WorkplaceStudio.Desktop
                 }
                 else Debug.LogWarning("HUD tour: no scene in the library has a ⋯ menu");
                 shell.HandleEscape();
+
+                // Create from the top bar: the circle opens from the link until it covers the window; Esc closes it,
+                // caught halfway back (0.35 s of 0.7 s).
+                var createLink = shell.TopBar.Q<Button>("topbar-create");
+                yield return Wait(1f);
+                createLink.Focus();
+                using (var evt = NavigationSubmitEvent.GetPooled()) createLink.SendEvent(evt);
+                yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);
+                if (create != null && create.IsOpen)
+                {
+                    yield return Wait(.6f);
+                    yield return Shot("studio-08-create");
+                    shell.HandleEscape();
+                    yield return Wait(.35f);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "studio-09-create-closing.png"));
+                    yield return null; yield return null;
+                    Debug.Log("HUD tour: studio-09-create-closing (frame " + Time.frameCount + ")");
+                    yield return Wait(1f);
+                }
+                else Debug.LogWarning("HUD tour: Create did not open");
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

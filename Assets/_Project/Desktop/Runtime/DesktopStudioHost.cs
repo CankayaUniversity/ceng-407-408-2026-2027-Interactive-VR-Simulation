@@ -39,8 +39,16 @@ namespace WorkplaceStudio.Desktop
         StudioSettings IStudioHost.Settings => settings;
         public IReadOnlyList<SceneEntry> Scenes => scenes;
         public RecentScenes Recent => recent;
-        // Checked and AtelierReady come with the engine check in Settings (Task 15); until then they stay false.
-        public EngineState Engine => new EngineState { Found = SceneEngineRoot() != null, JobRunning = JobRunning };
+        // Checked and AtelierReady come from the engine's status check (CheckEngine), for the folder found now.
+        public EngineState Engine
+        {
+            get
+            {
+                var found = SceneEngineRoot();
+                bool checkedNow = found != null && engineChecked && engineCheckedRoot == found;
+                return new EngineState { Found = found != null, Checked = checkedNow, AtelierReady = checkedNow && atelierReady, JobRunning = JobRunning };
+            }
+        }
         public SceneEntry Backdrop => backdrop;
         public TrainingProject BackdropProject => project == null && environment != null && !LoadRunning ? loadedProject : null;
         public bool JobRunning => sceneJob != null && !sceneJob.Finished;
@@ -195,7 +203,8 @@ namespace WorkplaceStudio.Desktop
             root.style.backgroundColor = Color.clear;
             navigation.View.enabled = true; navigation.View.rect = new Rect(0, 0, 1, 1);
             piko?.SetProject(null);
-            piko?.Attach(root);
+            // Under the top bar and the windows: an iris window covers Piko too.
+            piko?.Attach(shell.Home);
             bool ready = environment != null && !LoadRunning;
             if (ready)
             {

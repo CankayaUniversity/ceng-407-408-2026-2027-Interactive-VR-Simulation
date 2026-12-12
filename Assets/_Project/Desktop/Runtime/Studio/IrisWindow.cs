@@ -1,0 +1,188 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace WorkplaceStudio.Desktop
+{
+    // A full-window Studio window that opens as a circle from the point it was opened from (spec "Iris pencere"): the
+    // circle grows from nothing until it covers the window, top bar included, in 0.7 s and shrinks back to the same
+    // point when it closes. It is a round mask (overflow hidden, border radius = radius) over a surface that stays put on
+    // the screen; the radius moves frame by frame (ease-in-out-cubic). The content, on plain ground under a 64 px title,
+    // appears 0.3 s after the circle starts. ✕ and Esc close it; it gives the keyboard to its first control and back to
+    // whatever had it before. With reduce motion it only fades (0.3 s).
+    public abstract class IrisWindow : VisualElement
+    {
+        public const string OpenClass = "iris--open";
+        // Added a frame after the window shows, so the content's fade starts from hidden.
+        const string ShownClass = "iris--shown";
+        const float FadeSeconds = .3f;
+
+        readonly IStudioHost host;
+        readonly VisualElement surface, content;
+        readonly ScrollView scroll;
+        readonly Func<bool> escape;
+        readonly IVisualElementScheduledItem tick;
+        Focusable opener;
+        Vector2 origin;
+        float radius, fromRadius, toRadius, startedAt;
+        bool built, still, moving;
+
+        public bool IsOpen => ClassListContains(OpenClass);
+        // The circle is still growing or shrinking.
+        public bool Moving => moving;
+
+        protected IrisWindow(IStudioHost host, string className, string title)
+        {
+            this.host = host ?? throw new ArgumentNullException(nameof(host));
+            AddToClassList("iris"); AddToClassList(className);
+            style.display = DisplayStyle.None;
+            surface = new VisualElement(); surface.AddToClassList("iris-surface"); Add(surface);
+            var close = new Button(Close) { name = className + "-close", text = "✕", tooltip = "Close" };
+            close.AddToClassList("iris-close");
+            scroll = new ScrollView(ScrollViewMode.Vertical); scroll.AddToClassList("iris-scroll"); surface.Add(scroll);
+            content = new VisualElement(); content.AddToClassList("iris-content"); scroll.Add(content);
+            var heading = new Label(title) { pickingMode = PickingMode.Ignore };
+            heading.AddToClassList("iris-title"); StudioTheme.ApplyDisplay(heading); content.Add(heading);
+            surface.Add(close);
+            escape = () => { if (!IsOpen) return false; Close(); return true; };
+            tick = schedule.Execute(Animate).Every(0);
+            tick.Pause();
+            RegisterCallback<GeometryChangedEvent>(_ => { if (!moving && IsOpen) Fill(); });
+        }
+
+        // Opens from `origin` (panel coordinates), for example the centre of the button that opened it.
+        public void Open(Vector2 origin)
+        {
+            if (IsOpen) return;
+            if (!built) { built = true; Build(content); }
+            this.origin = parent != null ? parent.WorldToLocal(origin) : origin;
+            opener = panel?.focusController?.focusedElement ?? host.Root.panel?.focusController?.focusedElement;
+            still = host.Settings?.reduceMotion == true;
+            EnableInClassList("iris--still", still);
+            style.display = DisplayStyle.Flex;
+            BringToFront();
+            AddToClassList(OpenClass);
+            scroll.scrollOffset = Vector2.zero;
+            host.Shell.SetWindowOpen(this, true);
+            host.Shell.PushEscape(escape);
+            OnOpened();
+            if (still) { Fill(); style.opacity = 0; schedule.Execute(() => style.opacity = 1).ExecuteLater(20); }
+            else { style.opacity = 1; Move(Mathf.Min(radius, Cover()), Cover()); }
+            schedule.Execute(() => { if (IsOpen) AddToClassList(ShownClass); }).ExecuteLater(20);
+            schedule.Execute(() => { if (IsOpen) FirstControl(content)?.Focus(); }).ExecuteLater(30);
+        }
+
+        // Back to the point it opened from; `immediately` skips the animation (another screen takes over at once).
+        public void Close() => Close(false);
+
+        public void Close(bool immediately)
+        {
+            if (!IsOpen) return;
+            RemoveFromClassList(OpenClass); RemoveFromClassList(ShownClass);
+            host.Shell.PopEscape(escape);
+            OnClosed();
+            var back = opener; opener = null;
+            if (back is VisualElement element && element.panel != null && element.resolvedStyle.display != DisplayStyle.None && element.enabledInHierarchy)
+                back.Focus();
+            else if (panel?.focusController?.focusedElement is VisualElement focused && focused.FindCommonAncestor(this) == this)
+                focused.Blur();
+            if (immediately) { Hidden(); return; }
+            if (still)
+            {
+                style.opacity = 0;
+                schedule.Execute(() => { if (!IsOpen) Hidden(); }).ExecuteLater((long)(FadeSeconds * 1000) + 20);
+                return;
+            }
+            Mask(radius >= Cover() - .5f ? Cover() : radius);
+            Move(radius, 0);
+        }
+
+        // Fills the content under the title once, on the first opening.
+        protected abstract void Build(VisualElement content);
+        protected virtual void OnOpened() { }
+        protected virtual void OnClosed() { }
+
+        void Move(float from, float to)
+        {
+            fromRadius = from; toRadius = to; startedAt = Time.unscaledTime;
+            moving = true; Mask(from);
+            tick.Resume();
+        }
+
+        void Animate()
+        {
+            float t = Mathf.Clamp01((Time.unscaledTime - startedAt) / StudioTheme.IrisSeconds);
+            float eased = t < .5f ? 4 * t * t * t : 1 - Mathf.Pow(-2 * t + 2, 3) / 2;
+            // While it opens the window may change size: the circle still ends covering it.
+            float target = IsOpen ? Cover() : toRadius;
+            Mask(Mathf.Lerp(fromRadius, target, eased));
+            if (t < 1) return;
+            tick.Pause(); moving = false;
+            if (IsOpen) Fill(); else Hidden();
+        }
+
+        // The circle around `origin`; the surface moves the other way so its content stays put on the screen.
+        void Mask(float value)
+        {
+            radius = Mathf.Max(0, value);
+            float side = radius * 2;
+            style.left = origin.x - radius; style.top = origin.y - radius;
+            style.width = side; style.height = side;
+            var corner = new Length(radius);
+            style.borderTopLeftRadius = corner; style.borderTopRightRadius = corner;
+            style.borderBottomLeftRadius = corner; style.borderBottomRightRadius = corner;
+            var size = Window();
+            surface.style.left = radius - origin.x; surface.style.top = radius - origin.y;
+            surface.style.width = size.x; surface.style.height = size.y;
+        }
+
+        // Open: the plain window rectangle, no mask while it is used.
+        void Fill()
+        {
+            radius = Cover();
+            style.left = 0; style.top = 0;
+            style.width = new Length(100, LengthUnit.Percent); style.height = new Length(100, LengthUnit.Percent);
+            var none = new Length(0);
+            style.borderTopLeftRadius = none; style.borderTopRightRadius = none;
+            style.borderBottomLeftRadius = none; style.borderBottomRightRadius = none;
+            surface.style.left = 0; surface.style.top = 0;
+            surface.style.width = new Length(100, LengthUnit.Percent); surface.style.height = new Length(100, LengthUnit.Percent);
+        }
+
+        void Hidden()
+        {
+            tick.Pause(); moving = false;
+            style.display = DisplayStyle.None; style.opacity = 1;
+            radius = 0;
+            host.Shell.SetWindowOpen(this, false);
+        }
+
+        Vector2 Window()
+        {
+            var bounds = parent?.layout ?? host.Root.layout;
+            float width = float.IsNaN(bounds.width) || bounds.width <= 0 ? Screen.width : bounds.width;
+            float height = float.IsNaN(bounds.height) || bounds.height <= 0 ? Screen.height : bounds.height;
+            return new Vector2(width, height);
+        }
+
+        // The radius that covers the window from `origin`: the distance to its farthest corner.
+        float Cover()
+        {
+            var size = Window();
+            float x = Mathf.Max(origin.x, size.x - origin.x), y = Mathf.Max(origin.y, size.y - origin.y);
+            return Mathf.Sqrt(x * x + y * y) + 1;
+        }
+
+        static Focusable FirstControl(VisualElement scope)
+        {
+            foreach (var child in scope.Children())
+            {
+                if (child.resolvedStyle.display == DisplayStyle.None || !child.enabledInHierarchy) continue;
+                if (child.focusable && child.canGrabFocus && (child is Button || child is TextField || child is Toggle)) return child;
+                var inner = FirstControl(child);
+                if (inner != null) return inner;
+            }
+            return null;
+        }
+    }
+}

@@ -90,6 +90,9 @@ namespace WorkplaceStudio.Desktop
                 piko = gameObject.AddComponent<PikoPortrait>();
                 piko.Initialize(root, Message, () => navigation?.ReleasePointer(), FocusHotspot);
                 piko.SetLanguage(PikoText.Parse(settings.pikoLanguage));
+                if (project == null) piko.Attach(shell.Home);
+                WindowsFileDrop.Dropped += FilesDropped;
+                WindowsFileDrop.Enable();
             }
             catch (Exception error) { root.Add(new Label("Could not start the application: " + error.Message)); }
             Application.wantsToQuit += WantsToQuit;
@@ -112,7 +115,7 @@ namespace WorkplaceStudio.Desktop
         {
             // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
             shell = new StudioShell(root);
-            shell.SetLinks(ScenesLink, ShowPhotoScene, null);
+            shell.SetLinks(ScenesLink, () => ShowCreate(shell.TopBar.Q("topbar-create")), null);
             // The dashboard element now carries only the photo screen; the home screen lives in the shell's Home layer.
             dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
             workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);
@@ -585,6 +588,7 @@ namespace WorkplaceStudio.Desktop
         void LateUpdate()
         {
             inputGate?.SyncCapture();
+            WindowsFileDrop.Poll();
             // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
@@ -656,25 +660,27 @@ namespace WorkplaceStudio.Desktop
             try { var saved = ProjectStore.Open(directory); _ = Open(saved, LocalPaths.Resolve(directory, saved.modelFile), directory); }
             catch (Exception error) { ShowNotice("Could not open saved project", error.Message + "\nThe original files are preserved."); }
         }
-        void OpenProject()
+        // The file pickers return false when nothing was opened.
+        bool OpenProject()
         {
             navigation.ReleasePointer();
-            try { var file = WindowsFileDialog.Open(true); if (file != null) OpenSaved(Path.GetDirectoryName(file)); }
-            catch (Exception error) { ShowNotice("Could not open project", error.Message); }
+            try { var file = WindowsFileDialog.Open(true); if (file == null) return false; OpenSaved(Path.GetDirectoryName(file)); return true; }
+            catch (Exception error) { ShowNotice("Could not open project", error.Message); return false; }
         }
-        void ImportModel()
+        bool ImportModel()
         {
             navigation.ReleasePointer();
             try
             {
-                var file = WindowsFileDialog.Open(); if (file == null) return; GlbFiles.Validate(file);
+                var file = WindowsFileDialog.Open(); if (file == null) return false; GlbFiles.Validate(file);
                 string id = Guid.NewGuid().ToString("N");
                 var imported = new TrainingProject { id = id, title = Path.GetFileNameWithoutExtension(file), environmentId = id,
                     modelFile = "environment.glb", modelSha256 = GlbFiles.Sha256(file), navigationMode = "spectator",
                     editor = new EditorDocument { environmentId = id, modelUrl = "environment.glb" } };
                 _ = Open(imported, file, null, true);
+                return true;
             }
-            catch (Exception error) { ShowNotice("Could not open model", error.Message); }
+            catch (Exception error) { ShowNotice("Could not open model", error.Message); return false; }
         }
         void GuardChanges(Action action)
         {
@@ -698,6 +704,8 @@ namespace WorkplaceStudio.Desktop
         }
         void OnDestroy()
         {
+            WindowsFileDrop.Dropped -= FilesDropped;
+            WindowsFileDrop.Disable();
             ClosePhotoScene();
             home?.Dispose(); Curtain.Release(); FogLayer.Release();
             ClearEquipmentPractice();

@@ -45,6 +45,19 @@ namespace WorkplaceStudio.Desktop
         bool JobRunning { get; }
         SceneJob Job { get; }
         void ShowJobScreen();
+        // Create opens as a circle from `from` (its centre); while a scene is being built the job screen opens instead.
+        void ShowCreate(VisualElement from);
+        // The scene engine's folder (null when it is not on this computer); CheckEngine starts the engine's status check,
+        // whose result shows in Engine (Checked, AtelierReady).
+        string EngineRoot { get; }
+        void CheckEngine();
+        // "Locate scene engine…": true when the picked folder holds an engine and was kept.
+        bool LocateEngine();
+        // The file pickers: null, false when nothing was chosen or it could not be opened (the user is told why).
+        string PickPhoto();
+        bool ImportModel();
+        bool OpenProjectFolder();
+        void StartPhotoJob(string photo, string request, bool atelier);
         void Notice(string title, string text);
     }
 }
