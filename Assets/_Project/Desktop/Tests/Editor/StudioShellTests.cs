@@ -194,6 +194,53 @@ namespace WorkplaceStudio.Tests
             Assert.That(ui.Query<Button>().ToList().Any(b => b.tooltip == turkish), Is.True, "Piko's chat button is not in Turkish.");
         }
 
+        [UnityTest] public IEnumerator ReviseNeedsARequestOrAPhoto()
+        {
+            yield return new EnterPlayMode();
+            yield return ReviseNeedsARequestOrAPhotoInPlayMode();
+        }
+
+        IEnumerator ReviseNeedsARequestOrAPhotoInPlayMode()
+        {
+            yield return LoadStudio(projects =>
+            {
+                // An Atelier scene of the user's own with its source photo, so Revise shows and is on.
+                var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
+                var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
+                copy.title = "Ward";
+                copy.attribution = new Attribution { author = "Claude + Blender 5.2 (test)" };
+                var folder = Path.Combine(projects, "ward");
+                ProjectStore.Save(folder, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+                var photo = new Texture2D(64, 64);
+                Directory.CreateDirectory(Path.Combine(folder, SceneSource.Folder));
+                File.WriteAllBytes(Path.Combine(folder, SceneSource.Folder, "photo.jpg"), photo.EncodeToJPG());
+                Object.DestroyImmediate(photo);
+            });
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "ward"), 30f);
+
+            Press(ui.Q<Button>("topbar-scenes"));
+            var sheet = ui.Q(className: "scenes-sheet");
+            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open"), 5f);
+            var item = sheet.Query(className: "scene-item").ToList().First(e => e.name == "ward");
+            var revise = item.Query<Button>(className: "item-action").ToList().FirstOrDefault(b => b.text == "Revise");
+            Assert.That(revise, Is.Not.Null, "No Revise on the scene.");
+            yield return WaitUntil(() => revise.canGrabFocus, 5f, () => "Revise does not show.");
+            Press(revise);
+
+            var window = ui.Q(className: "revise-window");
+            Assert.That(window, Is.Not.Null, "No Revise window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Revise · Ward"));
+            var start = window.Q<Button>("revise-start");
+            Assert.That(start.enabledSelf, Is.False, "Start is on with neither a request nor a photo.");
+            window.Q<TextField>(className: "revise-request").value = "Add a lamp";
+            yield return WaitUntil(() => start.enabledSelf, 1f, () => "Start stays off with a request: " + window.Q<Label>(className: "revise-reason").text);
+            Assert.That(window.Q<Label>(className: "revise-result").text, Is.EqualTo("Creates Ward · v2. The current version stays."));
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return null;
+            Assert.That(window.ClassListContains("iris--open"), Is.False);
+        }
+
         static string Placement(ScrollView scroll) => "viewport " + scroll.contentViewport.worldBound + ", container " + scroll.contentContainer.worldBound
             + " at " + scroll.contentContainer.transform.position + ", offset " + scroll.scrollOffset + ", horizontal " + scroll.horizontalScroller.value
             + " of " + scroll.horizontalScroller.highValue + ", vertical shown " + scroll.verticalScroller.resolvedStyle.display + ", row "

@@ -101,8 +101,8 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The open library's controls (spec "Scenes kütüphanesi"): Watch build and Revise over the picture's bottom
-        // right while the pointer is on the scene, and the ⋯ button beside its name for the rest. An action that is off
-        // keeps its reason as its tooltip.
+        // right while the pointer is on the scene, and the ⋯ button beside its name for the rest. On the closed strip only
+        // Revise shows there (spec "Film şeridi"). An action that is off keeps its reason as its tooltip.
         public void SetActions(IEnumerable<ActionState> hover, Action<SceneAction> run, Action<Button> menu)
         {
             actions?.RemoveFromHierarchy(); more?.RemoveFromHierarchy(); more = null;
@@ -112,6 +112,7 @@ namespace WorkplaceStudio.Desktop
             {
                 var action = state.Action;
                 var chip = Control(ActionText(action), "item-action", () => run?.Invoke(action));
+                chip.AddToClassList("item-action--" + action.ToString().ToLowerInvariant());
                 if (!state.Enabled) { chip.SetEnabled(false); chip.tooltip = state.Reason; }
                 actions.Add(chip);
             }

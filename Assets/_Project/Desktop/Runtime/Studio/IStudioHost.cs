@@ -66,6 +66,10 @@ namespace WorkplaceStudio.Desktop
         void StartPhotoJob(string photo, string request, bool atelier);
         // Builds the scene again from its source photo, request and mode as a new scene ("… · rebuilt"); the old one stays.
         void StartRebuild(SceneEntry scene);
+        // Revise opens as a circle from `from`; StartRevision runs the engine's revise command into a new version
+        // ("… · v2"), keeping the scene revised as it is.
+        void ShowRevise(SceneEntry scene, VisualElement from);
+        void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos);
         void Notice(string title, string text);
     }
 }

@@ -20,9 +20,9 @@ namespace WorkplaceStudio.Desktop
         public const int StripLength = 8;
         public const float MoveSeconds = .6f, UndoSeconds = 8f;
         const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215;
-        // The actions this build has a place for: Revise comes with Task 17.
+        // The actions this build has a place for (all of SceneAction).
         static readonly HashSet<SceneAction> Wired = new HashSet<SceneAction>
-            { SceneAction.Open, SceneAction.WatchBuild, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
+            { SceneAction.Open, SceneAction.WatchBuild, SceneAction.Revise, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
         static readonly SceneAction[] OnPicture = { SceneAction.WatchBuild, SceneAction.Revise };
         static readonly SceneAction[] InMenu = { SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
 
@@ -134,13 +134,27 @@ namespace WorkplaceStudio.Desktop
                 FilmstripItem item = null;
                 item = new FilmstripItem(entry, images.Thumbnail(entry), images.Photo(entry), current != null && SceneKeys.Same(entry.Key, current),
                     _ => Run(item, SceneAction.Open), images.Layer);
-                var states = SceneActions.For(entry, engine).Where(s => s.Visible && Wired.Contains(s.Action)).ToList();
-                var menuStates = states.Where(s => InMenu.Contains(s.Action)).ToList();
-                item.SetActions(states.Where(s => OnPicture.Contains(s.Action)), action => Run(item, action),
-                    menuStates.Count > 0 ? button => ShowMenu(item, menuStates, button) : (Action<Button>)null);
+                SetActions(item, engine);
                 row.Add(item); items.Add(item);
             }
             UpdateShown();
+        }
+
+        // The engine's state changed (its status check finished): each scene's buttons again, without rebuilding the
+        // row. Left alone while a menu or a rename is open.
+        public void UpdateActions()
+        {
+            if (menu != null || renaming != null) return;
+            var engine = host.Engine;
+            foreach (var item in items) SetActions(item, engine);
+        }
+
+        void SetActions(FilmstripItem item, EngineState engine)
+        {
+            var states = SceneActions.For(item.Entry, engine).Where(s => s.Visible && Wired.Contains(s.Action)).ToList();
+            var menuStates = states.Where(s => InMenu.Contains(s.Action)).ToList();
+            item.SetActions(states.Where(s => OnPicture.Contains(s.Action)), action => Run(item, action),
+                menuStates.Count > 0 ? button => ShowMenu(item, menuStates, button) : (Action<Button>)null);
         }
 
         public void Toggle()
@@ -281,6 +295,7 @@ namespace WorkplaceStudio.Desktop
                 case SceneAction.WatchBuild: Enter(item, EnterMode.WatchBuild); break;
                 case SceneAction.EditPoints: Enter(item, EnterMode.EditPoints); break;
                 case SceneAction.Rebuild: host.StartRebuild(item.Entry); break;
+                case SceneAction.Revise: host.ShowRevise(item.Entry, item.Q(className: "item-actions") ?? item.Frame); break;
                 case SceneAction.Rename: Rename(item); break;
                 case SceneAction.Delete: Delete(item); break;
             }

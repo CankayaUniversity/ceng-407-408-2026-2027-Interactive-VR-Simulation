@@ -115,9 +115,12 @@ namespace WorkplaceStudio.Desktop
             var layered = root.Query<FilmstripItem>().ToList().FirstOrDefault(i => i.HasLayers && i.resolvedStyle.display != DisplayStyle.None);
             if (layered != null)
             {
+                // Shown as when the pointer is on it, so Revise shows in its corner (spec "Film şeridi").
+                layered.AddToClassList("scene-item--active");
                 layered.PlayLayers();
                 yield return Wait(2.2f);
                 yield return Shot("studio-04-strip-layers");
+                layered.RemoveFromClassList("scene-item--active");
                 layered.ResetLayers();
                 yield return Wait(.6f);
             }
@@ -180,7 +183,7 @@ namespace WorkplaceStudio.Desktop
                 }
 
                 // The library: Scenes in the top bar takes the scene home with the library open; then the ⋯ menu of a
-                // scene made from a photo (Revise and Rebuild stay hidden until they are wired).
+                // scene made from a photo.
                 GoHome(true);
                 yield return Wait(10f, () => home.Visible && home.Library.IsOpen);
                 yield return Wait(1f);
@@ -233,6 +236,27 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(1f);
                 }
                 else Debug.LogWarning("HUD tour: Settings did not open");
+
+                // Revise from a scene made from a photo, with a request typed; Start is not pressed.
+                GoHome(true);
+                yield return Wait(10f, () => home.Visible && home.Library.IsOpen);
+                yield return Wait(1f);
+                var reviseButton = home.Library.Items.Where(i => i.style.display != DisplayStyle.None)
+                    .Select(i => i.Q<Button>(className: "item-action--revise")).FirstOrDefault(b => b != null && b.enabledSelf);
+                if (reviseButton != null)
+                {
+                    reviseButton.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) reviseButton.SendEvent(evt);
+                    yield return Wait(3f, () => revise != null && revise.IsOpen && !revise.Moving);
+                    var requestField = revise?.Q<TextField>(className: "revise-request");
+                    if (requestField != null) requestField.value = "Add a fire extinguisher next to the gate. Make the light warmer.";
+                    yield return Wait(.6f);
+                    yield return Shot("studio-11-revise");
+                    shell.HandleEscape();
+                    yield return Wait(1f);
+                }
+                else Debug.LogWarning("HUD tour: no scene in the library has Revise on");
+                shell.HandleEscape();
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

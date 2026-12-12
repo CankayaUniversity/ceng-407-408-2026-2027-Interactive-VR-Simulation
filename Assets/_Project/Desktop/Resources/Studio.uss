@@ -160,8 +160,10 @@
 .scenes-sheet--open .scene-meta--library, .scenes-sheet--open .scene-opened { display: flex; }
 .scenes-sheet--open .scene-meta--strip { display: none; }
 .scene-opened { margin: 1px 0 0 0; padding: 0; color: var(--on-scene-2); font-size: 12px; white-space: nowrap; }
-.item-actions { position: absolute; right: 8px; bottom: 8px; flex-direction: row; display: none; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
-.scenes-sheet--open .item-actions { display: flex; }
+.item-actions { position: absolute; right: 8px; bottom: 8px; flex-direction: row; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+/* The closed strip shows only Revise; the open library shows every button on the picture. */
+.item-action { display: none; }
+.item-action--revise, .scenes-sheet--open .item-action { display: flex; }
 .scene-item:hover .item-actions, .scene-item--active .item-actions, .scene-item--menu .item-actions { opacity: 1; }
 .item-action { margin: 0 0 0 6px; min-height: 0; padding: 5px 10px; border-width: 0; border-radius: 3px; background-color: rgba(13, 12, 10, 0.86); color: var(--ink); font-size: 12px; }
 .item-action:hover, .item-action:focus { border-width: 0; background-color: var(--amber); color: var(--on-amber); }
@@ -235,6 +237,20 @@
 .create-start:hover, .create-start:focus { border-width: 0; background-color: #f6b955; }
 .create-start:active { scale: 0.97 0.97; background-color: var(--amber); }
 .create-reason { flex-shrink: 1; margin: 0 0 0 24px; padding: 0; color: var(--muted); font-size: 14px; }
+
+/* Revise (spec "Revise penceresi"): the photo the scene was made from in an amber frame, the new ones beside it with a
+   ✕ that shows on hover, and "+ Add photo" as an empty tile while there is room. */
+.revise-photos { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
+.revise-photo { width: 160px; height: 100px; margin: 0 12px 12px 0; border-width: 1px; border-color: #3a362e; background-color: #1b1915; overflow: hidden; }
+.revise-photo--source { border-width: 2px; border-color: var(--amber); }
+.revise-photo-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.revise-photo-remove { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; margin: 0; padding: 0; min-height: 0; border-width: 0; border-radius: 12px; background-color: rgba(13, 12, 10, 0.86); color: var(--ink); font-size: 12px; -unity-text-align: middle-center; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.revise-photo:hover .revise-photo-remove, .revise-photo-remove:focus { opacity: 1; }
+.revise-photo-remove:hover, .revise-photo-remove:focus { background-color: var(--amber); color: var(--on-amber); }
+.revise-add { width: 160px; height: 100px; margin: 0 12px 12px 0; padding: 0; min-height: 0; border-width: 1px; border-radius: 0; border-color: #4a453b; background-color: rgba(0, 0, 0, 0); color: var(--muted); font-size: 14px; -unity-text-align: middle-center; }
+.revise-add:hover, .revise-add:focus { border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--headline); }
+.revise-result { margin: 0 0 0 20px; padding: 0; color: var(--muted); font-size: 14px; }
+.revise-reason { margin: 12px 0 0 0; }
 
 /* Settings (spec "Settings penceresi"): the prototype's rows — a value with a link beside it, status lines in muted
    text, the key on an underline in mono, and switch rows separated by thin lines. */

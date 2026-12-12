@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -45,8 +46,11 @@ namespace WorkplaceStudio.Desktop
         volatile Process engineStatusProcess;
         // Work a worker thread hands back to the main thread (LateUpdate runs it).
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
-        readonly System.Collections.Generic.List<Action> engineWaiting = new System.Collections.Generic.List<Action>();
+        readonly List<Action> engineWaiting = new List<Action>();
         CreateWindow create;
+        ReviseWindow revise;
+        // The job screen's heading while the job runs ("Revising Ward"); null for a new scene from a photo.
+        string sceneHeading;
 
         string SceneSettingsFile => Path.Combine(Path.GetDirectoryName(ProjectsDirectory) ?? ProjectsDirectory, "scene-engine.json");
 
@@ -83,7 +87,13 @@ namespace WorkplaceStudio.Desktop
         // A photo dropped onto the window goes to Create while it is open.
         void FilesDropped(string[] files)
         {
-            if (create == null || !create.IsOpen || files == null) return;
+            if (files == null) return;
+            if (revise != null && revise.IsOpen)
+            {
+                foreach (var file in files) revise.AddPhoto(file);
+                return;
+            }
+            if (create == null || !create.IsOpen) return;
             var photo = files.FirstOrDefault(f => new[] { ".jpg", ".jpeg", ".png" }.Contains(Path.GetExtension(f).ToLowerInvariant())) ?? files.FirstOrDefault();
             if (photo != null) create.UsePhoto(photo);
         }
@@ -129,6 +139,8 @@ namespace WorkplaceStudio.Desktop
                 finally { engineStatusProcess = null; }
                 atelierReady = ready; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
                 lock (engineWaiting) { foreach (var waiting in engineWaiting) mainThread.Enqueue(waiting); engineWaiting.Clear(); }
+                // Rebuild and Revise wait on this check: the scenes' buttons follow it.
+                mainThread.Enqueue(() => { if (!destroyed) home?.Library.UpdateActions(); });
             });
         }
 
@@ -163,7 +175,54 @@ namespace WorkplaceStudio.Desktop
         public void StartPhotoJob(string photo, string request, bool atelier)
         {
             if (JobRunning || string.IsNullOrEmpty(photo)) return;
-            GuardChanges(() => StartFromPhoto(photo, request, atelier, "", null, 1));
+            GuardChanges(() => { sceneHeading = null; StartFromPhoto(photo, request, atelier, "", null, 1); });
+        }
+
+        // Revise opens over the library from the scene's Revise button; one window per scene, made again each time.
+        public void ShowRevise(SceneEntry scene, VisualElement from)
+        {
+            if (scene?.Folder == null || practiceLoading != null || entering != null || destroyed) return;
+            if (JobRunning) { ShowPhotoScene(); return; }
+            if (revise != null)
+            {
+                if (revise.IsOpen) return;
+                revise.Dispose(); revise.RemoveFromHierarchy();
+            }
+            revise = new ReviseWindow(this, scene);
+            shell.Windows.Add(revise);
+            navigation.ReleasePointer();
+            revise.Open(from?.panel != null ? from.worldBound.center : root.worldBound.center);
+        }
+
+        // The engine's revise command (an Atelier job): the scene's folder, the request and the new photos, into a new
+        // version that remembers which scene it came from and keeps every photo the scene has now.
+        public void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos)
+        {
+            photos = photos ?? new string[0];
+            if (JobRunning || scene?.Folder == null || !SceneEngine.CanRevise(request, photos.Count) || photos.Count > SceneEngine.MaxRevisePhotos) return;
+            var title = SceneVersions.Next(scene.Title, scenes?.Select(s => s.Title) ?? Enumerable.Empty<string>());
+            GuardChanges(() =>
+            {
+                try
+                {
+                    sceneRequestFile = Path.Combine(Path.GetTempPath(), "workplace-scene-request-" + Guid.NewGuid().ToString("N") + ".txt");
+                    File.WriteAllText(sceneRequestFile, request ?? "", new UTF8Encoding(false));
+                }
+                catch (Exception error) { ShowNotice("Could not start the scene engine", error.Message); return; }
+                var source = SceneSource.Photo(scene.Folder) ?? photos.FirstOrDefault();
+                scenePhoto = source; sceneRequest = request ?? "";
+                if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
+                scenePhotoTexture = source != null ? ThumbnailCapture.Load(source, 1600, 1600) : null;
+                sceneSources = new SceneJobSources
+                {
+                    Mode = "atelier", Request = sceneRequest, DerivedFrom = scene.ProjectId, Version = SceneVersions.VersionOf(title),
+                    Photos = SceneSource.Photos(scene.Folder).Concat(photos).ToList()
+                };
+                sceneHeading = "Revising " + scene.Title;
+                if (!StartSceneProcess(SceneEngine.ReviseArguments(scene.Folder, sceneRequestFile, photos, title), new SceneJob { Mode = "atelier" })) return;
+                revise?.Close();
+                OpenJobScreen();
+            });
         }
 
         // Rebuild: the same photo, request and mode as the scene was made with (its kind when build.json is missing),
@@ -175,7 +234,7 @@ namespace WorkplaceStudio.Desktop
             var record = SceneSource.Read(scene.Folder);
             bool atelier = record?.mode != null ? record.mode == "atelier" : scene.Kind == SceneKind.Atelier;
             var title = SceneVersions.Rebuilt(scene.Title, scenes?.Select(s => s.Title) ?? Enumerable.Empty<string>());
-            GuardChanges(() => StartFromPhoto(photo, record?.request ?? "", atelier, title, scene.ProjectId, 1));
+            GuardChanges(() => { sceneHeading = "Rebuilding " + scene.Title; StartFromPhoto(photo, record?.request ?? "", atelier, title, scene.ProjectId, 1); });
         }
 
         void StartFromPhoto(string photo, string request, bool atelier, string title, string derivedFrom, int version)
@@ -260,7 +319,7 @@ namespace WorkplaceStudio.Desktop
             dashboard.Clear(); sceneShot = null; sceneLogShown = 0; sceneStagesShown = -1; sceneShotShown = null;
             if (sceneJob == null) { LeavePhotoScene(); return; }
             var top = Box("actions"); top.Add(Button("← Home", LeavePhotoScene)); dashboard.Add(top);
-            var title = Label(sceneJob.Finished ? (sceneJob.Succeeded ? "Your scene is ready" : "The scene could not be made") : "Building a scene from your photo", "hero-title");
+            var title = Label(sceneJob.Finished ? (sceneJob.Succeeded ? "Your scene is ready" : "The scene could not be made") : sceneHeading ?? "Building a scene from your photo", "hero-title");
             StudioTheme.ApplyDisplay(title); dashboard.Add(title);
             if (!sceneJob.Finished) RenderSceneRunning();
             else RenderSceneResult();
@@ -395,6 +454,7 @@ namespace WorkplaceStudio.Desktop
             {
                 dashboard.Add(Label(sceneJob.Title ?? "Scene ready", "card-title"));
                 if (!string.IsNullOrEmpty(sceneJob.Summary)) dashboard.Add(Label(sceneJob.Summary, "hero-description"));
+                if (sceneJob.Dropped.Count > 0) dashboard.Add(Label("Points removed with their objects: " + string.Join(", ", sceneJob.Dropped) + ".", "hero-description"));
                 var preview = sceneJob.PreviewPath;
                 if (preview != null && File.Exists(preview))
                 {
@@ -610,6 +670,7 @@ namespace WorkplaceStudio.Desktop
             try { var status = engineStatusProcess; if (status != null && !status.HasExited) status.Kill(); }
             catch (Exception) { }
             create?.Dispose();
+            revise?.Dispose();
             scenePump?.Pause(); scenePump = null;
             StopForge();
             if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
