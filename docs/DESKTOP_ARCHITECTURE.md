@@ -78,6 +78,40 @@ ayrılır; revizyon eski seçimlerin sonradan bilgi kartı açmasını önler.
 Markerlar kamera projeksiyonuyla güncellenir; her marker için her kare
 geometri picking yapılmaz.
 
+## Studio katmanı
+
+Ana sayfa, sahne kütüphanesi ve Create/Settings/Revise pencereleri
+`Runtime/Studio` altındadır. Ekranlar uygulamaya yalnız `IStudioHost`
+üzerinden ulaşır; `DesktopBootstrap` bunu `DesktopStudioHost.cs` ve
+`DesktopPhotoScene.cs` içinde uygular. `StudioShell` katmanları sırasıyla
+Home, TopBar, Windows ve Overlay'dir; iris pencereler (`IrisWindow`) üst
+çubuğun da üstünde açılır ve Esc yığını kabuktadır.
+
+Unity'den bağımsız kurallar Core'dadır:
+
+- `StudioSettings`, `StudioPaths`, `RecentScenes`, `AtomicFile`: ayarlar ve
+  son açılanlar, atomik yazma;
+- `SceneLibrary`, `SceneActions`, `SceneVersions`, `SceneTrash`: sahne listesi,
+  hangi eylemin açık olduğu ve nedeni, v2/rebuilt adları, geri alınabilir silme;
+- `SceneSource`, `SourceLocator`: projenin yanındaki `source/` klasörü
+  (fotoğraflar, katman görüntüleri, `scene.py`, `build.json`) ve eski
+  projelerin kaynaklarını motorun iş klasörlerinden bulma;
+- `SceneEngine`: Python sahne motorunun `run`/`revise`/`status` komutları ve
+  JSON olay akışı (`SceneJob`);
+- `PikoText`, `StudioLayout`, `StudioCamera`: Piko metinleri (en/tr) ve
+  pencereye bağlı ölçüler.
+
+Veri klasörü varsayılan olarak `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`
+altındadır. `WORKPLACE_STUDIO_DATA` ayarları ve küçük resimleri,
+`WORKPLACE_STUDIO_PROJECTS` projeleri başka bir klasöre taşır (testler ve HUD
+turu bunu kullanır). `WORKPLACE_SCENE_ENGINE` motor klasörünü gösterir;
+`WORKPLACE_TEST_ENGINE=ready` testlerde motoru hazır sayar ve süreç başlatmaz.
+
+Uygulama odakta değilken 20 fps'e iner. `--fps-log` 5 saniyede bir ortalama
+ve en kötü kare süresini Player.log'a yazar. `--hud-tour <klasör>
+--hud-tour-only studio` Studio ekranlarının görüntülerini alır
+(`desktop-tools/Run-HudTour.ps1 -Only studio`).
+
 ## Gelecek modüller
 
 Yerel AI üretimi bu dilimde yoktur. Gelecekteki modülün ilk sınırı yerel

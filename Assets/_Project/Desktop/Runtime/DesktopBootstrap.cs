@@ -52,6 +52,7 @@ namespace WorkplaceStudio.Desktop
             var desktopPipeline = Resources.Load<RenderPipelineAsset>("DesktopPipeline");
             if (desktopPipeline != null) { GraphicsSettings.defaultRenderPipeline = desktopPipeline; QualitySettings.renderPipeline = desktopPipeline; }
             Application.targetFrameRate = 60;
+            fpsLog = Environment.GetCommandLineArgs().Contains("--fps-log");
             var rig = new GameObject("Desktop input adapter"); rig.transform.SetParent(transform);
             navigation = rig.AddComponent<DesktopNavigation>(); navigation.Initialize();
             // Equipment sounds are heard from the learner's camera.
@@ -587,8 +588,38 @@ namespace WorkplaceStudio.Desktop
                 pin.tooltip = spot.title; pin.focusable = true; pin.pickingMode = PickingMode.Position; markerLayer.Add(pin); pins.Add(spot, pin);
             }
         }
+        // In front Studio runs at the display's pace (vSync) or 60 fps; behind other windows at 20, so the live home
+        // scene does not spend the GPU for nothing. targetFrameRate counts only with vSync off, so vSync is turned off
+        // while unfocused and put back after. The editor keeps its own pace.
+        int focusedVSync = -1;
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (Application.isEditor) return;
+            if (focusedVSync < 0) focusedVSync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = focused ? focusedVSync : 0;
+            Application.targetFrameRate = focused ? 60 : 20;
+        }
+
+        // "--fps-log": every 5 s the average and the worst frame time go to Player.log.
+        bool fpsLog;
+        float fpsSince, fpsWorst;
+        int fpsFrames;
+
+        void LogFrameTimes()
+        {
+            float frame = Time.unscaledDeltaTime;
+            fpsFrames++; fpsWorst = Mathf.Max(fpsWorst, frame);
+            float span = Time.unscaledTime - fpsSince;
+            if (span < 5f) return;
+            Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Frame time: average {0:0.0} ms, worst {1:0.0} ms, {2} frames in {3:0.0} s", span / fpsFrames * 1000f, fpsWorst * 1000f, fpsFrames, span));
+            fpsSince = Time.unscaledTime; fpsFrames = 0; fpsWorst = 0;
+        }
+
         void LateUpdate()
         {
+            if (fpsLog) LogFrameTimes();
             inputGate?.SyncCapture();
             WindowsFileDrop.Poll();
             while (mainThread.TryDequeue(out var work)) work();
