@@ -4,7 +4,7 @@
 
 Sahne: "Pist 27: Kalkış Öncesi Kokpit" (`ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1`). Atelier, Gemini ile üretilmiş bir eğitim uçağı kokpiti fotoğrafından yaptı. İstek metni: `E:\Ders\Bitirme\kokpit-adaylari\istek.txt`.
 
-Belgede bütün sahneler için küçük bir ek de var: nokta işaretlerini gizleyip gösteren **Points** düğmesi (bkz. "Ek: Points düğmesi"). Ek kokpitten bağımsızdır; plan onu ilk iş olarak yapabilir.
+Nokta işaretlerini gizleyip gösteren **Points** düğmesi önce bu belgedeydi. 2026-12-13'te sahne ekranı belgesine (`2026-12-13-scene-screen-design.md`) taşındı. Kokpit eğitimi o belgedeki yeni sahne ekranının üstüne kurulur; önce sahne ekranı yapılır.
 
 ## Neden
 
@@ -86,7 +86,7 @@ Uçuş için **A seçeneği** seçildi (kullanıcı: "bu iyi"). Fizik yok. Son a
   - kart kontrol listesine dönüşür.
 - Görünüm gerçeğe yakın olmalı.
 - Nokta işaretleri (2026-12-13), kullanıcı: "sürekli açık olması iyi olmuyor".
-  - Gizleme düğmesi üst çubukta durur, adı **Points**. H tuşu da aynı işi yapar.
+  - Gizleme düğmesinin adı **Points**. H tuşu da aynı işi yapar. Yeri, sahne ekranı belgesindeki haptır.
   - Son seçim hatırlanır.
 - Model (2026-12-13): pişirme adımı ibreleri ve sabit parçaları ayrı bıraksın; Pist 27 yerelde yeniden pişirilsin. Studio açılışta modeli kesmez, kusurlar da kabul edilmez.
 - Görüş dışındaki kumandalar (2026-12-13): kamera her adımda sıradaki kumandaya kendisi bakar. Öğrenci istersen sağ tuşla sürükleyerek etrafa bakar.
@@ -108,7 +108,7 @@ Uçuş için **A seçeneği** seçildi (kullanıcı: "bu iyi"). Fizik yok. Son a
 
 ### Başlayınca
 
-- Scene Explorer ve Inspector kapanır, Focus view gibi. Eğitim bitince eski hallerine döner.
+- Preview'da Scene Explorer ve Inspector zaten görünmez (sahne ekranı belgesi). Eğitim boyunca hap da gizlenir; eğitim bitince geri gelir.
 - Kamera yaklaşık 1 saniyede pilot gözüne süzülür: sol koltuk, göz hizası. Panel ve pist birlikte görünür.
 - Nokta işaretleri (numaralı halkalar) Points düğmesinin durumu ne olursa olsun gizlenir. Eğitim bitince kullanıcının Points seçimi geri gelir. Sıradaki kumandanın çevresinde ince, amber bir halka durur.
 - **Kamera her adımda sıradaki kumandaya kendisi bakar.** Gerekirse yaklaşık 1 saniyede döner, böylece halka hep ekranda kalır. Bu en çok iki kumanda için gerekli, çünkü ikisi de pilot gözünden görünmüyor:
@@ -117,7 +117,7 @@ Uçuş için **A seçeneği** seçildi (kullanıcı: "bu iyi"). Fizik yok. Son a
 - Son üç adımda (gaz, fren, lövye) kamera panel ve pisti birlikte gösterir.
 - WASD kapalıdır, çünkü öğrenci oturuyor.
 - Sağ tuş basılıyken sürüklemek etrafa baktırır; tuş bırakılınca imleç geri gelir. Eğitimde Esc ile fare bırakmaya gerek kalmaz. Kumandalara imleçle tıklanır.
-- Toolbar'daki Training ▾ ve Exam ▾ düğmeleri eğitim boyunca kapalıdır.
+- Hap gizli olduğu için eğitim boyunca Training menüsüne ulaşılamaz; başka bir eğitim ya da sınav başlatılamaz.
 - Kartta şunlar görünür:
   - ilerleme, örneğin "3/12";
   - 12 satırlık liste: ✓ biten, ▶ sıradaki, ○ bekleyen adım;
@@ -265,20 +265,9 @@ Kalan parçalar bugünkü gibi birleşir. Kumandanın adı (örneğin `FlapSwitc
 - İbre düğümleri yoksa, yani sahne eski pişirmeden geliyorsa, eğitim yine çalışır. Bu durumda ibreler donuk kalır; hız ve irtifa kartta yazı olarak görünür.
 - Hangi düğüm uçağa ait: merkezi `Airframe`'in kutusunun içinde kalan kök düğümler. Kalanlar dünyadır: bu sahnede `Airfield` ve `HorizonHaze_far.001`. Bu kural hangarlı bir sahnede de doğru çalışır, çünkü hangar uçakla birlikte hareket etmez.
 
-## Ek: Points düğmesi (bütün sahneler)
+## Ek: Points düğmesi — taşındı
 
-- **Yeri:** sahne ekranının üst çubuğunda, Explorer · Inspector · Focus view grubunda, aynı görünümde bir aç/kapa düğmesi. Adı "Points".
-  - Seçili olduğunda noktalar görünür.
-  - İpucu metni: "Show or hide points (H)".
-- **H tuşu** düğmeyle aynı işi yapar. Bir yazı alanı odaktayken çalışmaz: Explorer araması ve Piko sohbeti.
-- **Kapalıyken:** yalnız numaralı nokta işaretleri gizlenir. Bunlar etkilenmez:
-  - Scene Explorer listesi ve Inspector;
-  - durum çubuğundaki "11 areas / 19 points" yazısı;
-  - ekipman alıştırmasının vurgusu ve kokpitteki halka.
-- **Listeden nokta seçmek** kapalıyken de çalışır: kamera noktaya gider, Inspector açılır, işaret görünmez.
-- **Editor modunda** noktalar hep görünür, çünkü düzenlemek için gerekiyorlar. Düğme pasiftir; ipucu metni bunu söyler.
-- **Hatırlama:** seçim Studio ayarlarına (`StudioSettings`) kaydedilir. İlk açılışta noktalar açıktır, bugünkü gibi. Kapatılınca sonraki sahnelerde ve Studio yeniden açıldığında da kapalı gelir. Settings penceresinde ayrı bir satır yok.
-- Bugün nokta işaretleri ve ekipman alıştırmasının vurgusu aynı katmanda (`markerLayer`) çiziliyor. Gizleme bütün katmanı değil, yalnız nokta işaretlerini kapsar.
+Bu bölüm 2026-12-13'te `2026-12-13-scene-screen-design.md` belgesinin "Points" bölümüne taşındı. Kokpit eğitimi için geçerli tek kural şu: eğitim boyunca işaretler Points'in durumundan bağımsız olarak gizlidir (bkz. "Başlayınca").
 
 ## Kod yapısı (öneri)
 
@@ -339,13 +328,7 @@ Sınıf ve dosya adları kurucuya kalır.
 - Yeni sürümün noktaları ve metinleri eskisiyle aynıdır.
 - Bugünkü motor testleri geçer.
 
-**Points düğmesi:**
-- Core'da: ayar kaydedilir ve geri okunur; ilk değer açık.
-- Unity'de:
-  - düğme ve H tuşu işaretleri gizler ve gösterir;
-  - Editor modunda işaretler görünür kalır;
-  - seçim başka bir sahneye geçince korunur;
-  - alıştırma vurgusu gizlenmez.
+**Points düğmesi:** testleri sahne ekranı belgesinde.
 
 **Ekran turu:** gerçek Pist 27 sahnesinde, 1440×900'de şu anların görüntüsü alınır:
 - kart;
@@ -374,10 +357,7 @@ Sınıf ve dosya adları kurucuya kalır.
 - Heading ve Attitude kadranları ayrılamazsa bu sürümde donuk kalırlar.
 - Kokpit adlarından tanınır, `project.json`'a yazılmaz.
 - Piko'ya dokunulmaz; ipuçları kartta "Piko · …" satırı olarak görünür.
-- Points düğmesinin adı İngilizce, çünkü üst çubuğun bütün düğmeleri İngilizce.
-- Points kapalıyken listeden seçilen noktanın işareti de görünmez.
-- Editor modunda noktalar hep görünür ve Points düğmesi pasiftir.
-- Points seçimi Settings penceresinde ayrı bir satır olarak görünmez.
+- Points ile ilgili kararlar sahne ekranı belgesine taşındı.
 
 ## Kurucuya bırakılanlar
 
