@@ -23,7 +23,7 @@ namespace WorkplaceStudio.Tests
         InputGateTestWindow testWindow;
         IStudioHost host;
         VisualElement ui;
-        string dataFolder, savedData, savedProjects;
+        string dataFolder, savedData, savedProjects, savedEngine;
 
         [UnityTearDown] public IEnumerator CleanUp()
         {
@@ -35,6 +35,7 @@ namespace WorkplaceStudio.Tests
                 Environment.SetEnvironmentVariable(StudioPaths.DataVariable, savedData);
                 Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, savedProjects);
                 Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", null);
+                Environment.SetEnvironmentVariable(SceneEngine.Variable, savedEngine);
                 try { if (Directory.Exists(dataFolder)) Directory.Delete(dataFolder, true); }
                 catch (IOException) { }
             }
@@ -241,6 +242,109 @@ namespace WorkplaceStudio.Tests
             Assert.That(window.ClassListContains("iris--open"), Is.False);
         }
 
+        [UnityTest] public IEnumerator ReviseRunsTheEngineAndKeepsTheNewVersion()
+        {
+            yield return new EnterPlayMode();
+            yield return ReviseRunsTheEngineAndKeepsTheNewVersionInPlayMode();
+        }
+
+        // A stand-in engine (web/engine.py on the real engine's Python) answers the revise command at once: it copies the
+        // scene as "<title>", reports one layer, a job folder with scene.py and a dropped point. Studio's side runs as it
+        // does for a real revision: the command line, the job screen, the sources kept in the new scene and the library.
+        IEnumerator ReviseRunsTheEngineAndKeepsTheNewVersionInPlayMode()
+        {
+            var realEngine = SceneEngine.Locate(Environment.GetEnvironmentVariable(SceneEngine.Variable), null, new[] { Directory.GetParent(Application.dataPath).FullName });
+            var venv = realEngine != null ? Path.Combine(realEngine, ".venv") : null;
+            if (venv == null || !File.Exists(Path.Combine(venv, "pyvenv.cfg"))) Assert.Ignore("No scene engine with a Python venv on this computer.");
+            string folder = null, newPhoto = null;
+            yield return LoadStudio(projects =>
+            {
+                var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
+                var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
+                copy.title = "Ward";
+                copy.attribution = new Attribution { author = "Claude + Blender 5.2 (test)" };
+                folder = Path.Combine(projects, "ward");
+                ProjectStore.Save(folder, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+                var picture = new Texture2D(64, 64);
+                Directory.CreateDirectory(Path.Combine(folder, SceneSource.Folder));
+                File.WriteAllBytes(Path.Combine(folder, SceneSource.Folder, "photo.jpg"), picture.EncodeToJPG());
+                newPhoto = Path.Combine(Path.GetDirectoryName(projects), "close-up.jpg");
+                File.WriteAllBytes(newPhoto, picture.EncodeToJPG());
+                Object.DestroyImmediate(picture);
+
+                var engine = Path.Combine(Path.GetDirectoryName(projects), "engine");
+                Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
+                Directory.CreateDirectory(Path.Combine(engine, "web"));
+                File.Copy(Path.Combine(venv, "Scripts", "python.exe"), Path.Combine(engine, ".venv", "Scripts", "python.exe"));
+                File.Copy(Path.Combine(venv, "pyvenv.cfg"), Path.Combine(engine, ".venv", "pyvenv.cfg"));
+                File.WriteAllText(Path.Combine(engine, "web", "__init__.py"), "");
+                File.WriteAllText(Path.Combine(engine, "web", "engine.py"), StubEngine);
+                Environment.SetEnvironmentVariable(SceneEngine.Variable, engine);
+            });
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "ward"), 30f);
+
+            Press(ui.Q<Button>("topbar-scenes"));
+            var sheet = ui.Q(className: "scenes-sheet");
+            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open"), 5f);
+            var revise = sheet.Query(className: "scene-item").ToList().First(e => e.name == "ward").Q<Button>(className: "item-action--revise");
+            yield return WaitUntil(() => revise.canGrabFocus, 5f, () => "Revise does not show.");
+            Press(revise);
+            var window = ui.Q<ReviseWindow>();
+            yield return WaitUntil(() => window != null && window.ClassListContains("iris--open"), 2f);
+            window.Q<TextField>(className: "revise-request").value = "Add a lamp";
+            Assert.That(window.AddPhoto(newPhoto), Is.True, "The new photo was not taken.");
+            var start = window.Q<Button>("revise-start");
+            yield return WaitUntil(() => start.enabledSelf && start.canGrabFocus, 2f);
+            Press(start);
+
+            yield return WaitUntil(() => host.Job != null && host.Job.Finished, 60f,
+                () => "Job: " + (host.Job == null ? "none" : string.Join(" | ", host.Job.Log)));
+            Assert.That(host.Job.Succeeded, Is.True, host.Job.Error);
+            Assert.That(host.Job.Log, Has.Some.EqualTo("stub · request=Add a lamp photos=1 title=Ward · v2"));
+
+            // The new version is a scene of its own beside the old one, and keeps how it was made.
+            yield return WaitUntil(() => host.Scenes.Any(e => e.Title == "Ward · v2"), 10f);
+            var made = host.Scenes.First(e => e.Title == "Ward · v2");
+            Assert.That(host.Scenes.Any(e => e.Title == "Ward" && e.Folder == folder), Is.True, "The old version is gone.");
+            var record = SceneSource.Read(made.Folder);
+            Assert.That(record, Is.Not.Null, "No source/build.json in the new version.");
+            Assert.That(record.mode, Is.EqualTo("atelier"));
+            Assert.That(record.request, Is.EqualTo("Add a lamp"));
+            Assert.That(record.version, Is.EqualTo(2));
+            Assert.That(record.derivedFrom, Is.EqualTo(host.Scenes.First(e => e.Folder == folder).ProjectId));
+            Assert.That(record.photos, Is.EqualTo(new[] { "source/photo.jpg", "source/photo-2.jpg" }));
+            Assert.That(File.Exists(Path.Combine(made.Folder, SceneSource.Folder, "scene.py")), Is.True, "scene.py was not kept.");
+            Assert.That(File.Exists(Path.Combine(made.Folder, SceneSource.Folder, "stage-1.jpg")), Is.True, "The layer was not kept.");
+            Assert.That(ui.Query<Label>().ToList().Any(l => l.text == "Points removed with their objects: Old shelf."), Is.True,
+                "The result does not name the dropped point.");
+        }
+
+        // The stand-in for `python -m web.engine revise`: the events a real revision sends, at once.
+        const string StubEngine = @"import json, os, shutil, sys
+args = sys.argv[1:]
+def value(name):
+    return args[args.index(name) + 1] if name in args else ''
+photos = [args[i + 1] for i, a in enumerate(args) if a == '--photo']
+project, title = value('--project'), value('--title')
+request = open(value('--request-file'), encoding='utf-8').read() if value('--request-file') else ''
+def say(event):
+    print(json.dumps(event), flush=True)
+say({'type': 'started', 'job_id': 'stub-revision', 'mode': 'atelier'})
+say({'type': 'log', 'tag': 'stub', 'text': 'request=%s photos=%d title=%s' % (request, len(photos), title)})
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+job = os.path.join(root, 'job')
+os.makedirs(job, exist_ok=True)
+open(os.path.join(job, 'scene.py'), 'w').write('# scene')
+say({'type': 'stage_shot', 'stage': 1, 'name': 'Form', 'voice': 'The room again.', 'path': os.path.join(project, 'source', 'photo.jpg')})
+target = os.path.join(os.environ['WORKPLACE_STUDIO_PROJECTS'], os.path.basename(project) + '-v2')
+shutil.copytree(project, target, ignore=shutil.ignore_patterns('source'))
+manifest = os.path.join(target, 'project.json')
+data = json.load(open(manifest, encoding='utf-8'))
+data['title'] = title
+json.dump(data, open(manifest, 'w', encoding='utf-8'))
+say({'type': 'result', 'title': title, 'studio_dir': target, 'job_dir': job, 'dropped': ['Old shelf']})
+";
+
         static string Placement(ScrollView scroll) => "viewport " + scroll.contentViewport.worldBound + ", container " + scroll.contentContainer.worldBound
             + " at " + scroll.contentContainer.transform.position + ", offset " + scroll.scrollOffset + ", horizontal " + scroll.horizontalScroller.value
             + " of " + scroll.horizontalScroller.highValue + ", vertical shown " + scroll.verticalScroller.resolvedStyle.display + ", row "
@@ -267,6 +371,7 @@ namespace WorkplaceStudio.Tests
         {
             savedData = Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
             savedProjects = Environment.GetEnvironmentVariable(StudioPaths.ProjectsVariable);
+            savedEngine = Environment.GetEnvironmentVariable(SceneEngine.Variable);
             // The engine counts as found and ready, and no status process starts.
             Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", "ready");
             dataFolder = Path.Combine(Path.GetTempPath(), "WorkplaceStudioShellTest-" + Guid.NewGuid().ToString("N"));
