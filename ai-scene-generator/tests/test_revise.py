@@ -89,6 +89,20 @@ class ReviseTests(unittest.TestCase):
         self.assertEqual(pts["overview"]["eye"], revise.to_blender(SAMPLE_PROJECT["overview"]["position"]))
         self.assertEqual((pts["title"], pts["summary"]), ("Oda", ""))
 
+    def test_points_keep_their_text_as_corrected_in_studio(self):
+        # Text fixed by hand in Studio goes to Claude as it is, and the brief says to keep it unless asked.
+        project = json.loads(json.dumps(SAMPLE_PROJECT))
+        project["editor"]["hotspots"][0].update(title="Hasta yatağı", description="Yatak başı 30° kalkık olmalı.")
+        project["editor"]["hotspots"][2]["description"] = "Yastık kılıfı her hastada değişir."
+        main = revise.current_points(project)["hotspots"][0]
+        self.assertEqual((main["title"], main["description"]), ("Hasta yatağı", "Yatak başı 30° kalkık olmalı."))
+        self.assertEqual(main["subs"][0]["description"], "Yastık kılıfı her hastada değişir.")
+        (self.project_dir / "project.json").write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
+        work = revise.prepare("abc123def460", self.project_dir, [], "", jobs_root=self.jobs)
+        sent = json.loads((work / "current_points.json").read_text(encoding="utf-8"))["hotspots"][0]
+        self.assertEqual(sent["title"], "Hasta yatağı")
+        self.assertIn("change a point only when the request asks for it", revise.brief("", has_scene=True))
+
     def test_points_without_an_area_look_from_the_overview(self):
         project = json.loads(json.dumps(SAMPLE_PROJECT))
         project["editor"]["hotspots"][1]["zoneId"] = None
