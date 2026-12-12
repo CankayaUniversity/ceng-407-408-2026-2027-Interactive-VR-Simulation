@@ -253,33 +253,13 @@ namespace WorkplaceStudio.Tests
         // does for a real revision: the command line, the job screen, the sources kept in the new scene and the library.
         IEnumerator ReviseRunsTheEngineAndKeepsTheNewVersionInPlayMode()
         {
-            var realEngine = SceneEngine.Locate(Environment.GetEnvironmentVariable(SceneEngine.Variable), null, new[] { Directory.GetParent(Application.dataPath).FullName });
-            var venv = realEngine != null ? Path.Combine(realEngine, ".venv") : null;
-            if (venv == null || !File.Exists(Path.Combine(venv, "pyvenv.cfg"))) Assert.Ignore("No scene engine with a Python venv on this computer.");
+            var venv = EngineVenv();
             string folder = null, newPhoto = null;
             yield return LoadStudio(projects =>
             {
-                var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
-                var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
-                copy.title = "Ward";
-                copy.attribution = new Attribution { author = "Claude + Blender 5.2 (test)" };
-                folder = Path.Combine(projects, "ward");
-                ProjectStore.Save(folder, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
-                var picture = new Texture2D(64, 64);
-                Directory.CreateDirectory(Path.Combine(folder, SceneSource.Folder));
-                File.WriteAllBytes(Path.Combine(folder, SceneSource.Folder, "photo.jpg"), picture.EncodeToJPG());
+                folder = MakeWard(projects, venv, null);
                 newPhoto = Path.Combine(Path.GetDirectoryName(projects), "close-up.jpg");
-                File.WriteAllBytes(newPhoto, picture.EncodeToJPG());
-                Object.DestroyImmediate(picture);
-
-                var engine = Path.Combine(Path.GetDirectoryName(projects), "engine");
-                Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
-                Directory.CreateDirectory(Path.Combine(engine, "web"));
-                File.Copy(Path.Combine(venv, "Scripts", "python.exe"), Path.Combine(engine, ".venv", "Scripts", "python.exe"));
-                File.Copy(Path.Combine(venv, "pyvenv.cfg"), Path.Combine(engine, ".venv", "pyvenv.cfg"));
-                File.WriteAllText(Path.Combine(engine, "web", "__init__.py"), "");
-                File.WriteAllText(Path.Combine(engine, "web", "engine.py"), StubEngine);
-                Environment.SetEnvironmentVariable(SceneEngine.Variable, engine);
+                File.Copy(Path.Combine(folder, SceneSource.Folder, "photo.jpg"), newPhoto);
             });
             yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "ward"), 30f);
 
@@ -319,24 +299,109 @@ namespace WorkplaceStudio.Tests
                 "The result does not name the dropped point.");
         }
 
-        // The stand-in for `python -m web.engine revise`: the events a real revision sends, at once.
+        [UnityTest] public IEnumerator RebuildMakesANewSceneFromTheSourcePhoto()
+        {
+            yield return new EnterPlayMode();
+            yield return RebuildMakesANewSceneFromTheSourcePhotoInPlayMode();
+        }
+
+        // Rebuild from the ⋯ menu runs the engine's run command with the photo, request and mode the scene was made with
+        // (build.json), titled "… · rebuilt"; the new scene remembers where it came from.
+        IEnumerator RebuildMakesANewSceneFromTheSourcePhotoInPlayMode()
+        {
+            var venv = EngineVenv();
+            string folder = null;
+            yield return LoadStudio(projects =>
+            {
+                folder = MakeWard(projects, venv, new SceneBuildRecord { mode = "fast", request = "Hand hygiene", photos = { "source/photo.jpg" } });
+            });
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "ward"), 30f);
+
+            Press(ui.Q<Button>("topbar-scenes"));
+            var sheet = ui.Q(className: "scenes-sheet");
+            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open"), 5f);
+            var more = sheet.Query(className: "scene-item").ToList().First(e => e.name == "ward").Q<Button>(className: "item-more");
+            yield return WaitUntil(() => more.canGrabFocus, 5f, () => "The ⋯ button does not show.");
+            Press(more);
+            yield return WaitUntil(() => ui.Q(className: "item-menu") != null, 5f, () => "No ⋯ menu.");
+            Press(ui.Q(className: "item-menu").Query<Button>().ToList().First(b => b.text == "Rebuild"));
+
+            yield return WaitUntil(() => host.Job != null && host.Job.Finished, 60f,
+                () => "Job: " + (host.Job == null ? "none" : string.Join(" | ", host.Job.Log)));
+            Assert.That(host.Job.Succeeded, Is.True, host.Job.Error);
+            Assert.That(host.Job.Log, Has.Some.EqualTo("stub · run mode=fast request=Hand hygiene photos=1 title=Ward · rebuilt"));
+            yield return WaitUntil(() => host.Scenes.Any(e => e.Title == "Ward · rebuilt"), 10f);
+            var made = host.Scenes.First(e => e.Title == "Ward · rebuilt");
+            var record = SceneSource.Read(made.Folder);
+            Assert.That(record, Is.Not.Null, "No source/build.json in the rebuilt scene.");
+            Assert.That(record.mode, Is.EqualTo("fast"));
+            Assert.That(record.request, Is.EqualTo("Hand hygiene"));
+            Assert.That(record.version, Is.EqualTo(1));
+            Assert.That(record.derivedFrom, Is.EqualTo(host.Scenes.First(e => e.Folder == folder).ProjectId));
+            Assert.That(record.photos, Is.EqualTo(new[] { "source/photo.jpg" }));
+        }
+
+        // The real engine's venv, whose launcher the stand-in engine borrows; the test is skipped without one.
+        static string EngineVenv()
+        {
+            var realEngine = SceneEngine.Locate(Environment.GetEnvironmentVariable(SceneEngine.Variable), null, new[] { Directory.GetParent(Application.dataPath).FullName });
+            var venv = realEngine != null ? Path.Combine(realEngine, ".venv") : null;
+            if (venv == null || !File.Exists(Path.Combine(venv, "pyvenv.cfg"))) Assert.Ignore("No scene engine with a Python venv on this computer.");
+            return venv;
+        }
+
+        // "Ward": an Atelier copy of the nursing room with a source photo (and `record` as its build.json), and the
+        // stand-in engine next to the projects folder, which WORKPLACE_SCENE_ENGINE points at.
+        static string MakeWard(string projects, string venv, SceneBuildRecord record)
+        {
+            var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
+            var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
+            copy.title = "Ward";
+            copy.attribution = new Attribution { author = "Claude + Blender 5.2 (test)" };
+            var folder = Path.Combine(projects, "ward");
+            ProjectStore.Save(folder, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+            var picture = new Texture2D(64, 64);
+            Directory.CreateDirectory(Path.Combine(folder, SceneSource.Folder));
+            File.WriteAllBytes(Path.Combine(folder, SceneSource.Folder, "photo.jpg"), picture.EncodeToJPG());
+            Object.DestroyImmediate(picture);
+            if (record != null) SceneSource.Write(folder, record);
+
+            var engine = Path.Combine(Path.GetDirectoryName(projects), "engine");
+            Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
+            Directory.CreateDirectory(Path.Combine(engine, "web"));
+            File.Copy(Path.Combine(venv, "Scripts", "python.exe"), Path.Combine(engine, ".venv", "Scripts", "python.exe"));
+            File.Copy(Path.Combine(venv, "pyvenv.cfg"), Path.Combine(engine, ".venv", "pyvenv.cfg"));
+            File.WriteAllText(Path.Combine(engine, "web", "__init__.py"), "");
+            File.WriteAllText(Path.Combine(engine, "web", "engine.py"), StubEngine);
+            Environment.SetEnvironmentVariable(SceneEngine.Variable, engine);
+            return folder;
+        }
+
+        // The stand-in for `python -m web.engine revise|run`: the events a real job sends, at once. `run` copies the
+        // project its photo sits in (source/photo.jpg), as the real engine would make one from the photo.
         const string StubEngine = @"import json, os, shutil, sys
 args = sys.argv[1:]
 def value(name):
     return args[args.index(name) + 1] if name in args else ''
 photos = [args[i + 1] for i, a in enumerate(args) if a == '--photo']
-project, title = value('--project'), value('--title')
+title = value('--title')
 request = open(value('--request-file'), encoding='utf-8').read() if value('--request-file') else ''
 def say(event):
     print(json.dumps(event), flush=True)
-say({'type': 'started', 'job_id': 'stub-revision', 'mode': 'atelier'})
-say({'type': 'log', 'tag': 'stub', 'text': 'request=%s photos=%d title=%s' % (request, len(photos), title)})
+if args[0] == 'run':
+    project, suffix = os.path.dirname(os.path.dirname(photos[0])), '-rebuilt'
+    say({'type': 'started', 'job_id': 'stub-run', 'mode': value('--mode')})
+    say({'type': 'log', 'tag': 'stub', 'text': 'run mode=%s request=%s photos=%d title=%s' % (value('--mode'), request, len(photos), title)})
+else:
+    project, suffix = value('--project'), '-v2'
+    say({'type': 'started', 'job_id': 'stub-revision', 'mode': 'atelier'})
+    say({'type': 'log', 'tag': 'stub', 'text': 'request=%s photos=%d title=%s' % (request, len(photos), title)})
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 job = os.path.join(root, 'job')
 os.makedirs(job, exist_ok=True)
 open(os.path.join(job, 'scene.py'), 'w').write('# scene')
 say({'type': 'stage_shot', 'stage': 1, 'name': 'Form', 'voice': 'The room again.', 'path': os.path.join(project, 'source', 'photo.jpg')})
-target = os.path.join(os.environ['WORKPLACE_STUDIO_PROJECTS'], os.path.basename(project) + '-v2')
+target = os.path.join(os.environ['WORKPLACE_STUDIO_PROJECTS'], os.path.basename(project) + suffix)
 shutil.copytree(project, target, ignore=shutil.ignore_patterns('source'))
 manifest = os.path.join(target, 'project.json')
 data = json.load(open(manifest, encoding='utf-8'))
