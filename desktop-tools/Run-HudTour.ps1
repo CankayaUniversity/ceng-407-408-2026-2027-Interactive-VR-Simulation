@@ -1,4 +1,4 @@
-# Runs the HUD tour of the built app on clean data and lists the screenshots.
+﻿# Runs the HUD tour of the built app on clean data and lists the screenshots.
 #   .\desktop-tools\Run-HudTour.ps1 -Name t09
 #   .\desktop-tools\Run-HudTour.ps1 -Name home -Only studio -Width 1280 -Height 720
 # Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
@@ -28,18 +28,8 @@ foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe
     if (Test-Path -LiteralPath (Join-Path $source 'project.json')) { Copy-Item -LiteralPath $source -Destination $projects -Recurse }
     else { Write-Warning "Örnek sahne bulunamadı: $source" }
 }
-# The Atelier sample's photo and seven layers, laid out as Studio keeps them (source\photo.jpg, source\stage-N.jpg),
-# taken from its engine job when the copy does not have them yet; the strip plays them on hover.
-$atelierSample = Join-Path $projects 'ai-roma-gladyator-arenasi-atolye-2319bb'
-$atelierJob = Get-ChildItem -LiteralPath (Join-Path $SceneEngine 'output\_atelier') -Directory -Filter '2319bb*' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ((Test-Path -LiteralPath $atelierSample) -and -not (Test-Path -LiteralPath (Join-Path $atelierSample 'source')) -and $atelierJob -and (Test-Path -LiteralPath (Join-Path $atelierJob.FullName 'photo.jpg'))) {
-    $sampleSource = New-Item -ItemType Directory -Path (Join-Path $atelierSample 'source') -Force
-    Copy-Item -LiteralPath (Join-Path $atelierJob.FullName 'photo.jpg') -Destination (Join-Path $sampleSource.FullName 'photo.jpg')
-    foreach ($number in 1..7) {
-        $stage = Join-Path $atelierJob.FullName "stages\$number.jpg"
-        if (Test-Path -LiteralPath $stage) { Copy-Item -LiteralPath $stage -Destination (Join-Path $sampleSource.FullName "stage-$number.jpg") }
-    }
-}
+# The samples are copied without source\: Studio finds their photo and layers in the engine's job folders itself
+# (SourceLocator.Backfill) and keeps them in each copy's source\ folder.
 
 $output = Join-Path $repoRoot ('Builds\HudTour\' + $Name)
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }

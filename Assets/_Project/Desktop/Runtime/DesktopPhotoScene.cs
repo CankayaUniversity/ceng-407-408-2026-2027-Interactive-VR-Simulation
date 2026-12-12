@@ -163,22 +163,39 @@ namespace WorkplaceStudio.Desktop
         public void StartPhotoJob(string photo, string request, bool atelier)
         {
             if (JobRunning || string.IsNullOrEmpty(photo)) return;
-            GuardChanges(() =>
+            GuardChanges(() => StartFromPhoto(photo, request, atelier, "", null, 1));
+        }
+
+        // Rebuild: the same photo, request and mode as the scene was made with (its kind when build.json is missing),
+        // saved as a new scene titled "… · rebuilt" that remembers which scene it came from.
+        public void StartRebuild(SceneEntry scene)
+        {
+            var photo = scene?.Folder != null ? SceneSource.Photo(scene.Folder) : null;
+            if (JobRunning || photo == null) return;
+            var record = SceneSource.Read(scene.Folder);
+            bool atelier = record?.mode != null ? record.mode == "atelier" : scene.Kind == SceneKind.Atelier;
+            var title = SceneVersions.Rebuilt(scene.Title, scenes?.Select(s => s.Title) ?? Enumerable.Empty<string>());
+            GuardChanges(() => StartFromPhoto(photo, record?.request ?? "", atelier, title, scene.ProjectId, 1));
+        }
+
+        void StartFromPhoto(string photo, string request, bool atelier, string title, string derivedFrom, int version)
+        {
+            try
             {
-                try
-                {
-                    sceneRequestFile = Path.Combine(Path.GetTempPath(), "workplace-scene-request-" + Guid.NewGuid().ToString("N") + ".txt");
-                    File.WriteAllText(sceneRequestFile, request ?? "", new UTF8Encoding(false));
-                }
-                catch (Exception error) { ShowNotice("Could not start the scene engine", error.Message); return; }
-                scenePhoto = photo; sceneRequest = request ?? "";
-                if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
-                scenePhotoTexture = ThumbnailCapture.Load(photo, 1600, 1600);
-                sceneSources = new SceneJobSources { Mode = atelier ? "atelier" : "fast", Request = sceneRequest, Photos = new[] { photo } };
-                if (!StartSceneProcess(SceneEngine.Arguments(photo, sceneRequestFile, atelier), new SceneJob { Mode = atelier ? "atelier" : "fast" })) return;
-                create?.Close();
-                OpenJobScreen();
-            });
+                sceneRequestFile = Path.Combine(Path.GetTempPath(), "workplace-scene-request-" + Guid.NewGuid().ToString("N") + ".txt");
+                File.WriteAllText(sceneRequestFile, request ?? "", new UTF8Encoding(false));
+            }
+            catch (Exception error) { ShowNotice("Could not start the scene engine", error.Message); return; }
+            scenePhoto = photo; sceneRequest = request ?? "";
+            if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
+            scenePhotoTexture = ThumbnailCapture.Load(photo, 1600, 1600);
+            sceneSources = new SceneJobSources
+            {
+                Mode = atelier ? "atelier" : "fast", Request = sceneRequest, Photos = new[] { photo }, DerivedFrom = derivedFrom, Version = version
+            };
+            if (!StartSceneProcess(SceneEngine.Arguments(photo, sceneRequestFile, atelier, title ?? ""), new SceneJob { Mode = atelier ? "atelier" : "fast" })) return;
+            create?.Close();
+            OpenJobScreen();
         }
 
         // Runs the engine with these arguments and follows its events in `job`; false (with a notice) when it cannot

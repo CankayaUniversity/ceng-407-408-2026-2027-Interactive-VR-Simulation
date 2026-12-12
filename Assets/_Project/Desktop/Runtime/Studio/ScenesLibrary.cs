@@ -20,9 +20,9 @@ namespace WorkplaceStudio.Desktop
         public const int StripLength = 8;
         public const float MoveSeconds = .6f, UndoSeconds = 8f;
         const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215;
-        // The actions this build has a place for: Rebuild comes with Task 16 and Revise with Task 17.
+        // The actions this build has a place for: Revise comes with Task 17.
         static readonly HashSet<SceneAction> Wired = new HashSet<SceneAction>
-            { SceneAction.Open, SceneAction.WatchBuild, SceneAction.EditPoints, SceneAction.Rename, SceneAction.Delete };
+            { SceneAction.Open, SceneAction.WatchBuild, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
         static readonly SceneAction[] OnPicture = { SceneAction.WatchBuild, SceneAction.Revise };
         static readonly SceneAction[] InMenu = { SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
 
@@ -280,6 +280,7 @@ namespace WorkplaceStudio.Desktop
                 case SceneAction.Open: Enter(item, EnterMode.Open); break;
                 case SceneAction.WatchBuild: Enter(item, EnterMode.WatchBuild); break;
                 case SceneAction.EditPoints: Enter(item, EnterMode.EditPoints); break;
+                case SceneAction.Rebuild: host.StartRebuild(item.Entry); break;
                 case SceneAction.Rename: Rename(item); break;
                 case SceneAction.Delete: Delete(item); break;
             }

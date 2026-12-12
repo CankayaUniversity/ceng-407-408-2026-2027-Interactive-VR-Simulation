@@ -64,6 +64,8 @@ namespace WorkplaceStudio.Desktop
         bool ImportModel();
         bool OpenProjectFolder();
         void StartPhotoJob(string photo, string request, bool atelier);
+        // Builds the scene again from its source photo, request and mode as a new scene ("… · rebuilt"); the old one stays.
+        void StartRebuild(SceneEntry scene);
         void Notice(string title, string text);
     }
 }
