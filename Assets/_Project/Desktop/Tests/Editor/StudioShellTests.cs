@@ -34,6 +34,7 @@ namespace WorkplaceStudio.Tests
             {
                 Environment.SetEnvironmentVariable(StudioPaths.DataVariable, savedData);
                 Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, savedProjects);
+                Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", null);
                 try { if (Directory.Exists(dataFolder)) Directory.Delete(dataFolder, true); }
                 catch (IOException) { }
             }
@@ -158,6 +159,41 @@ namespace WorkplaceStudio.Tests
             Assert.That(window.ClassListContains("iris--open"), Is.False);
         }
 
+        [UnityTest] public IEnumerator SettingsSaveMotionAndPikoLanguage()
+        {
+            yield return new EnterPlayMode();
+            yield return SettingsSaveMotionAndPikoLanguageInPlayMode();
+        }
+
+        IEnumerator SettingsSaveMotionAndPikoLanguageInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+
+            // The gear opens Settings.
+            Press(ui.Q<Button>("topbar-settings"));
+            var window = ui.Q(className: "settings-window");
+            Assert.That(window, Is.Not.Null, "No Settings window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            yield return WaitUntil(() => window.Query<Button>().ToList().Any(b => b.canGrabFocus), 2f);
+
+            // Reduce motion on and Turkish for Piko take effect at once and are saved; Esc closes the window.
+            Press(window.Query<Button>(className: "settings-toggle").ToList().First(b => b.Q<Label>().text == "Reduce motion"));
+            Press(window.Query<Button>().ToList().First(b => b.text == "Türkçe"));
+            Assert.That(window.Q<TextField>(className: "settings-key").isPasswordField, Is.True);
+            var texts = window.Query<TextElement>().ToList().Select(t => t.text).Where(t => t != null).ToList();
+            Assert.That(texts.Any(t => t.Contains("Cloud")), Is.False);
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return null;
+            Assert.That(window.ClassListContains("iris--open"), Is.False);
+
+            var saved = StudioSettings.Load(StudioPaths.SettingsFile);
+            Assert.That(saved.reduceMotion, Is.True);
+            Assert.That(saved.pikoLanguage, Is.EqualTo("tr"));
+            var turkish = PikoText.Get(PikoLanguage.Turkish, "toggleChat");
+            Assert.That(ui.Query<Button>().ToList().Any(b => b.tooltip == turkish), Is.True, "Piko's chat button is not in Turkish.");
+        }
+
         static string Placement(ScrollView scroll) => "viewport " + scroll.contentViewport.worldBound + ", container " + scroll.contentContainer.worldBound
             + " at " + scroll.contentContainer.transform.position + ", offset " + scroll.scrollOffset + ", horizontal " + scroll.horizontalScroller.value
             + " of " + scroll.horizontalScroller.highValue + ", vertical shown " + scroll.verticalScroller.resolvedStyle.display + ", row "
@@ -184,6 +220,8 @@ namespace WorkplaceStudio.Tests
         {
             savedData = Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
             savedProjects = Environment.GetEnvironmentVariable(StudioPaths.ProjectsVariable);
+            // The engine counts as found and ready, and no status process starts.
+            Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", "ready");
             dataFolder = Path.Combine(Path.GetTempPath(), "WorkplaceStudioShellTest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(dataFolder, "Projects"));
             Environment.SetEnvironmentVariable(StudioPaths.DataVariable, dataFolder);

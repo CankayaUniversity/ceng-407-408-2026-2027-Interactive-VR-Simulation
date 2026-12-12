@@ -218,6 +218,21 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(1f);
                 }
                 else Debug.LogWarning("HUD tour: Create did not open");
+
+                // Settings from the gear, once its status check has had time to finish.
+                var gear = shell.TopBar.Q<Button>("topbar-settings");
+                gear.Focus();
+                using (var evt = NavigationSubmitEvent.GetPooled()) gear.SendEvent(evt);
+                yield return Wait(3f, () => settingsWindow != null && settingsWindow.IsOpen && !settingsWindow.Moving);
+                if (settingsWindow != null && settingsWindow.IsOpen)
+                {
+                    yield return Wait(4f, () => Engine.Checked || !Engine.Found);
+                    yield return Wait(.6f);
+                    yield return Shot("studio-10-settings");
+                    shell.HandleEscape();
+                    yield return Wait(1f);
+                }
+                else Debug.LogWarning("HUD tour: Settings did not open");
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }

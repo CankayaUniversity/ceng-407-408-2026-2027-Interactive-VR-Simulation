@@ -21,6 +21,7 @@ namespace WorkplaceStudio.Desktop
         RecentScenes recent = new RecentScenes();
         List<SceneEntry> scenes = new List<SceneEntry>();
         HomeScreen home;
+        SettingsWindow settingsWindow;
         // The project of the loaded scene, entered or not, and its library key (null for a model opened but not saved).
         TrainingProject loadedProject;
         string loadedKey;
@@ -39,15 +40,37 @@ namespace WorkplaceStudio.Desktop
         StudioSettings IStudioHost.Settings => settings;
         public IReadOnlyList<SceneEntry> Scenes => scenes;
         public RecentScenes Recent => recent;
-        // Checked and AtelierReady come from the engine's status check (CheckEngine), for the folder found now.
+        // Checked and AtelierReady come from the engine's status check (CheckEngine), for the folder found now. With
+        // WORKPLACE_TEST_ENGINE=ready (tests) the engine counts as found and ready and no check runs.
         public EngineState Engine
         {
             get
             {
+                if (TestEngineReady) return new EngineState { Found = true, Checked = true, AtelierReady = true, JobRunning = JobRunning, Root = SceneEngineRoot() };
                 var found = SceneEngineRoot();
                 bool checkedNow = found != null && engineChecked && engineCheckedRoot == found;
-                return new EngineState { Found = found != null, Checked = checkedNow, AtelierReady = checkedNow && atelierReady, JobRunning = JobRunning };
+                return new EngineState { Found = found != null, Checked = checkedNow, AtelierReady = checkedNow && atelierReady,
+                    JobRunning = JobRunning, Root = found, AiDirector = checkedNow ? engineAi : null };
             }
+        }
+
+        static bool TestEngineReady => Environment.GetEnvironmentVariable("WORKPLACE_TEST_ENGINE") == "ready";
+
+        public void ShowSettings(VisualElement from)
+        {
+            if (practiceLoading != null || entering != null || destroyed) return;
+            if (settingsWindow == null) { settingsWindow = new SettingsWindow(this); shell.Windows.Add(settingsWindow); }
+            navigation.ReleasePointer();
+            settingsWindow.Open(from?.panel != null ? from.worldBound.center : root.worldBound.center);
+        }
+
+        public void SaveSettings()
+        {
+            try { settings.Save(StudioPaths.SettingsFile); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { ShowNotice("Could not save the settings", error.Message); }
+            piko?.SetLanguage(PikoText.Parse(settings.pikoLanguage));
+            piko?.ReloadKey();
+            home?.ApplyMotion();
         }
         public SceneEntry Backdrop => backdrop;
         public TrainingProject BackdropProject => project == null && environment != null && !LoadRunning ? loadedProject : null;

@@ -243,6 +243,9 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Piko speaks the language chosen in Settings; a conversation already under way stays as it was written.
+        // The Gemini key was saved or removed in Settings: read it again.
+        public void ReloadKey() => config = PikoAiConfig.Load();
+
         public void SetLanguage(PikoLanguage value)
         {
             language = value;

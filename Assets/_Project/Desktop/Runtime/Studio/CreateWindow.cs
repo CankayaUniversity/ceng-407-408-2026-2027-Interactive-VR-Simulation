@@ -30,7 +30,8 @@ namespace WorkplaceStudio.Desktop
         Image previewImage;
         Label dropHint, fileName, reason, modeHint;
         TextField request;
-        Button choose, start, atelierButton, fastButton;
+        Button choose, start;
+        Button[] modes;
 
         public CreateWindow(IStudioHost host) : base(host, "create-window", "Create")
         {
@@ -72,7 +73,9 @@ namespace WorkplaceStudio.Desktop
             content.Add(Kicker("From a photo"));
             engineMissing = Box("create-engine-missing"); content.Add(engineMissing);
             engineMissing.Add(Text(NoEngine, "create-engine-text"));
-            engineMissing.Add(Plain("Locate scene engine…", "create-link", () => { if (host.LocateEngine()) UpdateStart(); }));
+            Button settings = null;
+            settings = Plain("Open Settings", "iris-link", () => { Close(true); host.ShowSettings(settings); });
+            engineMissing.Add(settings);
 
             var photoRow = Box("create-photo"); content.Add(photoRow);
             frame = Box("create-photo-frame"); photoRow.Add(frame);
@@ -92,9 +95,7 @@ namespace WorkplaceStudio.Desktop
             content.Add(request);
 
             content.Add(Text("Mode", "create-label"));
-            var modes = Box("create-modes"); content.Add(modes);
-            atelierButton = Plain("Atelier · ~15 min", "create-mode", () => SetMode(true)); modes.Add(atelierButton);
-            fastButton = Plain("Fast · ~1 min", "create-mode", () => SetMode(false)); modes.Add(fastButton);
+            modes = Segments(content, index => SetMode(index == 0), "Atelier · ~15 min", "Fast · ~1 min");
             modeHint = Text("", "create-mode-hint"); content.Add(modeHint);
 
             var foot = Box("create-foot"); content.Add(foot);
@@ -122,8 +123,7 @@ namespace WorkplaceStudio.Desktop
         void SetMode(bool value)
         {
             atelier = value;
-            atelierButton.EnableInClassList("create-mode--on", value);
-            fastButton.EnableInClassList("create-mode--on", !value);
+            Select(modes, value ? 0 : 1);
             modeHint.text = value
                 ? "Claude Code and Blender build it layer by layer on this computer, with your Claude subscription."
                 : "A depth mesh made from the photo on this computer: quicker, rougher.";
@@ -164,13 +164,6 @@ namespace WorkplaceStudio.Desktop
             host.StartPhotoJob(photo, request.value ?? "", atelier);
         }
 
-        static Label Kicker(string text)
-        {
-            var label = Text(text.ToUpperInvariant(), "iris-kicker");
-            StudioTheme.ApplyMono(label);
-            return label;
-        }
-
         // One way in from a file: its name and a line under it, the arrow on the right.
         static Button Row(string title, string line, Action click)
         {
@@ -180,24 +173,6 @@ namespace WorkplaceStudio.Desktop
             words.Add(Text(line, "iris-row-line"));
             row.Add(Text("→", "iris-row-arrow"));
             return row;
-        }
-
-        static Button Plain(string text, string className, Action click)
-        {
-            var button = new Button(click) { text = text };
-            button.AddToClassList(className);
-            return button;
-        }
-
-        static VisualElement Box(string className)
-        {
-            var box = new VisualElement(); box.AddToClassList(className); return box;
-        }
-
-        static Label Text(string text, string className)
-        {
-            var label = new Label(text) { pickingMode = PickingMode.Ignore };
-            label.AddToClassList(className); return label;
         }
     }
 }

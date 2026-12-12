@@ -173,6 +173,51 @@ namespace WorkplaceStudio.Desktop
             return Mathf.Sqrt(x * x + y * y) + 1;
         }
 
+        // The pieces both windows are made of.
+        protected static Label Kicker(string text)
+        {
+            var label = Text(text.ToUpperInvariant(), "iris-kicker");
+            StudioTheme.ApplyMono(label);
+            return label;
+        }
+
+        protected static Button Plain(string text, string className, Action click)
+        {
+            var button = new Button(click) { text = text };
+            button.AddToClassList(className);
+            return button;
+        }
+
+        // Two or more choices side by side; the chosen one is amber (iris-segment--on).
+        protected static Button[] Segments(VisualElement parent, Action<int> chosen, params string[] choices)
+        {
+            var row = Box("iris-segments"); parent.Add(row);
+            var buttons = new Button[choices.Length];
+            for (int i = 0; i < choices.Length; i++)
+            {
+                int index = i;
+                buttons[i] = Plain(choices[i], "iris-segment", () => chosen(index));
+                row.Add(buttons[i]);
+            }
+            return buttons;
+        }
+
+        protected static void Select(Button[] segments, int index)
+        {
+            for (int i = 0; i < segments.Length; i++) segments[i].EnableInClassList("iris-segment--on", i == index);
+        }
+
+        protected static VisualElement Box(string className)
+        {
+            var box = new VisualElement(); box.AddToClassList(className); return box;
+        }
+
+        protected static Label Text(string text, string className)
+        {
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList(className); return label;
+        }
+
         static Focusable FirstControl(VisualElement scope)
         {
             foreach (var child in scope.Children())

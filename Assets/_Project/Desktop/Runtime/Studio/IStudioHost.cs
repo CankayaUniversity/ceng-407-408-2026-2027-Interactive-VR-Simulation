@@ -51,6 +51,12 @@ namespace WorkplaceStudio.Desktop
         // whose result shows in Engine (Checked, AtelierReady).
         string EngineRoot { get; }
         void CheckEngine();
+        // Runs the status check again (Settings); `done` comes on the main thread when it has finished.
+        void RefreshEngine(Action done);
+        // Settings opens as a circle from `from`; SaveSettings writes Settings and applies them (Piko's language and
+        // key, the home screen's motion).
+        void ShowSettings(VisualElement from);
+        void SaveSettings();
         // "Locate scene engine…": true when the picked folder holds an engine and was kept.
         bool LocateEngine();
         // The file pickers: null, false when nothing was chosen or it could not be opened (the user is told why).

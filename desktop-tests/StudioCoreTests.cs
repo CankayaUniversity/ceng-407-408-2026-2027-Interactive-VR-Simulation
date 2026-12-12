@@ -291,6 +291,14 @@ static partial class Program
             var third = SceneVersions.Next(title, new[] { next }); Check(third.Length <= 100 && third.EndsWith("… · v3"));
             Check(SceneVersions.Next(next, new[] { next }).EndsWith("… · v3"));
         });
+        Test("the engine status line says what is missing", () =>
+        {
+            Check(new EngineState().Describe() == "Engine not found");
+            Check(new EngineState { Found = true }.Describe() == "Engine found · checking…");
+            Check(new EngineState { Found = true, Checked = true }.Describe() == "Engine found · Atelier off: run claude, then /login");
+            Check(new EngineState { Found = true, Checked = true, AtelierReady = true, AiDirector = "gemini-3.5-flash" }.Describe() == "Engine found · Atelier ready · AI director gemini-3.5-flash");
+            Check(new EngineState { Found = true, Checked = true, AtelierReady = true }.Describe().EndsWith("AI director off"));
+        });
         Test("scene actions follow the kind, the sources and the engine", () =>
         {
             ActionState A(SceneEntry e, EngineState s, SceneAction a) => SceneActions.For(e, s).Single(x => x.Action == a);

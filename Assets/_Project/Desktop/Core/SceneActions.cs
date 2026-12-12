@@ -8,6 +8,17 @@ namespace WorkplaceStudio.Core
     public sealed class EngineState
     {
         public bool Found, Checked, AtelierReady, JobRunning;
+        public string Root;                 // the engine folder, when found
+        public string AiDirector;           // the engine's AI director model, or null when it is off (after the check)
+
+        // Settings' status line.
+        public string Describe()
+        {
+            if (!Found) return "Engine not found";
+            if (!Checked) return "Engine found · checking…";
+            if (!AtelierReady) return "Engine found · Atelier off: run claude, then /login";
+            return "Engine found · Atelier ready · AI director " + (string.IsNullOrEmpty(AiDirector) ? "off" : AiDirector);
+        }
     }
 
     public enum SceneAction { Open, WatchBuild, Revise, EditPoints, Rebuild, Rename, Delete }

@@ -208,8 +208,8 @@
 /* Create (spec "Create penceresi"). */
 .create-engine-missing { margin: 0 0 18px 0; }
 .create-engine-text { margin: 0; padding: 0; color: var(--ink); font-size: 15px; }
-.create-link { align-self: flex-start; margin: 6px 0 0 0; min-height: 0; padding: 0 0 2px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: rgba(242, 169, 59, 0.5); background-color: rgba(0, 0, 0, 0); color: var(--amber); font-size: 14px; }
-.create-link:hover, .create-link:focus { border-width: 0 0 1px 0; border-color: var(--amber); background-color: rgba(0, 0, 0, 0); }
+.iris-link { align-self: flex-start; margin: 6px 0 0 0; min-height: 0; padding: 0 0 2px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: rgba(242, 169, 59, 0.5); background-color: rgba(0, 0, 0, 0); color: var(--amber); font-size: 14px; }
+.iris-link:hover, .iris-link:focus { border-width: 0 0 1px 0; border-color: var(--amber); background-color: rgba(0, 0, 0, 0); }
 .create-photo { flex-direction: row; align-items: center; }
 .create-photo-frame { width: 240px; height: 150px; flex-shrink: 0; overflow: hidden; align-items: center; justify-content: center; border-width: 1px; border-radius: 2px; border-color: rgba(236, 231, 220, 0.25); background-color: #1a1814; }
 .create-photo-frame--filled { border-width: 0; }
@@ -225,16 +225,41 @@
 .create-request .unity-base-text-field__input { min-height: 92px; padding: 6px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: rgba(236, 231, 220, 0.3); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 17px; -unity-text-align: upper-left; white-space: normal; }
 .create-request:focus .unity-base-text-field__input { border-color: var(--amber); }
 .create-request .unity-base-text-field__input--placeholder { color: var(--dim); }
-.create-modes { flex-direction: row; }
-.create-mode { margin: 0 -1px 0 0; min-height: 0; padding: 10px 20px; border-width: 1px; border-radius: 0; border-color: var(--line-strong); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 14px; }
-.create-mode:hover, .create-mode:focus { border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--headline); }
-.create-mode--on, .create-mode--on:hover, .create-mode--on:focus { border-color: var(--amber); background-color: var(--amber); color: var(--on-amber); -unity-font-style: bold; }
+.iris-segments { flex-direction: row; }
+.iris-segment { margin: 0 -1px 0 0; min-height: 0; padding: 10px 20px; border-width: 1px; border-radius: 0; border-color: var(--line-strong); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 14px; }
+.iris-segment:hover, .iris-segment:focus { border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--headline); }
+.iris-segment--on, .iris-segment--on:hover, .iris-segment--on:focus { border-color: var(--amber); background-color: var(--amber); color: var(--on-amber); -unity-font-style: bold; }
 .create-mode-hint { margin: 8px 0 0 0; padding: 0; color: var(--muted); font-size: 13px; }
 .create-foot { flex-direction: row; align-items: center; margin-top: 36px; }
 .create-start { margin: 0; min-height: 0; padding: 14px 30px; border-width: 0; border-radius: 3px; background-color: var(--amber); color: var(--on-amber); font-size: 15px; -unity-font-style: bold; transition-property: background-color, translate, scale; transition-duration: 0.2s; }
 .create-start:hover, .create-start:focus { border-width: 0; background-color: #f6b955; }
 .create-start:active { scale: 0.97 0.97; background-color: var(--amber); }
 .create-reason { flex-shrink: 1; margin: 0 0 0 24px; padding: 0; color: var(--muted); font-size: 14px; }
+
+/* Settings (spec "Settings penceresi"): the prototype's rows — a value with a link beside it, status lines in muted
+   text, the key on an underline in mono, and switch rows separated by thin lines. */
+.settings-note { margin: 8px 0 0 0; padding: 0; color: var(--muted); font-size: 13px; }
+.settings-line { flex-direction: row; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.settings-value { margin: 0 14px 0 0; padding: 0; color: var(--ink); font-size: 14px; }
+.settings-line .iris-link { margin: 0; }
+.settings-status { margin: 6px 0 0 0; padding: 0; color: var(--muted); font-size: 13px; }
+.settings-key-row { flex-direction: row; align-items: center; }
+.settings-key { flex-grow: 1; flex-shrink: 1; margin: 0 16px 0 0; }
+.settings-key .unity-base-text-field__input { padding: 10px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: #3a362e; background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 15px; }
+.settings-key:focus .unity-base-text-field__input { border-color: var(--amber); }
+.settings-key .unity-base-text-field__input--placeholder { color: var(--dim); }
+.settings-button { margin: 0; min-height: 0; padding: 9px 16px; border-width: 1px; border-radius: 3px; border-color: var(--line-strong); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 14px; }
+.settings-button:hover, .settings-button:focus { border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--headline); }
+.settings-key-row .iris-link { align-self: center; margin: 0 0 0 16px; }
+.settings-toggle { flex-direction: row; align-items: center; justify-content: space-between; margin: 0; min-height: 0; padding: 14px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: #26231d; background-color: rgba(0, 0, 0, 0); -unity-text-align: middle-left; }
+.settings-toggle:hover, .settings-toggle:focus, .settings-toggle:active { border-width: 0 0 1px 0; border-color: #26231d; background-color: rgba(0, 0, 0, 0); }
+.settings-toggle:focus { border-color: var(--amber); }
+.settings-toggle-text { margin: 0; padding: 0; color: var(--ink); font-size: 15px; }
+.settings-switch { width: 38px; height: 20px; flex-shrink: 0; border-radius: 10px; background-color: #34302a; transition-property: background-color; transition-duration: 0.25s; }
+.settings-switch-knob { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 7px; background-color: var(--ink); transition-property: translate, background-color; transition-duration: 0.3s, 0.3s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
+.settings-toggle--on .settings-switch { background-color: var(--amber); }
+.settings-toggle--on .settings-switch-knob { translate: 18px 0; background-color: var(--on-amber); }
+.settings-about { margin: 0; padding: 0; color: var(--muted); font-size: 14px; }
 
 /* The home screen's last picture of its scene while another scene loads in its place. */
 .home-still { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }

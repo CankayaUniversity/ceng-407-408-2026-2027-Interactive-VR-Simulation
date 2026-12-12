@@ -129,6 +129,9 @@ namespace WorkplaceStudio.Desktop
             }).ExecuteLater(1000);
         }
 
+        // Reduce motion changed in Settings: the headline and the strip stop or start moving.
+        public void ApplyMotion() => screen.EnableInClassList("home-screen--still", host.Settings?.reduceMotion == true);
+
         // Leaving: a short fade (0.4 s), or at once when another screen replaces the home screen.
         public void Hide(bool immediately)
         {

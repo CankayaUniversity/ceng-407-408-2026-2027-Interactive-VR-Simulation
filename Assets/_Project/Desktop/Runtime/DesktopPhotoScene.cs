@@ -40,7 +40,12 @@ namespace WorkplaceStudio.Desktop
         // The engine's status check (python -m web.engine status), run once per engine folder; written from a worker
         // thread and read by the screens.
         volatile bool engineChecking, engineChecked, atelierReady;
-        volatile string engineCheckedRoot;
+        volatile string engineCheckedRoot, engineAi;
+        // The status check's process while it runs; leaving play mode or quitting stops it, so its thread never waits.
+        volatile Process engineStatusProcess;
+        // Work a worker thread hands back to the main thread (LateUpdate runs it).
+        readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
+        readonly System.Collections.Generic.List<Action> engineWaiting = new System.Collections.Generic.List<Action>();
         CreateWindow create;
 
         string SceneSettingsFile => Path.Combine(Path.GetDirectoryName(ProjectsDirectory) ?? ProjectsDirectory, "scene-engine.json");
@@ -86,10 +91,16 @@ namespace WorkplaceStudio.Desktop
         public string EngineRoot => SceneEngineRoot();
 
         // Starts the status check for the engine found now, unless it ran for that folder already.
-        public void CheckEngine()
+        public void CheckEngine() => CheckEngine(false, null);
+
+        public void RefreshEngine(Action done) => CheckEngine(true, done);
+
+        void CheckEngine(bool again, Action done)
         {
-            var root = SceneEngineRoot();
-            if (root == null || engineChecking || (engineChecked && engineCheckedRoot == root)) return;
+            var root = TestEngineReady ? null : SceneEngineRoot();
+            if (root == null || (!again && engineChecked && engineCheckedRoot == root)) { if (done != null) mainThread.Enqueue(done); return; }
+            lock (engineWaiting) { if (done != null) engineWaiting.Add(done); }
+            if (engineChecking) return;
             engineChecking = true; engineChecked = false; atelierReady = false;
             var info = new ProcessStartInfo(SceneEngine.Python(root), "-m web.engine status")
             {
@@ -98,17 +109,26 @@ namespace WorkplaceStudio.Desktop
             };
             System.Threading.Tasks.Task.Run(() =>
             {
-                bool ready = false;
+                bool ready = false; string ai = null;
                 try
                 {
-                    using var process = Process.Start(info);
-                    process.ErrorDataReceived += (_, __) => { }; process.BeginErrorReadLine();
-                    string output = process.StandardOutput.ReadToEnd(); process.WaitForExit(30000);
-                    var status = JObject.Parse(output.Trim().Split('\n').Last());
+                    using var process = new Process { StartInfo = info };
+                    var output = new StringBuilder();
+                    process.OutputDataReceived += (_, line) => { if (line.Data != null) lock (output) output.AppendLine(line.Data); };
+                    process.ErrorDataReceived += (_, __) => { };
+                    process.Start(); engineStatusProcess = process;
+                    process.BeginOutputReadLine(); process.BeginErrorReadLine();
+                    if (process.WaitForExit(30000)) process.WaitForExit();
+                    else try { process.Kill(); } catch (Exception) { }
+                    string text; lock (output) text = output.ToString();
+                    var status = JObject.Parse(text.Trim().Split('\n').Last());
                     ready = (string)status["atelier"]?["state"] == "ready";
+                    if ((string)status["ai"] == "ready") ai = (string)status["model"];
                 }
                 catch (Exception) { }
-                atelierReady = ready; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
+                finally { engineStatusProcess = null; }
+                atelierReady = ready; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
+                lock (engineWaiting) { foreach (var waiting in engineWaiting) mainThread.Enqueue(waiting); engineWaiting.Clear(); }
             });
         }
 
@@ -570,6 +590,8 @@ namespace WorkplaceStudio.Desktop
         void ClosePhotoScene()
         {
             KillSceneProcess();
+            try { var status = engineStatusProcess; if (status != null && !status.HasExited) status.Kill(); }
+            catch (Exception) { }
             create?.Dispose();
             scenePump?.Pause(); scenePump = null;
             StopForge();

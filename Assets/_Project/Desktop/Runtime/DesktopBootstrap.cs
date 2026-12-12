@@ -93,6 +93,8 @@ namespace WorkplaceStudio.Desktop
                 if (project == null) piko.Attach(shell.Home);
                 WindowsFileDrop.Dropped += FilesDropped;
                 WindowsFileDrop.Enable();
+                // The engine's status is checked once at the start, so Create and the library know whether Atelier is ready.
+                CheckEngine();
             }
             catch (Exception error) { root.Add(new Label("Could not start the application: " + error.Message)); }
             Application.wantsToQuit += WantsToQuit;
@@ -115,7 +117,7 @@ namespace WorkplaceStudio.Desktop
         {
             // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
             shell = new StudioShell(root);
-            shell.SetLinks(ScenesLink, () => ShowCreate(shell.TopBar.Q("topbar-create")), null);
+            shell.SetLinks(ScenesLink, () => ShowCreate(shell.TopBar.Q("topbar-create")), () => ShowSettings(shell.TopBar.Q("topbar-settings")));
             // The dashboard element now carries only the photo screen; the home screen lives in the shell's Home layer.
             dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
             workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);
@@ -589,6 +591,7 @@ namespace WorkplaceStudio.Desktop
         {
             inputGate?.SyncCapture();
             WindowsFileDrop.Poll();
+            while (mainThread.TryDequeue(out var work)) work();
             // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
