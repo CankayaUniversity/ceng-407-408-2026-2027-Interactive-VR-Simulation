@@ -1,6 +1,6 @@
 # Workplace Studio · Sahne ekranı — tasarım
 
-Proje 2/3 · 2026-12-13 · Durum: taslak, kullanıcı onayı bekliyor
+Proje 2/3 · 2026-12-13 · Durum: onaylandı (2026-12-13)
 
 Proje 1'in belgesi (`2026-12-11-studio-look-home-library-design.md`) bu işi "Sahne ekranı" adıyla ayırmıştı. Konuları şunlardı:
 - noktaların yanında beliren kartlar;
