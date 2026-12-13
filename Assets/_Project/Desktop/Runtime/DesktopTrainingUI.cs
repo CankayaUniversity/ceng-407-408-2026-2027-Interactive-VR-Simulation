@@ -43,6 +43,38 @@ namespace WorkplaceStudio.Desktop
             menu.DropDown(button.worldBound, button, DropdownMenuSizeMode.Content);
         }
 
+        // Preview's Training (the control bar): one menu with the trainings, then the exams, each group under its
+        // heading. An empty group is left out. The menu keeps only the first of rows that share a name (a training
+        // and an exam often do), so a repeated name gets trailing no-break spaces: it looks the same.
+        void ShowPreviewLessonMenu(VisualElement anchor)
+        {
+            if (project == null || busy || activeExam != null || anchor == null) return;
+            var menu = new GenericDropdownMenu();
+            var names = new HashSet<string>();
+            string Unique(string text)
+            {
+                var name = string.IsNullOrEmpty(text) ? "Untitled" : text;
+                while (!names.Add(name)) name += "\u00a0";
+                return name;
+            }
+            bool any = false;
+            foreach (var (exam, heading) in new[] { (false, "Training"), (true, "Exam") })
+            {
+                var lessons = Lessons(exam);
+                if (lessons.Count == 0) continue;
+                if (any) menu.AddSeparator("");
+                menu.AddDisabledItem(Unique(heading), false);
+                foreach (var lesson in lessons)
+                    menu.AddItem(Unique(lesson.title), !exam && lesson == activeTraining, () =>
+                    {
+                        if (exam) BeginBedExam(lesson);
+                        else BeginBedTraining(lesson);
+                    });
+                any = true;
+            }
+            if (any) menu.DropDown(anchor.worldBound, anchor, DropdownMenuSizeMode.Content);
+        }
+
         void CloseLessonMenu()
         {
             if (lessonMenu == null) return;

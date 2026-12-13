@@ -107,7 +107,21 @@ namespace WorkplaceStudio.Tests
                 element.Focus();
                 using (var evt = NavigationSubmitEvent.GetPooled()) element.SendEvent(evt);
             }
-            Button FindButton(string text) => ui.Query<Button>().ToList().First(b => b.text == text);
+            // A shown button first (Preview's control bar and the Editor's toolbar both have "Editor"), else the first one.
+            Button FindButton(string text)
+            {
+                var matches = ui.Query<Button>().ToList().Where(b => b.text == text).ToList();
+                return matches.FirstOrDefault(UiTestHelpers.IsShown) ?? matches.First();
+            }
+            // Preview hides the toolbar and shows the control bar: the other mode's buttons take the keyboard only
+            // after the next style pass.
+            IEnumerator SwitchTo(string mode)
+            {
+                float until = Time.realtimeSinceStartup + 5f;
+                while (!FindButton(mode).canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
+                Submit(FindButton(mode));
+                for (int frame = 0; frame < 3; frame++) { testWindow.Repaint(); yield return null; }
+            }
             Submit(ui.Query(className: "scene-item").ToList().First(e => e.name == "nursing-skills-room"));
             var nav = player.GetComponentInChildren<DesktopNavigation>();
             Assert.That(ui.Q(className: "pin-layer"), Is.Not.Null, "The pin rises from the scene strip");
@@ -121,6 +135,18 @@ namespace WorkplaceStudio.Tests
             const string backrest = "Adjust the bed backrest";
             IEnumerator SelectLesson(string title = backrest, string menuButton = "Training ▾")
             {
+                // In Preview the control bar's Training opens one menu with the trainings, then the exams. The bar
+                // comes back a frame after a training card closes, so the layout decides, not the bar.
+                var hapTraining = ui.Q<Button>("hap-training");
+                if (ui.ClassListContains("scene--immersive"))
+                {
+                    float until = Time.realtimeSinceStartup + 5f;
+                    while (!hapTraining.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
+                    Submit(hapTraining);
+                    yield return null;
+                    yield return UiTestHelpers.ChooseMenuRow(ui, title, menuButton == "Exam ▾" ? "Exam" : "Training");
+                    yield break;
+                }
                 Submit(FindButton(menuButton));
                 yield return null;
                 var editorMenu = ui.Q(className: "lesson-menu-layer");
@@ -185,16 +211,16 @@ namespace WorkplaceStudio.Tests
             Assert.That(ui.Q(className: "training-card"), Is.Null);
             yield return SelectLesson();
             Assert.That(session.Read("bed-01").BackrestDegrees, Is.Zero);
-            Submit(FindButton("Editor"));
+            yield return SwitchTo("Editor");
             Assert.That(ui.Q(className: "training-card"), Is.Null);
             yield return SelectLesson();
             var target = ui.Query<DropdownField>().ToList().First(field => field.label == "Target backrest angle");
             target.index = 2;
             Submit(FindButton("Apply training"));
-            Submit(FindButton("Preview"));
+            yield return SwitchTo("Preview");
             yield return SelectLesson();
             Assert.That(ui.Q<Label>(className: "training-angle").text, Does.Contain("Target  45°"));
-            Submit(FindButton("Editor"));
+            yield return SwitchTo("Editor");
             yield return AddFromTemplate(false);
             Assert.That(ui.Query<TextField>().ToList().First(f => f.label == "Training name").value, Is.EqualTo(backrest + " (2)"));
             ui.Query<TextField>().ToList().First(f => f.label == "Training name").value = "Practice attempt";
@@ -206,10 +232,10 @@ namespace WorkplaceStudio.Tests
             Submit(dialog.Query<Button>().ToList().First(b => b.text == "Cancel"));
             Submit(FindButton("Delete training…"));
             Submit(FindButton("Delete"));
-            Submit(FindButton("Preview"));
+            yield return SwitchTo("Preview");
             yield return SelectLesson();
             Assert.That(ui.Q<Label>(className: "training-angle").text, Does.Contain("Target  45°"));
-            Submit(FindButton("Editor"));
+            yield return SwitchTo("Editor");
             Submit(FindButton("Training ▾"));
             yield return null;
             var editorMenu = ui.Q(className: "lesson-menu-layer");
@@ -258,7 +284,7 @@ namespace WorkplaceStudio.Tests
             var views = new[] { room.overview, room.editor.zones.First(z => z.id == "nursing-bed").camera };
             var pin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "1");
             foreach (var view in views) yield return VerifyMarkerClear(pin, view);
-            Submit(FindButton("Preview"));
+            yield return SwitchTo("Preview");
 
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             var monitorView = room.editor.zones.Single(z => z.id == monitor.zoneId).camera;
@@ -289,7 +315,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(nav.View.transform.position, Is.EqualTo(eyeBeforeClick));
             Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
 
-            Submit(FindButton("Editor"));
+            yield return SwitchTo("Editor");
             Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text.EndsWith(monitor.title)));
             var videoSource = inspector.Query<DropdownField>().ToList().Single(field => field.label == "Video source");
             videoSource.index = 1;
@@ -301,7 +327,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.None));
             inspector.Query<TextField>().ToList().Single(field => field.label == "YouTube URL").value = "https://youtu.be/M7lc1UVf-VE";
             Submit(FindButton("Save hotspot"));
-            Submit(FindButton("Preview"));
+            yield return SwitchTo("Preview");
             nav.Apply(monitorView);
             testWindow.Repaint();
             monitorLayout = Time.realtimeSinceStartup + .35f;
@@ -377,6 +403,7 @@ namespace WorkplaceStudio.Tests
                 Assert.That(ui.ClassListContains("equipment-practice-active"), Is.True, ui.Q<Label>(className: "status").text);
                 Assert.That(hospitalRig.gameObject.activeInHierarchy, Is.False);
                 Assert.That(ui.Q(className: "sidebar").style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.False, "The control bar shows in the practice room.");
                 Assert.That(ui.Q(className: "pin"), Is.Null);
                 var rig = Object.FindObjectsByType<EquipmentRig>().Single();
                 Assert.That(rig.Definitions.Select(device => device.id), Is.EqualTo(new[] { id }));
@@ -593,7 +620,8 @@ namespace WorkplaceStudio.Tests
             Assert.That(heightHighlight.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             var heightKey = roomRig.GetComponentsInChildren<BedControl>().Single(c => c.Action == EquipmentAction.RaiseBed);
             Assert.That(OnHighlight(heightHighlight, heightKey.GetComponent<Renderer>().bounds.center), Is.True);
-            yield return Settle(.8f);
+            // Piko's entrance takes .78 s (PikoPracticePresentation.ArrivalSeconds); leave room for a slow frame.
+            yield return Settle(1f);
             var corner = CheckPikoCorner(roomModel: true);
             var roomPiko = pikoSpot.Find("Piko training model");
             Assert.That(roomPiko, Is.Not.Null);
@@ -653,7 +681,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(roomPiko == null || !roomPiko.gameObject.activeInHierarchy, Is.True);
             yield return Settle(.15f);
             Assert.That(roomPiko == null, Is.True, "Leaving the room removes its 3D Piko.");
-            Assert.That(FindButton("Training").enabledSelf, Is.True);
+            Assert.That(inspector.Query<Button>().ToList().First(b => b.text == "Training").enabledSelf, Is.True);
 
             // Enter again after choosing a view manually. Only automatic close-ups
             // should be unwound when returning from training.
@@ -1005,7 +1033,14 @@ namespace WorkplaceStudio.Tests
                 var to = StagePoint(world);
                 Mouse(EventType.MouseMove, from);
                 Mouse(EventType.MouseDown, from);
-                Assert.That(tray.Dragging, Is.True, "The waste item was not picked up.");
+                if (!tray.Dragging)
+                {
+                    // Say what took the press: an element over the stage, or a part in front of the item.
+                    var picked = testWindow.rootVisualElement.panel.Pick(from);
+                    var ray = nav.View.ViewportPointToRay(nav.View.WorldToViewportPoint(tray.Holder.position + Vector3.up * .03f));
+                    string hitName = Physics.Raycast(ray, out var hit, 200f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore) ? hit.transform.name : "nothing";
+                    Assert.Fail($"The waste item was not picked up. Under the pointer: {picked?.name} ({string.Join(" ", picked?.GetClasses() ?? new string[0])}); the ray hits {hitName}; item {tray.Current?.Id}.");
+                }
                 for (int step = 1; step <= 6; step++) { Mouse(EventType.MouseDrag, Vector2.Lerp(from, to, step / 6f)); yield return null; }
                 Mouse(EventType.MouseUp, to);
                 yield return null;
@@ -1128,7 +1163,7 @@ namespace WorkplaceStudio.Tests
             Submit(FindButton("Finish exam"));
             Assert.That(ui.Q(className: "modal-card").Q<Label>(className: "panel-title").text, Is.EqualTo("Exam passed"));
             Submit(FindButton("OK"));
-            Submit(FindButton("Editor"));
+            yield return SwitchTo("Editor");
             yield return SelectLesson();
             Submit(FindButton("Delete training…"));
             Submit(FindButton("Delete"));
@@ -1137,10 +1172,11 @@ namespace WorkplaceStudio.Tests
             Submit(ui.Q(className: "modal-card").Query<Button>().ToList().Single(b => b.text == "Cancel"));
             Submit(FindButton("Delete exam…"));
             Submit(FindButton("Delete"));
-            Submit(FindButton("Preview"));
+            yield return SwitchTo("Preview");
             Assert.That(FindButton("Training ▾").style.display.value, Is.EqualTo(DisplayStyle.None));
             Assert.That(FindButton("Exam ▾").style.display.value, Is.EqualTo(DisplayStyle.Flex));
-            Submit(FindButton("Editor"));
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-training")), Is.True, "The control bar lost Training while an exam is left.");
+            yield return SwitchTo("Editor");
             yield return SelectLesson(menuButton: "Exam ▾");
             Submit(FindButton("Delete exam…"));
             Submit(FindButton("Delete"));

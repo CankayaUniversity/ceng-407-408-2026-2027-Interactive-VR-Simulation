@@ -556,6 +556,8 @@ namespace WorkplaceStudio.Desktop
                 forge = null; forgeOverlay?.RemoveFromHierarchy(); forgeOverlay = null;
                 Message("Scene ready · " + project?.title);
             });
+            // The control bar and the labels leave the moment the build starts.
+            UpdateScenePreview();
         }
 
         void StopForge()

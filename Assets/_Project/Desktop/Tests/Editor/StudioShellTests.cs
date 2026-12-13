@@ -16,7 +16,7 @@ using Object = UnityEngine.Object;
 namespace WorkplaceStudio.Tests
 {
     // The Studio frame in the real desktop scene, on empty data folders so the user's own scenes are never touched.
-    public sealed class StudioShellTests
+    public sealed partial class StudioShellTests
     {
         const string ScenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
         GameObject player;
@@ -101,12 +101,18 @@ namespace WorkplaceStudio.Tests
             for (int frame = 0; frame < 60 && ui.Q(className: "forge-overlay") != null; frame++)
             {
                 Assert.That(Shown(), Is.Empty, "Points shown while the scene builds.");
+                // Nor the control bar, the scene's name or the controls.
+                Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.False, "The control bar shows while the scene builds.");
+                foreach (var label in new[] { "scene-title", "scene-help" })
+                    Assert.That(ui.Q(className: label).ClassListContains("fading-label--shown"), Is.False, label + " shows while the scene builds.");
                 yield return null;
             }
             Assert.That(ui.Q(className: "forge-overlay"), Is.Not.Null, "The build ended before the points could be checked.");
             Press(ui.Q<Button>(className: "forge-skip"));
             yield return WaitUntil(() => ui.Q(className: "forge-overlay") == null, 20f, () => "The build did not end.");
             yield return WaitUntil(() => Shown() != "", 10f, () => "No point came back after the build.");
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 10f, () => "The control bar did not come back after the build.");
+            Assert.That(ui.Q(className: "scene-title").ClassListContains("fading-label--shown"), Is.True, "The scene's name did not show after the build.");
         }
 
         [UnityTest] public IEnumerator LibraryOpensSearchesDeletesAndUndoes()

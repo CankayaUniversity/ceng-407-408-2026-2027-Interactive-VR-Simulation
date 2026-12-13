@@ -320,3 +320,25 @@
 .home-screen--still .headline-mask--second .headline-line { transition-delay: 0s; }
 .home-screen--still .scene-layer { transition-duration: 0s; }
 .home-screen--still .home-hero { transition-duration: 0s; }
+
+/* Scene screen (spec "Preview düzeni"): in Preview the scene fills the window. Only the control bar (the hap),
+   the scene's name, the controls hint and Piko sit over it; the Editor and the practice room keep their panels. */
+.scene--immersive .studio-topbar { display: none; }
+.scene--immersive .studio-below-bar { margin-top: 0; }
+
+/* Labels that show for four seconds, then fade over 0.8 s. */
+.fading-label { position: absolute; margin: 0; opacity: 0; transition-property: opacity; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
+.fading-label--shown { opacity: 1; transition-duration: 0.3s; }
+.scene-title { left: 28px; top: 24px; max-width: 60%; padding: 0; font-size: 22px; color: rgba(246, 241, 232, 0.88); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The controls hint: bottom centre, 16 px above the hap (24 + 44 + 16). */
+.scene-help-row { position: absolute; left: 0; right: 0; bottom: 84px; align-items: center; }
+.scene-help { position: relative; max-width: 90%; padding: 6px 14px; border-radius: 10px; background-color: rgba(13, 12, 10, 0.84); color: #ece7dc; font-size: 13px; white-space: normal; -unity-text-align: middle-center; }
+
+/* The hap: one row of buttons at the bottom centre; it slides away from Piko's chat (translate, 0.4 s). */
+.scene-hap-row { position: absolute; left: 0; right: 0; bottom: 24px; flex-direction: row; justify-content: center; }
+.scene-hap { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: rgba(246, 241, 232, 0.08); background-color: rgba(13, 12, 10, 0.84); transition-property: translate; transition-duration: 0.4s; transition-timing-function: ease-in-out-cubic; }
+.hap-button { height: 32px; min-height: 0; margin: 0 2px; padding: 0 14px; border-width: 0; border-radius: 16px; background-color: rgba(0, 0, 0, 0); color: #ece7dc; font-size: 14px; white-space: nowrap; transition-property: background-color, color; transition-duration: 0.15s; }
+.hap-button:hover, .hap-button:focus { background-color: rgba(246, 241, 232, 0.08); border-width: 0; color: #f6f1e8; }
+.hap-button:active { background-color: rgba(246, 241, 232, 0.14); }
+.hap-button--on, .hap-button--on:hover, .hap-button--on:focus { color: #f2a93b; }
+.scene-cursor-chip { height: 32px; margin: 6px 0; padding: 0 14px; border-radius: 16px; background-color: rgba(13, 12, 10, 0.84); color: #ece7dc; font-size: 13px; -unity-text-align: middle-center; }

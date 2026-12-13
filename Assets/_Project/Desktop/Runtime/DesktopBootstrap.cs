@@ -124,15 +124,15 @@ namespace WorkplaceStudio.Desktop
             workspace = Box("workspace"); workspace.AddToClassList("studio-below-bar"); root.Insert(1, workspace);
             // One toolbar: the project and its mode on the left, view tools in the middle,
             // lessons and saving on the right.
-            var toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
+            toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
             VisualElement Group(string className = "toolbar-group") { var group = Box(className); toolbar.Add(group); return group; }
             var modes = Group("segmented");
             previewButton = Button("Preview", () => SetMode(false)); editorButton = Button("Editor", () => SetMode(true)); modes.Add(previewButton); modes.Add(editorButton);
             toolbar.Add(Box("toolbar-separator"));
             var views = Group();
             views.Add(Button("Overview", ReturnToOverview));
-            views.Add(Button("Previous view", () => { if (previousViews.Count > 0) { var pose = previousViews[previousViews.Count - 1]; previousViews.RemoveAt(previousViews.Count - 1); GoTo(pose, null); } }));
-            views.Add(Button("Spectator", () => { navigation.ReleasePointer(); navigation.Spectator = !navigation.Spectator; UpdateContext(); }));
+            views.Add(Button("Previous view", GoToPreviousView));
+            views.Add(Button("Spectator", ToggleSpectator));
             toolbar.Add(Box("toolbar-separator"));
             var panels = Group();
             explorerToggle = Button("Explorer", () => { explorerOpen = !explorerOpen; focusView = false; UpdatePanels(); });
@@ -160,10 +160,11 @@ namespace WorkplaceStudio.Desktop
             markerLayer = Box("marker-layer"); markerLayer.pickingMode = PickingMode.Ignore; stage.Add(markerLayer);
             movementHelp = Label("Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor", "stage-help"); movementHelp.pickingMode = PickingMode.Ignore; stage.Add(movementHelp);
             inspector = new ScrollView(); inspector.AddToClassList("inspector"); body.Add(inspector);
-            var bottom = Box("statusbar"); status = Label("", "status"); contextLabel = Label("", "context"); modeLabel = Label("", "mode-note");
-            bottom.Add(status); bottom.Add(contextLabel); bottom.Add(modeLabel); workspace.Add(bottom);
+            statusbar = Box("statusbar"); status = Label("", "status"); contextLabel = Label("", "context"); modeLabel = Label("", "mode-note");
+            statusbar.Add(status); statusbar.Add(contextLabel); statusbar.Add(modeLabel); workspace.Add(statusbar);
             root.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
             inputGate = new DesktopInputGate(root, () => navigation.Captured, stage);
+            BuildScenePreview();
             UpdatePanels();
         }
         void UpdatePanels()
@@ -174,6 +175,7 @@ namespace WorkplaceStudio.Desktop
             inspectorToggle.EnableInClassList("selected", inspectorOpen);
             focusToggle.EnableInClassList("selected", focusView);
             focusToggle.text = focusView ? "Exit focus" : "Focus view";
+            UpdatePreviewLayout();
         }
         void ToggleFocusView()
         {
@@ -427,6 +429,7 @@ namespace WorkplaceStudio.Desktop
             bool canAddBedLesson = editing && project.equipment.Any(d => d.kind == "bed");
             trainingButton.style.display = canAddBedLesson || project.bedTrainings.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             examButton.style.display = canAddBedLesson || project.bedExams.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            hap?.SetShown("hap-training", project.bedTrainings.Count + project.bedExams.Count > 0);
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));
             modeLabel.text = activeExam != null ? "Exam" : (editing ? "Editor" : "Preview") + " · " + (navigation.Spectator ? "Spectator · WASD · Shift/Ctrl: up/down" : "Walking · WASD") + " · " + project.editor.zones.Count + " areas / " + project.editor.hotspots.Count + " points";
@@ -619,6 +622,9 @@ namespace WorkplaceStudio.Desktop
 
         void LateUpdate()
         {
+            // F11 works on every screen, so it comes before any early return.
+            if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
+                ToggleFullScreen();
             if (fpsLog) LogFrameTimes();
             inputGate?.SyncCapture();
             WindowsFileDrop.Poll();
@@ -626,16 +632,11 @@ namespace WorkplaceStudio.Desktop
             // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
+            UpdateScenePreview();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             UpdateDevicePlacing();
-            string hint = navigation.Spectator
-                ? (navigation.Captured
-                    ? "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor"
-                    : "Right-click: capture mouse · WASD: move · Shift: up · Ctrl: down · Esc: release cursor")
-                : (navigation.Captured
-                    ? "Mouse captured · WASD: move · Shift: faster · Esc: release cursor"
-                    : "Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor");
+            string hint = MovementHint();
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();
             UpdateTrainingGuide();

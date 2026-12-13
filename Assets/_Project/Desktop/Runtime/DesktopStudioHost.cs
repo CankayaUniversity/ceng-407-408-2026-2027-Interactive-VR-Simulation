@@ -259,6 +259,8 @@ namespace WorkplaceStudio.Desktop
                 UnloadEnvironment();
             project = null; dirty = false; busy = LoadRunning; pins.Clear(); previousViews.Clear(); previewFocus = null;
             ClearEquipmentUI(); markerLayer.Clear();
+            // Out of the scene: the Studio bars come back and the control bar and the labels go.
+            UpdatePreviewLayout();
             workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.None;
             root.style.backgroundColor = Color.clear;
             navigation.View.enabled = true; navigation.View.rect = new Rect(0, 0, 1, 1);
@@ -359,6 +361,8 @@ namespace WorkplaceStudio.Desktop
             piko?.SetProject(project);
             piko?.Attach(stage);
             SetMode(false); Message("Environment loaded · Original model materials"); UpdateViewport();
+            // The scene's name and the controls show for four seconds (Watch build hides them until it ends).
+            sceneTitle.Show(project.title); ShowControls();
             if (loadedKey == null) return;
             recent.Touch(loadedKey, DateTime.UtcNow); SaveRecent();
             RefreshScenes();

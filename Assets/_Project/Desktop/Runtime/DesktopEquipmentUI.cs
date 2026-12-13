@@ -56,6 +56,8 @@ namespace WorkplaceStudio.Desktop
             }
             boundEquipment.Session.Performed += OnEquipmentPerformed;
             equipmentBadge = Label("Left-click or E to inspect equipment", "equipment-badge"); equipmentBadge.pickingMode = PickingMode.Ignore; stage.Add(equipmentBadge);
+            // In Preview the controls hint carries this line instead.
+            Conceal(equipmentBadge, PreviewLayout);
             crosshair = Box("equipment-crosshair"); crosshair.pickingMode = PickingMode.Ignore; stage.Add(crosshair);
         }
         void AddEquipmentTree()

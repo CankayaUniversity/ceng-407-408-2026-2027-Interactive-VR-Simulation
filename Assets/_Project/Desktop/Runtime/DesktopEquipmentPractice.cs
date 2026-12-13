@@ -186,15 +186,25 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
+        // The practice room's layout around its stage (Studio.uss .studio-below-bar, DesktopControls.uss .toolbar,
+        // .statusbar and .inspector): Studio's top bar, the room's own bar and the status bar; the inspector beside it.
+        const float PracticeTopBar = 56, PracticeBar = 50, PracticeStatusBar = 28, PracticeInspector = 360;
+
         Pose FramePractice(Bounds bounds, Vector3 towardViewer, bool closeUp)
         {
             const float fov = 42f;
             var direction = towardViewer.normalized;
-            float widthInPractice = stage.contentRect.width;
+            float widthInPractice = stage.contentRect.width, heightInPractice = stage.contentRect.height;
+            if (PreviewLayout)
+            {
+                // Preview fills the window; the practice room brings the bars and the inspector back.
+                widthInPractice = root.contentRect.width - PracticeInspector;
+                heightInPractice = root.contentRect.height - PracticeTopBar - PracticeBar - PracticeStatusBar;
+            }
             // The explorer closes during training and the open inspector stays in place.
-            if (closeUp && sidebar.resolvedStyle.display != DisplayStyle.None)
+            else if (closeUp && sidebar.resolvedStyle.display != DisplayStyle.None)
                 widthInPractice += sidebar.layout.width;
-            var aspect = widthInPractice / Mathf.Max(1f, stage.contentRect.height);
+            var aspect = widthInPractice / Mathf.Max(1f, heightInPractice);
             float vertical = fov * .5f * Mathf.Deg2Rad;
             float horizontal = Mathf.Atan(Mathf.Tan(vertical) * Mathf.Max(.25f, aspect));
             float angle = Mathf.Min(vertical, horizontal);
