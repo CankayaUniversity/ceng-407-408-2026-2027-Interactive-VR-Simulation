@@ -648,7 +648,8 @@ namespace WorkplaceStudio.Desktop
                 bool selectedDevice = selectedEquipment != null && EquipmentForHotspot(pair.Key) == selectedEquipment;
                 bool inPreviewRange = pair.Key.zoneId == activeArea ||
                     (worldPosition - eye).sqrMagnitude <= PreviewHotspotDistance * PreviewHotspotDistance;
-                bool visible = (editing || (inPreviewRange && pair.Key.id != selectedHotspot && !selectedDevice)) &&
+                // While Watch build plays the scene is still being made: no marker on top of it.
+                bool visible = forge == null && (editing || (inPreviewRange && pair.Key.id != selectedHotspot && !selectedDevice)) &&
                     viewport.z > navigation.View.nearClipPlane && viewport.x >= 0 && viewport.x <= 1 && viewport.y >= 0 && viewport.y <= 1;
                 if (visible)
                 {

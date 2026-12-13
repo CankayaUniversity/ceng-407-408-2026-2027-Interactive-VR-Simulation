@@ -63,6 +63,52 @@ namespace WorkplaceStudio.Tests
                 Assert.That(card.worldBound.Overlaps(ui.Q(className: zone).worldBound), Is.False, zone);
         }
 
+        // While Watch build plays, the scene is still being made: no point marker sits on top of it. Once the build
+        // ends (here by Skip), the points come back as usual. The scene is a copy of the nursing room whose overview
+        // stands a metre from one of its points, as a cockpit's overview does: in preview a point shows within 2 m.
+        [UnityTest] public IEnumerator WatchBuildShowsNoPointsUntilTheSceneIsBuilt()
+        {
+            yield return new EnterPlayMode();
+            yield return WatchBuildShowsNoPointsUntilTheSceneIsBuiltInPlayMode();
+        }
+
+        // Apart from the test itself: entering play mode reloads the domain, which would drop the locals the lambdas
+        // below capture.
+        IEnumerator WatchBuildShowsNoPointsUntilTheSceneIsBuiltInPlayMode()
+        {
+            yield return LoadStudio(projects =>
+            {
+                var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
+                var copy = TrainingJson.Clone(catalogue.environments.First(e => e.environmentId == "nursing-skills-room"));
+                copy.title = "Close-up copy";
+                // The first point moves to where the overview looks, and the overview steps up to a metre from it.
+                var spot = copy.editor.hotspots[0];
+                spot.targetNode = null; spot.targetPosition = null;
+                float[] target = copy.overview.target, eye = copy.overview.position;
+                var away = new Vector3(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]).normalized;
+                spot.position = (float[])target.Clone();
+                copy.overview = new WorkplaceStudio.Core.Pose { position = new[] { target[0] + away.x, target[1] + away.y, target[2] + away.z },
+                    target = (float[])target.Clone(), fovDegrees = copy.overview.fovDegrees };
+                ProjectStore.Save(Path.Combine(projects, "close-up-copy"), copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+            });
+            yield return WaitUntil(() => ui.Query<FilmstripItem>().ToList().Any(i => i.name == "close-up-copy") && FogGone(), 120f);
+            var entry = ui.Query<FilmstripItem>().ToList().First(i => i.name == "close-up-copy").Entry;
+            var entering = host.EnterScene(entry, EnterMode.WatchBuild);
+            yield return WaitUntil(() => ui.Q(className: "forge-overlay") != null, 60f,
+                () => "The build did not start" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            string Shown() => string.Join(", ", ui.Query<Button>(className: "pin").ToList()
+                .Where(p => p.style.display.value == DisplayStyle.Flex).Select(p => p.text));
+            for (int frame = 0; frame < 60 && ui.Q(className: "forge-overlay") != null; frame++)
+            {
+                Assert.That(Shown(), Is.Empty, "Points shown while the scene builds.");
+                yield return null;
+            }
+            Assert.That(ui.Q(className: "forge-overlay"), Is.Not.Null, "The build ended before the points could be checked.");
+            Press(ui.Q<Button>(className: "forge-skip"));
+            yield return WaitUntil(() => ui.Q(className: "forge-overlay") == null, 20f, () => "The build did not end.");
+            yield return WaitUntil(() => Shown() != "", 10f, () => "No point came back after the build.");
+        }
+
         [UnityTest] public IEnumerator LibraryOpensSearchesDeletesAndUndoes()
         {
             yield return new EnterPlayMode();
