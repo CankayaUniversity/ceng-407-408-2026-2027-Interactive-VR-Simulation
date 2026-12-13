@@ -112,6 +112,45 @@ ve en kötü kare süresini Player.log'a yazar. `--hud-tour <klasör>
 --hud-tour-only studio` Studio ekranlarının görüntülerini alır
 (`desktop-tools/Run-HudTour.ps1 -Only studio`).
 
+## Sahne ekranı
+
+Bir sahneye girince Preview, sahneyi pencerenin tamamında gösterir. Üst
+çubuk, Scene Explorer, Inspector ve durum çubuğu gizlenir; denetimler sahnenin
+üstünde yüzer. Parçalar `Runtime/Studio` altındadır:
+
+- `SceneHap`: alttaki denetim çubuğu (Points, List, Overview, Training,
+  Editor, ⋯, Home). Fare bakış için yakalanınca yerinde "Esc · release cursor"
+  görünür.
+- `SceneDots`: noktalar ve kümeler. Kümeye tıklayınca kamera yaklaşır;
+  yaklaşmak kümeyi ayırmıyorsa noktaların listesi açılır.
+- `SceneDrawer`: List'in açtığı liste. Preview'da Scene Explorer'ın arama
+  kutusunu ve ağacını taşır; Editor'de bunlar yerine döner.
+- `ScenePointCard`: seçili noktanın kartı (‹ ›, sayaç, ×). Ana sayfanın
+  `PointCard`'ı ile ortak çerçeve `PointCardFrame`'dir: katman, iğne, çizgi,
+  yerleşim ve solma.
+- `FadingLabel` sahnenin adını ve kısa yardımı birkaç saniye gösterir.
+  `ShortcutGuard`, yazı yazılırken tek tuşlu kısayolları (H, F11) durdurur.
+
+Bunları `DesktopScenePreview.cs` kurar ve günceller. `PreviewLayout`, proje
+açıkken Editor ve cihaz eğitimi dışındaki hâldir. Bir noktanın içeriği
+(metin, video, cihaz düğmeleri, Training) `details` yuvasına yazılır.
+`details`, Preview'da kartın gövdesi, Editor'de ve eğitim odasında
+Inspector'dır.
+
+Unity'den bağımsız kurallar Core'dadır:
+
+- `ScenePoints.cs`: `PointClusters` noktaları ekranda kümeler.
+  `ClusterApproach` kümeye yaklaşma pozunu hesaplar. `PointOrder` listenin
+  sırasını verir (alan ağacı, sonra alanı olmayan noktalar). `PointMove`
+  ‹ › ve listeden seçimde kameranın ne yapacağını seçer: alan görünümü,
+  yerinde kalma ya da yakın plan.
+- `StudioLayout.cs` içindeki `CardPlacement`, kartı noktanın yanına koyar.
+  Yer yoksa yalnız etiket gösterir; nokta ekranda değilse kartı sağ üste
+  yaslar.
+
+`--hud-tour-only scene` bu ekranı iki sahnede gezer
+(`desktop-tools/Run-HudTour.ps1 -Only scene`).
+
 ## Gelecek modüller
 
 Yerel AI üretimi bu dilimde yoktur. Gelecekteki modülün ilk sınırı yerel
