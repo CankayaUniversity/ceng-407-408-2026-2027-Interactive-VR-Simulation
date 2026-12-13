@@ -37,8 +37,10 @@ namespace WorkplaceStudio.Desktop
         readonly List<(string Id, string Title, Vector2 Screen)> dotPoints = new List<(string Id, string Title, Vector2 Screen)>();
         FadingLabel sceneTitle, sceneHelp;
         bool forgeWasRunning;
-        // The window's size before full screen; the first value is for an app that starts in full screen.
+        // The window before full screen, its size and whether it was maximized; the first values are for an app that
+        // starts in full screen.
         Vector2Int windowedSize = new Vector2Int(1440, 900);
+        FullScreenMode windowedMode = FullScreenMode.Windowed;
 
         bool PreviewLayout => project != null && !editing && equipmentPractice == null;
         // Where a point's content goes: the card in Preview, the Inspector in the Editor and the practice room.
@@ -475,7 +477,7 @@ namespace WorkplaceStudio.Desktop
             if (previousViews.Count > 0) menu.AddItem("Previous view", false, GoToPreviousView);
             else menu.AddDisabledItem("Previous view", false);
             menu.AddItem("Spectator", navigation.Spectator, ToggleSpectator);
-            menu.AddItem("Full screen (F11)", Screen.fullScreenMode != FullScreenMode.Windowed, ToggleFullScreen);
+            menu.AddItem("Full screen (F11)", FullScreenToggle.IsFullScreen(Screen.fullScreenMode), ToggleFullScreen);
             menu.AddItem("Controls", false, ShowControls);
             DropDown(menu, anchor);
         }
@@ -496,15 +498,18 @@ namespace WorkplaceStudio.Desktop
             ShowControls();
         }
 
-        // F11 and ⋯ → Full screen: the whole display, and back to the window's last size. Not remembered.
+        // F11 and ⋯ → Full screen: the whole display, and back to the window as it was, its size or maximized. Not
+        // remembered.
         void ToggleFullScreen()
         {
-            if (Screen.fullScreenMode == FullScreenMode.Windowed)
+            var next = FullScreenToggle.Next(Screen.fullScreenMode, windowedMode);
+            if (next == FullScreenMode.FullScreenWindow)
             {
+                windowedMode = Screen.fullScreenMode;
                 windowedSize = new Vector2Int(Screen.width, Screen.height);
-                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, next);
             }
-            else Screen.SetResolution(windowedSize.x, windowedSize.y, FullScreenMode.Windowed);
+            else Screen.SetResolution(windowedSize.x, windowedSize.y, next);
         }
     }
 }

@@ -29,6 +29,18 @@ namespace WorkplaceStudio.Tests
             Assert.That(ShortcutGuard.Allows(field.Q(className: TextField.inputUssClassName)), Is.False);
         }
 
+        // A maximized window is still a window (Windows reports it as MaximizedWindow): F11 takes it to the whole
+        // display and the next F11 brings it back maximized (real-key check).
+        [Test] public void FullScreenTreatsAMaximizedWindowAsAWindow()
+        {
+            Assert.That(FullScreenToggle.IsFullScreen(FullScreenMode.MaximizedWindow), Is.False);
+            Assert.That(FullScreenToggle.Next(FullScreenMode.MaximizedWindow, FullScreenMode.Windowed), Is.EqualTo(FullScreenMode.FullScreenWindow));
+            Assert.That(FullScreenToggle.Next(FullScreenMode.FullScreenWindow, FullScreenMode.MaximizedWindow), Is.EqualTo(FullScreenMode.MaximizedWindow));
+            Assert.That(FullScreenToggle.Next(FullScreenMode.Windowed, FullScreenMode.Windowed), Is.EqualTo(FullScreenMode.FullScreenWindow));
+            Assert.That(FullScreenToggle.Next(FullScreenMode.FullScreenWindow, FullScreenMode.Windowed), Is.EqualTo(FullScreenMode.Windowed));
+            Assert.That(FullScreenToggle.IsFullScreen(FullScreenMode.FullScreenWindow), Is.True);
+        }
+
         [UnityTest] public IEnumerator PreviewFillsTheWindowAndEditorBringsThePanelsBack()
         {
             yield return new EnterPlayMode();
