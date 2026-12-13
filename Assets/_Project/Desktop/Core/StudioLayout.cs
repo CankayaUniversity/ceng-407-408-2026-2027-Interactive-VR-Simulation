@@ -55,6 +55,18 @@ namespace WorkplaceStudio.Core
             return new CardSlot(CardKind.LabelOnly, label);
         }
 
+        // A card whose point has no room beside it (or is off screen) docks at the top right. It ends `inset`
+        // pixels above the first keep-out zone below it in its column (the control bar, Piko) and never grows
+        // past its own height.
+        public static ScreenRect Dock(ScreenSize card, ScreenRect screen, IReadOnlyList<ScreenRect> keepOut, float inset = 24)
+        {
+            float x = System.Math.Max(screen.X, screen.Right - inset - card.Width), y = screen.Y + inset;
+            float bottom = screen.Bottom - inset;
+            foreach (var zone in keepOut ?? new ScreenRect[0])
+                if (zone.X < x + card.Width && zone.Right > x && zone.Y > y) bottom = System.Math.Min(bottom, zone.Y - inset);
+            return new ScreenRect(x, y, card.Width, System.Math.Max(0, System.Math.Min(card.Height, bottom - y)));
+        }
+
         static float Clamp(float value, float min, float max) => max < min ? min : value < min ? min : value > max ? max : value;
     }
 

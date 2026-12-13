@@ -85,6 +85,18 @@ namespace WorkplaceStudio.Core
             return ((float)((x / (z * tanH) + 1) / 2), (float)((1 - y / (z * tanV)) / 2));
         }
 
+        // True when the point is more than 5 cm in front of the camera and its viewport position lies within
+        // [margin, 1 - margin] on both axes. Project alone also maps a point behind the camera onto the screen.
+        public static bool InFrame(Pose pose, float[] point, float aspect, float margin = 0)
+        {
+            if (pose?.position == null || pose.target == null || point == null) return false;
+            var eye = new Vector(pose.position);
+            var forward = (new Vector(pose.target) - eye).Normalized;
+            if (!(Vector.Dot(new Vector(point) - eye, forward) > .05)) return false;
+            var (x, y) = Project(pose, point, aspect);
+            return x >= margin && x <= 1 - margin && y >= margin && y <= 1 - margin;
+        }
+
         static double Clamp(double value, double min, double max) => value < min ? min : value > max ? max : value;
 
         readonly struct Vector
