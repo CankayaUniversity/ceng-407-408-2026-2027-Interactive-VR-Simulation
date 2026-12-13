@@ -13,6 +13,8 @@ namespace WorkplaceStudio.Core
         public string defaultMode = "atelier";
         public bool playBuild = true, tourHome = true, reduceMotion;
         public string pikoLanguage = "en";
+        // Small point markers on the scene screen; the Points button and H turn them off and on.
+        public bool showPoints = true;
 
         public static StudioSettings Load(string file)
         {
@@ -29,6 +31,7 @@ namespace WorkplaceStudio.Core
             settings.playBuild = Flag(json, "playBuild", settings.playBuild);
             settings.tourHome = Flag(json, "tourHome", settings.tourHome);
             settings.reduceMotion = Flag(json, "reduceMotion", settings.reduceMotion);
+            settings.showPoints = Flag(json, "showPoints", settings.showPoints);
             return settings;
         }
 
