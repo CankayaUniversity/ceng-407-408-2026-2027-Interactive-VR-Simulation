@@ -595,6 +595,30 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        // The home screen fades out over the scene for 0.4 s; the scene takes clicks from the start (home review).
+        [UnityTest] public IEnumerator LeavingHomeLetsTheSceneTakeClicks()
+        {
+            yield return new EnterPlayMode();
+            yield return LeavingHomeLetsTheSceneTakeClicksInPlayMode();
+        }
+
+        IEnumerator LeavingHomeLetsTheSceneTakeClicksInPlayMode()
+        {
+            yield return LoadStudio();
+            SceneEntry Room() => host.Scenes.FirstOrDefault(e => e.Kind == SceneKind.Team && e.EnvironmentId == "nursing-skills-room");
+            yield return WaitUntil(() => Room() != null && FogGone(), 120f, () => "The scene is not in the library.");
+            var entering = host.EnterScene(Room(), EnterMode.Open);
+            yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
+                () => "The scene did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            var home = ui.Q(className: "home-screen");
+            Assert.That(UiTestHelpers.IsShown(home) && home.ClassListContains("home-screen--leaving"), Is.True, "The home screen was already gone.");
+            testWindow.Repaint();
+            yield return null;
+            var picked = ui.panel.Pick(ui.Q(className: "stage").worldBound.center);
+            for (var element = picked; element != null; element = element.parent)
+                Assert.That(element, Is.Not.SameAs(home), "The fading home screen takes the click (" + picked?.name + ").");
+        }
+
         [UnityTest] public IEnumerator PreviewShowsResultsAsToastsOnly()
         {
             yield return new EnterPlayMode();

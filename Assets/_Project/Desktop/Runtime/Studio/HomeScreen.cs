@@ -24,6 +24,7 @@ namespace WorkplaceStudio.Desktop
 
         readonly IStudioHost host;
         readonly VisualElement screen, hero, secondMask, sceneHit;
+        readonly List<VisualElement> unpicked = new List<VisualElement>();
         readonly Label[] lines;
         readonly Button newScene, continueButton;
         readonly Image continueThumb;
@@ -109,6 +110,7 @@ namespace WorkplaceStudio.Desktop
             RemoveStill();
             host.Root.AddToClassList("studio--home");
             screen.RemoveFromClassList("home-screen--leaving");
+            TakeClicks(true);
             screen.style.display = DisplayStyle.Flex;
             Visible = true;
             // Reduce motion: the headline and the strip appear without moving.
@@ -137,6 +139,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (!Visible && !immediately) return;
             Visible = false;
+            TakeClicks(false);
             Tour.Stop();
             library.Leave();
             host.Root.RemoveFromClassList("studio--home");
@@ -149,6 +152,17 @@ namespace WorkplaceStudio.Desktop
                 if (Visible) return;
                 screen.style.display = DisplayStyle.None; RemoveStill();
             }).ExecuteLater(420);
+        }
+
+        // While the screen fades out it takes no clicks: they belong to the scene coming in. Show gives them back.
+        void TakeClicks(bool take)
+        {
+            if (take) { foreach (var element in unpicked) element.pickingMode = PickingMode.Position; unpicked.Clear(); return; }
+            screen.Query<VisualElement>().ForEach(element =>
+            {
+                if (element.pickingMode != PickingMode.Position) return;
+                element.pickingMode = PickingMode.Ignore; unpicked.Add(element);
+            });
         }
 
         // Rebuilds the strip and the Continue line from the host's scenes. Not while a scene's menu or name field is open
