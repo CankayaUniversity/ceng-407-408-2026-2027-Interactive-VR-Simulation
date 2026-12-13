@@ -33,6 +33,8 @@ namespace WorkplaceStudio.Desktop
         {
             IsOpen = false;
             Element.RemoveFromClassList("scene-drawer--open");
+            // The search lets go of the keyboard, so H and F11 work again.
+            if (Element.focusController?.focusedElement is VisualElement focused && Element.Contains(focused)) focused.Blur();
         }
     }
 }

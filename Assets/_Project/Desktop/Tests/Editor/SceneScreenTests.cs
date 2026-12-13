@@ -676,6 +676,149 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        // Esc closes only what is on top: the large video, a menu or a dialog over the card, never the card behind it
+        // (final review).
+        [UnityTest] public IEnumerator EscClosesTheLargeVideoAndKeepsTheCard()
+        {
+            yield return new EnterPlayMode();
+            yield return EscClosesTheLargeVideoAndKeepsTheCardInPlayMode();
+        }
+
+        IEnumerator EscClosesTheLargeVideoAndKeepsTheCardInPlayMode()
+        {
+            yield return OpenMonitorCard();
+            Button Enlarge() => ui.Query<Button>().ToList().FirstOrDefault(b => b.text == "Enlarge video");
+            yield return Until(() => Enlarge() != null, 5f, () => "The monitor's card has no Enlarge video.");
+            Submit(Enlarge());
+            Assert.That(ui.Q(className: "hotspot-video-large"), Is.Not.Null, "The video did not enlarge.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Settle();
+            Assert.That(ui.Q(className: "hotspot-video-large"), Is.Null, "Esc left the large video open.");
+            Assert.That(CardOpen(), Is.True, "Esc on the large video also closed the card.");
+        }
+
+        [UnityTest] public IEnumerator EscOnAMenuKeepsTheCard()
+        {
+            yield return new EnterPlayMode();
+            yield return EscOnAMenuKeepsTheCardInPlayMode();
+        }
+
+        IEnumerator EscOnAMenuKeepsTheCardInPlayMode()
+        {
+            yield return OpenMonitorCard();
+            Submit(ui.Q<Button>("hap-more"));
+            yield return Until(() => ui.panel.visualTree.Q(className: "unity-base-dropdown") != null, 5f, () => "The ⋯ menu did not open.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Settle();
+            Assert.That(CardOpen(), Is.True, "Esc on the ⋯ menu also closed the card.");
+        }
+
+        [UnityTest] public IEnumerator EscCancelsADialogAndKeepsTheCard()
+        {
+            yield return new EnterPlayMode();
+            yield return EscCancelsADialogAndKeepsTheCardInPlayMode();
+        }
+
+        IEnumerator EscCancelsADialogAndKeepsTheCardInPlayMode()
+        {
+            yield return OpenMonitorCard();
+            bool accepted = false;
+            typeof(DesktopBootstrap).GetMethod("ShowModal", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(host, new object[] { "Unsaved changes", "Test", "Discard", (Action)(() => accepted = true), true });
+            Assert.That(ui.Q(className: "modal-card"), Is.Not.Null, "The dialog did not open.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Settle();
+            Assert.That(CardOpen(), Is.True, "Esc on a dialog closed the card behind it.");
+            Assert.That(ui.Q(className: "modal-card"), Is.Null, "Esc did not cancel the dialog.");
+            Assert.That(accepted, Is.False, "Esc accepted the dialog.");
+        }
+
+        IEnumerator OpenMonitorCard()
+        {
+            // The monitor's point with a YouTube video (a still on the card), in a copy of the room.
+            yield return OpenScene(copy => copy.editor.hotspots.First(h => h.id == "nursing-monitor-point").video = new HotspotVideo { youtubeId = "M7lc1UVf-VE" });
+            // From the list: at the start view the monitor's point may sit in a cluster.
+            var title = NursingRoom().editor.hotspots.First(h => h.id == "nursing-monitor-point").title;
+            Submit(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            Submit(ui.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + title));
+            yield return Until(() => CardOpen(), 10f, () => "The monitor's card did not open.");
+            yield return Settle();
+        }
+
+        // × during the camera's glide to a close-up keeps the card closed when the camera stops (final review).
+        [UnityTest] public IEnumerator CloseDuringAGlideKeepsTheCardClosed()
+        {
+            yield return new EnterPlayMode();
+            yield return CloseDuringAGlideKeepsTheCardClosedInPlayMode();
+        }
+
+        IEnumerator CloseDuringAGlideKeepsTheCardClosedInPlayMode()
+        {
+            yield return OpenScene(copy =>
+            {
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                var eye = Coordinates.ToUnity(copy.overview.position);
+                var centre = Coordinates.ToUnity(copy.overview.target);
+                var forward = (centre - eye).normalized;
+                copy.editor.hotspots.Add(new Hotspot { id = "near-a", title = "Near A", position = Coordinates.ToSource(centre) });
+                copy.editor.hotspots.Add(new Hotspot { id = "far-c", title = "Far C", position = Coordinates.ToSource(eye - forward * 3f) });
+            });
+            yield return ClickDot("near-a");
+            yield return UntilCardShows("Near A");
+            Submit(ui.Q(className: "point-card--scene").Q<Button>("point-card-next"));
+            yield return Until(() => host.Navigation.Moving, 2f, () => "Next did not glide to the point behind the camera.");
+            Submit(ui.Q(className: "point-card--scene").Q<Button>("point-card-close"));
+            yield return Until(() => !host.Navigation.Moving, 5f, () => "The glide did not end.");
+            yield return Settle(1f);
+            Assert.That(CardOpen(), Is.False, "The card closed with × came back when the camera stopped.");
+        }
+
+        // H and Points change nothing while Watch build hides the points (final review).
+        [UnityTest] public IEnumerator PointsStayWhileTheBuildPlays()
+        {
+            yield return new EnterPlayMode();
+            yield return PointsStayWhileTheBuildPlaysInPlayMode();
+        }
+
+        IEnumerator PointsStayWhileTheBuildPlaysInPlayMode()
+        {
+            yield return LoadStudio(projects => ProjectStore.Save(Path.Combine(projects, "build-copy"), NursingRoom(),
+                LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + NursingRoom().modelFile)));
+            yield return WaitUntil(() => ui.Query<FilmstripItem>().ToList().Any(i => i.name == "build-copy") && FogGone(), 120f);
+            var entry = ui.Query<FilmstripItem>().ToList().First(i => i.name == "build-copy").Entry;
+            var entering = host.EnterScene(entry, EnterMode.WatchBuild);
+            yield return WaitUntil(() => ui.Q(className: "forge-overlay") != null, 60f,
+                () => "The build did not start" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            bool before = host.Settings.showPoints;
+            typeof(DesktopBootstrap).GetMethod("TogglePoints", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+            Assert.That(host.Settings.showPoints, Is.EqualTo(before), "Points changed while the build hid the points.");
+        }
+
+        // Closing the list lets go of its search, so H and F11 work again (final review).
+        [UnityTest] public IEnumerator ClosingTheListLetsGoOfItsSearch()
+        {
+            yield return new EnterPlayMode();
+            yield return ClosingTheListLetsGoOfItsSearchInPlayMode();
+        }
+
+        IEnumerator ClosingTheListLetsGoOfItsSearchInPlayMode()
+        {
+            yield return OpenScene();
+            Submit(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            var search = ui.Q(className: "scene-drawer")?.Q<TextField>();
+            Assert.That(search, Is.Not.Null, "The list has no search field.");
+            search.Focus();
+            yield return null;
+            Assert.That(ShortcutGuard.Allows(ui.panel.focusController.focusedElement), Is.False, "The search did not take the keyboard.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Settle(.5f);
+            Assert.That(ShortcutGuard.Allows(ui.panel.focusController.focusedElement), Is.True,
+                "The closed list's search keeps the keyboard: H would type into it.");
+        }
+
         [UnityTest] public IEnumerator PreviewShowsResultsAsToastsOnly()
         {
             yield return new EnterPlayMode();

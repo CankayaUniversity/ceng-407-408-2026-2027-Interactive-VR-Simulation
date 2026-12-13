@@ -176,8 +176,26 @@ namespace WorkplaceStudio.Desktop
 
         // Points on the control bar and H (Preview only): the dots come and go. The choice is kept in Studio's settings
         // for the next scenes and the next start; host.SaveSettings is not used, as it also reloads Piko's settings.
+        // An open menu takes the Esc that closes it (UI Toolkit closes the menu itself, sometimes earlier in the same
+        // frame): the card or the list behind it stays.
+        const string MenuClass = "unity-base-dropdown";
+        int menuClosedFrame = -1;
+
+        void DropDown(GenericDropdownMenu menu, VisualElement anchor)
+        {
+            menu.DropDown(anchor.worldBound, anchor, DropdownMenuSizeMode.Content);
+            var open = root?.panel?.visualTree.Q(className: MenuClass);
+            if (open == null) return;
+            open.RegisterCallback<DetachFromPanelEvent>(_ => menuClosedFrame = Time.frameCount);
+            shell?.PushEscape(EscapeMenu);
+        }
+
+        bool EscapeMenu() => Time.frameCount == menuClosedFrame || root?.panel?.visualTree.Q(className: MenuClass) != null;
+
         void TogglePoints()
         {
+            // Not while an exam or Watch build hides the points: the change would only show later.
+            if (forge != null || activeExam != null) return;
             settings.showPoints = !settings.showPoints;
             hap.SetOn("hap-points", settings.showPoints);
             if (!settings.showPoints) { dots.Clear(); CloseClusterList(); }
@@ -459,7 +477,7 @@ namespace WorkplaceStudio.Desktop
             menu.AddItem("Spectator", navigation.Spectator, ToggleSpectator);
             menu.AddItem("Full screen (F11)", Screen.fullScreenMode != FullScreenMode.Windowed, ToggleFullScreen);
             menu.AddItem("Controls", false, ShowControls);
-            menu.DropDown(anchor.worldBound, anchor, DropdownMenuSizeMode.Content);
+            DropDown(menu, anchor);
         }
 
         void GoToPreviousView()

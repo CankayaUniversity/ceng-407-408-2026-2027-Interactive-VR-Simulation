@@ -40,7 +40,7 @@ namespace WorkplaceStudio.Desktop
                     if (exam) BeginBedExam(lesson);
                     else BeginBedTraining(lesson);
                 });
-            menu.DropDown(button.worldBound, button, DropdownMenuSizeMode.Content);
+            DropDown(menu, button);
         }
 
         // Preview's Training (the control bar): one menu with the trainings, then the exams, each group under its
@@ -72,7 +72,7 @@ namespace WorkplaceStudio.Desktop
                     });
                 any = true;
             }
-            if (any) menu.DropDown(anchor.worldBound, anchor, DropdownMenuSizeMode.Content);
+            if (any) DropDown(menu, anchor);
         }
 
         void CloseLessonMenu()

@@ -153,6 +153,7 @@ namespace WorkplaceStudio.Desktop
             frame.Add(largeVideoSurface);
             if (videoHotspot.video.youtubeId == null) AddLocalVideoTransport(frame);
             videoOverlay.Add(frame); root.Add(videoOverlay);
+            shell?.PushEscape(EscapeVideo);
             largeVideoImage.image = localVideo?.texture;
             SetVideoStatus(videoStatus);
             close.Focus();
@@ -244,8 +245,16 @@ namespace WorkplaceStudio.Desktop
             return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
         }
 
+        // Esc on the large view closes only the large view: it is the top Studio window, over the card.
+        bool EscapeVideo()
+        {
+            if (videoOverlay == null) return false;
+            CloseHotspotVideo(); return true;
+        }
+
         void CloseHotspotVideo()
         {
+            shell?.PopEscape(EscapeVideo);
             videoOverlay?.RemoveFromHierarchy();
             videoOverlay = largeVideoSurface = null;
             largeVideoImage = null;
@@ -273,7 +282,6 @@ namespace WorkplaceStudio.Desktop
         void UpdateHotspotVideo()
         {
             if (videoHotspot == null) return;
-            if (videoOverlay != null && Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseHotspotVideo();
             if (videoFailed) return;
             bool expanded = videoOverlay != null;
             var surface = expanded ? largeVideoSurface : videoSurface;

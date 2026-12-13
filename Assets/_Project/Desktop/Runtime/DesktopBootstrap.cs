@@ -430,7 +430,9 @@ namespace WorkplaceStudio.Desktop
                 if (result != DesktopMoveResult.Completed) navigation.Apply(focusPose);
                 previewFocus = (navigation.Capture(), roomView, roomArea, request);
                 previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
-                activeArea = area?.id; selectedArea = selectedEquipment = null; selectedHotspot = id;
+                // A card closed during the glide (×, Esc) stays closed.
+                bool closed = selectedHotspot != id;
+                activeArea = area?.id; selectedArea = selectedEquipment = null; if (!closed) selectedHotspot = id;
                 piko?.SetActiveArea(activeArea);
                 RenderInspector(); RenderMarkers(); UpdateContext();
                 Status("Focused hotspot: " + spot.title);
@@ -752,9 +754,17 @@ namespace WorkplaceStudio.Desktop
         {
             navigation.ReleasePointer(); if (modal != null) root.Remove(modal);
             modal = Box("modal-overlay"); var card = Box("modal-card"); card.Add(Label(title, "panel-title")); card.Add(Label(text, "description"));
-            var first = Button(accept, () => { root.Remove(modal); modal = null; accepted?.Invoke(); }, "primary"); card.Add(first);
-            if (cancel) card.Add(Button("Cancel", () => { root.Remove(modal); modal = null; })); modal.Add(card); root.Add(modal); first.Focus();
+            Action ok = () => { CloseModal(); accepted?.Invoke(); };
+            var first = Button(accept, ok, "primary"); card.Add(first);
+            if (cancel) card.Add(Button("Cancel", CloseModal)); modal.Add(card); root.Add(modal); first.Focus();
+            // Esc is the dialog's Cancel, or its only button (a notice's OK); never the card or the list behind it.
+            modalEscape = cancel ? (Action)CloseModal : ok;
+            shell?.PushEscape(EscapeModal);
         }
+
+        Action modalEscape;
+        void CloseModal() { if (modal != null) root.Remove(modal); modal = null; shell?.PopEscape(EscapeModal); }
+        bool EscapeModal() { if (modal == null) return false; modalEscape?.Invoke(); return true; }
         // A result or an error: in Preview, where the status bar is hidden, it also shows for 3 s at the top of the
         // scene (spec "Bildirimler"). An empty message only clears the status bar.
         void Message(string message)
