@@ -362,3 +362,26 @@
 .scene-cluster-list { position: absolute; min-width: 160px; padding: 6px; border-radius: 12px; border-width: 1px; border-color: rgba(246, 241, 232, 0.08); background-color: rgba(13, 12, 10, 0.9); }
 .scene-cluster-row { margin: 1px 0; padding: 6px 10px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: rgb(236, 231, 220); -unity-text-align: middle-left; }
 .scene-cluster-row:hover, .scene-cluster-row:focus { background-color: rgba(246, 241, 232, 0.08); }
+
+/* The scene's point card: a plain dark fill (no glass), the body scrolls past 60 % of the scene, ‹ n / m › and ×
+   at the foot. */
+.point-card--scene { padding: 18px 18px 8px 18px; background-color: rgba(13, 12, 10, 0.84); }
+.point-card--scene .point-card-title { margin-top: 8px; font-size: 22px; white-space: normal; }
+.point-card--scene .point-card-kicker, .point-card--scene .point-card-title { flex-shrink: 0; }
+.point-card-body { flex-grow: 0; flex-shrink: 1; min-height: 0; margin-top: 8px; }
+.point-card--scene .point-card-text { margin: 0; max-height: 80px; overflow: hidden; white-space: normal; }
+.point-card--scene .point-card-text--full { max-height: none; }
+.point-card-more { align-self: flex-start; margin: 6px 0 0 0; padding: 0 0 2px 0; min-height: 0; border-width: 0 0 1px 0; border-radius: 0; border-color: rgba(236, 231, 220, 0.45); background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 13px; }
+.point-card-more:hover, .point-card-more:focus { border-color: var(--amber); background-color: rgba(0, 0, 0, 0); color: var(--amber); }
+.point-card-more:active { background-color: rgba(0, 0, 0, 0); }
+.point-card-details { margin-top: 8px; }
+.point-card-details Button { margin: 4px 0; }
+.point-card-nav { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: rgba(246, 241, 232, 0.08); }
+.point-card-nav-gap { flex-grow: 1; }
+.point-card-nav-button { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-width: 0; border-radius: 15px; background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 18px; -unity-text-align: middle-center; }
+.point-card-nav-button:hover, .point-card-nav-button:focus { background-color: rgba(246, 241, 232, 0.08); color: var(--amber); }
+.point-card-nav-button:active { background-color: rgba(246, 241, 232, 0.12); }
+.point-card-nav-button:disabled { color: rgba(236, 231, 220, 0.25); }
+.point-card-count { margin: 0 6px; color: #cfc9bd; font-size: 12px; -unity-text-align: middle-center; }
+.hotspot-video-still { background-color: rgb(8, 8, 7); align-items: center; justify-content: center; }
+.hotspot-video-play { position: absolute; width: 52px; height: 52px; border-radius: 26px; background-color: rgba(13, 12, 10, 0.7); color: var(--ink); font-size: 22px; -unity-text-align: middle-center; }

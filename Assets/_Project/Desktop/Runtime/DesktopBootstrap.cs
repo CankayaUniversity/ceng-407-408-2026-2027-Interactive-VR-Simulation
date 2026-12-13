@@ -451,7 +451,9 @@ namespace WorkplaceStudio.Desktop
         {
             if (equipmentPractice != null) { RenderEquipmentPractice(); return; }
             if (editing || selectedHotspot != videoHotspot?.id || activeExam != null) ResetHotspotVideo();
-            inspector.Clear(); if (project == null) return;
+            inspector.Clear(); if (project == null) { HideSceneCard(); return; }
+            if (PreviewLayout) { RenderSceneCard(); return; }
+            HideSceneCard();
             if (RenderSelectedEquipment()) return;
             var spot = project.editor.hotspots.Find(s => s.id == selectedHotspot);
             var area = project.editor.zones.Find(a => a.id == selectedArea);
@@ -648,7 +650,10 @@ namespace WorkplaceStudio.Desktop
             WindowsFileDrop.Poll();
             while (mainThread.TryDequeue(out var work)) work();
             // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
-            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !navigation.Captured && !placing && devicePlacing == null)
+            // The navigation lets go of the mouse before this runs: the press that ended a capture closes nothing.
+            bool wasCaptured = capturedLastFrame;
+            capturedLastFrame = navigation != null && navigation.Captured;
+            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
             UpdateScenePreview();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
@@ -677,6 +682,7 @@ namespace WorkplaceStudio.Desktop
                 pair.Value.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             }
             if (DotsShown) UpdateDots();
+            UpdateSceneCard();
             if (placing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { placing = false; Message("Hotspot placement cancelled."); }
         }
         void UpdateViewport()

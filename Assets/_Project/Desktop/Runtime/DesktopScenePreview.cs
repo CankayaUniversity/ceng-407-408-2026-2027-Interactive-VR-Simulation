@@ -25,6 +25,14 @@ namespace WorkplaceStudio.Desktop
         SceneHap hap;
         SceneDrawer drawer;
         SceneDots dots;
+        ScenePointCard sceneCard;
+        // What the card points at, in the world; null while it is closed.
+        Vector3? cardAnchor;
+        bool cardAnchorWasOnScreen, cardAvoidsHandset, capturedLastFrame;
+        Vector3 cardEye;
+        Quaternion cardTurn;
+        float cardStageHeight;
+        static readonly string[] PikoParts = { "piko-avatar", "piko-chat-panel", "piko-practice-help" };
         Button listButton;
         readonly List<(string Id, string Title, Vector2 Screen)> dotPoints = new List<(string Id, string Title, Vector2 Screen)>();
         FadingLabel sceneTitle, sceneHelp;
@@ -33,6 +41,9 @@ namespace WorkplaceStudio.Desktop
         Vector2Int windowedSize = new Vector2Int(1440, 900);
 
         bool PreviewLayout => project != null && !editing && equipmentPractice == null;
+        // Where a point's content goes: the card in Preview, the Inspector in the Editor and the practice room.
+        VisualElement details => PreviewLayout && sceneCard != null ? sceneCard.Details : inspector;
+        bool DetailsOpen => PreviewLayout ? sceneCard != null && sceneCard.Shown && !sceneCard.AsLabel : inspectorOpen;
         // Preview's dots: not while Watch build plays or an exam runs, nor with Points off.
         bool DotsShown => PreviewLayout && forge == null && activeExam == null && settings.showPoints;
 
@@ -43,6 +54,9 @@ namespace WorkplaceStudio.Desktop
             dots = new SceneDots(stage);
             dots.PointClicked += id => ActivateHotspot(id, moveToArea: false);
             dots.ClusterClicked += GlideToCluster;
+            // The selected point's card, above the points and below the list, the labels and the bar.
+            sceneCard = new ScenePointCard(stage, SceneKeepOut);
+            sceneCard.Closed += () => CloseCard();
             sceneTitle = new FadingLabel(stage, "scene-title");
             StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
@@ -70,7 +84,9 @@ namespace WorkplaceStudio.Desktop
             Conceal(movementHelp, preview);
             Conceal(equipmentBadge, preview);
             // Scene Explorer's search and tree live in the list in Preview and go back to the sidebar in the Editor.
-            if (preview) sidebar.style.display = DisplayStyle.None;
+            // The Inspector does not open in Preview: the selected point's card takes its place.
+            if (preview) { sidebar.style.display = DisplayStyle.None; inspector.style.display = DisplayStyle.None; }
+            else HideSceneCard();
             var explorerHome = preview ? drawer.Content : sidebar;
             if (explorerContent.parent != explorerHome) explorerHome.Add(explorerContent);
             Conceal(drawer.Element, !preview);
@@ -98,6 +114,9 @@ namespace WorkplaceStudio.Desktop
             bool visible = preview && !building && activeExam == null && trainingCard == null;
             if (!visible) { CloseDrawer(); CloseClusterList(); }
             if (!DotsShown) dots.Clear();
+            // The card grows to at most 60 % of the scene's height.
+            float stageHeight = stage.contentRect.height;
+            if (stageHeight > 0 && Mathf.Abs(stageHeight - cardStageHeight) > .5f) { cardStageHeight = stageHeight; sceneCard.SetMaxHeight(stageHeight * .6f); }
             hap.Update(visible, navigation != null && navigation.Captured, visible ? PikoChatBounds() : Rect.zero);
             if (preview && navigation != null) sceneHelp.SetText(ControlsHint());
         }
@@ -223,6 +242,116 @@ namespace WorkplaceStudio.Desktop
             if (evt.target != stage) return false;
             evt.StopPropagation();
             return true;
+        }
+
+        // Preview shows the selection in the card beside it instead of the Inspector (spec "Nokta kartı"): a point
+        // with its place in the list's order, or a device with no point of its own. Nothing selected: no card.
+        void RenderSceneCard()
+        {
+            if (RenderSelectedEquipment()) return;
+            var spot = project.editor.hotspots.Find(s => s.id == selectedHotspot);
+            if (spot == null || environment == null) { HideSceneCard(); return; }
+            var order = PointOrder.For(project.editor);
+            int index = 0;
+            for (int i = 0; i < order.Count; i++) if (order[i].id == spot.id) { index = i; break; }
+            OpenSceneCard(index, order.Count, spot.title, spot.description, HotspotWorldPosition(spot), spot.targetNode == "NR_Bed_Controls");
+            if (activeExam == null) AddEquipmentPracticeButton(spot);
+            AddHotspotVideoPreview(spot);
+            AddHotspotEquipment(spot);
+        }
+
+        // Shows (or refreshes) the card for what sits at `anchor`; Esc closes it.
+        void OpenSceneCard(int index, int count, string heading, string text, Vector3 anchor, bool handset = false)
+        {
+            bool wasShown = sceneCard.Shown;
+            cardAnchor = anchor; cardAvoidsHandset = handset;
+            var view = navigation.View.transform;
+            cardEye = view.position; cardTurn = view.rotation;
+            var screen = AnchorOnScreen(anchor);
+            cardAnchorWasOnScreen = screen != null;
+            sceneCard.Show(index, count, heading, text, screen);
+            if (!wasShown) shell?.PushEscape(CloseCard);
+        }
+
+        void HideSceneCard()
+        {
+            cardAnchor = null;
+            if (sceneCard == null || !sceneCard.Shown) return;
+            sceneCard.Hide();
+            shell?.PopEscape(CloseCard);
+        }
+
+        // × and Esc: the selection goes, and with it the card.
+        bool CloseCard()
+        {
+            if (sceneCard == null || !sceneCard.Shown) return false;
+            selectedHotspot = selectedEquipment = null;
+            HideSceneCard();
+            RenderInspector();
+            return true;
+        }
+
+        // Every frame: the card follows its point. When the user moves the camera and the point leaves the screen the
+        // card closes; during the camera's own glide it only fades until the point is back.
+        void UpdateSceneCard()
+        {
+            if (sceneCard == null || !sceneCard.Shown || !cardAnchor.HasValue) return;
+            var view = navigation.View.transform;
+            bool moved = view.position != cardEye || view.rotation != cardTurn;
+            cardEye = view.position; cardTurn = view.rotation;
+            var screen = AnchorOnScreen(cardAnchor.Value);
+            if (cardAnchorWasOnScreen && screen == null && moved && !navigation.Moving) { CloseCard(); return; }
+            cardAnchorWasOnScreen = screen != null;
+            sceneCard.Follow(screen, navigation.Moving);
+        }
+
+        // In the scene's pixels from its top left, or null behind the camera or off the scene. The bed's handset point
+        // keeps its pin clear of the handset's keys, as the dot does.
+        Vector2? AnchorOnScreen(Vector3 world)
+        {
+            var size = stage.contentRect.size;
+            if (navigation?.View == null || size.x <= 0 || size.y <= 0) return null;
+            var viewport = navigation.View.WorldToViewportPoint(world);
+            if (viewport.z <= navigation.View.nearClipPlane || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) return null;
+            var at = new Vector2(viewport.x * size.x, (1 - viewport.y) * size.y);
+            if (!cardAvoidsHandset) return at;
+            var pin = new Rect(at.x - PointCardFrame.MarkerSize / 2, at.y - PointCardFrame.MarkerSize / 2, PointCardFrame.MarkerSize, PointCardFrame.MarkerSize);
+            return PlaceHandsetMarker(ref pin, size) ? pin.center : at;
+        }
+
+        // Where the card may not go: the bar (or the cursor label), Piko, the open lists and a training's card.
+        IEnumerable<Rect> SceneKeepOut()
+        {
+            if (hap != null) yield return hap.Bounds;
+            foreach (var part in PikoParts)
+                foreach (var element in root.Query(className: part).ToList()) yield return ShownBounds(element);
+            if (drawer != null) yield return drawer.Bounds;
+            if (dots != null) yield return dots.ListBounds;
+            yield return ShownBounds(trainingCard);
+            yield return ShownBounds(examCard);
+        }
+
+        static Rect ShownBounds(VisualElement element)
+        {
+            if (element == null || element.panel == null || element.resolvedStyle.visibility == Visibility.Hidden) return Rect.zero;
+            for (var e = element; e != null; e = e.parent) if (e.resolvedStyle.display == DisplayStyle.None) return Rect.zero;
+            var bounds = element.worldBound;
+            return float.IsNaN(bounds.width) ? Rect.zero : bounds;
+        }
+
+        // The middle of a device's shapes; for a bed with a handset, the handset.
+        Vector3 EquipmentAnchor(EquipmentDefinition device)
+        {
+            if (device.kind == "bed" && handsetBounds.HasValue) return handsetBounds.Value.center;
+            if (device.nodeName == null || !environment.Nodes.TryGetValue(device.nodeName, out var node)) return environment.Root.transform.position;
+            Bounds? bounds = null;
+            foreach (var part in node.GetComponentsInChildren<Renderer>())
+            {
+                var next = bounds ?? part.bounds;
+                next.Encapsulate(part.bounds);
+                bounds = next;
+            }
+            return bounds?.center ?? node.position;
         }
 
         // A press outside the open list closes it. A press on the scene itself ends there; one on another control

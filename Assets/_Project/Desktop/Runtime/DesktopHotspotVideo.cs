@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Networking;
 using UnityEngine.UIElements;
 using UnityEngine.Video;
 using WorkplaceStudio.Core;
@@ -26,6 +27,8 @@ namespace WorkplaceStudio.Desktop
         bool videoFailed, videoWasVisible, videoWasExpanded;
         bool videoPaused, videoEnded, videoPlayRequested, draggingTimeline;
         double? queuedVideoSeek, activeVideoSeek;
+        // YouTube's picture of a video, by its id, for the still on the scene's card.
+        static readonly Dictionary<string, Texture2D> youtubeStills = new Dictionary<string, Texture2D>();
 
         Func<HotspotVideo> AddHotspotVideoFields(HotspotVideo initial, Action<string> showError)
         {
@@ -71,23 +74,28 @@ namespace WorkplaceStudio.Desktop
         void AddHotspotVideoPreview(Hotspot spot)
         {
             if (spot.video == null) return;
-            if (videoPreview != null) { inspector.Add(videoPreview); return; }
+            if (videoPreview != null) { details.Add(videoPreview); return; }
 
             videoHotspot = spot;
             videoPreview = Box("hotspot-video");
-            var square = CreateVideoSurface(out inlineVideoImage, out inlineVideoStatus);
+            bool youtube = spot.video.youtubeId != null;
+            // On the scene's card a YouTube video is a still picture until it is enlarged: YouTube draws in its own
+            // window over the whole interface and cannot follow a card that moves.
+            bool still = youtube && PreviewLayout;
+            VisualElement square;
+            if (still) { inlineVideoImage = null; square = CreateYoutubeStill(spot.video.youtubeId, out inlineVideoStatus); }
+            else square = CreateVideoSurface(out inlineVideoImage, out inlineVideoStatus);
             videoSurface = square;
             square.RegisterCallback<GeometryChangedEvent>(evt =>
             {
                 if (Mathf.Abs(evt.newRect.width - evt.newRect.height) > .5f)
                     square.style.height = evt.newRect.width;
             });
-            bool youtube = spot.video.youtubeId != null;
-            if (!youtube) videoSurface.RegisterCallback<ClickEvent>(_ => ExpandHotspotVideo());
+            if (!youtube || still) videoSurface.RegisterCallback<ClickEvent>(_ => ExpandHotspotVideo());
             videoPreview.Add(videoSurface);
             videoPreview.Add(Button("Enlarge video", ExpandHotspotVideo));
             if (youtube) videoPreview.Add(Button("Open on YouTube", () => Application.OpenURL(YoutubeLink(spot.video.youtubeId))));
-            inspector.Add(videoPreview);
+            details.Add(videoPreview);
             SetVideoStatus("Loading video…");
         }
 
@@ -98,6 +106,35 @@ namespace WorkplaceStudio.Desktop
             image.AddToClassList("hotspot-video-image");
             feedback = Label("", "hotspot-video-status"); feedback.pickingMode = PickingMode.Ignore;
             element.Add(image); element.Add(feedback);
+            return element;
+        }
+
+        // YouTube's picture of the video (fetched once, then kept) under a ▶; a dark square with the ▶ until it comes,
+        // or if it cannot be fetched. The still shows no status: loading and failures show in the large view, so the
+        // status label it hands back is never added.
+        VisualElement CreateYoutubeStill(string id, out Label feedback)
+        {
+            var element = Box("hotspot-video-surface");
+            element.AddToClassList("hotspot-video-still");
+            var image = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
+            image.AddToClassList("hotspot-video-image");
+            element.Add(image);
+            var play = Label("▶", "hotspot-video-play"); play.pickingMode = PickingMode.Ignore; element.Add(play);
+            feedback = Label("", "hotspot-video-status");
+            if (youtubeStills.TryGetValue(id, out var known) && known != null) { image.image = known; return element; }
+            var request = UnityWebRequestTexture.GetTexture("https://i.ytimg.com/vi/" + Uri.EscapeDataString(id) + "/hqdefault.jpg");
+            request.SendWebRequest().completed += _ =>
+            {
+                try
+                {
+                    if (request.result != UnityWebRequest.Result.Success) return;
+                    var picture = DownloadHandlerTexture.GetContent(request);
+                    if (picture == null) return;
+                    youtubeStills[id] = picture;
+                    if (image.panel != null) image.image = picture;
+                }
+                finally { request.Dispose(); }
+            };
             return element;
         }
 
@@ -241,13 +278,14 @@ namespace WorkplaceStudio.Desktop
             bool expanded = videoOverlay != null;
             var surface = expanded ? largeVideoSurface : videoSurface;
             var bounds = surface.worldBound;
-            var clip = expanded ? root.worldBound : inspector.contentViewport.worldBound;
-            bool visible = modal == null && !busy && surface.panel != null && (expanded || inspectorOpen) &&
+            var clip = expanded ? root.worldBound : PreviewLayout && sceneCard != null ? sceneCard.BodyViewport.worldBound : inspector.contentViewport.worldBound;
+            bool visible = modal == null && !busy && surface.panel != null && (expanded || DetailsOpen) &&
                 bounds.width >= 1f && bounds.height >= 1f &&
                 clip.Contains(bounds.min + Vector2.one) && clip.Contains(bounds.max - Vector2.one);
             if (videoHotspot.video.youtubeId != null)
             {
-                UpdateYoutubeVideo(visible, bounds, expanded);
+                // In Preview a YouTube video plays only in the large view; the card shows its still.
+                UpdateYoutubeVideo(visible && (expanded || !PreviewLayout), bounds, expanded);
                 return;
             }
             if (visible && localVideo == null) PrepareLocalVideo();

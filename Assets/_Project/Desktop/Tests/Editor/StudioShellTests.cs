@@ -55,8 +55,9 @@ namespace WorkplaceStudio.Tests
                 Assert.That(texts.Any(t => t != null && t.Contains(gone)), Is.False, gone);
 
             // The tour glides to the first point and its card shows beside it, clear of the top bar, headline and strip.
-            yield return WaitUntil(() => ui.Q(className: "point-card")?.resolvedStyle.opacity > .9f, 20f);
-            var card = ui.Q(className: "point-card");
+            // The home screen's card (a scene keeps its own card under the stage).
+            yield return WaitUntil(() => ui.Q(className: "home-screen")?.Q(className: "point-card")?.resolvedStyle.opacity > .9f, 20f);
+            var card = ui.Q(className: "home-screen").Q(className: "point-card");
             Assert.That(card.Query<Label>().ToList().Any(l => l.text.StartsWith("POINT 1 OF ")), Is.True);
             Assert.That(card.Query<Label>().ToList().Any(l => l.text == host.BackdropProject.editor.hotspots[0].title), Is.True);
             foreach (var zone in new[] { "studio-topbar", "home-hero", "home-strip" })

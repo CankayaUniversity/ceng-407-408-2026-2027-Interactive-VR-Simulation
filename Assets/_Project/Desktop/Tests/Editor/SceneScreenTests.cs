@@ -92,6 +92,10 @@ namespace WorkplaceStudio.Tests
             Assert.That(list.ClassListContains("hap-button--on"), Is.False);
             yield return Until(() => Vector3.Distance(host.Navigation.View.transform.position, eye) <= .05f, 2f,
                 () => $"camera {host.Navigation.View.transform.position}, area view {eye}");
+            // The point's card opened beside it; Esc closes it, so the clicks below land on the scene.
+            yield return Until(CardOpen, 2f, () => "The chosen point opened no card.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Settle(.4f);
 
             Press(list);
             yield return Settle();
@@ -246,6 +250,226 @@ namespace WorkplaceStudio.Tests
         System.Collections.Generic.List<Button> ShownOf(string className) =>
             ui.Query<Button>(className: className).ToList().Where(UiTestHelpers.IsShown).ToList();
 
+        [UnityTest] public IEnumerator ClickingAPointOpensItsCard()
+        {
+            yield return new EnterPlayMode();
+            yield return ClickingAPointOpensItsCardInPlayMode();
+        }
+
+        IEnumerator ClickingAPointOpensItsCardInPlayMode()
+        {
+            yield return OpenScene();
+            var room = NursingRoom();
+            var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            yield return ClickMonitorPoint(room);
+            var card = ui.Q(className: "point-card--scene");
+            Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "inspector")), Is.False, "The Inspector opened in Preview.");
+            var order = PointOrder.For(room.editor).Select(p => p.id).ToList();
+            int i = order.IndexOf(monitor.id) + 1, n = order.Count;
+            Assert.That(card.Q<Label>(className: "point-card-kicker").text, Is.EqualTo($"POINT {i} OF {n}"));
+            Assert.That(card.Q<Label>(className: "point-card-title").text, Is.EqualTo(monitor.title));
+            Assert.That(card.Q<Label>(className: "point-card-text").text, Is.EqualTo(monitor.description));
+            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"{i} / {n}"));
+            Assert.That(Vector3.Distance(host.Navigation.View.transform.position, eyeAtClick), Is.LessThan(.001f), "Clicking a point moved the camera.");
+            Assert.That(card.worldBound.Overlaps(ui.Q(className: "scene-hap").worldBound), Is.False, "The card covers the control bar.");
+            var piko = ui.Q(className: "piko-avatar");
+            if (UiTestHelpers.IsShown(piko)) Assert.That(card.worldBound.Overlaps(piko.worldBound), Is.False, "The card covers Piko.");
+            var marker = card.parent.Q(className: "point-marker");
+            // Within 3 px: both are placed on whole pixels.
+            Assert.That(Vector2.Distance(marker.worldBound.center, dotCentre), Is.LessThan(3f), "The card's pin is not where the point was.");
+
+            Press(card.Q<Button>("point-card-close"));
+            yield return Until(() => !CardOpen(), 1f, () => "× did not close the card.");
+            yield return ClickMonitorPoint(room);
+            Assert.That(CardOpen(), Is.True, "The point did not open its card again.");
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return Until(() => !CardOpen(), 1f, () => "Esc did not close the card.");
+        }
+
+        [UnityTest] public IEnumerator LongTextScrollsInsideTheCard()
+        {
+            yield return new EnterPlayMode();
+            yield return LongTextScrollsInsideTheCardInPlayMode();
+        }
+
+        IEnumerator LongTextScrollsInsideTheCardInPlayMode()
+        {
+            yield return OpenScene(copy =>
+            {
+                var spot = copy.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+                spot.description = string.Join(" ", Enumerable.Repeat("The monitor shows practice values that change during the alarm demonstration.", 20));
+                spot.title = new string('M', 100);
+            });
+            yield return ClickMonitorPoint(NursingRoom());
+            Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
+            var stage = ui.Q(className: "stage");
+            var card = ui.Q(className: "point-card--scene");
+            float tallest = stage.worldBound.height * .6f + 1;
+            var more = card.Q<Button>("point-card-more");
+            Assert.That(UiTestHelpers.IsShown(more), Is.True, "A long description shows no More.");
+            Assert.That(card.worldBound.height, Is.LessThanOrEqualTo(tallest));
+            Press(more);
+            yield return Settle(.3f);
+            Assert.That(card.Q<ScrollView>("point-card-body").verticalScroller.highValue, Is.GreaterThan(0), "The long text does not scroll inside the card.");
+            Assert.That(card.worldBound.height, Is.LessThanOrEqualTo(tallest));
+            var title = card.Q<Label>(className: "point-card-title").worldBound;
+            var box = card.worldBound;
+            Assert.That(title.xMin >= box.xMin - .5f && title.xMax <= box.xMax + .5f && title.yMin >= box.yMin - .5f && title.yMax <= box.yMax + .5f, Is.True,
+                $"The title runs out of the card: title {title}, card {box}");
+        }
+
+        [UnityTest] public IEnumerator CardClosesWhenTheUserLooksAway()
+        {
+            yield return new EnterPlayMode();
+            yield return CardClosesWhenTheUserLooksAwayInPlayMode();
+        }
+
+        IEnumerator CardClosesWhenTheUserLooksAwayInPlayMode()
+        {
+            yield return OpenScene();
+            yield return ClickMonitorPoint(NursingRoom());
+            Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
+            var view = host.Navigation.View;
+            var eye = view.transform.position;
+            host.Navigation.Apply(new WorkplaceStudio.Core.Pose
+            {
+                position = Coordinates.ToSource(eye), target = Coordinates.ToSource(eye - view.transform.forward * 2f), fovDegrees = view.fieldOfView
+            });
+            var pin = ui.Q(className: "point-card--scene").parent.Q(className: "point-marker");
+            bool pinnedBefore = UiTestHelpers.IsShown(pin);
+            // A second, not a count of steps: a test step in play mode is not always one frame of the player.
+            yield return Until(() => !CardOpen(), 1f, () =>
+                $"The card stayed open after the point left the screen: pinned before {pinnedBefore}, " +
+                $"point at {view.WorldToViewportPoint(host.PointWorldPosition(NursingRoom().editor.hotspots.Single(p => p.id == "nursing-monitor-point")))}, " +
+                $"camera moving {host.Navigation.Moving}, title {ui.Q(className: "point-card--scene").Q<Label>(className: "point-card-title").text}.");
+        }
+
+        [UnityTest] public IEnumerator CardFollowsAWindowResize()
+        {
+            yield return new EnterPlayMode();
+            yield return CardFollowsAWindowResizeInPlayMode();
+        }
+
+        IEnumerator CardFollowsAWindowResizeInPlayMode()
+        {
+            yield return OpenScene();
+            yield return ClickMonitorPoint(NursingRoom());
+            Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
+            testWindow.position = new Rect(50, 50, 1000, 640);
+            yield return Settle(.5f);
+            var stage = ui.Q(className: "stage").worldBound;
+            var card = ui.Q(className: "point-card--scene");
+            var label = card.parent.Q(className: "point-label");
+            var shown = (UiTestHelpers.IsShown(label) ? label : card).worldBound;
+            Assert.That(shown.xMin >= stage.xMin - .5f && shown.xMax <= stage.xMax + .5f && shown.yMin >= stage.yMin - .5f && shown.yMax <= stage.yMax + .5f, Is.True,
+                $"The card left the scene after the window changed size: card {shown}, scene {stage}");
+            Assert.That(shown.Overlaps(ui.Q(className: "scene-hap").worldBound), Is.False, "The card covers the control bar after the window changed size.");
+        }
+
+        [UnityTest] public IEnumerator DeviceWithoutAPointShowsItsName()
+        {
+            yield return new EnterPlayMode();
+            yield return DeviceWithoutAPointShowsItsNameInPlayMode();
+        }
+
+        IEnumerator DeviceWithoutAPointShowsItsNameInPlayMode()
+        {
+            EquipmentDefinition device = null;
+            yield return OpenScene(copy =>
+            {
+                device = copy.equipment.First(d => d.kind != "bed");
+                copy.editor.hotspots.RemoveAll(p => p.targetNode != null && p.targetNode.StartsWith(device.nodeName, StringComparison.Ordinal));
+            });
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "equipment-item").ToList().Single(b => b.text.StartsWith(device.title, StringComparison.Ordinal)));
+            yield return Until(CardOpen, 2f, () => "Choosing the device opened no card.");
+            var card = ui.Q(className: "point-card--scene");
+            Assert.That(card.Q<Label>(className: "point-card-title").text, Is.EqualTo(device.title));
+            foreach (var part in new[] { "point-card-kicker", "point-card-prev", "point-card-count", "point-card-next" })
+                Assert.That(UiTestHelpers.IsShown(card.Q(className: part)), Is.False, part + " shows on the card of a device with no point.");
+            Assert.That(UiTestHelpers.IsShown(card.Q<Button>("point-card-close")), Is.True);
+        }
+
+        [UnityTest] public IEnumerator EditorClosesTheCardAndTheList()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorClosesTheCardAndTheListInPlayMode();
+        }
+
+        IEnumerator EditorClosesTheCardAndTheListInPlayMode()
+        {
+            yield return OpenScene();
+            yield return ClickMonitorPoint(NursingRoom());
+            Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
+            var drawer = ui.Q(className: "scene-drawer");
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.True);
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle(.5f);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "point-card--scene")), Is.False, "The card stays in the Editor.");
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "The list stays open in the Editor.");
+            Press(Visible("Preview"));
+            yield return Settle(.5f);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.True);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "point-card--scene")), Is.False, "The card came back with Preview.");
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "The list came back with Preview.");
+        }
+
+        [UnityTest] public IEnumerator PointsOffStillOpensTheCardFromTheList()
+        {
+            yield return new EnterPlayMode();
+            yield return PointsOffStillOpensTheCardFromTheListInPlayMode();
+        }
+
+        IEnumerator PointsOffStillOpensTheCardFromTheListInPlayMode()
+        {
+            yield return OpenScene();
+            Press(ui.Q<Button>("hap-points"));
+            yield return Settle();
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            var monitor = NursingRoom().editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + monitor.title));
+            yield return Until(CardOpen, 4f, () => "Choosing a point with Points off opened no card.");
+            var card = ui.Q(className: "point-card--scene");
+            Assert.That(UiTestHelpers.IsShown(card.parent.Q(className: "point-marker")), Is.True, "The chosen point has no pin.");
+            Assert.That(ui.Query<Button>(className: "scene-dot").ToList().Any(UiTestHelpers.IsShown), Is.False, "Dots show with Points off.");
+        }
+
+        Vector2 dotCentre;
+        Vector3 eyeAtClick;
+
+        // Turns to the monitor's saved view and clicks its point's dot, then lets the card settle in.
+        IEnumerator ClickMonitorPoint(TrainingProject room)
+        {
+            var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            yield return Until(() => !host.Navigation.Moving, 5f, () => "The camera is still moving.");
+            host.Navigation.Apply(room.editor.zones.Single(z => z.id == monitor.zoneId).camera);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q<Button>("dot-nursing-monitor-point")), 3f, () => "The monitor's point does not show.");
+            yield return Settle(.1f);
+            var dot = ui.Q<Button>("dot-nursing-monitor-point");
+            dotCentre = dot.worldBound.center;
+            eyeAtClick = host.Navigation.View.transform.position;
+            var picked = testWindow.rootVisualElement.panel.Pick(dotCentre);
+            string Chain(VisualElement e)
+            {
+                var parts = new System.Collections.Generic.List<string>();
+                for (; e != null; e = e.parent)
+                    parts.Add($"{e.name}[{string.Join(".", e.GetClasses())}] d={e.resolvedStyle.display} o={e.resolvedStyle.opacity} inline={e.style.display.keyword}/{e.style.display.value}");
+                return string.Join(" < ", parts);
+            }
+            Assert.That(picked == dot || picked?.parent == dot, Is.True, "The click on the point lands on " + Chain(picked));
+            foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                testWindow.SendEvent(new Event { type = type, mousePosition = dotCentre, button = 0 });
+            yield return Settle(.6f);
+        }
+
+        // The scene's card is open and has faded in (its layer drops the class at once when it closes).
+        bool CardOpen() => ui.Q(className: "point-card--scene")?.parent?.ClassListContains("point-layer--shown") == true;
+
         [UnityTest] public IEnumerator HapHidesWhileAJobRunsAndComesBack()
         {
             yield return new EnterPlayMode();
@@ -356,6 +580,8 @@ namespace WorkplaceStudio.Tests
             var entering = host.EnterScene(openedScene, EnterMode.Open);
             yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
                 () => "The scene did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            // The home screen fades out over the scene (0.4 s) and takes the pointer until it is gone.
+            yield return Until(() => !UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 2f, () => "The home screen did not go.");
             // The styles that follow the layout change (the hidden bars) resolve on the next passes.
             yield return Settle();
         }

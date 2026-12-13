@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+
+namespace WorkplaceStudio.Desktop
+{
+    // What the home screen's point card and the scene's point card share (spec "Nokta kartı"): a layer over the screen
+    // with a pin on the point, a thin amber line from the pin to the card's near edge, and the card beside the point,
+    // clear of the keep-out zones (CardPlacement). Where neither side has room only the title shows, in a small label
+    // above the point. A card can also dock at the top right: with a line from its point when the label was pressed,
+    // with no pin or line when the point is off the screen. The card fades in from its far side and fades out; the
+    // subclass fills it.
+    public abstract class PointCardFrame
+    {
+        public const float MarkerSize = 18;
+        const long HideMilliseconds = 320;
+
+        readonly VisualElement layer, card, label, leader;
+        readonly Label labelTitle;
+        readonly PinLogo marker;
+        readonly Func<IEnumerable<Rect>> keepOut;
+        readonly float width;
+        Vector2? point;
+        CardSlot slot;
+        float maxHeight = float.NaN;
+        bool placed, docked, faded, overCard, overLabel;
+        // Counts the cards shown, so a step scheduled for one card does nothing to the next.
+        int showing, tracked;
+
+        public bool Shown { get; private set; }
+        public bool Hovered => Shown && (overCard || overLabel);
+        public bool AsLabel => placed && slot.Kind == CardKind.LabelOnly;
+        // The area the card lives in (the home screen or the scene), in UI pixels.
+        public Vector2 Area => new Vector2(layer.layout.width, layer.layout.height);
+
+        protected VisualElement Card => card;
+
+        protected PointCardFrame(VisualElement parent, Func<IEnumerable<Rect>> keepOut, float width)
+        {
+            this.keepOut = keepOut;
+            this.width = width;
+            layer = Box("point-layer", PickingMode.Ignore);
+            layer.style.display = DisplayStyle.None;
+
+            leader = Box("point-leader", PickingMode.Ignore);
+            leader.generateVisualContent += DrawLeader;
+            layer.Add(leader);
+            marker = new PinLogo(MarkerSize); marker.AddToClassList("point-marker");
+            layer.Add(marker);
+
+            card = Box("point-card", PickingMode.Position);
+            card.style.width = width;
+            card.RegisterCallback<PointerEnterEvent>(_ => overCard = true);
+            card.RegisterCallback<PointerLeaveEvent>(_ => overCard = false);
+            layer.Add(card);
+
+            label = Box("point-label", PickingMode.Position);
+            label.style.width = CardPlacement.LabelWidth; label.style.height = CardPlacement.LabelHeight;
+            label.style.display = DisplayStyle.None;
+            labelTitle = Text("point-label-title"); label.Add(labelTitle);
+            label.RegisterCallback<PointerEnterEvent>(_ => overLabel = true);
+            label.RegisterCallback<PointerLeaveEvent>(_ => overLabel = false);
+            label.RegisterCallback<ClickEvent>(_ => { if (Shown) LabelPressed(); });
+            layer.Add(label);
+
+            // A new window size or a new card height moves the card.
+            layer.RegisterCallback<GeometryChangedEvent>(_ => { if (Shown) Place(); });
+            card.RegisterCallback<GeometryChangedEvent>(_ => { if (Shown) Place(); });
+            parent.Add(layer);
+        }
+
+        protected void SetLabel(string title) => labelTitle.text = title ?? "";
+
+        // Shows the card for a point at `screenPoint` (UI pixels in Area), or docked at the top right with no pin or
+        // line when there is none. It is placed once it has its height, a frame later, and fades in from its far side.
+        protected void Open(Vector2? screenPoint)
+        {
+            int mine = ++showing;
+            point = screenPoint; placed = docked = faded = false; overCard = overLabel = false;
+            layer.RemoveFromClassList("point-layer--shown");
+            layer.style.display = DisplayStyle.Flex;
+            Shown = true;
+            layer.schedule.Execute(() => Reveal(mine));
+        }
+
+        // Moves the open card to the top right, clear of what is below it there; the line still runs from its point.
+        protected void Dock()
+        {
+            if (!Shown) return;
+            docked = true;
+            Place();
+        }
+
+        // The tallest the card may grow (NaN: no limit). A docked card also stops above what it must not cover.
+        protected void SetMaxHeightLimit(float pixels)
+        {
+            maxHeight = pixels;
+            if (Shown) Place(); else ApplyMaxHeight(float.NaN);
+        }
+
+        // Called every frame with where the point is: when it moves (the window changed size) the pin, the line and
+        // the card follow. The keep-out zones can change too (Piko's chat opening), so the place is also checked
+        // again a few times a second.
+        public void Track(Vector2 screenPoint)
+        {
+            if (!Shown) return;
+            if (point.HasValue && (screenPoint - point.Value).sqrMagnitude < .25f && ++tracked % 15 != 0) return;
+            point = screenPoint;
+            Place();
+        }
+
+        // Like Track, for a point that can leave the screen (null). With `fade` the card fades out and comes back
+        // with its point; without it the card docks at the top right with no pin or line.
+        protected void FollowPoint(Vector2? screenPoint, bool fade)
+        {
+            if (!Shown) return;
+            if (screenPoint.HasValue) { SetFaded(false); Track(screenPoint.Value); return; }
+            if (fade) { SetFaded(true); return; }
+            SetFaded(false);
+            if (point.HasValue || ++tracked % 15 == 0) { point = null; Place(); }
+        }
+
+        // Fades out (0.3 s), then frees what the card holds.
+        public void Hide()
+        {
+            if (!Shown) return;
+            Shown = false; faded = false; overCard = overLabel = false;
+            int mine = showing;
+            layer.RemoveFromClassList("point-layer--shown");
+            layer.schedule.Execute(() =>
+            {
+                if (mine != showing || Shown) return;
+                layer.style.display = DisplayStyle.None;
+                Released();
+            }).ExecuteLater(HideMilliseconds);
+        }
+
+        // After each placement, with where the card (or its label) went.
+        protected virtual void Placed(CardSlot where) { }
+        // When the card has faded out.
+        protected virtual void Released() { }
+        protected virtual void LabelPressed() { }
+
+        // Placed as soon as the card has its height; it fades in a frame later, so its side (and the side it slides in
+        // from) is known first.
+        void Reveal(int mine)
+        {
+            if (mine != showing || !Shown) return;
+            if (!placed) Place();
+            if (!placed) { layer.schedule.Execute(() => Reveal(mine)); return; }
+            layer.schedule.Execute(() => { if (mine == showing && Shown && !faded) layer.AddToClassList("point-layer--shown"); });
+        }
+
+        void SetFaded(bool value)
+        {
+            if (faded == value) return;
+            faded = value;
+            if (placed) layer.EnableInClassList("point-layer--shown", !faded);
+        }
+
+        void Place()
+        {
+            float areaWidth = layer.layout.width, areaHeight = layer.layout.height, cardHeight = card.layout.height;
+            if (!Measured(areaWidth) || !Measured(areaHeight) || !Measured(cardHeight)) return;
+            var zones = (keepOut?.Invoke() ?? Enumerable.Empty<Rect>())
+                .Where(zone => zone.width > 0 && zone.height > 0 && !float.IsNaN(zone.width))
+                .Select(zone => layer.WorldToLocal(zone))
+                .Select(zone => new ScreenRect(zone.x, zone.y, zone.width, zone.height)).ToList();
+            var screen = new ScreenRect(0, 0, areaWidth, areaHeight);
+            if (docked || !point.HasValue)
+            {
+                // The height free at the top right, so a tall card scrolls instead of covering the bar or Piko.
+                var room = CardPlacement.Dock(new ScreenSize(width, float.MaxValue), screen, zones);
+                ApplyMaxHeight(room.Height);
+                slot = new CardSlot(CardKind.Card, new ScreenRect(room.X, room.Y, width, Mathf.Min(cardHeight, room.Height)));
+            }
+            else
+            {
+                ApplyMaxHeight(float.NaN);
+                slot = CardPlacement.Place(new ScreenPoint(point.Value.x, point.Value.y), new ScreenSize(width, cardHeight), screen, zones);
+            }
+            placed = true;
+            bool asCard = slot.Kind == CardKind.Card;
+            // The card stays laid out (hidden) behind a label, so its height is known when there is room again.
+            card.style.visibility = asCard ? Visibility.Visible : Visibility.Hidden;
+            label.style.display = asCard ? DisplayStyle.None : DisplayStyle.Flex;
+            card.EnableInClassList("point-card--left", asCard && point.HasValue && !docked && slot.Rect.X < point.Value.x);
+            var box = asCard ? card : label;
+            box.style.left = Mathf.Round(slot.Rect.X); box.style.top = Mathf.Round(slot.Rect.Y);
+            marker.style.display = point.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (point.HasValue)
+            {
+                marker.style.left = Mathf.Round(point.Value.x - MarkerSize / 2);
+                marker.style.top = Mathf.Round(point.Value.y - MarkerSize / 2);
+            }
+            Placed(slot);
+            leader.MarkDirtyRepaint();
+        }
+
+        // The subclass's limit and, when docked, the room left above what the card must not cover.
+        void ApplyMaxHeight(float room)
+        {
+            float limit = float.IsNaN(maxHeight) ? room : float.IsNaN(room) ? maxHeight : Mathf.Min(maxHeight, room);
+            var wanted = float.IsNaN(limit) ? new StyleLength(StyleKeyword.Null) : new StyleLength(Mathf.Max(0, limit));
+            if (card.style.maxHeight != wanted) card.style.maxHeight = wanted;
+        }
+
+        // From the pin's edge to the nearest point of the card's near side (or of the label's lower edge).
+        void DrawLeader(MeshGenerationContext context)
+        {
+            if (!placed || !point.HasValue) return;
+            var at = point.Value;
+            var rect = slot.Rect;
+            Vector2 end;
+            if (slot.Kind == CardKind.Card)
+                end = new Vector2(at.x < rect.X ? rect.X : at.x > rect.Right ? rect.Right : at.x, Mathf.Clamp(at.y, rect.Y + 12, rect.Bottom - 12));
+            else
+                end = new Vector2(Mathf.Clamp(at.x, rect.X + 12, rect.Right - 12), at.y < rect.Y ? rect.Y : rect.Bottom);
+            var direction = end - at;
+            float length = direction.magnitude, start = MarkerSize / 2 + 3;
+            if (length <= start + 2) return;
+            var painter = context.painter2D;
+            var colour = StudioTheme.Amber; colour.a = .9f;
+            painter.strokeColor = colour; painter.lineWidth = 1; painter.lineCap = LineCap.Butt;
+            painter.BeginPath(); painter.MoveTo(at + direction / length * start); painter.LineTo(end); painter.Stroke();
+        }
+
+        static bool Measured(float value) => !float.IsNaN(value) && value > 0;
+
+        protected static VisualElement Box(string className, PickingMode picking = PickingMode.Ignore)
+        {
+            var box = new VisualElement { pickingMode = picking };
+            box.AddToClassList(className); return box;
+        }
+
+        protected static Label Text(string className)
+        {
+            var text = new Label { pickingMode = PickingMode.Ignore };
+            text.AddToClassList(className); return text;
+        }
+    }
+}

@@ -311,11 +311,16 @@ namespace WorkplaceStudio.Tests
                 testWindow.SendEvent(new Event { type = type, mousePosition = monitorPin.worldBound.center, button = 0 });
             yield return null;
             var inspector = ui.Q(className: "inspector");
-            Assert.That(inspector.style.display.value, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(inspector.Q<Label>(className: "panel-title").text, Is.EqualTo(monitor.title));
-            Assert.That(inspector.Q<Label>(className: "description").text, Is.EqualTo(monitor.description));
+            // Preview shows the point in its card beside it; the Editor and the practice room keep the Inspector.
+            var sceneCard = ui.Q(className: "point-card--scene");
+            VisualElement Details() => UiTestHelpers.IsShown(sceneCard) ? sceneCard : inspector;
+            string DetailsTitle() => Details() == sceneCard ? sceneCard.Q<Label>(className: "point-card-title")?.text : inspector.Q<Label>(className: "panel-title")?.text;
+            Assert.That(UiTestHelpers.IsShown(sceneCard), Is.True, "Clicking the monitor's point opened no card.");
+            Assert.That(UiTestHelpers.IsShown(inspector), Is.False, "The Inspector opened in Preview.");
+            Assert.That(sceneCard.Q<Label>(className: "point-card-title").text, Is.EqualTo(monitor.title));
+            Assert.That(sceneCard.Q<Label>(className: "point-card-text").text, Is.EqualTo(monitor.description));
             Assert.That(nav.View.transform.position, Is.EqualTo(eyeBeforeClick));
-            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+            Submit(sceneCard.Q<Button>("point-card-close"));
 
             yield return SwitchTo("Editor");
             Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text.EndsWith(monitor.title)));
@@ -344,18 +349,20 @@ namespace WorkplaceStudio.Tests
             foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
                 testWindow.SendEvent(new Event { type = type, mousePosition = surfaceClick, button = 0 });
             yield return null;
-            Assert.That(inspector.Q(className: "hotspot-video-surface"), Is.Not.Null);
-            Assert.That(inspector.Q<Label>(className: "panel-title").text, Is.EqualTo(monitor.title));
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
-            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+            // On the card a YouTube video is a still picture until it is enlarged.
+            Assert.That(sceneCard.Q(className: "hotspot-video-still"), Is.Not.Null, "The card shows no still of the YouTube video.");
+            Assert.That(sceneCard.Q<Label>(className: "point-card-title").text, Is.EqualTo(monitor.title));
+            Assert.That(sceneCard.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
+            Submit(sceneCard.Q<Button>("point-card-close"));
             yield return null;
             Submit(ui.Q<Button>("dot-nursing-monitor-point"));
-            Assert.That(inspector.Q(className: "hotspot-video-surface"), Is.Not.Null);
+            Assert.That(sceneCard.Q(className: "hotspot-video-still"), Is.Not.Null);
             Submit(FindButton("Enlarge video"));
             Assert.That(ui.Q(className: "hotspot-video-large"), Is.Not.Null);
             Submit(FindButton("Close video"));
             Assert.That(ui.Q(className: "hotspot-video-large"), Is.Null);
-            Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
+            Assert.That(sceneCard.Q(className: "hotspot-video-still"), Is.Not.Null, "Closing the large video took the still off the card.");
+            Submit(sceneCard.Q<Button>("point-card-close"));
 
             var hospitalRig = Object.FindAnyObjectByType<EquipmentRig>();
             var hospitalAngle = hospitalRig.Session.Read("bed-01").BackrestDegrees;
@@ -388,9 +395,18 @@ namespace WorkplaceStudio.Tests
                 }
                 Submit(pointItem);
                 float until = Time.realtimeSinceStartup + 5f;
-                while (inspector.Q<Label>(className: "panel-title")?.text != title && Time.realtimeSinceStartup < until)
+                while (DetailsTitle() != title && Time.realtimeSinceStartup < until)
                     yield return null;
-                Assert.That(inspector.Q<Label>(className: "panel-title")?.text, Is.EqualTo(title));
+                Assert.That(DetailsTitle(), Is.EqualTo(title));
+                // Where the card has no room beside its point only a label shows; pressing it opens the card.
+                for (int frame = 0; frame < 30 && !sceneCard.parent.ClassListContains("point-layer--shown"); frame++) { testWindow.Repaint(); yield return null; }
+                var cardLabel = sceneCard.parent.Q(className: "point-label");
+                if (UiTestHelpers.IsShown(cardLabel))
+                {
+                    foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                        testWindow.SendEvent(new Event { type = type, mousePosition = cardLabel.worldBound.center, button = 0 });
+                    yield return null;
+                }
                 Assert.That(nav.View.fieldOfView, Is.EqualTo(closeUp.fovDegrees).Within(.01f), title + " must open its close-up.");
             }
             void ReturnFromEquipmentTraining()
@@ -406,7 +422,8 @@ namespace WorkplaceStudio.Tests
             }
             IEnumerator EnterEquipmentTraining(string id)
             {
-                Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Training"));
+                var practiceFrom = Details() == sceneCard ? sceneCard.Q(className: "point-card-details") : inspector;
+                Submit(practiceFrom.Query<Button>().ToList().Single(b => b.text == "Training"));
                 float until = Time.realtimeSinceStartup + 10f;
                 while (!ui.ClassListContains("equipment-practice-active") && Time.realtimeSinceStartup < until)
                     yield return null;
@@ -443,7 +460,7 @@ namespace WorkplaceStudio.Tests
             yield return SelectEquipmentHotspot("Bed controls");
             yield return ClickRaiseKey(hospitalRig);
             Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(hospitalAngle));
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Raise backrest +15°"), Is.False);
+            Assert.That(Details().Query<Button>().ToList().Any(b => b.text == "Raise backrest +15°"), Is.False);
             // The room bed shows the brake pedals, height keys and curtain, but none of them is a control there.
             Assert.That(hospitalRig.GetComponentsInChildren<BedDetail>(true).Length, Is.EqualTo(1));
             Assert.That(hospitalRig.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("Brake pedal ")), Is.EqualTo(4));
@@ -691,7 +708,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(roomPiko == null || !roomPiko.gameObject.activeInHierarchy, Is.True);
             yield return Settle(.15f);
             Assert.That(roomPiko == null, Is.True, "Leaving the room removes its 3D Piko.");
-            Assert.That(inspector.Query<Button>().ToList().First(b => b.text == "Training").enabledSelf, Is.True);
+            Assert.That(Details().Query<Button>().ToList().First(b => b.text == "Training").enabledSelf, Is.True);
 
             // Enter again after choosing a view manually. Only automatic close-ups
             // should be unwound when returning from training.
@@ -761,7 +778,7 @@ namespace WorkplaceStudio.Tests
             ReturnFromEquipmentTraining();
 
             yield return SelectEquipmentHotspot("Infusion pump");
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch on"), Is.False);
+            Assert.That(Details().Query<Button>().ToList().Any(b => b.text == "Switch on"), Is.False);
             yield return EnterEquipmentTraining("pump-01");
             var pumpRig = Object.FindObjectsByType<EquipmentRig>().Single();
             Assert.That(ui.ClassListContains("practice-walkable"), Is.False);

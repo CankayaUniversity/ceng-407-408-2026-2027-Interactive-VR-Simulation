@@ -214,10 +214,16 @@ namespace WorkplaceStudio.Desktop
             if (selectedEquipment == null || environment?.Equipment == null) return false;
             var d = environment.Equipment.Definitions.FirstOrDefault(e => e.id == selectedEquipment);
             if (d == null) { selectedEquipment = null; return false; }
-            RevealInspector();
             bool interactive = CanControlRoomDevice(d.id);
-            if (activeExam == null) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
-            inspector.Add(Label(d.title, "panel-title"));
+            // Preview: the device's card shows its name; its controls and Training go in the card's details.
+            bool card = PreviewLayout;
+            if (card) OpenSceneCard(-1, 0, d.title, "", EquipmentAnchor(d), d.kind == "bed" && handsetBounds.HasValue);
+            else
+            {
+                RevealInspector();
+                if (activeExam == null) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
+                inspector.Add(Label(d.title, "panel-title"));
+            }
             if (interactive) AddEquipmentControls(d);
             else if (editing) AddDeviceEditing(d);
             else if (!editing && activeExam == null)
@@ -225,7 +231,7 @@ namespace WorkplaceStudio.Desktop
                 var spot = HotspotForEquipment(d.id, null);
                 if (spot != null) AddEquipmentPracticeButton(spot);
             }
-            inspector.Add(Button("Close", () => { selectedEquipment = null; RenderInspector(); }));
+            if (!card) inspector.Add(Button("Close", () => { selectedEquipment = null; RenderInspector(); }));
             return true;
         }
         void AddHotspotEquipment(Hotspot spot)
@@ -239,7 +245,7 @@ namespace WorkplaceStudio.Desktop
         {
             var session = (practiceRig ?? environment.Equipment).Session;
             var s = session.Read(d.id);
-            if (activeExam == null) inspector.Add(Label("Generic equipment · introductory practice", "muted"));
+            if (activeExam == null) details.Add(Label("Generic equipment · introductory practice", "muted"));
             void Control(string label, EquipmentAction action, bool enabled = true)
             {
                 var button = Button(label, () =>
@@ -250,33 +256,33 @@ namespace WorkplaceStudio.Desktop
                 });
                 button.SetEnabled(enabled);
                 if (practiceRig != null) PracticeHintControl(button, action);
-                inspector.Add(button);
+                details.Add(button);
             }
             // In the single-device training room every pump control stays available, so
             // the learner can discover the safety checks and the practice task can count them.
             bool practice = practiceRig != null;
             if (d.kind == "monitor" || d.kind == "pump")
             {
-                inspector.Add(Label(s.Powered ? "POWER  /  ON" : "POWER  /  STANDBY", "equipment-state"));
+                details.Add(Label(s.Powered ? "POWER  /  ON" : "POWER  /  STANDBY", "equipment-state"));
                 // In the pump training room the red power key on the pump replaces this button.
                 if (!(practice && d.kind == "pump")) Control(s.Powered ? "Switch off" : "Switch on", EquipmentAction.TogglePower);
             }
             if (d.kind == "monitor")
             {
-                inspector.Add(Label(s.Alarm == null ? "ALARM  /  NONE" : s.AlarmSilenced ? "ALARM  /  SILENCED" : "ALARM  /  ACTIVE", "equipment-state"));
+                details.Add(Label(s.Alarm == null ? "ALARM  /  NONE" : s.AlarmSilenced ? "ALARM  /  SILENCED" : "ALARM  /  ACTIVE", "equipment-state"));
                 Control("Start alarm demo", EquipmentAction.StartAlarmDemo, practice || (s.Powered && s.Alarm == null));
                 Control("Silence alarm", EquipmentAction.SilenceAlarm, practice || (s.Alarm != null && !s.AlarmSilenced));
-                if (activeExam == null) inspector.Add(Label("The display shows illustrative values. Start the alarm demo to see a value change and flash red. These are practice values, not clinical thresholds.", "description"));
+                if (activeExam == null) details.Add(Label("The display shows illustrative values. Start the alarm demo to see a value change and flash red. These are practice values, not clinical thresholds.", "description"));
             }
             if (d.kind == "pump")
             {
-                inspector.Add(Label(s.DoorOpen ? "Door open" : s.Running ? "Demo running" : "Demo stopped", "equipment-state"));
-                inspector.Add(Label((s.SetLoaded ? "Set loaded" : "No set loaded") + "  ·  Rate " + s.RateMlPerHour + " mL/h", "equipment-state"));
+                details.Add(Label(s.DoorOpen ? "Door open" : s.Running ? "Demo running" : "Demo stopped", "equipment-state"));
+                details.Add(Label((s.SetLoaded ? "Set loaded" : "No set loaded") + "  ·  Rate " + s.RateMlPerHour + " mL/h", "equipment-state"));
                 if (practice)
                 {
                     // The training room is hands-on: the set, rate and start/pause are on the pump itself.
                     Control(s.DoorOpen ? "Close door" : "Open door", EquipmentAction.ToggleDoor);
-                    inspector.Add(Label("On the pump: press the red power key (top right of the keypad) to switch on or off, drag the infusion set from its tray into the open door, use ▲ ▼ to change the rate by "
+                    details.Add(Label("On the pump: press the red power key (top right of the keypad) to switch on or off, drag the infusion set from its tray into the open door, use ▲ ▼ to change the rate by "
                         + EquipmentSession.RateStep + " mL/h, press the green key to start and the blue key to pause.", "description"));
                 }
                 else
@@ -287,29 +293,29 @@ namespace WorkplaceStudio.Desktop
                     Control("Rate +" + EquipmentSession.RateStep + " mL/h", EquipmentAction.IncreaseRate, s.Powered && !s.Running);
                     Control("Rate −" + EquipmentSession.RateStep + " mL/h", EquipmentAction.DecreaseRate, s.Powered && !s.Running && s.RateMlPerHour > 0);
                 }
-                inspector.Add(Label("Practice controls only. No medication, dose or fluid delivery is simulated.", "description"));
+                details.Add(Label("Practice controls only. No medication, dose or fluid delivery is simulated.", "description"));
             }
             if (d.kind == "bed")
             {
-                inspector.Add(Label("Backrest  /  " + s.BackrestDegrees + "°", "equipment-state"));
+                details.Add(Label("Backrest  /  " + s.BackrestDegrees + "°", "equipment-state"));
                 Control("Raise backrest +15°", EquipmentAction.RaiseBackrest, s.BackrestDegrees < EquipmentSession.MaximumBackrest);
                 Control("Lower backrest −15°", EquipmentAction.LowerBackrest, s.BackrestDegrees > 0);
                 Control(s.RailLowered ? "Raise side rail" : "Lower side rail", EquipmentAction.ToggleRail);
                 if (practice)
                 {
                     // Brake, height and curtain are hands-on in the training room only; room beds stay parked.
-                    inspector.Add(Label((s.BrakeLocked ? "Brake locked" : "Brake released") + "  ·  Height " + s.BedHeight + " / " + EquipmentSession.MaximumBedHeight, "equipment-state"));
-                    inspector.Add(Label(s.CurtainClosed ? "Curtain closed" : "Curtain open", "equipment-state"));
+                    details.Add(Label((s.BrakeLocked ? "Brake locked" : "Brake released") + "  ·  Height " + s.BedHeight + " / " + EquipmentSession.MaximumBedHeight, "equipment-state"));
+                    details.Add(Label(s.CurtainClosed ? "Curtain closed" : "Curtain open", "equipment-state"));
                     Control(s.BrakeLocked ? "Release brake" : "Lock brake", EquipmentAction.ToggleBrake);
                     Control("Raise bed ▲", EquipmentAction.RaiseBed, s.BedHeight < EquipmentSession.MaximumBedHeight);
                     Control("Lower bed ▼", EquipmentAction.LowerBed, s.BedHeight > 0);
                     Control(s.CurtainClosed ? "Open curtain" : "Close curtain", EquipmentAction.ToggleCurtain);
-                    inspector.Add(Label("On the bed: press a red pedal at a wheel to lock or release the brake, use the small ▲ ▼ bed-height keys under the backrest arrows on the handset, and click the curtain or its ceiling track to draw it. Adjusting the bed with the brake released is refused.", "description"));
+                    details.Add(Label("On the bed: press a red pedal at a wheel to lock or release the brake, use the small ▲ ▼ bed-height keys under the backrest arrows on the handset, and click the curtain or its ceiling track to draw it. Adjusting the bed with the brake released is refused.", "description"));
                 }
             }
             if (d.kind == "call")
             {
-                inspector.Add(Label(s.CallActive ? "CALL ACTIVE" : "READY", "equipment-state"));
+                details.Add(Label(s.CallActive ? "CALL ACTIVE" : "READY", "equipment-state"));
                 Control("Call nurse", EquipmentAction.Call, !s.CallActive);
                 Control("Acknowledge call", EquipmentAction.Acknowledge, practice || s.CallActive);
             }
@@ -317,8 +323,8 @@ namespace WorkplaceStudio.Desktop
             // there so the practice task can count unsafe or out-of-order use.
             if (d.kind == "oxygen")
             {
-                inspector.Add(Label((s.FlowmeterConnected ? "Flowmeter in outlet" : "Flowmeter in holder") + "  ·  " + (s.CannulaConnected ? "Cannula connected" : "Cannula not connected"), "equipment-state"));
-                inspector.Add(Label("FLOW  /  " + s.FlowLitresPerMinute + " L/min", "equipment-state"));
+                details.Add(Label((s.FlowmeterConnected ? "Flowmeter in outlet" : "Flowmeter in holder") + "  ·  " + (s.CannulaConnected ? "Cannula connected" : "Cannula not connected"), "equipment-state"));
+                details.Add(Label("FLOW  /  " + s.FlowLitresPerMinute + " L/min", "equipment-state"));
                 if (practice)
                 {
                     Control(s.FlowmeterConnected ? "Remove flowmeter" : "Plug in flowmeter", EquipmentAction.ToggleFlowmeter);
@@ -326,48 +332,48 @@ namespace WorkplaceStudio.Desktop
                     Control("Flow +1 L/min", EquipmentAction.IncreaseFlow);
                     Control("Flow −1 L/min", EquipmentAction.DecreaseFlow);
                     Control("Read the flowmeter", EquipmentAction.CheckFlow);
-                    inspector.Add(Label("On the device: click the flowmeter to plug it into the green O2 outlet, click the coiled cannula to connect it to the nipple, use − and + beside the green knob, and click the clear tube to read the middle of the ball against the scale.", "description"));
+                    details.Add(Label("On the device: click the flowmeter to plug it into the green O2 outlet, click the coiled cannula to connect it to the nipple, use − and + beside the green knob, and click the clear tube to read the middle of the ball against the scale.", "description"));
                 }
-                inspector.Add(Label("Practice only: no gas is delivered and the target flow is illustrative, not a prescription.", "description"));
+                details.Add(Label("Practice only: no gas is delivered and the target flow is illustrative, not a prescription.", "description"));
             }
             if (d.kind == "hygiene")
             {
-                inspector.Add(Label("Doses taken  /  " + s.HandRubDoses, "equipment-state"));
+                details.Add(Label("Doses taken  /  " + s.HandRubDoses, "equipment-state"));
                 if (practice)
                 {
                     Control("Take a dose of hand rub", EquipmentAction.DispenseHandRub);
-                    inspector.Add(Label("Press the lever to take a palmful, then rub all surfaces of the hands until dry (20–30 s). Use soap and water when hands are visibly soiled.", "description"));
+                    details.Add(Label("Press the lever to take a palmful, then rub all surfaces of the hands until dry (20–30 s). Use soap and water when hands are visibly soiled.", "description"));
                 }
             }
             if (d.kind == "waste")
             {
                 var item = WasteItems.Current(s);
-                inspector.Add(Label("Sorted  /  " + s.WasteSorted + " of " + s.WasteTotal, "equipment-state"));
-                inspector.Add(Label(item != null ? "On the tray: " + item.Title : "All items sorted", "equipment-state"));
+                details.Add(Label("Sorted  /  " + s.WasteSorted + " of " + s.WasteTotal, "equipment-state"));
+                details.Add(Label(item != null ? "On the tray: " + item.Title : "All items sorted", "equipment-state"));
                 if (practice && item != null)
                     foreach (WasteBin bin in System.Enum.GetValues(typeof(WasteBin)))
                         Control("Put in " + WasteItems.Title(bin).ToLowerInvariant(), WasteItems.ActionFor(bin));
-                if (practice) inspector.Add(Label("Drag the item from the tray onto a container, or use the buttons. Yellow: sharps and broken glass. Red: items contaminated with blood or body fluids. Black: general waste. Always follow local policy.", "description"));
+                if (practice) details.Add(Label("Drag the item from the tray onto a container, or use the buttons. Yellow: sharps and broken glass. Red: items contaminated with blood or body fluids. Black: general waste. Always follow local policy.", "description"));
             }
             if (d.kind == "bp")
             {
-                inspector.Add(Label(s.CuffApplied ? "Cuff on the arm" : "Cuff in the basket", "equipment-state"));
+                details.Add(Label(s.CuffApplied ? "Cuff on the arm" : "Cuff in the basket", "equipment-state"));
                 // The learner reads the result on the unit's own screen.
-                inspector.Add(Label("Measurements  /  " + s.Measurements, "equipment-state"));
+                details.Add(Label("Measurements  /  " + s.Measurements, "equipment-state"));
                 if (practice)
                 {
                     Control(s.CuffApplied ? "Remove cuff" : "Wrap cuff on the arm", EquipmentAction.ToggleCuff);
                     Control("Start measurement", EquipmentAction.StartMeasurement);
-                    inspector.Add(Label("Click the cuff in the basket to wrap it around the upper arm, press the green START key and wait for the reading. Remove the cuff when you are done.", "description"));
+                    details.Add(Label("Click the cuff in the basket to wrap it around the upper arm, press the green START key and wait for the reading. Remove the cuff when you are done.", "description"));
                 }
-                inspector.Add(Label("Illustrative values only, not clinical decision limits.", "description"));
+                details.Add(Label("Illustrative values only, not clinical decision limits.", "description"));
             }
             if (activeExam != null) return;
             Control("Reset equipment", EquipmentAction.Reset);
             if (practiceRig == null && practiceHistory.Count > 0)
             {
-                inspector.Add(Label("Recent actions", "section-title"));
-                foreach (var line in practiceHistory.Take(4)) inspector.Add(Label(line, "practice-history"));
+                details.Add(Label("Recent actions", "section-title"));
+                foreach (var line in practiceHistory.Take(4)) details.Add(Label(line, "practice-history"));
             }
         }
         void OnEquipmentPerformed(EquipmentEvent evt)

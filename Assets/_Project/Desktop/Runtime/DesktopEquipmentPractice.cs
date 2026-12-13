@@ -68,7 +68,7 @@ namespace WorkplaceStudio.Desktop
             if (id == null) return;
             var device = environment.Equipment.Definitions.FirstOrDefault(item => item.id == id);
             if (device != null)
-                inspector.Add(Button("Training", () => _ = OpenEquipmentPractice(spot, device), "primary"));
+                details.Add(Button("Training", () => _ = OpenEquipmentPractice(spot, device), "primary"));
         }
 
         async Task OpenEquipmentPractice(Hotspot spot, EquipmentDefinition device)
