@@ -1,12 +1,14 @@
 ﻿# Runs the HUD tour of the built app on clean data and lists the screenshots.
 #   .\desktop-tools\Run-HudTour.ps1 -Name t09
 #   .\desktop-tools\Run-HudTour.ps1 -Name home -Only studio -Width 1280 -Height 720
+#   .\desktop-tools\Run-HudTour.ps1 -Name scene-1440 -Only scene
 # Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
-# so the tour never touches the user's own data. Two of the user's generated scenes are copied in as samples.
+# so the tour never touches the user's own data. Three of the user's generated scenes are copied in as samples.
+# Every run logs its frame times (--fps-log); the lines are printed at the end.
 # The app opens a window for 1-3 minutes (the full tour takes longer).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
-    [ValidateSet('', 'studio', 'thumbnails')][string]$Only = '',
+    [ValidateSet('', 'studio', 'thumbnails', 'scene')][string]$Only = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',
@@ -23,7 +25,7 @@ $projects = Join-Path $data 'Projects'
 if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
 New-Item -ItemType Directory -Path $projects -Force | Out-Null
 $userProjects = Join-Path $env:LOCALAPPDATA 'Cengaverler\WorkplaceStudio\Projects'
-foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe7')) {
+foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe7', 'ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1')) {
     $source = Join-Path $userProjects $sample
     if (Test-Path -LiteralPath (Join-Path $source 'project.json')) { Copy-Item -LiteralPath $source -Destination $projects -Recurse }
     else { Write-Warning "Örnek sahne bulunamadı: $source" }
@@ -35,7 +37,7 @@ $output = Join-Path $repoRoot ('Builds\HudTour\' + $Name)
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $log = Join-Path $output 'player.log'
-$arguments = @('--hud-tour', ('"' + $output + '"'))
+$arguments = @('--hud-tour', ('"' + $output + '"'), '--fps-log')
 if ($Only) { $arguments += @('--hud-tour-only', $Only) }
 $arguments += @('-screen-width', $Width, '-screen-height', $Height, '-screen-fullscreen', '0', '-logFile', ('"' + $log + '"'))
 
@@ -60,5 +62,6 @@ if (-not $process.HasExited) {
     $process.WaitForExit(10000) | Out-Null
 }
 Get-ChildItem -LiteralPath $output -Filter *.png | Sort-Object Name | ForEach-Object { Write-Output $_.FullName }
+if (Test-Path -LiteralPath $log) { Select-String -LiteralPath $log -Pattern 'Frame time:' | ForEach-Object { Write-Output $_.Line } }
 if (-not $finished) { throw "HUD turu bitmedi (done.txt yok). Günlük: $log" }
 Write-Output "HUD turu: $output"

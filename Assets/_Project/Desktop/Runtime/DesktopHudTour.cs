@@ -15,6 +15,8 @@ namespace WorkplaceStudio.Desktop
     // "--hud-tour-only studio" stops after the Studio screens (desktop-tools/Run-HudTour.ps1 -Only studio);
     // "--hud-tour-only thumbnails" puts each team scene behind the home screen and copies its strip picture
     // into the folder (the pictures in Resources/StudioThumbnails come from here).
+    // "--hud-tour-only scene" walks the scene screen in the team's nursing room and in a copy of Pist 27
+    // (desktop-tools/Run-HudTour.ps1 -Only scene).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -55,6 +57,72 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
+        // The scene screen (spec "Test ve doğrulama") in the team's nursing room and in Pist 27, a scene made from a
+        // photo: just after entering (the name and the help), the first point's card in the list's order, the overview
+        // (Pist 27's points gather into clusters), the list, Points off, and the Editor.
+        IEnumerator SceneTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot)
+        {
+            yield return wait(120f, () => home.FogGone && backdrop != null && !LoadRunning);
+            var stops = new[]
+            {
+                ("nursing", scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room")),
+                ("pist27", scenes.FirstOrDefault(s => s.IsUserScene && s.Folder != null
+                    && Path.GetFileName(s.Folder).StartsWith("ai-pist-27", StringComparison.Ordinal)))
+            };
+            foreach (var (name, entry) in stops)
+            {
+                if (entry == null) { Debug.LogWarning("HUD tour: no scene " + name); continue; }
+                if (project != null) { GoHome(false); yield return wait(10f, () => home.Visible); }
+                var opening = EnterScene(entry, EnterMode.Open);
+                yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy);
+                if (project == null) { Debug.LogWarning("HUD tour: " + name + " did not open"); continue; }
+                yield return wait(1f, null);
+                yield return shot("scene-" + name + "-01-enter");
+
+                var order = PointOrder.For(project.editor);
+                if (order.Count > 0)
+                {
+                    if (drawer != null && !drawer.IsOpen) ToggleDrawer();
+                    yield return wait(.5f, null);
+                    var item = root.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + order[0].title);
+                    if (item != null)
+                    {
+                        // A navigation event goes to the focused element (the rest of the tour presses the same way).
+                        item.Focus();
+                        using (var evt = NavigationSubmitEvent.GetPooled()) item.SendEvent(evt);
+                        yield return wait(8f, () => !navigation.Moving && sceneCard != null && sceneCard.Shown);
+                        yield return wait(1f, null);
+                        if (sceneCard.AsLabel) Debug.LogWarning("HUD tour: the first point's card has no room beside its point in " + name);
+                        yield return shot("scene-" + name + "-02-card");
+                        CloseCard();
+                    }
+                    else Debug.LogWarning("HUD tour: the list has no " + order[0].title);
+                }
+                else Debug.LogWarning("HUD tour: " + name + " has no points");
+
+                ReturnToOverview();
+                yield return wait(5f, () => !navigation.Moving);
+                yield return wait(1f, null);
+                yield return shot("scene-" + name + "-03-cluster");
+                ToggleDrawer();
+                yield return wait(.8f, null);
+                yield return shot("scene-" + name + "-04-list");
+                CloseDrawer();
+                yield return wait(.4f, null);
+                bool pointsOn = settings.showPoints;
+                if (pointsOn) TogglePoints();
+                yield return wait(.6f, null);
+                yield return shot("scene-" + name + "-05-points-off");
+                if (pointsOn) TogglePoints();
+                SetMode(true);
+                yield return wait(1.2f, null);
+                yield return shot("scene-" + name + "-06-editor");
+                SetMode(false);
+                yield return wait(.5f, null);
+            }
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
         IEnumerator HudTour(string folder)
         {
             Directory.CreateDirectory(folder);
@@ -78,10 +146,22 @@ namespace WorkplaceStudio.Desktop
                 using (var evt = NavigationSubmitEvent.GetPooled()) button.SendEvent(evt);
                 return true;
             }
+            // A point as a person picks it: from the list (List on the control bar) in Preview, from Scene Explorer in
+            // the Editor.
+            bool PressPoint(string title)
+            {
+                if (PreviewLayout && drawer != null && !drawer.IsOpen) ToggleDrawer();
+                return Press("• " + title);
+            }
 
             if (HudTourOnly() == "thumbnails")
             {
                 yield return ThumbnailTour(folder, Wait);
+                yield break;
+            }
+            if (HudTourOnly() == "scene")
+            {
+                yield return SceneTour(folder, Wait, Shot);
                 yield break;
             }
             // The camera coming down onto the overview while the fog parts (about halfway).
@@ -300,11 +380,11 @@ namespace WorkplaceStudio.Desktop
                 yield return Shot("02e-window-close");
             }
 
-            if (Press("• Infusion pump"))
+            if (PressPoint("Infusion pump"))
             {
                 yield return Wait(2.5f);
                 yield return Shot("03-hotspot");
-                if (Press("Training", inspector))
+                if (Press("Training", details))
                 {
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
@@ -333,10 +413,10 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(1f);
                 }
             }
-            if (Press("• Bed controls"))
+            if (PressPoint("Bed controls"))
             {
                 yield return Wait(2.5f);
-                if (Press("Training", inspector))
+                if (Press("Training", details))
                 {
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
@@ -427,10 +507,10 @@ namespace WorkplaceStudio.Desktop
                 // The previous training room must be fully closed and the environment reloaded first.
                 yield return Wait(30f, () => equipmentPractice == null && navigation.Ready && !busy);
                 yield return Wait(1f);
-                if (!Press("• " + hotspot)) yield break;
+                if (!PressPoint(hotspot)) yield break;
                 yield return Wait(2.5f);
                 yield return Shot(prefix + "-room");
-                if (!Press("Training", inspector)) yield break;
+                if (!Press("Training", details)) yield break;
                 yield return Wait(15f, () => equipmentPractice != null && !busy);
                 yield return Wait(1.5f);
                 yield return Shot(prefix + "-training");
@@ -522,11 +602,11 @@ namespace WorkplaceStudio.Desktop
                 CancelDevicePlacing(null);
                 SaveProject();
                 Debug.Log("HUD tour: library saved " + projectDirectory + " devices " + string.Join(",", project.equipment.Select(e => e.id)));
-                if (Press("Preview") && Press("• Infusion pump 2"))
+                if (Press("Preview") && PressPoint("Infusion pump 2"))
                 {
                     yield return Wait(2.5f);
                     yield return Shot("11g-library-pump-hotspot");
-                    if (Press("Training", inspector))
+                    if (Press("Training", details))
                     {
                         yield return Wait(15f, () => equipmentPractice != null && !busy);
                         yield return Wait(1.5f);
@@ -542,7 +622,7 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(60f, () => navigation.Ready && !busy);
                     yield return Wait(1.5f);
                     Debug.Log("HUD tour: reopened library devices " + string.Join(",", environment.Nodes.Keys.Where(k => k.StartsWith(DeviceLibrary.NodePrefix))));
-                    if (Press("• Oxygen flowmeter 2"))
+                    if (PressPoint("Oxygen flowmeter 2"))
                     {
                         yield return Wait(2.5f);
                         yield return Shot("11i-reopened-oxygen");
