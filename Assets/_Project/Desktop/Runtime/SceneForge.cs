@@ -20,6 +20,11 @@ namespace WorkplaceStudio.Desktop
             ("V", "AYRINTI", 3.8f), ("VI", "ATMOSFER", 3.6f), ("VII", "KAMERA", 4.2f),
         };
         static readonly Regex StructureName = new Regex("room|floor|wall|ceil|zemin|duvar|tavan|baseboard|skirting|plinth|ground|terrain", RegexOptions.IgnoreCase);
+        // A part larger than this many times the overview's own distance is backdrop (the airfield around a cockpit,
+        // a sky dome), not the place being built: it is left out of what the build is framed and measured on.
+        const float BackdropReach = 40;
+        // How far the orbit keeps from a roof or wall that stops it pulling back.
+        const float Clearance = .2f;
         static readonly string[] TextureNames = { "baseColorTexture", "_BaseMap", "_MainTex" };
         static readonly string[] ColorNames = { "baseColorFactor", "_BaseColor", "_Color" };
         static readonly string[] EmissionNames = { "emissiveFactor", "_EmissionColor" };
@@ -55,12 +60,12 @@ namespace WorkplaceStudio.Desktop
             if (shader == null || !shader.isSupported) { Debug.LogWarning("ForgeReveal shader missing: the reveal is skipped."); finished = true; done?.Invoke(); Destroy(this); return; }
             var renderers = root.GetComponentsInChildren<Renderer>(true).Where(r => r is MeshRenderer || r is SkinnedMeshRenderer).ToArray();
             var sceneBox = renderers[0].bounds; foreach (var r in renderers) sceneBox.Encapsulate(r.bounds);
-            float diagonal = sceneBox.size.magnitude;
             floorY = sceneBox.min.y; topY = sceneBox.max.y;
 
             // Units: the top-level parts of the model (glTF nodes), like the web forge.
             var unitRoot = root.transform;
             while (unitRoot.childCount == 1 && unitRoot.GetComponent<Renderer>() == null) unitRoot = unitRoot.GetChild(0);
+            var found = new List<(Transform Node, Renderer[] Parts, Unit Unit)>();
             foreach (Transform node in unitRoot)
             {
                 var parts = node.GetComponentsInChildren<Renderer>(true).Where(renderers.Contains).ToArray();
@@ -68,6 +73,21 @@ namespace WorkplaceStudio.Desktop
                 var unit = new Unit { Box = parts[0].bounds };
                 foreach (var part in parts) unit.Box.Encapsulate(part.bounds);
                 unit.Size = unit.Box.size.magnitude;
+                found.Add((node, parts, unit));
+            }
+
+            // Framed and measured on the place being built: every unit but the backdrop (all of them when only
+            // backdrop is left). Ordinary rooms have no backdrop, so for them this is the whole scene.
+            var eye = Coordinates.ToUnity(overview.position); var target = Coordinates.ToUnity(overview.target);
+            float reach = BackdropReach * Mathf.Max(1, Vector3.Distance(eye, target));
+            var focus = sceneBox; bool focused = false;
+            foreach (var (_, _, unit) in found.Where(f => f.Unit.Size <= reach))
+            {
+                if (focused) focus.Encapsulate(unit.Box); else { focus = unit.Box; focused = true; }
+            }
+            float diagonal = focus.size.magnitude;
+            foreach (var (node, parts, unit) in found)
+            {
                 unit.Structure = StructureName.IsMatch(node.name) || unit.Size > 0.62f * diagonal;
                 foreach (var part in parts) Swap(part, shader, unit);
                 units.Add(unit);
@@ -87,13 +107,32 @@ namespace WorkplaceStudio.Desktop
             Shader.SetGlobalFloat("_ForgeLight", 0);
             Shader.SetGlobalFloat("_ForgeEmit", 0);
 
-            // A slow orbit near the overview, pulled back and raised a little, while the layers build.
-            var eye = Coordinates.ToUnity(overview.position); var target = Coordinates.ToUnity(overview.target);
-            orbitTarget = Vector3.Lerp(target, sceneBox.center, .25f);
-            orbitStart = eye + (eye - target) * .15f + Vector3.up * sceneBox.size.y * .18f;
+            // A slow orbit near the overview, pulled back and raised a little, while the layers build: only as far
+            // as the room around the overview allows (in a cockpit the cabin roof is a hand's width above the eye).
+            orbitTarget = Vector3.Lerp(target, focus.center, .25f);
+            orbitStart = Clear(eye, eye + (eye - target) * .15f + Vector3.up * focus.size.y * .18f);
             orbitFov = Mathf.Min(80, overview.fovDegrees + 10);
             navigation.Ready = false; navigation.CancelMove();
             Next();
+        }
+
+        // The point on the way from the eye to `wanted` that stays Clearance short of the first surface in between.
+        static Vector3 Clear(Vector3 eye, Vector3 wanted)
+        {
+            var move = wanted - eye; float length = move.magnitude;
+            if (length < 1e-4f) return wanted;
+            var direction = move / length;
+            Physics.SyncTransforms();
+            // A model's single-sided walls may face away from the eye; they still stop the camera.
+            bool backfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
+            try
+            {
+                if (Physics.Raycast(eye, direction, out var hit, length + Clearance, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
+                    return eye + direction * Mathf.Clamp(hit.distance - Clearance, 0, length);
+            }
+            finally { Physics.queriesHitBackfaces = backfaces; }
+            return wanted;
         }
 
         void Swap(Renderer renderer, Shader shader, Unit unit)
