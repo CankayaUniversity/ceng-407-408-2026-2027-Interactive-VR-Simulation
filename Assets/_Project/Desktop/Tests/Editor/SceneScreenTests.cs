@@ -17,6 +17,8 @@ namespace WorkplaceStudio.Tests
     public sealed partial class StudioShellTests
     {
         SceneEntry openedScene;
+        // When the opened scene became ready: its title and controls show from then.
+        float sceneReadyAt;
 
         [Test] public void ShortcutsIgnoreKeysWhileTyping()
         {
@@ -926,7 +928,8 @@ namespace WorkplaceStudio.Tests
         IEnumerator SceneTitleAndHelpFadeAfterFourSecondsInPlayMode()
         {
             yield return OpenScene();
-            float entered = Time.realtimeSinceStartup;
+            // The title and the controls show from the moment the scene is ready; the home screen fades out after that.
+            float entered = sceneReadyAt;
             var title = ui.Q<Label>(className: "scene-screen-title");
             var help = ui.Q<Label>(className: "scene-help");
             Assert.That(title.text, Is.EqualTo(openedScene.Title));
@@ -970,6 +973,7 @@ namespace WorkplaceStudio.Tests
             var entering = host.EnterScene(openedScene, EnterMode.Open);
             yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
                 () => "The scene did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            sceneReadyAt = Time.realtimeSinceStartup;
             // The home screen fades out over the scene (0.4 s) and takes the pointer until it is gone.
             yield return Until(() => !UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 2f, () => "The home screen did not go.");
             // The styles that follow the layout change (the hidden bars) resolve on the next passes.

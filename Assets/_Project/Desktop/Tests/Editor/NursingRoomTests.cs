@@ -662,6 +662,19 @@ namespace WorkplaceStudio.Tests
             Assert.That(OnHighlight(heightHighlight, heightKey.GetComponent<Renderer>().bounds.center), Is.True);
             // Piko's entrance takes .78 s (PikoPracticePresentation.ArrivalSeconds); leave room for a slow frame.
             yield return Settle(1f);
+            // The entrance runs on the game's frames, which can fall behind the clock: Piko has arrived once three frames
+            // pass without it moving.
+            var arriving = pikoSpot.Find("Piko training model");
+            int stillFrames = 0, lastFrame = Time.frameCount;
+            var lastPosition = arriving != null ? arriving.position : Vector3.zero;
+            for (float until = Time.realtimeSinceStartup + 5f; arriving != null && stillFrames < 3 && Time.realtimeSinceStartup < until;)
+            {
+                yield return null;
+                if (Time.frameCount == lastFrame) continue;
+                lastFrame = Time.frameCount;
+                stillFrames = arriving.position == lastPosition ? stillFrames + 1 : 0;
+                lastPosition = arriving.position;
+            }
             var corner = CheckPikoCorner(roomModel: true);
             var roomPiko = pikoSpot.Find("Piko training model");
             Assert.That(roomPiko, Is.Not.Null);
@@ -836,6 +849,11 @@ namespace WorkplaceStudio.Tests
                 float until = Time.realtimeSinceStartup + seconds;
                 while (Time.realtimeSinceStartup < until) yield return null;
             }
+            // The set glides on the game's frames, which can fall behind the clock: wait until it is there, up to five seconds.
+            IEnumerator SetAt(System.Func<Vector3> place)
+            {
+                for (float until = Time.realtimeSinceStartup + 5f; Vector3.Distance(infusionSet.transform.position, place()) >= .01f && Time.realtimeSinceStartup < until;) yield return null;
+            }
             IEnumerator DragSetTo(Vector3 world)
             {
                 testWindow.Repaint();
@@ -871,7 +889,7 @@ namespace WorkplaceStudio.Tests
             yield return DragSetTo(infusionSet.SlotPosition);
             Assert.That(pumpState().SetLoaded, Is.False);
             Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 2"));
-            yield return Settle(.6f);
+            yield return SetAt(() => infusionSet.TrayPosition);
             Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
             yield return DragSetTo(infusionSet.SlotPosition);
             Assert.That(FindButton("Open door").ClassListContains("piko-practice-control"), Is.True);
@@ -882,7 +900,7 @@ namespace WorkplaceStudio.Tests
             yield return Settle(1.2f);
             yield return DragSetTo(infusionSet.SlotPosition);
             Assert.That(pumpState().SetLoaded, Is.True);
-            yield return Settle(.6f);
+            yield return SetAt(() => infusionSet.SlotPosition);
             Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.SlotPosition), Is.LessThan(.01f));
             Submit(FindButton("Close door"));
             Assert.That(pumpState().DoorOpen, Is.False);
@@ -904,7 +922,7 @@ namespace WorkplaceStudio.Tests
             Submit(FindButton("Practise again"));
             Assert.That(pumpState().Powered, Is.False);
             Assert.That(pumpState().SetLoaded, Is.False);
-            yield return Settle(.6f);
+            yield return SetAt(() => infusionSet.TrayPosition);
             Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
             ReturnFromEquipmentTraining();
 
@@ -1065,10 +1083,18 @@ namespace WorkplaceStudio.Tests
             var bins = wasteRig.GetComponentInChildren<WasteVisual>();
             Assert.That(tray, Is.Not.Null);
             Assert.That(wasteRig.GetComponentInChildren<HandRubStand>(), Is.Null);
+            // The press lands on the item's grip, which the game's frames put back in the physics scene.
+            bool GripUnderPointer()
+            {
+                var ray = nav.View.ViewportPointToRay(nav.View.WorldToViewportPoint(tray.Holder.position + Vector3.up * .03f));
+                return Physics.Raycast(ray, out var hit, 200f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(tray.Holder);
+            }
             IEnumerator DragItemTo(Vector3 world)
             {
                 testWindow.Repaint();
                 yield return null;
+                // Those frames can fall behind the clock: wait for the grip rather than for a fixed time.
+                for (float until = Time.realtimeSinceStartup + 5f; !GripUnderPointer() && Time.realtimeSinceStartup < until;) yield return null;
                 var from = StagePoint(tray.Holder.position + Vector3.up * .03f);
                 var to = StagePoint(world);
                 Mouse(EventType.MouseMove, from);
