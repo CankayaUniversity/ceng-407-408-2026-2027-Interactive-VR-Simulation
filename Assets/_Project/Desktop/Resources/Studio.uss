@@ -46,6 +46,8 @@
 /* Toast: bottom centre, fades in; its action (for example Undo) is amber. */
 .studio-toast-row { position: absolute; left: 0; right: 0; bottom: 32px; align-items: center; opacity: 0; translate: 0 12px; transition-property: opacity, translate; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .studio-toast-row--shown { opacity: 1; translate: 0 0; }
+.studio-toast-row--top { top: 24px; bottom: auto; translate: 0 -12px; }
+.studio-toast-row--top.studio-toast-row--shown { translate: 0 0; }
 .studio-toast { flex-direction: row; align-items: center; padding: 8px 10px 8px 18px; border-radius: 10px; border-width: 1px; border-color: var(--line-strong); background-color: rgba(13, 12, 10, 0.94); }
 .studio-toast-text { color: var(--ink); font-size: 14px; }
 .studio-toast-action { margin: 0 0 0 14px; min-height: 0; padding: 6px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--amber); -unity-font-style: bold; }

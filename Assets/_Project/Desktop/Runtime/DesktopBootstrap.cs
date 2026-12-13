@@ -329,7 +329,7 @@ namespace WorkplaceStudio.Desktop
                     if (!keepSelection) selectedHotspot = selectedEquipment = null;
                     piko?.SetActiveArea(activeArea);
                     RenderInspector(); RenderMarkers(); UpdateContext();
-                    Message("Saved view opened.");
+                    Status("Saved view opened.");
                 }
                 else Message("Equipment blocks the camera path. Information can be shown in the current view.");
                 after?.Invoke();
@@ -433,7 +433,7 @@ namespace WorkplaceStudio.Desktop
                 activeArea = area?.id; selectedArea = selectedEquipment = null; selectedHotspot = id;
                 piko?.SetActiveArea(activeArea);
                 RenderInspector(); RenderMarkers(); UpdateContext();
-                Message("Focused hotspot: " + spot.title);
+                Status("Focused hotspot: " + spot.title);
             }, ignoreObstacles: true);
             if (navigation.Moving) previewFocus = (focusPose, roomView, roomArea, request);
         }
@@ -755,7 +755,16 @@ namespace WorkplaceStudio.Desktop
             var first = Button(accept, () => { root.Remove(modal); modal = null; accepted?.Invoke(); }, "primary"); card.Add(first);
             if (cancel) card.Add(Button("Cancel", () => { root.Remove(modal); modal = null; })); modal.Add(card); root.Add(modal); first.Focus();
         }
-        void Message(string message) { if (status != null) status.text = message; }
+        // A result or an error: in Preview, where the status bar is hidden, it also shows for 3 s at the top of the
+        // scene (spec "Bildirimler"). An empty message only clears the status bar.
+        void Message(string message)
+        {
+            Status(message);
+            if (PreviewLayout && !string.IsNullOrEmpty(message)) shell?.ShowToast(message, null, null, 3f, top: true);
+        }
+
+        // Routine news (a view opened, the scene loaded): the status bar only.
+        void Status(string message) { if (status != null) status.text = message; }
         bool WantsToQuit()
         {
             if (!dirty || allowQuit) return true;

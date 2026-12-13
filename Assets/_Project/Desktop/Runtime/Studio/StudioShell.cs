@@ -77,10 +77,12 @@ namespace WorkplaceStudio.Desktop
         }
 
         // One toast at a time, bottom centre; an action such as "Undo" closes it.
-        public void ShowToast(string text, string actionLabel, Action action, float seconds)
+        // With `top` it shows at the top centre instead (the scene's short results, spec "Bildirimler").
+        public void ShowToast(string text, string actionLabel, Action action, float seconds, bool top = false)
         {
             HideToast(toast, immediately: true);
             var row = new VisualElement(); row.AddToClassList("studio-toast-row"); row.pickingMode = PickingMode.Ignore;
+            row.EnableInClassList("studio-toast-row--top", top);
             var card = new VisualElement(); card.AddToClassList("studio-toast"); row.Add(card);
             var label = new Label(text); label.AddToClassList("studio-toast-text"); card.Add(label);
             if (!string.IsNullOrEmpty(actionLabel) && action != null)

@@ -595,6 +595,47 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        [UnityTest] public IEnumerator PreviewShowsResultsAsToastsOnly()
+        {
+            yield return new EnterPlayMode();
+            yield return PreviewShowsResultsAsToastsOnlyInPlayMode();
+        }
+
+        IEnumerator PreviewShowsResultsAsToastsOnlyInPlayMode()
+        {
+            yield return OpenScene();
+            Assert.That(ShownToasts(), Is.Empty, "Entering the scene showed a toast.");
+            var room = NursingRoom();
+            var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            var area = room.editor.zones.Single(z => z.id == monitor.zoneId);
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "tree-item").ToList().First(b => b.text == area.title));
+            yield return Until(() => !host.Navigation.Moving, 5f, () => "The camera did not stop.");
+            yield return Settle(.5f);
+            Assert.That(ShownToasts(), Is.Empty, "Opening a saved view showed a toast.");
+            Assert.That(ui.Q<Label>(className: "status").text, Is.EqualTo("Saved view opened."));
+
+            var message = typeof(DesktopBootstrap).GetMethod("Message", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            message.Invoke(host, new object[] { "Saved: test" });
+            yield return Settle(.3f);
+            var row = ui.Q(className: "studio-toast-row--top");
+            Assert.That(row, Is.Not.Null, "A result in Preview showed no toast at the top.");
+            Assert.That(row.Q<Label>(className: "studio-toast-text").text, Is.EqualTo("Saved: test"));
+            yield return Settle(3.6f);
+            Assert.That(ui.Q(className: "studio-toast-row--top"), Is.Null, "The toast stayed.");
+
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle(.5f);
+            message.Invoke(host, new object[] { "Editor note" });
+            yield return Settle(.3f);
+            Assert.That(ShownToasts(), Is.Empty, "The Editor showed a toast.");
+            Assert.That(ui.Q<Label>(className: "status").text, Is.EqualTo("Editor note"));
+        }
+
+        System.Collections.Generic.List<VisualElement> ShownToasts() =>
+            ui.Query(className: "studio-toast").ToList().Where(UiTestHelpers.IsShown).ToList();
+
         [UnityTest] public IEnumerator HapHidesWhileAJobRunsAndComesBack()
         {
             yield return new EnterPlayMode();

@@ -140,7 +140,7 @@ namespace WorkplaceStudio.Desktop
                 var video = VideoAtSurface(hit);
                 if (video != null) { ActivateHotspot(video.id, moveToArea: false); return; }
             }
-            if (activeExam == null) Message("Aim at equipment or select a numbered hotspot to inspect it.");
+            if (activeExam == null) Status("Aim at equipment or select a numbered hotspot to inspect it.");
         }
 
         bool UseHandsetKey(EquipmentRig rig, RaycastHit hit, string id)
