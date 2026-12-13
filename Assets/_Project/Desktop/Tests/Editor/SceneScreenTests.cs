@@ -653,6 +653,29 @@ namespace WorkplaceStudio.Tests
             Assert.That(UiTestHelpers.IsShown(hint), Is.True, "A scene on the strip has a photo, but the hint is gone.");
         }
 
+        // The strip's names sit above their line: the scene screen's own title rule does not reach them (home review).
+        [UnityTest] public IEnumerator StripNamesSitAboveTheirLine()
+        {
+            yield return new EnterPlayMode();
+            yield return StripNamesSitAboveTheirLineInPlayMode();
+        }
+
+        IEnumerator StripNamesSitAboveTheirLineInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => FogGone() && ui.Query(className: "scene-item").ToList().Any(UiTestHelpers.IsShown), 60f,
+                () => "The strip did not fill.");
+            yield return Settle();
+            var shown = ui.Query(className: "scene-item").ToList().Where(UiTestHelpers.IsShown).ToList();
+            Assert.That(shown, Is.Not.Empty);
+            foreach (var item in shown)
+            {
+                var name = item.Q(className: "scene-heading").Q<Label>();
+                var line = item.Q<Label>(className: "scene-meta--strip");
+                Assert.That(name.worldBound.yMax, Is.LessThanOrEqualTo(line.worldBound.yMin + 0.5f), item.name + "'s name covers its line.");
+            }
+        }
+
         [UnityTest] public IEnumerator PreviewShowsResultsAsToastsOnly()
         {
             yield return new EnterPlayMode();
@@ -761,7 +784,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenScene();
             float entered = Time.realtimeSinceStartup;
-            var title = ui.Q<Label>(className: "scene-title");
+            var title = ui.Q<Label>(className: "scene-screen-title");
             var help = ui.Q<Label>(className: "scene-help");
             Assert.That(title.text, Is.EqualTo(openedScene.Title));
             Assert.That(help.text, Does.Contain("WASD"));

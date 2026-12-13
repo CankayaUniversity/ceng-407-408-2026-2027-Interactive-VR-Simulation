@@ -332,7 +332,7 @@
 /* Labels that show for four seconds, then fade over 0.8 s. */
 .fading-label { position: absolute; margin: 0; opacity: 0; transition-property: opacity; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
 .fading-label--shown { opacity: 1; transition-duration: 0.3s; }
-.scene-title { left: 28px; top: 24px; max-width: 60%; padding: 0; font-size: 22px; color: rgba(246, 241, 232, 0.88); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-screen-title { left: 28px; top: 24px; max-width: 60%; padding: 0; font-size: 22px; color: rgba(246, 241, 232, 0.88); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The controls hint: bottom centre, 16 px above the hap (24 + 44 + 16). */
 .scene-help-row { position: absolute; left: 0; right: 0; bottom: 84px; align-items: center; }
 .scene-help { position: relative; max-width: 90%; padding: 6px 14px; border-radius: 10px; background-color: rgba(13, 12, 10, 0.84); color: #ece7dc; font-size: 13px; white-space: normal; -unity-text-align: middle-center; }

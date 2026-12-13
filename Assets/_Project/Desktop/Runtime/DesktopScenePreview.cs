@@ -59,7 +59,7 @@ namespace WorkplaceStudio.Desktop
             sceneCard.Closed += () => CloseCard();
             sceneCard.Previous += () => StepPoint(-1);
             sceneCard.Next += () => StepPoint(1);
-            sceneTitle = new FadingLabel(stage, "scene-title");
+            sceneTitle = new FadingLabel(stage, "scene-screen-title");
             StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
             sceneHelp = new FadingLabel(helpRow, "scene-help");

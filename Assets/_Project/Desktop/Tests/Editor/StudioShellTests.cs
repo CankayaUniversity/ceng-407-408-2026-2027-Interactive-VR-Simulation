@@ -107,7 +107,7 @@ namespace WorkplaceStudio.Tests
                 Assert.That(Shown(), Is.Empty, "Points shown while the scene builds.");
                 // Nor the control bar, the scene's name or the controls.
                 Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.False, "The control bar shows while the scene builds.");
-                foreach (var label in new[] { "scene-title", "scene-help" })
+                foreach (var label in new[] { "scene-screen-title", "scene-help" })
                     Assert.That(ui.Q(className: label).ClassListContains("fading-label--shown"), Is.False, label + " shows while the scene builds.");
                 yield return null;
             }
@@ -116,7 +116,7 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => ui.Q(className: "forge-overlay") == null, 20f, () => "The build did not end.");
             yield return WaitUntil(() => Shown() != "", 10f, () => "No point came back after the build.");
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 10f, () => "The control bar did not come back after the build.");
-            Assert.That(ui.Q(className: "scene-title").ClassListContains("fading-label--shown"), Is.True, "The scene's name did not show after the build.");
+            Assert.That(ui.Q(className: "scene-screen-title").ClassListContains("fading-label--shown"), Is.True, "The scene's name did not show after the build.");
         }
 
         [UnityTest] public IEnumerator LibraryOpensSearchesDeletesAndUndoes()
