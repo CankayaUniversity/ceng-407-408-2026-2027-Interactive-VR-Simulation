@@ -398,6 +398,9 @@ namespace WorkplaceStudio.Tests
                 while (DetailsTitle() != title && Time.realtimeSinceStartup < until)
                     yield return null;
                 Assert.That(DetailsTitle(), Is.EqualTo(title));
+                // The card changes at once; the camera may still be on its way.
+                float glide = Time.realtimeSinceStartup + 5f;
+                while (nav.Moving && Time.realtimeSinceStartup < glide) yield return null;
                 // Where the card has no room beside its point only a label shows; pressing it opens the card.
                 for (int frame = 0; frame < 30 && !sceneCard.parent.ClassListContains("point-layer--shown"); frame++) { testWindow.Repaint(); yield return null; }
                 var cardLabel = sceneCard.parent.Q(className: "point-label");
@@ -407,7 +410,17 @@ namespace WorkplaceStudio.Tests
                         testWindow.SendEvent(new Event { type = type, mousePosition = cardLabel.worldBound.center, button = 0 });
                     yield return null;
                 }
-                Assert.That(nav.View.fieldOfView, Is.EqualTo(closeUp.fovDegrees).Within(.01f), title + " must open its close-up.");
+                // The list's rule (PointMove): the camera stays while the point is on the screen and the area is the
+                // active one; otherwise it opens the area's view or turns to the point from it, both at its field of view.
+                bool stayed = Vector3.Distance(nav.View.transform.position, Coordinates.ToUnity(viewBeforeHotspot.position)) < .001f &&
+                    Mathf.Abs(nav.View.fieldOfView - viewBeforeHotspot.fovDegrees) < .01f;
+                if (stayed)
+                {
+                    var onScreen = nav.View.WorldToViewportPoint(player.GetComponent<DesktopBootstrap>().PointWorldPosition(spot));
+                    Assert.That(onScreen.z > 0 && onScreen.x >= 0 && onScreen.x <= 1 && onScreen.y >= 0 && onScreen.y <= 1, Is.True,
+                        title + " was off the screen and the camera did not move.");
+                }
+                else Assert.That(nav.View.fieldOfView, Is.EqualTo(closeUp.fovDegrees).Within(.01f), title + " must open its close-up.");
             }
             void ReturnFromEquipmentTraining()
             {

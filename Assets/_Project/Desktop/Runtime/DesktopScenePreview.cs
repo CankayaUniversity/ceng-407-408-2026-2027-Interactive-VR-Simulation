@@ -57,6 +57,8 @@ namespace WorkplaceStudio.Desktop
             // The selected point's card, above the points and below the list, the labels and the bar.
             sceneCard = new ScenePointCard(stage, SceneKeepOut);
             sceneCard.Closed += () => CloseCard();
+            sceneCard.Previous += () => StepPoint(-1);
+            sceneCard.Next += () => StepPoint(1);
             sceneTitle = new FadingLabel(stage, "scene-title");
             StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
@@ -270,6 +272,8 @@ namespace WorkplaceStudio.Desktop
             var screen = AnchorOnScreen(anchor);
             cardAnchorWasOnScreen = screen != null;
             sceneCard.Show(index, count, heading, text, screen);
+            // Opened during a glide with its point off the scene: the card waits, faded, until the point comes in.
+            if (screen == null && navigation.Moving) sceneCard.Follow(null, true);
             if (!wasShown) shell?.PushEscape(CloseCard);
         }
 
@@ -279,6 +283,66 @@ namespace WorkplaceStudio.Desktop
             if (sceneCard == null || !sceneCard.Shown) return;
             sceneCard.Hide();
             shell?.PopEscape(CloseCard);
+        }
+
+        // ‹ and › on the card: the previous or next point in the list's order (PointOrder, worked out again each time,
+        // as the Editor can change it), never past either end.
+        void StepPoint(int delta)
+        {
+            if (project == null || selectedHotspot == null) return;
+            var order = PointOrder.For(project.editor);
+            int index = -1;
+            for (int i = 0; i < order.Count; i++) if (order[i].id == selectedHotspot) { index = i; break; }
+            int next = index + delta;
+            if (index < 0 || next < 0 || next >= order.Count) return;
+            GoToPoint(order[next]);
+        }
+
+        // A point chosen in the list: in Preview the list closes and the camera moves only when it must (GoToPoint);
+        // the Editor still opens the point at its area.
+        void ChoosePoint(string id)
+        {
+            if (!PreviewLayout) { ActivateHotspot(id); return; }
+            CloseDrawer();
+            GoToPoint(project.editor.hotspots.Find(s => s.id == id));
+        }
+
+        // Previous, next and the list's points (spec "Nokta kartı"): the card takes the new point at once, and the camera
+        // glides to the point's area view when that view frames it and the area is not the active one, stays when the
+        // point is on the scene, and otherwise turns to the point (PointMove). Each request replaces the one before
+        // it (navigationRevision), so quick presses end on the last point.
+        void GoToPoint(Hotspot spot)
+        {
+            if (spot == null || project == null || busy || activeExam != null || equipmentPractice != null || navigation?.View == null) return;
+            CloseClusterList();
+            var area = project.editor.zones.Find(a => a.id == spot.zoneId);
+            var size = stage.contentRect.size;
+            float aspect = size.x > 0 && size.y > 0 ? size.x / size.y : navigation.View.aspect;
+            switch (PointMove.Choose(Coordinates.ToSource(HotspotWorldPosition(spot)), area, activeArea, navigation.Capture(), aspect))
+            {
+                case PointMoveKind.AreaView:
+                    navigation.ReleasePointer();
+                    // The glide starts first, so a card whose point is off the scene waits for it. The selection stays
+                    // when the camera arrives, so a card closed on the way stays closed.
+                    GoTo(area.camera, area.id, null, keepSelection: true);
+                    SelectPoint(spot.id);
+                    break;
+                case PointMoveKind.Stay:
+                    navigation.ReleasePointer();
+                    StopPreviewMove();
+                    SelectPoint(spot.id);
+                    break;
+                default:
+                    FocusHotspot(spot.id);
+                    break;
+            }
+        }
+
+        void SelectPoint(string id)
+        {
+            selectedHotspot = id; selectedArea = selectedEquipment = null;
+            piko?.NotifyHotspotVisited(id);
+            RenderInspector();
         }
 
         // × and Esc: the selection goes, and with it the card.

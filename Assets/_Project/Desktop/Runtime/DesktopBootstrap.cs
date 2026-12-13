@@ -286,7 +286,7 @@ namespace WorkplaceStudio.Desktop
                     branch.Add(Button(area.title, () => { if (editing) { selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); } else OpenArea(area.id); }, "tree-item"));
                     foreach (var spot in project.editor.hotspots.Where(s => s.zoneId == area.id))
                         if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                            branch.Add(Button("• " + spot.title, () => ActivateHotspot(spot.id), "point-item"));
+                            branch.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
                     var children = Box("area-children"); branch.Add(children);
                     add(children, area.id); parent.Add(branch);
                 }
@@ -295,7 +295,7 @@ namespace WorkplaceStudio.Desktop
             var unassigned = project.editor.hotspots.Where(s => s.zoneId == null || !project.editor.zones.Any(a => a.id == s.zoneId)).ToList();
             if (unassigned.Count > 0) tree.Add(Label("Unassigned points", "section-title"));
             foreach (var spot in unassigned) if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                tree.Add(Button("• " + spot.title, () => ActivateHotspot(spot.id), "point-item"));
+                tree.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
             if (project.attribution != null)
                 tree.Add(Label("Source: " + project.attribution.author + " · " + project.attribution.license + "\n" + project.attribution.sourceUrl, "attribution"));
         }
@@ -311,7 +311,8 @@ namespace WorkplaceStudio.Desktop
             if (project == null || busy) return;
             var area = project.editor.zones.Find(a => a.id == id); if (area != null) GoTo(area.camera, id);
         }
-        void GoTo(Pose pose, string area, Action after = null)
+        // With keepSelection the point chosen for the glide stays selected when the camera arrives (GoToPoint).
+        void GoTo(Pose pose, string area, Action after = null, bool keepSelection = false)
         {
             CloseClusterList();
             if (activeExam != null || equipmentPractice != null) return;
@@ -324,7 +325,8 @@ namespace WorkplaceStudio.Desktop
                 {
                     previewFocus = area != null && !editing ? (navigation.Capture(), roomView, roomArea, request) : null;
                     previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
-                    activeArea = area; selectedArea = selectedHotspot = selectedEquipment = null;
+                    activeArea = area; selectedArea = null;
+                    if (!keepSelection) selectedHotspot = selectedEquipment = null;
                     piko?.SetActiveArea(activeArea);
                     RenderInspector(); RenderMarkers(); UpdateContext();
                     Message("Saved view opened.");

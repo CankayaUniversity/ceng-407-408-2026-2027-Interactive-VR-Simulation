@@ -448,9 +448,15 @@ namespace WorkplaceStudio.Tests
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             yield return Until(() => !host.Navigation.Moving, 5f, () => "The camera is still moving.");
             host.Navigation.Apply(room.editor.zones.Single(z => z.id == monitor.zoneId).camera);
-            yield return Until(() => UiTestHelpers.IsShown(ui.Q<Button>("dot-nursing-monitor-point")), 3f, () => "The monitor's point does not show.");
+            yield return ClickDot(monitor.id);
+        }
+
+        // Clicks a point's dot where it shows now, then lets the card settle in.
+        IEnumerator ClickDot(string id)
+        {
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q<Button>("dot-" + id)), 3f, () => "The point " + id + " does not show.");
             yield return Settle(.1f);
-            var dot = ui.Q<Button>("dot-nursing-monitor-point");
+            var dot = ui.Q<Button>("dot-" + id);
             dotCentre = dot.worldBound.center;
             eyeAtClick = host.Navigation.View.transform.position;
             var picked = testWindow.rootVisualElement.panel.Pick(dotCentre);
@@ -469,6 +475,125 @@ namespace WorkplaceStudio.Tests
 
         // The scene's card is open and has faded in (its layer drops the class at once when it closes).
         bool CardOpen() => ui.Q(className: "point-card--scene")?.parent?.ClassListContains("point-layer--shown") == true;
+
+        [UnityTest] public IEnumerator NextGoesToTheFollowingPointAndStopsAtTheEnds()
+        {
+            yield return new EnterPlayMode();
+            yield return NextGoesToTheFollowingPointAndStopsAtTheEndsInPlayMode();
+        }
+
+        IEnumerator NextGoesToTheFollowingPointAndStopsAtTheEndsInPlayMode()
+        {
+            yield return OpenScene();
+            var order = PointOrder.For(NursingRoom().editor);
+            int n = order.Count;
+            var card = ui.Q(className: "point-card--scene");
+            yield return ChooseFromList(order[0]);
+            Assert.That(card.Q<Button>("point-card-prev").enabledSelf, Is.False, "‹ works on the first point.");
+            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"1 / {n}"));
+            Submit(card.Q<Button>("point-card-next"));
+            yield return UntilCardShows(order[1].title);
+            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"2 / {n}"));
+            yield return ChooseFromList(order[n - 1]);
+            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"{n} / {n}"));
+            Assert.That(card.Q<Button>("point-card-next").enabledSelf, Is.False, "› works on the last point.");
+        }
+
+        [UnityTest] public IEnumerator NextStaysOnScreenOrGlides()
+        {
+            yield return new EnterPlayMode();
+            yield return NextStaysOnScreenOrGlidesInPlayMode();
+        }
+
+        IEnumerator NextStaysOnScreenOrGlidesInPlayMode()
+        {
+            Hotspot farC = null;
+            yield return OpenScene(copy =>
+            {
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                var eye = Coordinates.ToUnity(copy.overview.position);
+                var centre = Coordinates.ToUnity(copy.overview.target);
+                var forward = (centre - eye).normalized;
+                var across = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(forward, Vector3.up)).normalized;
+                copy.editor.hotspots.Add(new Hotspot { id = "near-a", title = "Near A", position = Coordinates.ToSource(centre - across * .5f) });
+                copy.editor.hotspots.Add(new Hotspot { id = "near-b", title = "Near B", position = Coordinates.ToSource(centre + across * .5f) });
+                farC = new Hotspot { id = "far-c", title = "Far C", position = Coordinates.ToSource(eye - forward * 3f) };
+                copy.editor.hotspots.Add(farC);
+            });
+            yield return ClickDot("near-a");
+            yield return UntilCardShows("Near A");
+            var card = ui.Q(className: "point-card--scene");
+            var eye = host.Navigation.View.transform.position;
+            Submit(card.Q<Button>("point-card-next"));
+            yield return Settle(1f);
+            Assert.That(Vector3.Distance(host.Navigation.View.transform.position, eye), Is.LessThan(.001f), "Next moved the camera to a point already on the screen.");
+            Assert.That(card.Q<Label>(className: "point-card-title").text, Is.EqualTo("Near B"));
+            Submit(card.Q<Button>("point-card-next"));
+            yield return UntilCardShows("Far C");
+            var viewport = host.Navigation.View.WorldToViewportPoint(Coordinates.ToUnity(farC.position));
+            Assert.That(viewport.z, Is.GreaterThan(0), "Far C is behind the camera.");
+            Assert.That(viewport.x, Is.InRange(.45f, .55f));
+            Assert.That(viewport.y, Is.InRange(.45f, .55f));
+        }
+
+        [UnityTest] public IEnumerator QuickPressesEndOnTheLastPoint()
+        {
+            yield return new EnterPlayMode();
+            yield return QuickPressesEndOnTheLastPointInPlayMode();
+        }
+
+        IEnumerator QuickPressesEndOnTheLastPointInPlayMode()
+        {
+            yield return OpenScene();
+            var order = PointOrder.For(NursingRoom().editor);
+            Assert.That(order.Count, Is.GreaterThanOrEqualTo(4));
+            yield return ChooseFromList(order[0]);
+            var card = ui.Q(className: "point-card--scene");
+            for (int press = 0; press < 3; press++)
+            {
+                Submit(card.Q<Button>("point-card-next"));
+                testWindow.Repaint();
+                yield return null;
+            }
+            yield return UntilCardShows(order[3].title);
+            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"4 / {order.Count}"));
+        }
+
+        // A point from the list (List on the control bar), then its card once the camera has stopped.
+        IEnumerator ChooseFromList(Hotspot spot)
+        {
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "point-item").ToList().First(b => b.text == "• " + spot.title));
+            yield return UntilCardShows(spot.title);
+        }
+
+        // The camera has stopped and the card shows this title; a card with no room beside its point is opened from its
+        // label.
+        IEnumerator UntilCardShows(string title)
+        {
+            var card = ui.Q(className: "point-card--scene");
+            string Shown() => card.Q<Label>(className: "point-card-title").text;
+            yield return Until(() => !host.Navigation.Moving && CardOpen() && Shown() == title, 6f,
+                () => $"card {(CardOpen() ? Shown() : "closed")}, camera moving {host.Navigation.Moving}");
+            var label = card.parent.Q(className: "point-label");
+            if (!UiTestHelpers.IsShown(label)) yield break;
+            foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                testWindow.SendEvent(new Event { type = type, mousePosition = label.worldBound.center, button = 0 });
+            yield return Settle(.4f);
+        }
+
+        // A button's action without the keyboard focus: the card's buttons change under quick presses. A navigation event
+        // goes to the focused element (or the panel) unless it names its target.
+        static void Submit(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            using (var evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = button;
+                button.SendEvent(evt);
+            }
+        }
 
         [UnityTest] public IEnumerator HapHidesWhileAJobRunsAndComesBack()
         {
