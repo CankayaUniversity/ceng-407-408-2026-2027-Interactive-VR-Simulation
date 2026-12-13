@@ -108,7 +108,7 @@ Yollar `Assets/_Project/Desktop/` altındadır; `desktop-tests/`, `desktop-tools
 
 ---
 
-### Görev 0: Başlangıç
+### Task 0: Başlangıç
 
 Kod yazılmaz. Çalışma ağacında Watch build'le ilgili, commit edilmemiş iki düzeltme var. Bu planın görevleri aynı dosyalara dokunduğu için önce onlar kendi commit'lerine girer.
 
@@ -118,7 +118,7 @@ Kod yazılmaz. Çalışma ağacında Watch build'le ilgili, commit edilmemiş ik
 - [ ] **Adım 2: Dalı aç.** `git switch -c feature/scene-screen`. `git log -2 --oneline` iki yeni commit'i göstermeli.
 - [ ] **Adım 3: Başlangıç sayıları.** Core: `Desktop core: 94 passed, 0 failed.` Unity: rapor `Passed`, 30 test.
 
-### Görev 1: Core — Points ayarı, kümeler ve nokta sırası
+### Task 1: Core — Points ayarı, kümeler ve nokta sırası
 
 Spec: "Points", "Noktalar" (kümeler), "Nokta kartı" (sıra), "Kod yapısı" (Core).
 
@@ -190,7 +190,7 @@ git commit -m "Core: points setting, marker clusters and the order of a scene's 
 
 `ScenePoints.cs.meta` Unity'nin ilk koşusunda üretilir; Görev 3'te commit edilir.
 
-### Görev 2: Core — kadraj, ileri/geri kararı, küme yaklaşması, köşedeki kart
+### Task 2: Core — kadraj, ileri/geri kararı, küme yaklaşması, köşedeki kart
 
 Spec: "Nokta kartı" (ileri/geri, yer yoksa etiket), "Noktalar" (kümeler).
 
@@ -296,7 +296,7 @@ git add Assets/_Project/Desktop/Core/StudioCamera.cs Assets/_Project/Desktop/Cor
 git commit -m "Core: framing check, next-point camera rule, cluster approach and docked cards"
 ```
 
-### Görev 3: Preview düzeni ve hap
+### Task 3: Preview düzeni ve hap
 
 Spec: "Preview düzeni" (Sahne, Hap, Yardım yazısı, Tam ekran), "Editor düzeni", "Öteki durumlar".
 
@@ -424,7 +424,7 @@ Bu görevin sonunda Preview'da Studio'nun üst çubuğu, araç çubuğu ve durum
 - [ ] **Adım 5: Çalıştır.** Önce filtreyle, sonra tam koşu. Beklenen: `Passed` satırlarında yeni beş test; rapor `Passed`; test sayısı ≥ 35.
 - [ ] **Adım 6: Commit.** Görevin dosyaları ve Unity'nin ürettiği `.meta`'lar: `ScenePoints.cs.meta`, `DesktopScenePreview.cs.meta`, `SceneHap.cs.meta`, `FadingLabel.cs.meta`, `ShortcutGuard.cs.meta`, `SceneScreenTests.cs.meta`, `UiTestHelpers.cs.meta`. Mesaj: "Preview fills the window with a small control bar; Editor keeps its panels".
 
-### Görev 4: Açılır liste
+### Task 4: Açılır liste
 
 Spec: "Açılır liste (List)".
 
@@ -480,7 +480,7 @@ Bu görev Preview'da Scene Explorer'ı kaldırır; yerine hapın List düğmesiy
 - [ ] **Adım 4: Çalıştır.** Filtreli, sonra tam koşu. Beklenen: rapor `Passed`; sayı ≥ 37.
 - [ ] **Adım 5: Commit.** Mesaj: "Scene list opens over the scene from the control bar".
 
-### Görev 5: Noktalar ve kümeler
+### Task 5: Noktalar ve kümeler
 
 Spec: "Noktalar", "Points".
 
@@ -557,7 +557,7 @@ Spec: "Noktalar", "Points".
 - [ ] **Adım 4: Çalıştır.** Filtreli, sonra tam koşu. Beklenen: rapor `Passed`; sayı ≥ 40.
 - [ ] **Adım 5: Commit.** Mesaj: "Points become small dots that join into clusters; Points and H hide them".
 
-### Görev 6: Sahne kartı
+### Task 6: Sahne kartı
 
 Spec: "Nokta kartı" (ileri/geri hariç), "Kod yapısı" (Inspector içeriği).
 
@@ -673,7 +673,7 @@ Bu görev Preview'da Inspector'ı kaldırır; yerine noktanın yanındaki kart g
 - [ ] **Adım 6: Çalıştır.** Filtreli; sonra `-Filter 'NursingRoomTests'`; sonra tam koşu. Beklenen: rapor `Passed`; sayı ≥ 47.
 - [ ] **Adım 7: Commit.** Mesaj: "The selected point opens a card beside it, with video, devices and Training".
 
-### Görev 7: İleri/geri ve kamera kuralı
+### Task 7: İleri/geri ve kamera kuralı
 
 Spec: "Nokta kartı" (sıra, ileri/geri), "Açılır liste" (noktaya tıklama).
 
@@ -724,7 +724,7 @@ Spec: "Nokta kartı" (sıra, ileri/geri), "Açılır liste" (noktaya tıklama).
 - [ ] **Adım 4: Çalıştır.** Filtreli, sonra tam koşu. Beklenen: rapor `Passed`; sayı ≥ 50. `ListOpensFromTheHap…` hâlâ geçer: monitörün alan görünümü onu kadrajlıyor, kural `AreaView` verir.
 - [ ] **Adım 5: Commit.** Mesaj: "Previous and next walk the points in list order and move the camera only when needed".
 
-### Görev 8: Bildirimler
+### Task 8: Bildirimler
 
 Spec: "Bildirimler".
 
@@ -765,7 +765,7 @@ Spec: "Bildirimler".
 - [ ] **Adım 4: Çalıştır.** Filtreli, sonra tam koşu. Beklenen: rapor `Passed`; sayı ≥ 51.
 - [ ] **Adım 5: Commit.** Mesaj: "Preview shows results and errors as short toasts, routine status stays in Editor".
 
-### Görev 9: Ekran turu
+### Task 9: Ekran turu
 
 Spec: "Test ve doğrulama" (ekran turu).
 
@@ -800,7 +800,7 @@ Spec: "Test ve doğrulama" (ekran turu).
   `Frame time:` satırlarında, sahne yüklendikten sonraki ortalamalar ≤ 16,7 ms.
 - [ ] **Adım 5: Commit.** Mesaj: "Screen tour covers the scene screen in two scenes and two window sizes".
 
-### Görev 10: Son doğrulama ve kabul
+### Task 10: Son doğrulama ve kabul
 
 - [ ] **Adım 1: Bütün testler ve build.** Core: `Desktop core: 101 passed, 0 failed.` Unity tam koşu: rapor `Passed`, sayı ≥ 51 (başlangıçta 30). Build: `Uygulama: …`.
 - [ ] **Adım 2: Gerçek tuşlarla dene.** Kullanıcıya haber verilerek, yeni build'de:
