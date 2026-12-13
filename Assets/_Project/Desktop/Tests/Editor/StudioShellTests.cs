@@ -96,8 +96,11 @@ namespace WorkplaceStudio.Tests
             var entering = host.EnterScene(entry, EnterMode.WatchBuild);
             yield return WaitUntil(() => ui.Q(className: "forge-overlay") != null, 60f,
                 () => "The build did not start" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            // The Editor's numbered pins and Preview's dots and clusters.
             string Shown() => string.Join(", ", ui.Query<Button>(className: "pin").ToList()
-                .Where(p => p.style.display.value == DisplayStyle.Flex).Select(p => p.text));
+                .Where(p => p.style.display.value == DisplayStyle.Flex).Select(p => p.text)
+                .Concat(ui.Query<Button>().ToList().Where(b => (b.ClassListContains("scene-dot") || b.ClassListContains("scene-cluster")) &&
+                    UiTestHelpers.IsShown(b)).Select(b => b.name)));
             for (int frame = 0; frame < 60 && ui.Q(className: "forge-overlay") != null; frame++)
             {
                 Assert.That(Shown(), Is.Empty, "Points shown while the scene builds.");

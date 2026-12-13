@@ -245,6 +245,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (project == null || busy || equipmentPractice != null) return;
             CloseDrawer();
+            CloseClusterList();
             CloseLessonMenu();
             CloseTraining();
             CancelDevicePlacing(null);
@@ -312,6 +313,7 @@ namespace WorkplaceStudio.Desktop
         }
         void GoTo(Pose pose, string area, Action after = null)
         {
+            CloseClusterList();
             if (activeExam != null || equipmentPractice != null) return;
             var (roomView, roomArea) = CaptureTrainingReturn();
             int request = ++navigationRevision; var origin = navigation.Capture();
@@ -372,6 +374,7 @@ namespace WorkplaceStudio.Desktop
 
         void ActivateHotspot(string id, bool moveToArea)
         {
+            CloseClusterList();
             if (project == null || busy || activeExam != null || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
@@ -439,6 +442,7 @@ namespace WorkplaceStudio.Desktop
             trainingButton.style.display = canAddBedLesson || project.bedTrainings.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             examButton.style.display = canAddBedLesson || project.bedExams.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             hap?.SetShown("hap-training", project.bedTrainings.Count + project.bedExams.Count > 0);
+            hap?.SetOn("hap-points", settings.showPoints);
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));
             modeLabel.text = activeExam != null ? "Exam" : (editing ? "Editor" : "Preview") + " · " + (navigation.Spectator ? "Spectator · WASD · Shift/Ctrl: up/down" : "Walking · WASD") + " · " + project.editor.zones.Count + " areas / " + project.editor.hotspots.Count + " points";
@@ -534,7 +538,8 @@ namespace WorkplaceStudio.Desktop
         }
         void OnStagePointer(PointerDownEvent evt)
         {
-            if (CloseDrawerFromPress(evt)) return;
+            bool closedList = CloseClusterListFromPress(evt);
+            if (CloseDrawerFromPress(evt) || closedList) return;
             if (evt.target != stage || !navigation.Ready || busy) return;
             if (evt.button == 1 && (equipmentPractice == null || equipmentPractice.Walkable))
             { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
@@ -635,6 +640,9 @@ namespace WorkplaceStudio.Desktop
             // F11 works on every screen, so it comes before any early return.
             if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
                 ToggleFullScreen();
+            // H does what Points on the control bar does, in Preview only; not while a text field has the keyboard.
+            if (PreviewLayout && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
+                TogglePoints();
             if (fpsLog) LogFrameTimes();
             inputGate?.SyncCapture();
             WindowsFileDrop.Poll();
@@ -651,16 +659,12 @@ namespace WorkplaceStudio.Desktop
             UpdateEquipmentInput();
             UpdateTrainingGuide();
             UpdateHotspotVideo();
-            var eye = navigation.View.transform.position;
             foreach (var pair in pins)
             {
-                var worldPosition = HotspotWorldPosition(pair.Key);
-                var viewport = navigation.View.WorldToViewportPoint(worldPosition);
-                bool selectedDevice = selectedEquipment != null && EquipmentForHotspot(pair.Key) == selectedEquipment;
-                bool inPreviewRange = pair.Key.zoneId == activeArea ||
-                    (worldPosition - eye).sqrMagnitude <= PreviewHotspotDistance * PreviewHotspotDistance;
+                // The Editor's numbered pins; Preview draws small dots instead (UpdateDots).
                 // While Watch build plays the scene is still being made: no marker on top of it.
-                bool visible = forge == null && (editing || (inPreviewRange && pair.Key.id != selectedHotspot && !selectedDevice)) &&
+                var viewport = navigation.View.WorldToViewportPoint(HotspotWorldPosition(pair.Key));
+                bool visible = forge == null && editing &&
                     viewport.z > navigation.View.nearClipPlane && viewport.x >= 0 && viewport.x <= 1 && viewport.y >= 0 && viewport.y <= 1;
                 if (visible)
                 {
@@ -672,6 +676,7 @@ namespace WorkplaceStudio.Desktop
                 }
                 pair.Value.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             }
+            if (DotsShown) UpdateDots();
             if (placing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { placing = false; Message("Hotspot placement cancelled."); }
         }
         void UpdateViewport()

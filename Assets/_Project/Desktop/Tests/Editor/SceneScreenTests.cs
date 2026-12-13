@@ -46,7 +46,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Navigation.View.rect.height, Is.EqualTo(1f).Within(.01f));
             var hap = ui.Q(className: "scene-hap");
             Assert.That(hap.Query<Button>(className: "hap-button").ToList().Where(UiTestHelpers.IsShown).Select(b => b.text),
-                Is.EqualTo(new[] { "List", "Overview", "Training", "Editor", "⋯", "Home" }));
+                Is.EqualTo(new[] { "Points", "List", "Overview", "Training", "Editor", "⋯", "Home" }));
 
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
@@ -136,6 +136,115 @@ namespace WorkplaceStudio.Tests
             // An error or an exception logged on the way fails the test (Unity's LogAssert default). Warnings are left
             // alone: the batch run warns about fonts it cannot load, which says nothing about the empty scene.
         }
+
+        [UnityTest] public IEnumerator NearPointsJoinAndPartWhenTheCameraComesClose()
+        {
+            yield return new EnterPlayMode();
+            yield return NearPointsJoinAndPartWhenTheCameraComesCloseInPlayMode();
+        }
+
+        IEnumerator NearPointsJoinAndPartWhenTheCameraComesCloseInPlayMode()
+        {
+            yield return OpenPairScene(.05f);
+            var clusters = ShownOf("scene-cluster");
+            Assert.That(clusters.Count, Is.EqualTo(1), "The two points did not join.");
+            Assert.That(clusters[0].Q<Label>(className: "scene-cluster-count").text, Is.EqualTo("2"));
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("dot-pair-a")), Is.False);
+            Press(clusters[0]);
+            yield return Until(() => !host.Navigation.Moving, 5f, () => "The camera is still gliding.");
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("dot-pair-a")) && UiTestHelpers.IsShown(ui.Q<Button>("dot-pair-b")), Is.True,
+                "The points did not part: " + string.Join(", ", ShownOf("scene-cluster").Concat(ShownOf("scene-dot")).Select(b => b.name)));
+            Assert.That(ShownOf("scene-cluster"), Is.Empty);
+            Assert.That(Vector3.Distance(host.Navigation.View.transform.position, pairCentre), Is.GreaterThanOrEqualTo(.35f - 1e-3f));
+
+            testWindow.SendEvent(new Event { type = EventType.MouseMove, mousePosition = ui.Q<Button>("dot-pair-a").worldBound.center });
+            yield return Settle(.1f);
+            var label = ui.Q<Label>(className: "scene-dot-label");
+            Assert.That(UiTestHelpers.IsShown(label), Is.True, "Hovering a point shows no title.");
+            Assert.That(label.text, Is.EqualTo("Pair A"));
+        }
+
+        [UnityTest] public IEnumerator ClusterThatCannotPartOpensAList()
+        {
+            yield return new EnterPlayMode();
+            yield return ClusterThatCannotPartOpensAListInPlayMode();
+        }
+
+        IEnumerator ClusterThatCannotPartOpensAListInPlayMode()
+        {
+            yield return OpenPairScene(.0005f);
+            Press(ShownOf("scene-cluster").Single());
+            yield return Until(() => !host.Navigation.Moving, 5f, () => "The camera is still gliding.");
+            yield return Settle();
+            var list = ui.Q(className: "scene-cluster-list");
+            Assert.That(UiTestHelpers.IsShown(list), Is.True, "No list opened for points that cannot part.");
+            Assert.That(list.Query<Button>().ToList().Select(b => b.text), Is.EqualTo(new[] { "Pair A", "Pair B" }));
+            Press(list.Query<Button>().ToList().First(b => b.text == "Pair A"));
+            yield return Settle(.05f);
+            Assert.That(UiTestHelpers.IsShown(list), Is.False, "Choosing a point did not close the list.");
+        }
+
+        [UnityTest] public IEnumerator PointsHidesTheDotsAndTheChoiceIsSaved()
+        {
+            yield return new EnterPlayMode();
+            yield return PointsHidesTheDotsAndTheChoiceIsSavedInPlayMode();
+        }
+
+        IEnumerator PointsHidesTheDotsAndTheChoiceIsSavedInPlayMode()
+        {
+            yield return OpenPairScene(1f);
+            Assert.That(ShownOf("scene-dot").Count, Is.EqualTo(2), "The two points do not show as dots.");
+            var points = ui.Q<Button>("hap-points");
+            Assert.That(points.ClassListContains("hap-button--on"), Is.True);
+            Press(points);
+            yield return Settle();
+            Assert.That(ShownOf("scene-dot").Concat(ShownOf("scene-cluster")), Is.Empty, "Points did not hide the dots.");
+            Assert.That(points.ClassListContains("hap-button--on"), Is.False);
+            Assert.That(StudioSettings.Load(StudioPaths.SettingsFile).showPoints, Is.False, "The choice was not saved.");
+
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle();
+            Assert.That(ui.Query<Button>(className: "pin").ToList().Any(UiTestHelpers.IsShown), Is.True, "The Editor lost its points.");
+            Press(Visible("Preview"));
+            yield return Settle();
+            Assert.That(ShownOf("scene-dot"), Is.Empty);
+
+            Press(ui.Q<Button>("hap-home"));
+            yield return Until(() => !UiTestHelpers.IsShown(ui.Q(className: "scene-hap")) && FogGone(), 30f, () => "Home did not open.");
+            yield return Settle(1f);
+            var entering = host.EnterScene(openedScene, EnterMode.Open);
+            yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
+                () => "The scene did not open again" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            yield return Settle();
+            Assert.That(ShownOf("scene-dot"), Is.Empty, "The dots came back on the next visit.");
+            Assert.That(ui.Q<Button>("hap-points").ClassListContains("hap-button--on"), Is.False);
+            Press(ui.Q<Button>("hap-points"));
+            yield return Settle();
+            Assert.That(ShownOf("scene-dot").Count, Is.EqualTo(2), "Points did not bring the dots back.");
+        }
+
+        Vector3 pairCentre;
+
+        // The team's room without its points, lessons or areas' points, and with two points of no area where the
+        // overview looks, `gap` metres apart across the view: "Pair A" and "Pair B". Points of no area show in the
+        // overview (their area and the active one are both none).
+        IEnumerator OpenPairScene(float gap)
+        {
+            yield return OpenScene(copy =>
+            {
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                var eye = Coordinates.ToUnity(copy.overview.position);
+                pairCentre = Coordinates.ToUnity(copy.overview.target);
+                var across = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(pairCentre - eye, Vector3.up)).normalized;
+                copy.editor.hotspots.Add(new Hotspot { id = "pair-a", title = "Pair A", position = Coordinates.ToSource(pairCentre - across * gap / 2) });
+                copy.editor.hotspots.Add(new Hotspot { id = "pair-b", title = "Pair B", position = Coordinates.ToSource(pairCentre + across * gap / 2) });
+            });
+            yield return Settle();
+        }
+
+        System.Collections.Generic.List<Button> ShownOf(string className) =>
+            ui.Query<Button>(className: className).ToList().Where(UiTestHelpers.IsShown).ToList();
 
         [UnityTest] public IEnumerator HapHidesWhileAJobRunsAndComesBack()
         {

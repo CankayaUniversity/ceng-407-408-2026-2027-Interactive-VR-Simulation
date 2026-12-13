@@ -288,20 +288,22 @@ namespace WorkplaceStudio.Tests
 
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             var monitorView = room.editor.zones.Single(z => z.id == monitor.zoneId).camera;
-            var monitorPin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "2");
+            // Preview draws the points as small dots (the Editor keeps the numbered pins).
             nav.Apply(new WorkplaceStudio.Core.Pose
             {
                 position = new[] { monitorView.position[0], monitorView.position[1], monitorView.position[2] + 3f },
                 target = monitorView.target, fovDegrees = monitorView.fovDegrees
             });
             yield return null;
-            Assert.That(monitorPin.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("dot-nursing-monitor-point")), Is.False);
 
             nav.Apply(monitorView);
             testWindow.Repaint();
             float monitorLayout = Time.realtimeSinceStartup + .35f;
             while (Time.realtimeSinceStartup < monitorLayout) yield return null;
-            Assert.That(monitorPin.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            var monitorPin = ui.Q<Button>("dot-nursing-monitor-point");
+            Assert.That(UiTestHelpers.IsShown(monitorPin), Is.True, "The monitor's dot does not show: " +
+                string.Join(", ", ui.Query<Button>().ToList().Where(b => (b.ClassListContains("scene-dot") || b.ClassListContains("scene-cluster")) && UiTestHelpers.IsShown(b)).Select(b => b.name)));
             Assert.That(monitorPin.worldBound.width, Is.GreaterThan(0));
             Assert.That(testWindow.rootVisualElement.panel.Pick(monitorPin.worldBound.center), Is.EqualTo(monitorPin));
             var eyeBeforeClick = nav.View.transform.position;
@@ -347,7 +349,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
             Submit(inspector.Query<Button>().ToList().Single(b => b.text == "Close"));
             yield return null;
-            Submit(ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "2"));
+            Submit(ui.Q<Button>("dot-nursing-monitor-point"));
             Assert.That(inspector.Q(className: "hotspot-video-surface"), Is.Not.Null);
             Submit(FindButton("Enlarge video"));
             Assert.That(ui.Q(className: "hotspot-video-large"), Is.Not.Null);

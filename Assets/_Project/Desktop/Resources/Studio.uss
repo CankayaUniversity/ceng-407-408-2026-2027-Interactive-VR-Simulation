@@ -348,3 +348,17 @@
 .scene-drawer { position: absolute; left: 16px; top: 16px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: rgba(246, 241, 232, 0.08); background-color: rgba(13, 12, 10, 0.84); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; }
 .scene-drawer--open { translate: 0 0; visibility: visible; transition-delay: 0s, 0s; }
 .scene-drawer-content { flex-grow: 1; min-height: 0; }
+
+/* Preview's points: small amber dots with a larger click area; dots that would touch join into a cluster with a
+   count. A dot's title shows above it on hover; a cluster that does not part lists its points. */
+.scene-dots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.scene-dot { position: absolute; width: 28px; height: 28px; margin: 0; padding: 0; border-width: 0; border-radius: 14px; background-color: rgba(0, 0, 0, 0); align-items: center; justify-content: center; }
+.scene-dot-core { width: 10px; height: 10px; border-radius: 5px; border-width: 2px; border-color: rgba(13, 12, 10, 0.6); background-color: rgb(242, 169, 59); }
+.scene-dot:hover .scene-dot-core, .scene-dot:focus .scene-dot-core { width: 14px; height: 14px; border-radius: 7px; }
+.scene-cluster { position: absolute; width: 22px; height: 22px; margin: 0; padding: 0; border-radius: 11px; border-width: 2px; border-color: rgba(13, 12, 10, 0.6); background-color: rgb(242, 169, 59); align-items: center; justify-content: center; }
+.scene-cluster:hover, .scene-cluster:focus { background-color: rgb(246, 190, 105); }
+.scene-cluster-count { margin: 0; padding: 0; font-size: 11px; -unity-font-style: bold; -unity-text-align: middle-center; color: rgb(23, 19, 12); }
+.scene-dot-label { position: absolute; translate: -50% -100%; padding: 4px 10px; border-radius: 10px; background-color: rgba(13, 12, 10, 0.84); color: rgb(236, 231, 220); font-size: 12px; white-space: nowrap; }
+.scene-cluster-list { position: absolute; min-width: 160px; padding: 6px; border-radius: 12px; border-width: 1px; border-color: rgba(246, 241, 232, 0.08); background-color: rgba(13, 12, 10, 0.9); }
+.scene-cluster-row { margin: 1px 0; padding: 6px 10px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: rgb(236, 231, 220); -unity-text-align: middle-left; }
+.scene-cluster-row:hover, .scene-cluster-row:focus { background-color: rgba(246, 241, 232, 0.08); }
