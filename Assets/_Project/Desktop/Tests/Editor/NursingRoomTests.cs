@@ -376,7 +376,15 @@ namespace WorkplaceStudio.Tests
                     });
                 }
                 viewBeforeHotspot = nav.Capture();
-                Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + title));
+                var pointItem = ui.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + title);
+                if (ui.ClassListContains("scene--immersive"))
+                {
+                    // Preview's areas and points are in the list that List on the control bar opens.
+                    Submit(ui.Q<Button>("hap-list"));
+                    float listOpen = Time.realtimeSinceStartup + 2f;
+                    while (!pointItem.canGrabFocus && Time.realtimeSinceStartup < listOpen) { testWindow.Repaint(); yield return null; }
+                }
+                Submit(pointItem);
                 float until = Time.realtimeSinceStartup + 5f;
                 while (inspector.Q<Label>(className: "panel-title")?.text != title && Time.realtimeSinceStartup < until)
                     yield return null;

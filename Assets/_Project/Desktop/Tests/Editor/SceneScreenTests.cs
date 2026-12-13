@@ -46,7 +46,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Navigation.View.rect.height, Is.EqualTo(1f).Within(.01f));
             var hap = ui.Q(className: "scene-hap");
             Assert.That(hap.Query<Button>(className: "hap-button").ToList().Where(UiTestHelpers.IsShown).Select(b => b.text),
-                Is.EqualTo(new[] { "Overview", "Training", "Editor", "⋯", "Home" }));
+                Is.EqualTo(new[] { "List", "Overview", "Training", "Editor", "⋯", "Home" }));
 
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
@@ -58,6 +58,83 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
             foreach (var bar in bars) Assert.That(UiTestHelpers.IsShown(ui.Q(className: bar)), Is.False, bar + " came back in Preview.");
             Assert.That(UiTestHelpers.IsShown(hap), Is.True, "The hap did not come back in Preview.");
+        }
+
+        [UnityTest] public IEnumerator ListOpensFromTheHapAndClosesOnChoice()
+        {
+            yield return new EnterPlayMode();
+            yield return ListOpensFromTheHapAndClosesOnChoiceInPlayMode();
+        }
+
+        IEnumerator ListOpensFromTheHapAndClosesOnChoiceInPlayMode()
+        {
+            yield return OpenScene();
+            var room = NursingRoom();
+            var stage = ui.Q(className: "stage");
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "sidebar")), Is.False, "Scene Explorer shows in Preview.");
+            Assert.That(stage.worldBound.width, Is.EqualTo(testWindow.rootVisualElement.worldBound.width).Within(1f));
+            Assert.That(host.Navigation.View.rect.width, Is.EqualTo(1f).Within(.01f));
+
+            var drawer = ui.Q(className: "scene-drawer");
+            var list = ui.Q<Button>("hap-list");
+            Press(list);
+            yield return Settle();
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.True, "List did not open the list.");
+            Assert.That(list.ClassListContains("hap-button--on"), Is.True);
+            Assert.That(drawer.Query<TextField>().ToList().Any(f => f.label == "Find an area or point"), Is.True, "The list has no search.");
+            Assert.That(drawer.Query<Button>().ToList().Any(b => b.text == "Environment overview"), Is.True);
+            Assert.That(drawer.Query<Button>(className: "point-item").ToList().Count, Is.EqualTo(room.editor.hotspots.Count));
+
+            var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
+            var eye = Coordinates.ToUnity(room.editor.zones.Single(z => z.id == monitor.zoneId).camera.position);
+            Press(drawer.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + monitor.title));
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "A choice did not close the list.");
+            Assert.That(list.ClassListContains("hap-button--on"), Is.False);
+            yield return Until(() => Vector3.Distance(host.Navigation.View.transform.position, eye) <= .05f, 2f,
+                () => $"camera {host.Navigation.View.transform.position}, area view {eye}");
+
+            Press(list);
+            yield return Settle();
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "Esc did not close the list.");
+
+            Press(list);
+            yield return Settle();
+            var outside = new Vector2(stage.worldBound.xMin + stage.worldBound.width * .75f, stage.worldBound.center.y);
+            Assert.That(testWindow.rootVisualElement.panel.Pick(outside), Is.SameAs(stage));
+            foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
+                testWindow.SendEvent(new Event { type = type, mousePosition = outside, button = 0 });
+            yield return null;
+            Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "A click on the scene did not close the list.");
+
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle();
+            var sidebar = ui.Q(className: "sidebar");
+            Assert.That(sidebar.Query<TextField>().ToList().Any(f => f.label == "Find an area or point"), Is.True, "The search did not go back to Scene Explorer.");
+            Assert.That(sidebar.Q(className: "tree"), Is.Not.Null, "The tree did not go back to Scene Explorer.");
+        }
+
+        [UnityTest] public IEnumerator ListOfAnEmptySceneShowsOnlyTheOverview()
+        {
+            yield return new EnterPlayMode();
+            yield return ListOfAnEmptySceneShowsOnlyTheOverviewInPlayMode();
+        }
+
+        IEnumerator ListOfAnEmptySceneShowsOnlyTheOverviewInPlayMode()
+        {
+            yield return OpenScene(p =>
+            {
+                p.editor.hotspots.Clear(); p.editor.zones.Clear();
+                p.bedTrainings.Clear(); p.bedExams.Clear(); p.equipment.Clear();
+            });
+            Press(ui.Q<Button>("hap-list"));
+            yield return Settle();
+            var drawer = ui.Q(className: "scene-drawer");
+            Assert.That(drawer.Query<Button>().ToList().Any(b => b.text == "Environment overview"), Is.True);
+            Assert.That(drawer.Q(className: "point-item"), Is.Null);
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-training")), Is.False, "Training shows for a scene without lessons.");
+            // An error or an exception logged on the way fails the test (Unity's LogAssert default). Warnings are left
+            // alone: the batch run warns about fonts it cannot load, which says nothing about the empty scene.
         }
 
         [UnityTest] public IEnumerator HapHidesWhileAJobRunsAndComesBack()

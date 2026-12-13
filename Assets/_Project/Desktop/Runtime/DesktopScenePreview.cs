@@ -14,8 +14,10 @@ namespace WorkplaceStudio.Desktop
         const string FlyCapturedHint = "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
         const string EquipmentHint = " · Left-click or E to inspect equipment";
 
-        VisualElement toolbar, statusbar, pikoChat;
+        VisualElement toolbar, statusbar, pikoChat, explorerContent;
         SceneHap hap;
+        SceneDrawer drawer;
+        Button listButton;
         FadingLabel sceneTitle, sceneHelp;
         bool forgeWasRunning;
         // The window's size before full screen; the first value is for an app that starts in full screen.
@@ -30,7 +32,9 @@ namespace WorkplaceStudio.Desktop
             StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
             sceneHelp = new FadingLabel(helpRow, "scene-help");
+            drawer = new SceneDrawer(stage);
             hap = new SceneHap(stage);
+            listButton = hap.AddButton("hap-list", "List", ToggleDrawer, "Areas and points");
             hap.AddButton("hap-overview", "Overview", ReturnToOverview);
             Button training = null, more = null;
             training = hap.AddButton("hap-training", "Training", () => ShowPreviewLessonMenu(training));
@@ -42,13 +46,19 @@ namespace WorkplaceStudio.Desktop
         // Called when the panels change (UpdatePanels): Preview hides the Studio bars and the old stage labels.
         void UpdatePreviewLayout()
         {
-            if (root == null || toolbar == null) return;
+            if (root == null || toolbar == null || drawer == null) return;
             bool preview = PreviewLayout;
             root.EnableInClassList("scene--immersive", preview);
             Conceal(toolbar, preview);
             Conceal(statusbar, preview);
             Conceal(movementHelp, preview);
             Conceal(equipmentBadge, preview);
+            // Scene Explorer's search and tree live in the list in Preview and go back to the sidebar in the Editor.
+            if (preview) sidebar.style.display = DisplayStyle.None;
+            var explorerHome = preview ? drawer.Content : sidebar;
+            if (explorerContent.parent != explorerHome) explorerHome.Add(explorerContent);
+            Conceal(drawer.Element, !preview);
+            if (!preview) CloseDrawer();
             UpdateScenePreview();
         }
 
@@ -70,6 +80,7 @@ namespace WorkplaceStudio.Desktop
             else if (forgeWasRunning) { sceneTitle.Show(project.title); ShowControls(); }
             forgeWasRunning = building;
             bool visible = preview && !building && activeExam == null && trainingCard == null;
+            if (!visible) CloseDrawer();
             hap.Update(visible, navigation != null && navigation.Captured, visible ? PikoChatBounds() : Rect.zero);
             if (preview && navigation != null) sceneHelp.SetText(ControlsHint());
         }
@@ -82,6 +93,38 @@ namespace WorkplaceStudio.Desktop
                 pikoChat.parent == null || pikoChat.parent.resolvedStyle.display == DisplayStyle.None) return Rect.zero;
             var bounds = pikoChat.worldBound;
             return float.IsNaN(bounds.width) ? Rect.zero : bounds;
+        }
+
+        // List on the control bar: the areas and points over the left of the scene. A choice, Esc or a click on the
+        // scene closes it.
+        void ToggleDrawer()
+        {
+            if (drawer == null || !PreviewLayout || CloseDrawer()) return;
+            drawer.Open();
+            hap.SetOn("hap-list", true);
+            shell?.PushEscape(CloseDrawer);
+        }
+
+        bool CloseDrawer()
+        {
+            if (drawer == null || !drawer.IsOpen) return false;
+            drawer.Close();
+            hap.SetOn("hap-list", false);
+            shell?.PopEscape(CloseDrawer);
+            return true;
+        }
+
+        // A press outside the open list closes it. A press on the scene itself ends there; one on another control
+        // (Piko, the bar) goes on to it. List itself toggles the list on its click.
+        bool CloseDrawerFromPress(PointerDownEvent evt)
+        {
+            if (drawer == null || !drawer.IsOpen || !(evt.target is VisualElement pressed)) return false;
+            for (var element = pressed; element != null; element = element.parent)
+                if (element == drawer.Element || element == listButton) return false;
+            CloseDrawer();
+            if (pressed != stage) return false;
+            evt.StopPropagation();
+            return true;
         }
 
         string MovementHint() => navigation.Spectator

@@ -65,7 +65,7 @@ namespace WorkplaceStudio.Desktop
             if (environment?.Equipment == null) return;
             tree.Add(Label("Equipment", "section-title"));
             foreach (var d in environment.Equipment.Definitions)
-                tree.Add(Button(d.title + "  ↗", () => OpenEquipment(d.id, true), "equipment-item"));
+                tree.Add(Button(d.title + "  ↗", () => { CloseDrawer(); OpenEquipment(d.id, true); }, "equipment-item"));
             tree.Add(Label("Saved views & hotspots", "section-title"));
         }
         void OpenEquipment(string id, bool frameEquipment = false, Vector3? inspectedPoint = null)

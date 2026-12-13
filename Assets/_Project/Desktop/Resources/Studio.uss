@@ -342,3 +342,9 @@
 .hap-button:active { background-color: rgba(246, 241, 232, 0.14); }
 .hap-button--on, .hap-button--on:hover, .hap-button--on:focus { color: #f2a93b; }
 .scene-cursor-chip { height: 32px; margin: 6px 0; padding: 0 14px; border-radius: 16px; background-color: rgba(13, 12, 10, 0.84); color: #ece7dc; font-size: 13px; -unity-text-align: middle-center; }
+
+/* The scene's list (List on the control bar): over the left of the scene; slid away and hidden while closed. */
+.explorer-content { flex-grow: 1; min-height: 0; }
+.scene-drawer { position: absolute; left: 16px; top: 16px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: rgba(246, 241, 232, 0.08); background-color: rgba(13, 12, 10, 0.84); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; }
+.scene-drawer--open { translate: 0 0; visibility: visible; transition-delay: 0s, 0s; }
+.scene-drawer-content { flex-grow: 1; min-height: 0; }

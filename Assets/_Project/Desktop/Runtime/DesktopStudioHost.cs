@@ -258,7 +258,7 @@ namespace WorkplaceStudio.Desktop
             if (fromScene && (dirty || loadedKey == null || !scenes.Any(s => SceneKeys.Same(s.Key, loadedKey) && s.Problem == null)))
                 UnloadEnvironment();
             project = null; dirty = false; busy = LoadRunning; pins.Clear(); previousViews.Clear(); previewFocus = null;
-            ClearEquipmentUI(); markerLayer.Clear();
+            CloseDrawer(); ClearEquipmentUI(); markerLayer.Clear();
             // Out of the scene: the Studio bars come back and the control bar and the labels go.
             UpdatePreviewLayout();
             workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.None;

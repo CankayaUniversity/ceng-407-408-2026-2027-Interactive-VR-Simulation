@@ -148,8 +148,10 @@ namespace WorkplaceStudio.Desktop
             workspace.Add(toolbar);
             var body = Box("workspace-body"); workspace.Add(body);
             sidebar = Box("sidebar"); sidebar.Add(Label("Scene Explorer", "panel-title"));
-            var search = new TextField { label = "Find an area or point" }; search.RegisterValueChangedCallback(_ => RenderTree(search.value)); sidebar.Add(search);
-            tree = new ScrollView(); tree.AddToClassList("tree"); sidebar.Add(tree); body.Add(sidebar);
+            // The search and the tree; in Preview they move to the list over the scene (DesktopScenePreview).
+            explorerContent = Box("explorer-content"); sidebar.Add(explorerContent);
+            var search = new TextField { label = "Find an area or point" }; search.RegisterValueChangedCallback(_ => RenderTree(search.value)); explorerContent.Add(search);
+            tree = new ScrollView(); tree.AddToClassList("tree"); explorerContent.Add(tree); body.Add(sidebar);
             stage = Box("stage"); stage.focusable = true; body.Add(stage);
             stage.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
             stage.RegisterCallback<PointerDownEvent>(OnStagePointer);
@@ -242,6 +244,7 @@ namespace WorkplaceStudio.Desktop
         void SetMode(bool edit)
         {
             if (project == null || busy || equipmentPractice != null) return;
+            CloseDrawer();
             CloseLessonMenu();
             CloseTraining();
             CancelDevicePlacing(null);
@@ -297,11 +300,13 @@ namespace WorkplaceStudio.Desktop
         }
         public void ReturnToOverview()
         {
+            CloseDrawer();
             if (project == null || busy) return;
             GoTo(project.overview, null);
         }
         public void OpenArea(string id)
         {
+            CloseDrawer();
             if (project == null || busy) return;
             var area = project.editor.zones.Find(a => a.id == id); if (area != null) GoTo(area.camera, id);
         }
@@ -359,7 +364,11 @@ namespace WorkplaceStudio.Desktop
             navigation.CancelMove();
             navigationRevision++;
         }
-        public void ActivateHotspot(string id) => ActivateHotspot(id, moveToArea: true);
+        public void ActivateHotspot(string id)
+        {
+            CloseDrawer();
+            ActivateHotspot(id, moveToArea: true);
+        }
 
         void ActivateHotspot(string id, bool moveToArea)
         {
@@ -525,6 +534,7 @@ namespace WorkplaceStudio.Desktop
         }
         void OnStagePointer(PointerDownEvent evt)
         {
+            if (CloseDrawerFromPress(evt)) return;
             if (evt.target != stage || !navigation.Ready || busy) return;
             if (evt.button == 1 && (equipmentPractice == null || equipmentPractice.Walkable))
             { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
