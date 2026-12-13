@@ -619,6 +619,40 @@ namespace WorkplaceStudio.Tests
                 Assert.That(element, Is.Not.SameAs(home), "The fading home screen takes the click (" + picked?.name + ").");
         }
 
+        // The strip's hint to hover for the source photo shows only while a scene on the strip has one (home review).
+        [UnityTest] public IEnumerator StripHintShowsOnlyWithAPhotoOnTheStrip()
+        {
+            yield return new EnterPlayMode();
+            yield return StripHintShowsOnlyWithAPhotoOnTheStripInPlayMode();
+        }
+
+        IEnumerator StripHintShowsOnlyWithAPhotoOnTheStripInPlayMode()
+        {
+            string projects = null;
+            yield return LoadStudio(folder => projects = folder);
+            yield return WaitUntil(() => FogGone() && ui.Query(className: "scene-item").ToList().Any(UiTestHelpers.IsShown), 60f,
+                () => "The strip did not fill.");
+            yield return Settle();
+            var hint = ui.Q(className: "home-strip-hint");
+            Assert.That(hint, Is.Not.Null);
+            Assert.That(UiTestHelpers.IsShown(hint), Is.False, "The strip says to hover for a photo, but none of its scenes has one.");
+
+            // A scene of the user's own with its source photo.
+            var copy = NursingRoom();
+            copy.title = "Ward";
+            var ward = Path.Combine(projects, "ward");
+            ProjectStore.Save(ward, copy, LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + copy.modelFile));
+            var photo = new Texture2D(64, 64);
+            Directory.CreateDirectory(Path.Combine(ward, SceneSource.Folder));
+            File.WriteAllBytes(Path.Combine(ward, SceneSource.Folder, "photo.jpg"), photo.EncodeToJPG());
+            UnityEngine.Object.DestroyImmediate(photo);
+            host.RefreshScenes();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "ward" && UiTestHelpers.IsShown(e)), 30f,
+                () => "The photo scene is not on the strip.");
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(hint), Is.True, "A scene on the strip has a photo, but the hint is gone.");
+        }
+
         [UnityTest] public IEnumerator PreviewShowsResultsAsToastsOnly()
         {
             yield return new EnterPlayMode();

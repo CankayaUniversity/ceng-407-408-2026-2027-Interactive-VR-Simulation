@@ -28,6 +28,7 @@ namespace WorkplaceStudio.Desktop
 
         readonly IStudioHost host;
         readonly VisualElement screen, head, row;
+        readonly Label hint;
         readonly SceneImages images;
         readonly Func<bool> active, closeLibrary, closeMenu, cancelRename;
         readonly ScrollView scroll;
@@ -97,7 +98,7 @@ namespace WorkplaceStudio.Desktop
             Sheet.Add(Strip);
             head = Box("home-strip-head"); Strip.Add(head);
             var title = Text("Scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
-            head.Add(Text("hover to see the photo it came from", "home-strip-hint"));
+            hint = Text("hover to see the photo it came from", "home-strip-hint"); head.Add(hint);
             search = new TextField { name = "library-search" };
             search.AddToClassList("library-search");
             search.textEdition.placeholder = "Search by name";
@@ -282,7 +283,14 @@ namespace WorkplaceStudio.Desktop
             float width = row.layout.width;
             int fit = float.IsNaN(width) || width <= 0 ? StripLength
                 : Mathf.Clamp(Mathf.FloorToInt((width + ItemGap) / (FilmstripItem.ItemWidth + ItemGap)), 1, StripLength);
-            for (int i = 0; i < items.Count; i++) Display(items[i], i < fit);
+            // The hint to hover for the source photo, only while a scene on the strip has one.
+            bool photo = false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                Display(items[i], i < fit);
+                if (i < fit && items[i].HasLayers) photo = true;
+            }
+            hint.EnableInClassList("home-strip-hint--none", !photo);
         }
 
         void Run(FilmstripItem item, SceneAction action)

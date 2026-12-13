@@ -100,6 +100,7 @@
 .home-strip-head { flex-direction: row; align-items: flex-end; margin-bottom: 14px; }
 .home-strip-title { margin: 0; padding: 0; color: var(--headline); font-size: 15px; letter-spacing: 0.4px; }
 .home-strip-hint { margin: 0 0 1px 14px; padding: 0; color: var(--on-scene-2); font-size: 13px; }
+.home-strip-hint--none { display: none; }
 .strip-all { margin: 0 0 0 auto; padding: 0; min-height: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--on-scene); font-size: 13px; }
 .strip-all:hover, .strip-all:focus { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--headline); }
 /* The row keeps its own height inside the scroll view (which would squeeze it, and the strip is measured from it); the
