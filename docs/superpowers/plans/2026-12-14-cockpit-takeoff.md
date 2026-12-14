@@ -24,7 +24,8 @@
   - Core'da `UnityEngine` yok.
   - `EquipmentAction`'a değerler yalnız sona eklenir.
   - `EquipmentSession.Kinds`'e `cockpit` eklenmez: kokpit `project.json`'da yer almaz, cihaz yalnız bellekte durur. Studio `project.json` yazmaz.
-  - Piko'nun dosyalarına dokunulmaz. Settings'teki dil satırının yeri değişir; kullanıcı bunu Bartu'ya haber verir.
+  - Proje ortak: Piko dahil gereken dosya değişebilir, kimseden izin beklenmez (kullanıcı, 2026-12-14). Piko'ya dokunan değişiklikler son raporda ayrıca yazılır.
+  - Dil seçimi yalnız Settings penceresindedir; simülasyon ve ders ekranında dil öğesi yoktur (kullanıcı, 2026-12-14: simülasyon boyunca tepede görünmesin).
 - **Motor:**
   - Değişiklikler yalnız `ai-scene-generator/` altında. Canlı motor `E:\Ders\Bitirme\ai3d` değişmez (kopyalamak kullanıcının onayına bağlı).
   - Atelier iş klasörü `E:\Ders\Bitirme\ai3d\output\_atelier\f237c1cb559b\` yalnız okunur. Claude çalışmaz.
@@ -503,7 +504,7 @@ public static class CockpitRecognition
 - [ ] **Step 2: Run and see it fail** — `-Filter 'SettingsSave'`.
 - [ ] **Step 3: Implement** — `Kicker("Language")`, `languages` seçimi ve not `settings-note` olarak `Build`'in en başına; "Piko" bölümünde yalnız anahtar satırları kalır.
 - [ ] **Step 4: Run and see it pass** — `-Filter 'SettingsSave'`; ayrıca Görev 3–6'nın elle yazılmış `.meta` dosyalarını Unity'nin değiştirmediği `git status` ile görülür.
-- [ ] **Step 5: Commit** — "Move the language choice to its own Settings section at the top." (Rapor: kullanıcı Bartu'ya haber verir.)
+- [ ] **Step 5: Commit** — "Move the language choice to its own Settings section at the top."
 
 ---
 
@@ -748,7 +749,7 @@ USS (`DesktopControls.uss`):
 ```
 
 - [ ] **Step 1: Failing tests:**
-  - `CockpitStartCardAndMenu`: `New` → kartta "Takeoff training", "12 steps · about 4 minutes", "Let's begin", "Exam"; kart sahnenin sağ yarısında, `.piko` ile çakışmaz; Editor'de gizli, Preview'da geri; hap'in Training menüsü "Training" altında "Takeoff training", "Exam" altında "Takeoff exam" gösterir; "Takeoff exam" seçilince sınav başlar (`CockpitLesson.Exam`), çıkınca kart döner. `NoNeedles` açılır, Başlayalım → kartta "Speed 0 kt · Altitude 0 ft". `Old` → `.cockpit-start` yok, hap'te Training düğmesi yok. Hemşirelik odası (`OpenScene()`) → `.cockpit-start` yok, Training menüsünde "Takeoff training" satırı yok.
+  - `CockpitStartCardAndMenu`: `New` → kartta "Takeoff training", "12 steps · about 4 minutes", "Let's begin", "Exam"; kart sahnenin sağ yarısında, `.piko` ile çakışmaz; Editor'de gizli, Preview'da geri; hap'in Training menüsü "Training" altında "Takeoff training", "Exam" altında "Takeoff exam" gösterir; "Takeoff exam" seçilince sınav başlar (`CockpitLesson.Exam`), çıkınca kart döner. `NoNeedles` açılır, Başlayalım → kartta "Speed 0 kt · Altitude 0 ft". `Old` → `.cockpit-start` yok, hap'te Training düğmesi yok. Hemşirelik odası (`OpenScene()`) → `.cockpit-start` yok, Training menüsünde "Takeoff training" satırı yok. Başlangıç kartında ve derste "English", "Türkçe" ya da "Language" yazan hiçbir öğe yok (dil yalnız Settings'te).
   - `CockpitTrainingWalksTheChecklist`: Başlayalım → 1,2 s sonra kamera `rig.Eye`'den ≤ 0,05 m, kabinin sol yarısında (`dot(kamera − Airframe merkezi, Right) < 0`); hap gizli; görünen `.scene-dot` yok; kartta "1/12". 1.–10. adımlar: `!navigation.Looking` beklenir; `Next`'in merkezi sahnenin içinde ve kart dikdörtgeninin dışında; halka görünür ve kartla çakışmaz; kart `.piko` ile çakışmaz ve sahnenin içinde (Review 4); `ClickNode(Next)` → ilerleme bir artar. 1. adımda `ClickNode("ParkingBrake")` beklemeden iki kez → "2/12", hata yok (Review 3). 3. adımda önce `CarbHeat` → "Mistakes: 1", "That is the carb heat. Next: the fuel selector.", halka hâlâ yakıt seçicide. `host.Shell.HandleEscape()` → ders sürüyor; `TogglePoints` yansımayla çağrılır (`PointsStayWhileTheBuildPlays` gibi) → `host.Settings.showPoints` değişmez; `navigation.Captured` false. "Leave training" → kart geri gelir, `CockpitLesson` yok, kamera Overview'da (±0,05 m), hap görünür.
   - `CockpitExamHidesTheHelp`: Sınav → `cockpit-exam` sınıfı; `.piko` gizli; `.cockpit-ring` görünmez; başlık "Takeoff exam"; ipucu ve "Mistakes" satırı yok; yanlış kumanda → "Wrong control."; doğru bir adımdan sonra kamera dönüşü değişmez (< 0,5°). "Leave exam" → Piko görünür.
   - `CockpitTextsFollowTheLanguage` (Review 2): `prepare`'da `new StudioSettings { pikoLanguage = "tr" }.Save(StudioPaths.SettingsFile)` → kartta "Kalkış eğitimi", "Başlayalım", "Sınav"; derste "Park frenini çek".
@@ -849,4 +850,4 @@ public sealed class CockpitEngine : MonoBehaviour     // added by CockpitLesson.
   Bir hareketin yönü ya da ölçeği yanlışsa düzeltme `CockpitControls`'ün tablosunda (ya da `CockpitDials`'ın ilgili satırında) yapılır, `-Filter 'Cockpit'` ve tur yeniden koşar.
 - [ ] **Step 6: Kare hızı** — turun `--fps-log` satırlarında ders boyunca ortalama ≤ 16,7 ms.
 - [ ] **Step 7: Commit** — "Add a cockpit tour and document the takeoff training."
-- [ ] **Step 8: Kullanıcı dener** — `Start-Process explorer.exe '"E:\Ders\Bitirme\ivs-takeoff\Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe"'`; kullanıcı Pist 27 v2'de eğitimi ve sınavı baştan sona birer kez yapar. Bartu'ya Settings'teki dil satırı haber verilir.
+- [ ] **Step 8: Kullanıcı dener** — `Start-Process explorer.exe '"E:\Ders\Bitirme\ivs-takeoff\Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe"'`; kullanıcı Pist 27 v2'de eğitimi ve sınavı baştan sona birer kez yapar.

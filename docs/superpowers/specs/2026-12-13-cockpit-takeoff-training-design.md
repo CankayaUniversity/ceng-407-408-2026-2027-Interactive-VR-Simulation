@@ -68,7 +68,8 @@ Bunlar olursa, çalışsa bile iş başarısız sayılır:
   - master şalteri plakasıyla devrilir;
   - lövye körüğüyle birlikte panelden ayrılır;
   - gaz, karışım ve karbüratör ısıtma düğmeleri içeri itilince paneldeki burçları da kaybolur.
-- Piko, Bartu'nun alanı. Piko koduna dokunulmaz. Settings'teki dil satırı yer değiştirir; bunu kullanıcı Bartu'ya haber verir.
+- Proje ortak: Piko dahil gereken her şey değişebilir, kimseden önceden izin istenmez; değişiklikler geliştirme bitince ekiple konuşulur (kullanıcı, 2026-12-14).
+- Dil seçimi yalnız Settings penceresindedir. Simülasyon ve ders boyunca ekranda dil seçimi ya da dil düğmesi görünmez (kullanıcı, 2026-12-14).
 - Commit'lerde Claude ortak yazar satırı olmaz. Push yapılmaz.
 
 ## Yaklaşımlar
