@@ -304,6 +304,64 @@ static partial class Program
             Check(CockpitRecognition.ControlOfPart("Yoke_Right_boot") == "Yoke_Left");
             Check(CockpitRecognition.ControlOfPart("Panel_plate") == null);
         });
+        Test("dial kinds come from gauge names", () =>
+        {
+            Check(CockpitDialFaces.TryKind("Airspeed", out var kind) && kind == DialKind.Airspeed);
+            Check(CockpitDialFaces.TryKind("VOR2", out kind) && kind == DialKind.Vor);
+            Check(CockpitDialFaces.TryKind("FuelQty_Left", out kind) && kind == DialKind.Fuel);
+            Check(!CockpitDialFaces.TryKind("Hobbs", out _));
+            Check(CockpitDialFaces.GaugeOfNode("Airspeed_face.001", out var card) == "Airspeed" && !card);
+            Check(CockpitDialFaces.GaugeOfNode("Heading_card", out card) == "Heading" && card);
+            Check(CockpitDialFaces.GaugeOfNode("Airspeed_needle0", out _) == null);
+        });
+        Test("the airspeed face has a tick at 55 knots", () =>
+        {
+            var face = CockpitDialFaces.Describe(DialKind.Airspeed);
+            Check(face.Ticks.Any(t => Math.Abs(t.Angle - CockpitDials.Airspeed(55)) < 1e-6));
+            var fifty = face.Texts.Single(t => t.Text == "50");
+            var sixty = face.Texts.Single(t => t.Text == "60");
+            Check(Math.Abs(fifty.Angle - CockpitDials.Airspeed(50)) < 1e-6);
+            Check(Math.Abs(sixty.Angle - CockpitDials.Airspeed(60)) < 1e-6);
+            Check(face.Texts.Any(t => t.Text == "AIRSPEED") && face.Texts.Any(t => t.Text == "KNOTS"));
+            Check(face.Arcs.Any(a => a.Color.G > .7 && Math.Abs(a.From - CockpitDials.Airspeed(48)) < 1e-6 && Math.Abs(a.To - CockpitDials.Airspeed(129)) < 1e-6));
+            Check(face.Ticks.Any(t => t.Color.R > .8 && t.Color.G < .2 && Math.Abs(t.Angle - CockpitDials.Airspeed(163)) < 1e-6));
+        });
+        Test("the airspeed numerals are 40 to 100 by 10, then 120 to 200 by 20", () =>
+        {
+            var expected = new List<string>();
+            for (int kt = 40; kt <= 100; kt += 10) expected.Add(kt.ToString());
+            for (int kt = 120; kt <= 200; kt += 20) expected.Add(kt.ToString());
+            var numerals = CockpitDialFaces.Describe(DialKind.Airspeed).Texts.Where(t => char.IsDigit(t.Text[0])).Select(t => t.Text).ToList();
+            Check(numerals.SequenceEqual(expected), string.Join(" ", numerals));
+        });
+        Test("the heading card reads N 3 6 E 12 15 S 21 24 W 30 33", () =>
+        {
+            var texts = CockpitDialFaces.Describe(DialKind.Heading).Texts.Where(t => t.Text.Length <= 2).ToList();
+            Check(string.Join(" ", texts.Select(t => t.Text)) == "N 3 6 E 12 15 S 21 24 W 30 33");
+            for (int i = 0; i < texts.Count; i++) Check(Math.Abs(texts[i].Angle - i * 30) < 1e-6 && texts[i].Turned, texts[i].Text);
+        });
+        Test("the tachometer is green from 2100 to 2700 and red at 2700", () =>
+        {
+            var face = CockpitDialFaces.Describe(DialKind.Tachometer);
+            Check(face.Arcs.Any(a => a.Color.G > .7 && Math.Abs(a.From - CockpitDials.Tachometer(2100)) < 1e-6 && Math.Abs(a.To - CockpitDials.Tachometer(2700)) < 1e-6));
+            Check(face.Ticks.Any(t => t.Color.R > .8 && t.Color.G < .2 && Math.Abs(t.Angle - CockpitDials.Tachometer(2700)) < 1e-6));
+            Check(face.Texts.Any(t => t.Text == "35" && Math.Abs(t.Angle - CockpitDials.Tachometer(3500)) < 1e-6));
+        });
+        Test("vertical speed reads 0 at nine o'clock and 20 at three", () =>
+        {
+            var face = CockpitDialFaces.Describe(DialKind.VerticalSpeed);
+            Check(Math.Abs(face.Texts.Single(t => t.Text == "0").Angle - 270) < 1e-6);
+            Check(Math.Abs(face.Texts.Single(t => t.Text == "20").Angle - 90) < 1e-6);
+            Check(face.Texts.Count(t => t.Text == "10") == 2);
+        });
+        Test("every dial kind has a face", () =>
+        {
+            foreach (DialKind kind in Enum.GetValues(typeof(DialKind)))
+            {
+                var face = CockpitDialFaces.Describe(kind);
+                Check(face.Fills.Count > 0 && (face.Ticks.Count + face.Arcs.Count + face.Texts.Count) > 0, kind.ToString());
+            }
+        });
     }
 
     static (EquipmentSession session, CockpitPracticeGuide guide) Guided(PikoLanguage language, bool exam, int steps)

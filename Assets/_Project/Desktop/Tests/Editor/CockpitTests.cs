@@ -883,6 +883,83 @@ namespace WorkplaceStudio.Tests
                 Assert.That(new[] { "English", "Türkçe", "Language" }, Does.Not.Contain(text.text), "A language element in the scene.");
         }
 
+        // The picture a face renderer shows, whichever property the model's shader keeps it in.
+        static Texture FaceTexture(Renderer renderer)
+        {
+            foreach (var property in new[] { "baseColorTexture", "_BaseMap", "_MainTex" })
+                if (renderer.sharedMaterial.HasProperty(property)) return renderer.sharedMaterial.GetTexture(property);
+            return null;
+        }
+
+        // Studio draws the dial faces (spec 2026-12-14-cockpit-dials-design.md).
+        [UnityTest] public IEnumerator CockpitDialFacesAreDrawnSharp()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var face = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Airspeed_face.001").GetComponent<Renderer>();
+            var drawn = rig.DialFaceOf("Airspeed");
+            Assert.That(drawn, Is.Not.Null, "Studio drew no airspeed face.");
+            Assert.That(drawn.width, Is.GreaterThanOrEqualTo(1024));
+            Assert.That(FaceTexture(face), Is.SameAs(drawn), "The speed face still shows the model's own picture.");
+            Assert.That(rig.DialPaintMilliseconds, Is.GreaterThan(0));
+        }
+
+        [UnityTest] public IEnumerator CockpitAirspeedFaceShowsTheFiftyFiveKnotTick()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var texture = rig.DialFaceOf("Airspeed");
+            Assert.That(texture, Is.Not.Null);
+            var tick = CockpitDialFaces.Describe(DialKind.Airspeed).Ticks.First(t => Math.Abs(t.Angle - CockpitDials.Airspeed(55)) < 1e-6);
+            float radius = (float)(tick.Inner + tick.Outer) / 2;
+            // y up, angle clockwise from 12 o'clock, radius 1 at half the texture width: the pixel rule of the model's UVs.
+            float Bright(double angle)
+            {
+                double x = radius * Math.Sin(angle * Math.PI / 180), y = radius * Math.Cos(angle * Math.PI / 180);
+                var pixel = texture.GetPixel((int)((x + 1) / 2 * texture.width), (int)((y + 1) / 2 * texture.height));
+                return Mathf.Max(pixel.r, pixel.g, pixel.b);
+            }
+            Assert.That(Bright(CockpitDials.Airspeed(55)), Is.GreaterThan(.7f), "No tick at 55 knots.");
+            Assert.That(Bright(CockpitDials.Airspeed(57.5)), Is.LessThan(.2f), "A mark between the ticks.");
+        }
+
+        [UnityTest] public IEnumerator CockpitUnknownGaugeKeepsItsFace()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var hobbs = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Hobbs_face").GetComponent<Renderer>();
+            Assert.That(rig.DialFaceOf("Hobbs"), Is.Null);
+            Assert.That(hobbs.sharedMaterial.name, Is.EqualTo("HobbsFace"));
+            var texture = FaceTexture(hobbs);
+            Assert.That(texture, Is.Not.Null);
+            Assert.That(texture.width, Is.EqualTo(256));
+        }
+
+        [UnityTest] public IEnumerator CockpitDialFacesAreReleasedWithTheRig()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var drawn = rig.DialFaceOf("Airspeed");
+            Assert.That(drawn, Is.Not.Null);
+            UnityEngine.Object.Destroy(rig);
+            // The game's frames can fall behind the clock: wait up to five seconds for the rig and its pictures to go.
+            for (float until = Time.realtimeSinceStartup + 5f; (rig != null || drawn != null) && Time.realtimeSinceStartup < until;)
+            {
+                testWindow.Repaint();
+                yield return null;
+            }
+            Assert.That(rig == null, Is.True, "The rig is still there.");
+            Assert.That(drawn == null, Is.True, "The drawn face outlived the rig.");
+        }
+
         // Opens the primitive cockpit (and whatever else `prepare` writes into the projects folder) and waits until the
         // scene shows with its control bar.
         IEnumerator OpenCockpit(TestCockpitBake bake = TestCockpitBake.New, Action<string> prepare = null)

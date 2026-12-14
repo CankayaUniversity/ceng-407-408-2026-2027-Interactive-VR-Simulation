@@ -210,6 +210,21 @@ namespace WorkplaceStudio.Desktop
                     + " scale=" + disc.lossyScale.x.ToString("0.00") + " rpm=" + cockpitLesson.Engine.Rpm.ToString("0"));
             yield return shot("cockpit-03-roll");
             yield return wait(30f, () => cockpitLesson.Flight.Sample.Knots >= 55);
+            // The moment to pull: a look at the speed dial, where the needle stands between 50 and 60.
+            if (environment.Nodes.TryGetValue("Airspeed", out var speedDial))
+            {
+                navigation.LookAt(speedDial.position, new Vector2(.5f, .5f), .1f);
+                yield return wait(.2f, null);
+                Debug.Log("HUD tour: airspeed " + cockpitLesson.Flight.Sample.Knots.ToString("0.0") + " kt at the dial shot");
+                yield return shot("cockpit-03b-airspeed");
+                // The same dial close up (a narrow view), to read the needle against the numerals.
+                var view = navigation.View;
+                float fov = view.fieldOfView;
+                view.fieldOfView = 22f;
+                yield return wait(.1f, null);
+                yield return shot("cockpit-03c-airspeed-close");
+                view.fieldOfView = fov;
+            }
             yield return Do(11);
             if (failed) yield break;
             yield return wait(30f, () => cockpitLesson.Phase == CockpitPhase.Flying);

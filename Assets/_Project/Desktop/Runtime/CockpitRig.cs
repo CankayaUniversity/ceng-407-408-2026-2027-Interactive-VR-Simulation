@@ -16,6 +16,7 @@ namespace WorkplaceStudio.Desktop
         const string Yoke = "Yoke_Left";
         CockpitControls controls;
         CockpitGauges gauges;
+        CockpitDialPainter dials;
         readonly List<Transform> aircraft = new List<Transform>();
 
         public EquipmentSession Session { get; private set; }
@@ -30,6 +31,9 @@ namespace WorkplaceStudio.Desktop
         public Vector3 Eye { get; private set; }
         public bool HasNeedles => gauges.HasNeedles;
         public bool Animating => controls.Animating;
+        // The face Studio drew for the gauge (null for a gauge it does not draw) and how long the drawing took.
+        public Texture2D DialFaceOf(string gauge) => dials?.FaceOf(gauge);
+        public double DialPaintMilliseconds => dials != null ? dials.Milliseconds : 0;
 
         // Null unless the scene is a cockpit. Ends with the cold start: needles at their start values.
         public static CockpitRig TryCreate(LoadedScene scene)
@@ -74,6 +78,8 @@ namespace WorkplaceStudio.Desktop
 
             controls = new CockpitControls(airframe, nodes, Forward, Up, Right);
             gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);
+            dials = new CockpitDialPainter(nodes);
+            Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
             Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });
             Session.Performed += OnPerformed;
         }
@@ -108,6 +114,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (Session != null) Session.Performed -= OnPerformed;
             gauges?.Release();
+            dials?.Release();
         }
 
         // The control's motion is still running.

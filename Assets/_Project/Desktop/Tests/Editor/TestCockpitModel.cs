@@ -92,6 +92,10 @@ namespace WorkplaceStudio.Tests
             all.Add(P("Yoke_Left", -0.238f, 0.774f, -0.552f, 0.28f, 0.1f, 0.2f, offset: new[] { 0, 0, 0.1f }));
             all.Add(P("Yoke_Right", 0.238f, 0.774f, -0.552f, 0.28f, 0.1f, 0.2f, offset: new[] { 0, 0, 0.1f }));
             all.Add(P("Avionics_COM1_face.001", 0.12f, 0.70f, -0.555f, 0.15f, 0.04f, 0.005f, material: 1));
+            // Dial faces with the model's own 256 x 256 picture: Studio replaces the speed face (a Blender suffix on its
+            // name included) and leaves the face of a gauge it does not draw alone.
+            all.Add(P("Airspeed_face.001", -0.40f, 0.88f, -0.5465f, 0.07f, 0.07f, 0.002f, material: 2));
+            all.Add(P("Hobbs_face", 0.40f, 0.88f, -0.5465f, 0.07f, 0.07f, 0.002f, material: 3));
             if (bake == TestCockpitBake.Old) return all;
 
             // Fixed parts: roots of their own, never part of the control that moves.
@@ -205,6 +209,19 @@ namespace WorkplaceStudio.Tests
                 nodes.Add(node);
             }
             Pad();
+            var images = new List<object>();
+            foreach (var colour in new[] { UnityEngine.Color.red, UnityEngine.Color.blue })
+            {
+                var picture = new UnityEngine.Texture2D(256, 256, UnityEngine.TextureFormat.RGBA32, false);
+                picture.SetPixels32(Enumerable.Repeat((UnityEngine.Color32)colour, 256 * 256).ToArray());
+                var png = UnityEngine.ImageConversion.EncodeToPNG(picture);
+                UnityEngine.Object.DestroyImmediate(picture);
+                Pad();
+                views.Add(new Dictionary<string, object> { ["buffer"] = 0, ["byteOffset"] = binary.Count, ["byteLength"] = png.Length });
+                binary.AddRange(png);
+                images.Add(new Dictionary<string, object> { ["bufferView"] = views.Count - 1, ["mimeType"] = "image/png" });
+            }
+            Pad();
 
             var document = new Dictionary<string, object>
             {
@@ -213,11 +230,17 @@ namespace WorkplaceStudio.Tests
                 ["scenes"] = new object[] { new Dictionary<string, object> { ["nodes"] = pieces.Where(p => p.Parent == null).Select(p => index[p.Name]).ToArray() } },
                 ["nodes"] = nodes, ["meshes"] = meshes, ["accessors"] = accessors, ["bufferViews"] = views,
                 ["buffers"] = new object[] { new Dictionary<string, object> { ["byteLength"] = binary.Count } },
+                ["images"] = images,
+                ["textures"] = new object[] { new Dictionary<string, object> { ["source"] = 0 }, new Dictionary<string, object> { ["source"] = 1 } },
                 ["materials"] = new object[]
                 {
                     new Dictionary<string, object> { ["name"] = "Grey", ["pbrMetallicRoughness"] = new Dictionary<string, object> { ["baseColorFactor"] = new[] { 0.5f, 0.5f, 0.5f, 1f } } },
                     new Dictionary<string, object> { ["name"] = "EmitRadioCOM1", ["emissiveFactor"] = new[] { 0.2f, 0.9f, 0.6f },
                         ["pbrMetallicRoughness"] = new Dictionary<string, object> { ["baseColorFactor"] = new[] { 0.1f, 0.1f, 0.1f, 1f } } },
+                    new Dictionary<string, object> { ["name"] = "OldSpeedFace",
+                        ["pbrMetallicRoughness"] = new Dictionary<string, object> { ["baseColorTexture"] = new Dictionary<string, object> { ["index"] = 0 } } },
+                    new Dictionary<string, object> { ["name"] = "HobbsFace",
+                        ["pbrMetallicRoughness"] = new Dictionary<string, object> { ["baseColorTexture"] = new Dictionary<string, object> { ["index"] = 1 } } },
                 },
             };
             var json = new List<byte>(System.Text.Encoding.UTF8.GetBytes(TrainingJson.Write(document)));

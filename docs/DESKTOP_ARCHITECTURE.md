@@ -177,6 +177,8 @@ Runtime (`Assets/_Project/Desktop/Runtime`):
 
 Tanıma: `LocalSceneLoader` sahneyi yüklerken `CockpitRecognition` ile kokpiti arar; bulursa `CockpitRig` kurulur ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve `Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir (eski pişirme tanınmaz).
 
+Kadran yüzleri: Studio kokpiti tanıyınca her göstergenin yüzünü kendisi çizer (`CockpitDialPainter`, bağlama anında, en az 1024×1024, kenarları yumuşak) ve modelin resminin yerine koyar. Tür, düğüm adından gelir (`CockpitDialFaces.TryKind`: `Airspeed_face` ya da `Heading_card`; sondaki `.001` eki sayılmaz; baked bir `Dial_<tür>` malzemesi de kabul edilir). Çentik, yay ve rakam açıları `CockpitDials`'taki ibre formüllerinin aynısından gelir, bu yüzden 55 kt'ta ibre 50 ile 60 arasındaki çentiği gösterir. Yazı `Resources/Fonts/BarlowSemiCondensed-Bold.ttf`'ten `FontEngine` ile CPU'da rasterleştirilir. Tanınmayan gösterge modelin kendi resmini korur; her yüz kendi malzeme kopyasını alır ve çizilen dokular kokpitle birlikte serbest bırakılır.
+
 Pişirme ad sözleşmesi (`ai-scene-generator/blender/bake_parts.py`, `ai-scene-generator/web/atelier_brief.md`):
 - Kumandanın grubu yalnız oynayan parçayı taşır; başlangıç noktası eksen ya da kayma başlangıcıdır.
 - Sabit parçalar `_plate`, `_slot`, `_scale`, `_boot`, `_bushing` ile biter ve kumanda oynarken yerinde kalır.
