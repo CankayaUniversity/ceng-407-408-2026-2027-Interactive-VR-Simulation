@@ -33,7 +33,7 @@ namespace WorkplaceStudio.Desktop
 
         readonly Dictionary<Renderer, Material[]> originals = new Dictionary<Renderer, Material[]>();
         readonly List<Material> created = new List<Material>();
-        readonly Dictionary<Texture, Color> averages = new Dictionary<Texture, Color>();
+        static readonly Dictionary<Texture, Color> averages = new Dictionary<Texture, Color>();
         List<Unit> units = new List<Unit>();
         DesktopNavigation navigation;
         Pose overview;
@@ -166,7 +166,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The average colour of a texture, read back through a tiny render target (glTF textures are not CPU-readable).
-        Color Average(Texture texture)
+        internal static Color Average(Texture texture)
         {
             if (averages.TryGetValue(texture, out var known)) return known;
             var target = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

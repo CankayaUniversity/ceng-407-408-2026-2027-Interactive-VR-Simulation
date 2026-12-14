@@ -142,6 +142,83 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        [UnityTest] public IEnumerator CockpitFlightRollsClimbsAndRestores()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitFlightRollsClimbsAndRestoresInPlayMode();
+        }
+
+        IEnumerator CockpitFlightRollsClimbsAndRestoresInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var view = host.Navigation.View;
+            var environment = rig.transform;
+            var before = environment.Cast<Transform>().ToDictionary(t => t, t => (Parent: t.parent, Position: t.position, Rotation: t.rotation));
+            var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
+            float far = view.farClipPlane;
+            Transform Root(string prefix) => before.Keys.First(t => t.name.StartsWith(prefix, StringComparison.Ordinal));
+            var overview = host.Navigation.Capture();
+            var start = rig.Airframe.position;
+
+            var flight = new CockpitFlight(rig, view);
+            Assert.That(flight.Sample.Knots, Is.EqualTo(0).Within(1e-6));
+            Assert.That(flight.Sample.HeadingDegrees, Is.EqualTo(270).Within(1e-6));
+            Assert.That(flight.Rolling, Is.False);
+            flight.Begin();
+            var ground = GameObject.Find("Cockpit ground");
+            Assert.That(ground, Is.Not.Null, "No ground.");
+            float half = ground.GetComponent<Renderer>().bounds.extents.x;
+            Assert.That(half, Is.GreaterThanOrEqualTo(20000f));
+            Assert.That(RenderSettings.fog, Is.True);
+            Assert.That(RenderSettings.fogEndDistance, Is.LessThanOrEqualTo(view.farClipPlane));
+            Assert.That(view.farClipPlane, Is.LessThanOrEqualTo(half));
+            Assert.That(Root("HorizonHaze").gameObject.activeSelf, Is.False, "The haze root stays visible.");
+            Assert.That(rig.Airframe.parent, Is.SameAs(flight.Aircraft));
+            var eyeLocal = flight.Aircraft.InverseTransformPoint(rig.Eye);
+            host.Navigation.Seat(flight.Aircraft, eyeLocal, 0, -8);
+
+            flight.Release();
+            for (int i = 0; i < 400; i++) flight.Advance(.1f);
+            Assert.That(flight.Sample.Knots, Is.EqualTo(70).Within(1e-3));
+            Assert.That(flight.Sample.Airborne, Is.False, "Left the ground without a pull.");
+            Assert.That(rig.Airframe.position.y, Is.EqualTo(start.y).Within(.05f));
+
+            flight.ResetToStart();
+            Assert.That(flight.Rolling, Is.False);
+            Assert.That(Vector3.Distance(rig.Airframe.position, start), Is.LessThan(1e-3f));
+            flight.Release();
+            for (int i = 0; i < 105; i++) flight.Advance(.1f);
+            Assert.That(flight.Sample.Knots, Is.EqualTo(57.75).Within(.05));
+            flight.Pull();
+            for (int i = 0; i < 220; i++) flight.Advance(.1f);
+            Assert.That(flight.Sample.Airborne, Is.True);
+            Assert.That(rig.Airframe.position.y - start.y, Is.GreaterThanOrEqualTo(60f));
+            Assert.That(Vector3.Distance(view.transform.position, flight.Aircraft.TransformPoint(eyeLocal)), Is.LessThan(1e-3f));
+            Assert.That(Root("Hangar").position, Is.EqualTo(before[Root("Hangar")].Position));
+            Assert.That(Root("Airfield").position, Is.EqualTo(before[Root("Airfield")].Position));
+
+            host.Navigation.Unseat(overview);
+            flight.End();
+            foreach (var pair in before)
+            {
+                Assert.That(pair.Key.parent, Is.SameAs(pair.Value.Parent), pair.Key.name);
+                Assert.That(Vector3.Distance(pair.Key.position, pair.Value.Position), Is.LessThan(1e-4f), pair.Key.name);
+                Assert.That(Quaternion.Angle(pair.Key.rotation, pair.Value.Rotation), Is.LessThan(.01f), pair.Key.name);
+            }
+            Assert.That(RenderSettings.fog, Is.EqualTo(fog.On));
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(fog.Mode));
+            Assert.That(RenderSettings.fogStartDistance, Is.EqualTo(fog.Start));
+            Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(fog.End));
+            Assert.That(RenderSettings.fogColor, Is.EqualTo(fog.Colour));
+            Assert.That(view.farClipPlane, Is.EqualTo(far));
+            Assert.That(far, Is.EqualTo(200f));
+            Assert.That(GameObject.Find("Cockpit ground"), Is.Null);
+            Assert.That(GameObject.Find("Aircraft (lesson)"), Is.Null);
+            Assert.That(Root("HorizonHaze").gameObject.activeSelf, Is.True);
+        }
+
         // Opens the primitive cockpit (and whatever else `prepare` writes into the projects folder) and waits until the
         // scene shows with its control bar.
         IEnumerator OpenCockpit(TestCockpitBake bake = TestCockpitBake.New, Action<string> prepare = null)
