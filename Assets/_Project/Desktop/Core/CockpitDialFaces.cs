@@ -308,8 +308,9 @@ namespace WorkplaceStudio.Core
 
         static void Clock(DialFace face)
         {
-            face.FillList.Add(new DialFill(DialFillShape.Box, 0, 0, .62, .26, new DialColor(.55, .60, .50)));
-            Text(face, "12:34", 0, 0, .26, false, DialColor.Ink);
+            // Above the middle, where the hub of the model does not cover it.
+            face.FillList.Add(new DialFill(DialFillShape.Box, 0, .36, .6, .21, new DialColor(.55, .60, .50)));
+            Text(face, "12:34", 0, .36, .24, false, DialColor.Ink);
             for (int a = 0; a < 360; a += 30) Tick(face, a, .84, .95, .04);
         }
 

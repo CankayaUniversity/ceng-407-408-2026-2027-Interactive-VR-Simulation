@@ -48,7 +48,12 @@ namespace WorkplaceStudio.Desktop
         {
             public string Gauge; public DialKind Kind; public Renderer Renderer; public int Slot;
             public Transform Parent; public MeshFilter Mesh;
+            // The model's own turning card, hidden once the disc stands in for it.
+            public Renderer Hidden;
         }
+
+        // A disc that turns about its middle, the way the card it stands in for does: about the line toward the pilot.
+        sealed class Turner { public Transform Disc; public DialKind Kind; public Vector3 Axis; }
 
         // A disc stands this far in front of the face it covers (metres).
         const float DecalLift = .0006f;
@@ -58,6 +63,8 @@ namespace WorkplaceStudio.Desktop
         readonly Dictionary<string, Texture2D> byGauge = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         readonly List<Material> materials = new List<Material>();
         readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
+        readonly List<Renderer> hidden = new List<Renderer>();
+        readonly List<Turner> turners = new List<Turner>();
         readonly Vector3 eye, up;
         // Glyphs of the font: where each lives in `atlas` and how it is set.
         readonly Dictionary<char, GlyphInfo> glyphs = new Dictionary<char, GlyphInfo>();
@@ -97,6 +104,17 @@ namespace WorkplaceStudio.Desktop
             if (Application.isPlaying) UnityEngine.Object.Destroy(thing); else UnityEngine.Object.DestroyImmediate(thing);
         }
 
+        // The turning cards' discs follow the readings.
+        internal void Show(CockpitReadings readings)
+        {
+            foreach (var turner in turners)
+            {
+                if (turner.Disc == null) continue;
+                double turn = turner.Kind == DialKind.Heading ? CockpitDials.HeadingCard(readings.HeadingDegrees) : CockpitDials.AttitudeCard(readings.BankDegrees);
+                turner.Disc.localRotation = Quaternion.AngleAxis((float)turn, turner.Axis);
+            }
+        }
+
         // The texture Studio put on the gauge's face; null when it drew none.
         internal Texture2D FaceOf(string gauge) => byGauge.TryGetValue(gauge, out var texture) ? texture : null;
 
@@ -105,7 +123,8 @@ namespace WorkplaceStudio.Desktop
             foreach (var thing in made) if (thing != null) Discard(thing);
             foreach (var material in materials) if (material != null) Discard(material);
             foreach (var texture in textures.Values) if (texture != null) Discard(texture);
-            made.Clear(); materials.Clear(); textures.Clear(); byGauge.Clear();
+            foreach (var renderer in hidden) if (renderer != null) renderer.enabled = true;
+            made.Clear(); materials.Clear(); textures.Clear(); byGauge.Clear(); hidden.Clear(); turners.Clear();
         }
 
         // ---- which renderers
@@ -125,9 +144,13 @@ namespace WorkplaceStudio.Desktop
                 if (renderer == null || renderer.sharedMaterial == null || !taken.Add(renderer)) continue;
                 if (card)
                 {
+                    // The card turns about the line to the pilot's eye, which is not the face's own axis, and its UVs have a
+                    // turn of their own: the disc takes the card's shape but stands on the gauge, which does not move, and
+                    // turns there about the face's own axis; the card itself is hidden.
                     var mesh = renderer.GetComponent<MeshFilter>();
                     if (mesh == null) continue;
-                    found.Add(new Face { Gauge = gauge, Kind = kind, Parent = renderer.transform, Mesh = mesh });
+                    var stand = nodes.TryGetValue(gauge, out var gaugeNode) ? gaugeNode : mesh.transform;
+                    found.Add(new Face { Gauge = gauge, Kind = kind, Parent = stand, Mesh = mesh, Hidden = renderer });
                 }
                 else found.Add(new Face { Gauge = gauge, Kind = kind, Renderer = renderer, Slot = 0 });
                 covered.Add(gauge);
@@ -232,30 +255,43 @@ namespace WorkplaceStudio.Desktop
                 area[key] = (area.TryGetValue(key, out var m) ? m : 0f) + cross.magnitude / 2;
                 sum[key] = (sum.TryGetValue(key, out var n) ? n : Vector3.zero) + cross;
             }
-            int best = -1;
-            foreach (var pair in area) if (best < 0 || pair.Value > area[best]) best = pair.Key;
-            if (best < 0) return false;
-            normal = sum[best].normalized;
+            int largest = -1;
+            foreach (var pair in area) if (largest < 0 || pair.Value > area[largest]) largest = pair.Key;
+            if (largest < 0) return false;
             // Seen from the pilot: x to his right, y up.
-            var right = Vector3.Cross(up, -normal);
+            var right = Vector3.Cross(up, -sum[largest].normalized);
             if (right.sqrMagnitude < 1e-8f) return false;
             right.Normalize();
-            var top = Vector3.Cross(-normal, right);
-            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue, depth = 0;
-            int count = 0;
+            var top = Vector3.Cross(-sum[largest].normalized, right);
+            var boxes = new Dictionary<int, Vector4>();
+            var depths = new Dictionary<int, Vector2>();
             foreach (var t in facing)
                 for (int k = 0; k < 3; k++)
                 {
-                    int v = triangles[t + k];
-                    if (Root(v) != best) continue;
+                    int v = triangles[t + k], key = Root(v);
                     var p = world[v];
-                    float x = Vector3.Dot(p, right), y = Vector3.Dot(p, top);
-                    minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
-                    depth += Vector3.Dot(p, normal); count++;
+                    float x = Vector3.Dot(p, right), y = Vector3.Dot(p, top), d = Vector3.Dot(p, sum[largest].normalized);
+                    var box = boxes.TryGetValue(key, out var known) ? known : new Vector4(float.MaxValue, float.MinValue, float.MaxValue, float.MinValue);
+                    boxes[key] = new Vector4(Mathf.Min(box.x, x), Mathf.Max(box.y, x), Mathf.Min(box.z, y), Mathf.Max(box.w, y));
+                    var depth = depths.TryGetValue(key, out var seen) ? seen : Vector2.zero;
+                    depths[key] = new Vector2(depth.x + d, depth.y + 1);
                 }
-            if (count == 0) return false;
-            radius = Mathf.Max(maxX - minX, maxY - minY) / 2;
-            centre = right * ((minX + maxX) / 2) + top * ((minY + maxY) / 2) + normal * (depth / count);
+            // The face is the island that fills its box best among the big ones: a bezel ring in front of it is as big
+            // but hollow.
+            int best = -1;
+            float bestFill = -1;
+            foreach (var pair in area)
+            {
+                if (pair.Value < .3f * area[largest]) continue;
+                var box = boxes[pair.Key];
+                float fill = pair.Value / Mathf.Max(1e-9f, (box.y - box.x) * (box.w - box.z));
+                if (fill > bestFill) { bestFill = fill; best = pair.Key; }
+            }
+            if (best < 0) return false;
+            normal = sum[best].normalized;
+            var chosen = boxes[best];
+            radius = Mathf.Max(chosen.y - chosen.x, chosen.w - chosen.z) / 2;
+            centre = right * ((chosen.x + chosen.y) / 2) + top * ((chosen.z + chosen.w) / 2) + sum[largest].normalized * (depths[best].x / depths[best].y);
             return radius > .002f && radius < .5f;
         }
 
@@ -273,13 +309,15 @@ namespace WorkplaceStudio.Desktop
             var normals = new Vector3[DecalSegments + 1];
             var uvs = new Vector2[DecalSegments + 1];
             var localNormal = parent.InverseTransformDirection(normal).normalized;
-            positions[0] = parent.InverseTransformPoint(origin); normals[0] = localNormal; uvs[0] = new Vector2(.5f, .5f);
+            // The disc's own origin is its middle, so that it can turn about it.
+            var middle = parent.InverseTransformPoint(origin);
+            positions[0] = Vector3.zero; normals[0] = localNormal; uvs[0] = new Vector2(.5f, .5f);
             for (int i = 0; i < DecalSegments; i++)
             {
                 // Clockwise as the pilot sees it, from 12 o'clock.
                 float angle = i * 2 * Mathf.PI / DecalSegments;
                 float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
-                positions[i + 1] = parent.InverseTransformPoint(origin + (right * sin + top * cos) * radius);
+                positions[i + 1] = parent.InverseTransformPoint(origin + (right * sin + top * cos) * radius) - middle;
                 normals[i + 1] = localNormal;
                 uvs[i + 1] = new Vector2(.5f + .5f * sin, .5f + .5f * cos);
             }
@@ -293,11 +331,15 @@ namespace WorkplaceStudio.Desktop
             made.Add(mesh);
             var disc = new GameObject("Dial face (" + face.Gauge + ")");
             disc.transform.SetParent(parent, false);
+            disc.transform.localPosition = middle;
             disc.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = disc.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = Copy(model.sharedMaterial, texture);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             made.Add(disc);
+            if (face.Hidden != null) { face.Hidden.enabled = false; hidden.Add(face.Hidden); }
+            if (face.Kind == DialKind.Heading || face.Kind == DialKind.Attitude)
+                turners.Add(new Turner { Disc = disc.transform, Kind = face.Kind, Axis = localNormal });
             return true;
         }
 

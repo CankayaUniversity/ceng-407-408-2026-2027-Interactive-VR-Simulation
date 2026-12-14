@@ -78,7 +78,7 @@ namespace WorkplaceStudio.Desktop
 
             controls = new CockpitControls(airframe, nodes, Forward, Up, Right);
             gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);
-            dials = new CockpitDialPainter(nodes);
+            dials = new CockpitDialPainter(nodes, Eye, Up);
             Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
             Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });
             Session.Performed += OnPerformed;
@@ -189,6 +189,10 @@ namespace WorkplaceStudio.Desktop
             Show(CockpitDials.Read(0, null));
         }
 
-        public void Show(CockpitReadings readings) => gauges.Show(readings);
+        public void Show(CockpitReadings readings)
+        {
+            gauges.Show(readings);
+            dials?.Show(readings);
+        }
     }
 }

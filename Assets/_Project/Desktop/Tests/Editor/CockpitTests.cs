@@ -960,6 +960,16 @@ namespace WorkplaceStudio.Tests
                 Assert.That(Vector3.Dot(At(right) - centre, rig.Right), Is.GreaterThan(.02f), gauge + " is mirrored.");
                 Assert.That(Vector3.Dot(disc.TransformDirection(mesh.normals[0]), rig.Eye - centre), Is.GreaterThan(0f), gauge + " looks away from the pilot.");
             }
+
+            // The card turns with the heading: at 270 degrees the north of the card (its top) points to the pilot's right,
+            // and the model's own card is out of sight.
+            rig.Show(new CockpitReadings(0, 0, 0, 270, 0, 0, 0));
+            var card = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Dial face (Heading)");
+            var cardMesh = card.GetComponent<MeshFilter>().sharedMesh;
+            int north = 0;
+            for (int i = 1; i < cardMesh.vertexCount; i++) if (cardMesh.uv[i].y > cardMesh.uv[north].y) north = i;
+            Assert.That(Vector3.Dot(card.TransformPoint(cardMesh.vertices[north]) - card.position, rig.Right), Is.GreaterThan(.01f), "The heading card did not turn.");
+            Assert.That(rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Heading_card").GetComponent<Renderer>().enabled, Is.False);
         }
 
         [UnityTest] public IEnumerator CockpitUnknownGaugeKeepsItsFace()
