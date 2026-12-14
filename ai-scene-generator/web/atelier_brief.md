@@ -72,6 +72,13 @@ that sees it (inside walls). Blender coordinates, same as `scene.py`.
 
 When `atelier.py hotspots` prints OK, stop and reply with one line: DONE. The server bakes and exports the scene.
 
+## Moving parts (cockpits and controls)
+Workplace Studio moves parts by name, and the bake keeps some parts apart by how their names end:
+- A control's group (`Throttle`, `FlapSwitch`, `FuelSelector`, `Yoke_Left`, …) holds only the part that moves. Put the group's origin on its pivot or at the start of its slide.
+- Fixed parts next to a control end in `_plate`, `_slot`, `_scale`, `_boot` or `_bushing` (`FuelSelector_plate`, `FlapSwitch_slot`, `Yoke_Left_boot`, `Throttle_bushing`). They stay put when the control moves.
+- Gauge needles are `<Gauge>_needle<n>`, longest first (`Altimeter_needle0` shows hundreds), with their origin at the dial centre. A symbol that tilts is `<Gauge>_symbol`. A dial face that turns (heading card, attitude horizon) is `<Gauge>_card`, built showing north up and wings level.
+- Build push-pull knobs pulled out, the master switch on, the fuel selector at BOTH, the key at OFF, the parking brake pushed in and the yokes centred. Studio sets the starting positions itself.
+
 ## Limits
 Budget: keep the scene under about 400 objects and 150k triangles. The only shell command you may run is
 `python atelier.py ...`. Write files only inside this folder.

@@ -7,6 +7,8 @@ shell) becomes one mesh with one material: base colour x ambient occlusion and
 a tangent-space normal map, all baked with Cycles onto a fresh UV atlas.
 Emissive parts (window daylight, lampshade) stay separate with their own
 constant material, because glTF carries emission without a texture.
+Parts whose names end in _plate/_slot/_scale/_boot/_bushing become root nodes of their own, and
+<Gauge>_needle<n>/_symbol/_card stay child nodes of their gauge, so Studio can move them by name.
 """
 import math
 import os
@@ -15,6 +17,9 @@ import sys
 import bmesh
 import bpy
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bake_parts import role  # noqa: E402
 
 OUT_GLB = sys.argv[sys.argv.index("--") + 1]
 TEX_DIR = os.path.join(os.path.dirname(OUT_GLB), "textures")
@@ -206,6 +211,7 @@ def main():
     use_gpu()
     groups = {}
     keep = []
+    parts = []  # marked parts: each its own mesh in its own local space
     for ob in list(scene.objects):
         if ob.type != "MESH":
             continue
@@ -214,6 +220,9 @@ def main():
             continue
         if is_emissive(ob):
             keep.append(ob)
+            continue
+        if role(ob.name) != "merge":
+            parts.append(ob)
             continue
         r = root_of(ob)
         key = r.name if r is not ob else ("Rug" if ob.name == "Rug" else "Room")
@@ -228,6 +237,15 @@ def main():
         ob = merged(key, objs, frame)
         out.objects.link(ob)
         built.append(ob)
+    attach = []  # (child part, name of the group root it hangs under)
+    for src in parts:
+        ob = merged(src.name, [src], src.matrix_world.copy())
+        out.objects.link(ob)
+        built.append(ob)
+        if role(src.name) == "child":
+            top = root_of(src)
+            if top is not src:
+                attach.append((ob, top.name))
     dg = bpy.context.evaluated_depsgraph_get()
     for src in keep:
         ev = src.evaluated_get(dg)
@@ -244,6 +262,12 @@ def main():
     for ob in built:
         ob.name = ob.name.split(".")[0]
         ob.data.name = ob.name
+    for ob, top in attach:
+        parent = bpy.data.objects.get(top.split(".")[0])
+        if parent is not None and parent is not ob and parent.type == "MESH" and parent in built:
+            world = ob.matrix_world.copy()
+            ob.parent = parent
+            ob.matrix_world = world
     sizes = plan_sizes(built)
     for ob in built:
         size = sizes[ob.name]
