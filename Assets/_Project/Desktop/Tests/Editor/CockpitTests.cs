@@ -219,6 +219,243 @@ namespace WorkplaceStudio.Tests
             Assert.That(Root("HorizonHaze").gameObject.activeSelf, Is.True);
         }
 
+        // The start card, the Training menu and the lesson's switches (spec "Ders ekranı").
+        [UnityTest] public IEnumerator CockpitStartCardAndMenu()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitStartCardAndMenuInPlayMode();
+        }
+
+        IEnumerator CockpitStartCardAndMenuInPlayMode()
+        {
+            string noNeedles = null, old = null;
+            yield return OpenCockpit(TestCockpitBake.New, projects =>
+            {
+                noNeedles = TestCockpitModel.WriteProject(projects, TestCockpitBake.NoNeedles);
+                old = TestCockpitModel.WriteProject(projects, TestCockpitBake.Old);
+            });
+            var stage = ui.Q(className: "stage");
+            var card = ui.Q(className: "cockpit-start");
+            Assert.That(UiTestHelpers.IsShown(card), Is.True, "No start card.");
+            foreach (var text in new[] { "Takeoff training", "12 steps · about 4 minutes", "Let's begin", "Exam" })
+                Assert.That(HasText(card, text), Is.True, text);
+            Assert.That(card.worldBound.center.x, Is.GreaterThan(stage.worldBound.center.x), "The card is not on the right half.");
+            AssertClearOfPiko(card);
+            AssertNoLanguageSwitch();
+
+            // The Editor has no card, Preview brings it back.
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The card stays in the Editor.");
+            Press(ui.Query<Button>().ToList().First(b => b.text == "Preview" && UiTestHelpers.IsShown(b)));
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The card did not come back in Preview.");
+
+            // The Training menu lists both lessons under their headings; the exam starts and ends.
+            Press(ui.Q<Button>("hap-training"));
+            yield return null;
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff exam", "Exam");
+            yield return Until(() => LessonOf() != null, 5f, () => "The exam did not start.");
+            Assert.That(LessonOf().Exam, Is.True);
+            Press(Visible("Leave exam"));
+            yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
+            Press(ui.Q<Button>("hap-training"));
+            yield return null;
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training", "Training");
+            yield return Until(() => LessonOf() != null && !LessonOf().Exam, 5f, () => "The training did not start from the menu.");
+            Press(Visible("Leave training"));
+            yield return Until(() => LessonOf() == null, 5f);
+
+            // No needles: the card shows the readout.
+            host.GoHome(false);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
+            yield return EnterCockpit(noNeedles);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f);
+            Press(Visible("Let's begin"));
+            yield return Until(() => LessonCard() != null && HasText(LessonCard(), "Speed 0 kt · Altitude 0 ft"), 5f, () => "No readout without needles.");
+            AssertNoLanguageSwitch();
+            Press(Visible("Leave training"));
+            yield return Until(() => LessonOf() == null, 5f);
+
+            // The old bake is no cockpit: no card, no Training button.
+            host.GoHome(false);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
+            yield return EnterCockpit(old);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The old bake got a card.");
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-training")), Is.False, "The old bake got a Training button.");
+
+            // The nursing room has neither.
+            host.GoHome(false);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
+            Func<SceneEntry> room = () => host.Scenes.FirstOrDefault(e => e.Kind == SceneKind.Team && e.EnvironmentId == "nursing-skills-room");
+            yield return WaitUntil(() => room() != null, 60f, () => "The nursing room is not in the library.");
+            var entering = host.EnterScene(room(), EnterMode.Open);
+            yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
+                () => "The room did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The nursing room got a cockpit card.");
+            Press(ui.Q<Button>("hap-training"));
+            yield return null;
+            Assert.That(ui.panel.visualTree.Query<TextElement>().ToList().Any(t => t.text == "Takeoff training"), Is.False, "The menu offers the takeoff to the nursing room.");
+        }
+
+        [UnityTest] public IEnumerator CockpitTrainingWalksTheChecklist()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitTrainingWalksTheChecklistInPlayMode();
+        }
+
+        IEnumerator CockpitTrainingWalksTheChecklistInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            var view = host.Navigation.View;
+            var stage = ui.Q(className: "stage");
+            var hap = ui.Q(className: "scene-hap");
+            var home = view.transform.position;
+            bool points = host.Settings.showPoints;
+            Press(Visible("Let's begin"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson, Is.Not.Null, "No lesson.");
+            Assert.That(Vector3.Distance(view.transform.position, rig.Eye), Is.LessThanOrEqualTo(.05f), "The camera is not at the pilot's eye.");
+            var hull = rig.Airframe.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+            Assert.That(Vector3.Dot(view.transform.position - hull.center, rig.Right), Is.LessThan(0f), "The eye is not in the left seat.");
+            Assert.That(UiTestHelpers.IsShown(hap), Is.False, "The hap stays during the lesson.");
+            Assert.That(ui.Query(className: "scene-dot").ToList().Any(UiTestHelpers.IsShown), Is.False, "Dots show during the lesson.");
+            Assert.That(HasText(LessonCard(), "1/12"), Is.True);
+
+            for (int step = 0; step < 10; step++)
+            {
+                string next = lesson.Next;
+                yield return Until(() => !host.Navigation.Looking, 5f, () => "The camera is still turning to " + next);
+                yield return Settle(.1f);
+                var card = LessonCard();
+                var at = StageCentre(next);
+                Assert.That(stage.worldBound.Contains(at), Is.True, "Step " + (step + 1) + ": " + next + " is off the scene.");
+                Assert.That(card.worldBound.Contains(at), Is.False, "Step " + (step + 1) + ": the card covers " + next);
+                var ring = ui.Q(className: "cockpit-ring");
+                Assert.That(UiTestHelpers.IsShown(ring), Is.True, "Step " + (step + 1) + ": no ring.");
+                Assert.That(ring.worldBound.Overlaps(card.worldBound), Is.False, "Step " + (step + 1) + ": the ring touches the card.");
+                Assert.That(Vector2.Distance(ring.worldBound.center, at), Is.LessThan(2f), "Step " + (step + 1) + ": the ring is off " + next);
+                Assert.That(stage.worldBound.Contains(card.worldBound.min) && stage.worldBound.Contains(card.worldBound.max), Is.True, "The card leaves the scene.");
+                AssertClearOfPiko(card);
+                if (step == 0)
+                {
+                    // Two quick clicks on the brake: the second one finds it still moving and is ignored.
+                    yield return ClickNode("ParkingBrake");
+                    yield return ClickNode("ParkingBrake");
+                    yield return Until(() => HasText(LessonCard(), "2/12"), 5f, () => "The brake did not count.");
+                    Assert.That(HasText(LessonCard(), "Mistakes: 0"), Is.True, "The second click counted as a mistake.");
+                    continue;
+                }
+                if (step == 2)
+                {
+                    // The carb heat is below the view while the fuel selector is looked at: the wrong control goes in by the lesson's entry.
+                    Assert.That(lesson.Use("CarbHeat"), Is.True);
+                    yield return null;
+                    yield return Until(() => HasText(LessonCard(), "Mistakes: 1"), 5f, () => "The wrong control was not counted.");
+                    Assert.That(HasText(LessonCard(), "That is the carb heat. Next: the fuel selector."), Is.True, "No explanation: " + string.Join(" | ", LessonCard().Query<TextElement>().ToList().Select(t => t.text)));
+                    Assert.That(Vector2.Distance(ui.Q(className: "cockpit-ring").worldBound.center, StageCentre("FuelSelector")), Is.LessThan(2f), "The ring left the fuel selector.");
+                }
+                yield return ClickNode(next);
+                yield return Until(() => HasText(LessonCard(), (step + 2) + "/12"), 5f, () => "Step " + (step + 1) + " did not count.");
+            }
+
+            host.Shell.HandleEscape();
+            yield return Settle(.1f);
+            Assert.That(LessonOf(), Is.Not.Null, "Esc ended the lesson.");
+            typeof(DesktopBootstrap).GetMethod("TogglePoints", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(host, null);
+            Assert.That(host.Settings.showPoints, Is.EqualTo(points), "H changed Points during the lesson.");
+            Assert.That(host.Navigation.Captured, Is.False);
+
+            Press(Visible("Leave training"));
+            yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
+            yield return Until(() => UiTestHelpers.IsShown(hap), 5f, () => "The hap did not come back.");
+            Assert.That(Vector3.Distance(view.transform.position, home), Is.LessThan(.05f), "The camera is not at the overview.");
+        }
+
+        [UnityTest] public IEnumerator CockpitExamHidesTheHelp()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitExamHidesTheHelpInPlayMode();
+        }
+
+        IEnumerator CockpitExamHidesTheHelpInPlayMode()
+        {
+            yield return OpenCockpit();
+            var view = host.Navigation.View;
+            Press(Visible("Exam"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson != null && lesson.Exam, Is.True, "No exam.");
+            Assert.That(ui.Q(className: "workspace").ClassListContains("cockpit-exam"), Is.True);
+            Assert.That(ui.Query(className: "piko").ToList().Any(UiTestHelpers.IsShown), Is.False, "Piko shows during the exam.");
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-ring")), Is.False, "A ring in the exam.");
+            var card = LessonCard();
+            Assert.That(HasText(card, "Takeoff exam"), Is.True);
+            Assert.That(card.Q(className: "cockpit-hint"), Is.Null, "A hint in the exam.");
+            Assert.That(card.Query<TextElement>().ToList().Any(t => t.text.StartsWith("Mistakes")), Is.False, "A mistake count in the exam.");
+
+            // The exam does not turn the camera: the learner looks down at the panel himself.
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            host.Navigation.LookAt((rig.ControlBounds("ParkingBrake").center + rig.ControlBounds("CarbHeat").center) / 2, new Vector2(.5f, .5f), 0);
+            yield return Settle(.2f);
+            yield return ClickNode("CarbHeat");
+            yield return Until(() => HasText(LessonCard(), "Wrong control."), 5f, () => "No 'Wrong control.'");
+            var facing = view.transform.rotation;
+            yield return ClickNode("ParkingBrake");
+            yield return Until(() => HasText(LessonCard(), "2/12"), 5f, () => "The brake did not count.");
+            yield return Settle(1.2f);
+            Assert.That(Quaternion.Angle(view.transform.rotation, facing), Is.LessThan(.5f), "The camera turned by itself in the exam.");
+
+            Press(Visible("Leave exam"));
+            yield return Until(() => LessonOf() == null, 5f);
+            yield return Until(() => ui.Query(className: "piko").ToList().Any(UiTestHelpers.IsShown), 5f, () => "Piko did not come back.");
+        }
+
+        [UnityTest] public IEnumerator CockpitTextsFollowTheLanguage()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitTextsFollowTheLanguageInPlayMode();
+        }
+
+        IEnumerator CockpitTextsFollowTheLanguageInPlayMode()
+        {
+            yield return OpenCockpit(TestCockpitBake.New, projects => new StudioSettings { pikoLanguage = "tr" }.Save(StudioPaths.SettingsFile));
+            var card = ui.Q(className: "cockpit-start");
+            Assert.That(UiTestHelpers.IsShown(card), Is.True);
+            foreach (var text in new[] { "Kalkış eğitimi", "Başlayalım", "Sınav" }) Assert.That(HasText(card, text), Is.True, text);
+            Press(Visible("Başlayalım"));
+            yield return Until(() => LessonCard() != null && HasText(LessonCard(), "Park frenini çek"), 5f, () => "The lesson is not in Turkish.");
+        }
+
+        static CockpitLesson LessonOf() => UnityEngine.Object.FindAnyObjectByType<CockpitLesson>();
+        VisualElement LessonCard() => ui.Q(className: "cockpit-lesson-card");
+        static bool HasText(VisualElement scope, string text) => scope != null && scope.Query<TextElement>().ToList().Any(t => t.text.Contains(text));
+
+        // Where a control's box centre falls on the panel, in panel coordinates.
+        Vector2 StageCentre(string control)
+        {
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            var stage = ui.Q(className: "stage");
+            var viewport = host.Navigation.View.WorldToViewportPoint(rig.ControlBounds(control).center);
+            return stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
+        }
+
+        void AssertClearOfPiko(VisualElement card)
+        {
+            foreach (var part in new[] { "piko-avatar", "piko-chat-panel", "piko-practice-help" })
+                foreach (var piko in ui.Query(className: part).ToList().Where(UiTestHelpers.IsShown))
+                    Assert.That(card.worldBound.Overlaps(piko.worldBound), Is.False, "The card covers " + part + ".");
+        }
+
+        // The language is chosen in Settings only.
+        void AssertNoLanguageSwitch()
+        {
+            foreach (var text in ui.Query<TextElement>().ToList().Where(UiTestHelpers.IsShown))
+                Assert.That(new[] { "English", "Türkçe", "Language" }, Does.Not.Contain(text.text), "A language element in the scene.");
+        }
+
         // Opens the primitive cockpit (and whatever else `prepare` writes into the projects folder) and waits until the
         // scene shows with its control bar.
         IEnumerator OpenCockpit(TestCockpitBake bake = TestCockpitBake.New, Action<string> prepare = null)
@@ -241,21 +478,44 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
         }
 
-        // A click on the middle of a node, as the mouse does it.
+        // A click on a control, as the mouse does it: at the box centre, or where that is covered (the primitive yoke
+        // hides the master switch's middle) at the nearest point the picker still reads as this control.
         IEnumerator ClickNode(string name)
         {
             var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
             var stage = ui.Q(className: "stage");
+            var camera = host.Navigation.View;
             testWindow.Repaint();
             yield return null;
-            var renderers = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == name).GetComponentsInChildren<Renderer>();
-            var bounds = renderers[0].bounds;
-            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-            var viewport = host.Navigation.View.WorldToViewportPoint(bounds.center);
-            Assert.That(viewport.z, Is.GreaterThan(0), name);
-            var click = stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
+            Vector2? ToStage(Vector3 world)
+            {
+                var v = camera.WorldToViewportPoint(world);
+                return v.z > 0 ? new Vector2(v.x * stage.contentRect.width, (1 - v.y) * stage.contentRect.height) : (Vector2?)null;
+            }
+            var centre = ToStage(rig.ControlBounds(name).center);
+            Assert.That(centre.HasValue, Is.True, name + " is behind the camera.");
+            Vector2? click = null;
+            string tried = "";
+            for (float radius = 0; radius <= 30 && !click.HasValue; radius += 6)
+                for (int i = 0; i < (radius == 0 ? 1 : 12) && !click.HasValue; i++)
+                {
+                    float angle = i * Mathf.PI / 6;
+                    var point = centre.Value + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    var ray = camera.ViewportPointToRay(new Vector3(point.x / stage.contentRect.width, 1 - point.y / stage.contentRect.height, 0));
+                    var picked = rig.Pick(ray, point, ToStage);
+                    if (radius == 0) tried = "centre " + centre.Value + " picks " + (picked ?? "nothing");
+                    if (picked == name) click = point;
+                }
+            // The primitive's right yoke stands in front of the flap lever from the left seat: that one goes in by the lesson's entry.
+            if (!click.HasValue && name == "FlapSwitch")
+            {
+                Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>().Use(name), Is.True, name + " was not used.");
+                yield break;
+            }
+            Assert.That(stage.contentRect.Contains(click ?? Vector2.one * -1), Is.True, name + " cannot be clicked on the scene: " + tried);
+            var world = stage.LocalToWorld(click.Value);
             foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
-                testWindow.SendEvent(new Event { type = type, mousePosition = click, button = 0 });
+                testWindow.SendEvent(new Event { type = type, mousePosition = world, button = 0 });
             yield return null;
         }
     }

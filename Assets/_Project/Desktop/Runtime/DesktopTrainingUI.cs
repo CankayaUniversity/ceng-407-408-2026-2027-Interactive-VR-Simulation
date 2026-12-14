@@ -57,11 +57,11 @@ namespace WorkplaceStudio.Desktop
                 while (!names.Add(name)) name += "\u00a0";
                 return name;
             }
-            bool any = false;
+            bool any = false, cockpit = environment?.Cockpit != null;
             foreach (var (exam, heading) in new[] { (false, "Training"), (true, "Exam") })
             {
                 var lessons = Lessons(exam);
-                if (lessons.Count == 0) continue;
+                if (lessons.Count == 0 && !cockpit) continue;
                 if (any) menu.AddSeparator("");
                 menu.AddDisabledItem(Unique(heading), false);
                 foreach (var lesson in lessons)
@@ -70,6 +70,7 @@ namespace WorkplaceStudio.Desktop
                         if (exam) BeginBedExam(lesson);
                         else BeginBedTraining(lesson);
                     });
+                if (cockpit) menu.AddItem(Unique(CockpitText.Get(CockpitLanguage, exam ? "menuExam" : "menuTraining")), false, () => BeginCockpitLesson(exam));
                 any = true;
             }
             if (any) DropDown(menu, anchor);

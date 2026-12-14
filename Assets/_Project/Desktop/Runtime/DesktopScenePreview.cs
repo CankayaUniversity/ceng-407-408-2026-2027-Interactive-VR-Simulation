@@ -47,7 +47,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement details => PreviewLayout && sceneCard != null ? sceneCard.Details : inspector;
         bool DetailsOpen => PreviewLayout ? sceneCard != null && sceneCard.Shown && !sceneCard.AsLabel : inspectorOpen;
         // Preview's dots: not while Watch build plays or an exam runs, nor with Points off.
-        bool DotsShown => PreviewLayout && forge == null && activeExam == null && settings.showPoints;
+        bool DotsShown => PreviewLayout && forge == null && activeExam == null && cockpitLesson == null && settings.showPoints;
 
         // Over the stage, above the marker layer and below what scenes add later (Piko, training cards, the build).
         void BuildScenePreview()
@@ -115,7 +115,7 @@ namespace WorkplaceStudio.Desktop
             if (!preview || building) { sceneTitle.Hide(); sceneHelp.Hide(); }
             else if (forgeWasRunning) { sceneTitle.Show(project.title); ShowControls(); }
             forgeWasRunning = building;
-            bool visible = preview && !building && activeExam == null && trainingCard == null;
+            bool visible = preview && !building && activeExam == null && trainingCard == null && cockpitLesson == null;
             if (!visible) { CloseDrawer(); CloseClusterList(); }
             if (!DotsShown) dots.Clear();
             // The card grows to at most 60 % of the scene's height.
@@ -197,7 +197,7 @@ namespace WorkplaceStudio.Desktop
         void TogglePoints()
         {
             // Not while an exam or Watch build hides the points: the change would only show later.
-            if (forge != null || activeExam != null) return;
+            if (forge != null || activeExam != null || cockpitLesson != null) return;
             settings.showPoints = !settings.showPoints;
             hap.SetOn("hap-points", settings.showPoints);
             if (!settings.showPoints) { dots.Clear(); CloseClusterList(); }
@@ -413,6 +413,8 @@ namespace WorkplaceStudio.Desktop
             if (dots != null) yield return dots.ListBounds;
             yield return ShownBounds(trainingCard);
             yield return ShownBounds(examCard);
+            yield return ShownBounds(cockpitStartCard);
+            yield return ShownBounds(cockpitLessonCard);
         }
 
         static Rect ShownBounds(VisualElement element)

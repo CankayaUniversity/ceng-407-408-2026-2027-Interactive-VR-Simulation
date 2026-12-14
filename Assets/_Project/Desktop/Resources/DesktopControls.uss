@@ -371,3 +371,18 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .scene-run-side .unity-progress-bar__background { background-color: rgb(13, 12, 10); border-color: rgb(42, 39, 34); min-height: 22px; }
 .scene-run-side .unity-progress-bar__progress { background-color: rgb(242, 169, 59); }
 .scene-run-side .unity-progress-bar__title { color: rgb(246, 241, 232); -unity-font-style: bold; font-size: 12px; }
+.cockpit-card { position: absolute; top: 54px; right: 16px; width: 288px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: rgba(242, 169, 59, 0.35); background-color: rgba(17, 16, 14, 0.94); }
+.cockpit-head { flex-direction: row; justify-content: space-between; align-items: center; }
+.cockpit-title { font-size: 16px; -unity-font-style: bold; color: #ece7dc; }
+.cockpit-subtitle, .cockpit-progress { font-size: 12px; color: #9b958a; }
+.cockpit-buttons { flex-direction: row; margin-top: 12px; }
+.cockpit-begin { margin: 0 8px 0 0; padding: 8px 14px; border-width: 0; border-radius: 3px; background-color: #f2a93b; color: #17130c; -unity-font-style: bold; }
+.cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 3px; border-color: rgba(236, 231, 220, 0.28); background-color: rgba(0, 0, 0, 0); color: #ece7dc; }
+.cockpit-row { height: 18px; font-size: 12px; color: #9b958a; }
+.cockpit-row--done { color: #858075; }
+.cockpit-row--current { color: #ece7dc; -unity-font-style: bold; }
+.cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: #ece7dc; white-space: normal; }
+.cockpit-hint { margin-top: 6px; color: rgb(150, 228, 206); white-space: normal; }
+.cockpit-feedback { margin-top: 6px; color: #f2c38b; white-space: normal; }
+.cockpit-ring { position: absolute; border-width: 2px; border-color: #f2a93b; }
+.cockpit-exam .piko { display: none; }

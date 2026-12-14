@@ -246,6 +246,8 @@ namespace WorkplaceStudio.Desktop
         // discarded or it is not in the library (a model opened but not saved): then the backdrop loads again.
         void ShowHome(bool openLibrary = false)
         {
+            // Before the scene is unloaded: the lesson's cabin lives under the aircraft node, outside the scene root.
+            EndCockpitLesson();
             bool fromScene = project != null;
             entering?.Stop(); entering = null;
             sceneOpen = false; StopForge();
@@ -378,6 +380,7 @@ namespace WorkplaceStudio.Desktop
 
         void UnloadEnvironment()
         {
+            EndCockpitLesson();
             daylight?.Dispose(); daylight = null;
             environment?.Dispose(); environment = null;
             loadedProject = null; loadedKey = null; backdrop = null;

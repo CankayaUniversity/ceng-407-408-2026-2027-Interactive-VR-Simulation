@@ -34,6 +34,7 @@ namespace WorkplaceStudio.Desktop
             CancelDevicePlacing(null);
             CloseLessonMenu();
             CloseExam();
+            EndCockpitLesson();
             CloseTraining();
             if (boundEquipment != null) boundEquipment.Session.Performed -= OnEquipmentPerformed;
             boundEquipment = null; handsetBounds = null; selectedEquipment = null; practiceHistory.Clear();

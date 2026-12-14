@@ -204,6 +204,8 @@ namespace WorkplaceStudio.Desktop
         // the overview. The previous scene is hidden meanwhile; it is disposed on success and shown again on failure.
         async Task<bool> LoadEnvironment(TrainingProject next, string model, string directory, bool fit, CancellationToken token)
         {
+            // The lesson ends before the old scene goes: its cabin lives under the aircraft node, outside the scene root.
+            EndCockpitLesson();
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); navigation.Ready = false; busy = true;
             StopForge(); ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
@@ -247,6 +249,7 @@ namespace WorkplaceStudio.Desktop
             CloseDrawer();
             CloseClusterList();
             CloseLessonMenu();
+            EndCockpitLesson();
             CloseTraining();
             CancelDevicePlacing(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
@@ -445,7 +448,7 @@ namespace WorkplaceStudio.Desktop
             bool canAddBedLesson = editing && project.equipment.Any(d => d.kind == "bed");
             trainingButton.style.display = canAddBedLesson || project.bedTrainings.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             examButton.style.display = canAddBedLesson || project.bedExams.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            hap?.SetShown("hap-training", project.bedTrainings.Count + project.bedExams.Count > 0);
+            hap?.SetShown("hap-training", project.bedTrainings.Count + project.bedExams.Count > 0 || environment?.Cockpit != null);
             hap?.SetOn("hap-points", settings.showPoints);
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));
@@ -547,6 +550,7 @@ namespace WorkplaceStudio.Desktop
             bool closedList = CloseClusterListFromPress(evt);
             if (CloseDrawerFromPress(evt) || closedList) return;
             if (evt.target != stage || !navigation.Ready || busy) return;
+            if (cockpitLesson != null) { OnCockpitPointer(evt); return; }
             if (evt.button == 1 && (equipmentPractice == null || equipmentPractice.Walkable))
             { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
             if (evt.button != 0 || environment == null) return;
@@ -660,6 +664,7 @@ namespace WorkplaceStudio.Desktop
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
             UpdateScenePreview();
+            UpdateCockpitLesson();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             UpdateDevicePlacing();
