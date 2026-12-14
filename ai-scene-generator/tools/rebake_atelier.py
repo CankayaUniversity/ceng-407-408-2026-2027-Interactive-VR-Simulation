@@ -23,8 +23,8 @@ import check_project  # noqa: E402
 VERSION_SUFFIX = re.compile(r"\s·\sv(\d+)\Z")
 
 
-def next_title(title, existing):
-    """'<name> · v2'; a trailing ' · v<n>' is dropped and the number counts above the existing titles."""
+def next_version(title, existing):
+    """The new version number: one above the highest ' · v<n>' of this title among the existing titles (at least 2)."""
     base = VERSION_SUFFIX.sub("", title)
     highest = 1
     for other in list(existing) + [title]:
@@ -33,7 +33,12 @@ def next_title(title, existing):
             highest = max(highest, int(found.group(1)))
         elif other == base:
             highest = max(highest, 1)
-    return f"{base} · v{highest + 1}"
+    return highest + 1
+
+
+def next_title(title, existing):
+    """'<name> · v<n>'; a trailing ' · v<n>' is dropped and the number counts above the existing titles."""
+    return f"{VERSION_SUFFIX.sub('', title)} · v{next_version(title, existing)}"
 
 
 def version_project(project, new_id, title, model_file, sha):
@@ -78,7 +83,32 @@ def main(argv=None):
     if any("=" not in r for r in args.rename):
         raise SystemExit("--rename takes OLD=NEW.")
 
+    # Every precondition is checked here, before the first Blender call.
+    if not job.is_dir():
+        raise SystemExit(f"Job folder {job} does not exist.")
+    if not (job / "scene.blend").is_file():
+        raise SystemExit(f"{job / 'scene.blend'} is missing; the job has no scene to rebake.")
+    studio = Path(args.studio).resolve() if args.studio else None
+    if studio and not studio.is_dir():
+        raise SystemExit(f"--studio {studio} is not an existing folder.")
+    if not (project_dir / "project.json").is_file():
+        raise SystemExit(f"{project_dir / 'project.json'} is missing; --project must be the v1 project folder.")
     old = json.loads((project_dir / "project.json").read_text(encoding="utf-8"))
+    existing = []
+    for folder in ([studio] if studio else []) + [project_dir.parent]:
+        for pj in folder.glob("*/project.json"):
+            try:
+                existing.append(json.loads(pj.read_text(encoding="utf-8"))["title"])
+            except (ValueError, KeyError, OSError):
+                pass
+    number = next_version(old["title"], existing)
+    title = f"{VERSION_SUFFIX.sub('', old['title'])} · v{number}"
+    new_id = f"{old['id']}-v{number}"
+    dest = out / new_id
+    for taken in [dest] + ([studio / new_id] if studio else []):
+        if taken.exists():
+            raise SystemExit(f"{taken} already exists; remove it or pick another --out.")
+
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
     blend = work / "scene.blend"
@@ -93,19 +123,6 @@ def main(argv=None):
     if not glb.is_file():
         raise SystemExit("Bake produced no GLB.")
 
-    studio = Path(args.studio).resolve() if args.studio else None
-    existing = []
-    for folder in ([studio] if studio and studio.is_dir() else []) + [project_dir.parent]:
-        for pj in folder.glob("*/project.json"):
-            try:
-                existing.append(json.loads(pj.read_text(encoding="utf-8"))["title"])
-            except (ValueError, KeyError, OSError):
-                pass
-    title = next_title(old["title"], existing)
-    new_id = f"{old['id']}-v2"
-    if (out / new_id).exists():
-        raise SystemExit(f"{out / new_id} already exists; remove it or pick another --out.")
-    dest = out / new_id
     sha = hashlib.sha256(glb.read_bytes()).hexdigest()
     model_file = f"assets/{sha}.glb"
     (dest / "assets").mkdir(parents=True)
@@ -128,7 +145,7 @@ def main(argv=None):
     print(f"Project checked: {dest}")
     if studio:
         target = studio / new_id
-        shutil.copytree(dest, target, dirs_exist_ok=True)
+        shutil.copytree(dest, target)
         print(f"Copied to Studio: {target}")
 
 
