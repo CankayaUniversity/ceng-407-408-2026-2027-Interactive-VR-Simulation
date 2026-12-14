@@ -23,8 +23,10 @@ namespace WorkplaceStudio.Core
         public bool Passed => Mistakes <= CockpitChecklist.MistakesToPass;
         // The 0-based step each mistake was made at, in order.
         public IReadOnlyList<int> MistakeSteps => mistakeSteps;
-        public override string Title => Exam ? "examTitle" : "startTitle";
-        public override string Goal => "startSubtitle";
+        public override string Title => CockpitText.Get(Language, Exam ? "examTitle" : "startTitle");
+        public override string Goal => CockpitText.Get(Language, "startSubtitle");
+        // The card shows Hint itself; Piko stays silent in training and exam.
+        protected override bool RaisesPikoHints => false;
         protected override string CompletionMessage => null;
 
         public string Hint => Exam || Completed || CurrentStep >= CockpitChecklist.StepCount ? null : CockpitText.Hint(Language, CurrentStep);

@@ -202,6 +202,7 @@ namespace WorkplaceStudio.Core
             // Some rules only report what went wrong. Use the current step to say where to act.
             if (!mistakeHint.Control.HasValue && mistakeHint.Subject == PracticeHintSubject.None)
                 mistakeHint = StepHint(state) ?? mistakeHint;
+            if (!RaisesPikoHints) return;
             // A single action may add more than one scoring mistake, but it is one attempt.
             if (++consecutiveMistakes < MistakesBeforeHint) { PikoHintLikely?.Invoke(mistakeHint); return; }
             consecutiveMistakes = 0;
@@ -248,6 +249,8 @@ namespace WorkplaceStudio.Core
         }
 
         protected virtual void ResetProgress() { }
+        // Whether mistakes make Piko speak; a guide with its own hint line turns this off.
+        protected virtual bool RaisesPikoHints => true;
         // Whether a refused action counts as a mistake; if not, only its feedback text is shown.
         protected virtual bool CountsAsMistake(EquipmentRejection rejection) => true;
         protected virtual string RejectionFeedback(EquipmentRejection rejection) => rejection.Reason;

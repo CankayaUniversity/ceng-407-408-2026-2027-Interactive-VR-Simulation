@@ -185,6 +185,34 @@ static partial class Program
             guide.Start(session.Read(id));
             Check(guide.Mistakes == 0 && guide.MistakeSteps.Count == 0 && guide.CurrentStep == 0);
         });
+        Test("the cockpit guide never sends hints to Piko", () =>
+        {
+            foreach (var exam in new[] { false, true })
+            {
+                var (session, guide) = Guided(PikoLanguage.English, exam, 0);
+                int raised = 0;
+                guide.PikoHintChanged += _ => raised++;
+                guide.PikoHintLikely += _ => raised++;
+                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+                Check(guide.Mistakes == 3);
+                var late = Guided(PikoLanguage.English, exam, 11);
+                late.guide.PikoHintChanged += _ => raised++;
+                late.guide.PikoHintLikely += _ => raised++;
+                late.session.SetAirspeed(id, 40);
+                Check(!late.session.Execute(id, EquipmentAction.PullYoke, out _));
+                Check(!late.session.Execute(id, EquipmentAction.PullYoke, out _));
+                Check(late.guide.Mistakes == 2);
+                Check(raised == 0, "exam=" + exam);
+            }
+        });
+        Test("the guide titles are text in the chosen language", () =>
+        {
+            Check(new CockpitPracticeGuide(id, PikoLanguage.English, false).Title == "Takeoff training");
+            Check(new CockpitPracticeGuide(id, PikoLanguage.Turkish, true).Title == "Kalkış sınavı");
+            Check(new CockpitPracticeGuide(id, PikoLanguage.English, false).Goal == "12 steps · about 4 minutes");
+        });
         Test("durations read as minutes and seconds", () =>
         {
             Check(CockpitText.Duration(0) == "0:00");
