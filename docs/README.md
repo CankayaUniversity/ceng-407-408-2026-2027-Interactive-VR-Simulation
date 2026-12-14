@@ -14,6 +14,7 @@ Official repository: [CankayaUniversity/ceng-407-408-2026-2027-Interactive-VR-Si
 - [Nursing room validation](NURSING_ROOM_VALIDATION_2026_11_14.md)
 - [Desktop migration changes](CHANGES_UNITY_DESKTOP.md)
 - [University repository preparation and current changes](CHANGES_UNIVERSITY_NURSING_2026_11_15.md)
+- [Cockpit takeoff training and the new Studio interface (2026-12-14)](CHANGES_COCKPIT_TAKEOFF_2026_12_14.md)
 
 The academic report describes the intended graduation-project scope and distinguishes it from the current implementation. Application documents describe the corresponding implemented prototype and its validation limits.
 
