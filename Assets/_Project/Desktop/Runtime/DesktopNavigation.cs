@@ -30,6 +30,16 @@ namespace WorkplaceStudio.Desktop
         float startFov, progress, moveSeconds = .8f;
         Func<float, float> moveEase;
         Action<DesktopMoveResult> moveCompleted;
+        // Seated: the rig is a child of the seat, so a moving seat carries the camera with no per-frame correction.
+        public bool Seated { get; private set; }
+        public bool Looking { get; private set; }
+        public bool HoldingToLook { get; private set; }
+        Transform seatParent;
+        Vector3 glideFrom, glideTo;
+        Quaternion glideFromRotation;
+        float glideProgress, glideSeconds;
+        bool gliding;
+        float lookProgress, lookSeconds, lookFromYaw, lookFromPitch, lookToYaw, lookToPitch;
 
         public void Initialize()
         {
@@ -83,7 +93,109 @@ namespace WorkplaceStudio.Desktop
         }
         public void ReleasePointer()
         {
+            HoldingToLook = false;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; vertical = 0; Released?.Invoke();
+        }
+        void ApplySeatedLook()
+        {
+            transform.localRotation = Quaternion.Euler(0, yaw, 0); View.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        }
+        // The rig goes under `seat` with the eye at `eyeLocal`; yaw and pitch are relative to the seat. seconds > 0 glides from the current pose.
+        public void Seat(Transform seat, Vector3 eyeLocal, float yaw, float pitch, float seconds = 0f)
+        {
+            CancelMove(); EndSeatedLook();
+            var fromEye = View.transform.position; var fromRotation = View.transform.rotation;
+            if (!Seated) seatParent = transform.parent;
+            Seated = true; body.enabled = false; vertical = 0;
+            transform.SetParent(seat, false);
+            View.transform.localPosition = Vector3.zero;
+            this.yaw = yaw; this.pitch = Mathf.Clamp(pitch, -85, 85);
+            glideTo = eyeLocal; gliding = seconds > 0;
+            if (gliding)
+            {
+                glideFrom = seat.InverseTransformPoint(fromEye); glideFromRotation = Quaternion.Inverse(seat.rotation) * fromRotation;
+                glideProgress = 0; glideSeconds = seconds;
+                transform.localPosition = glideFrom; transform.localRotation = glideFromRotation; View.transform.localRotation = Quaternion.identity;
+            }
+            else { transform.localPosition = eyeLocal; ApplySeatedLook(); }
+        }
+        public void Unseat(Pose pose)
+        {
+            if (!Seated) { Apply(pose); return; }
+            EndSeatedLook(); gliding = false;
+            if (HoldingToLook) ReleasePointer();
+            Seated = false;
+            transform.SetParent(seatParent, false); seatParent = null;
+            View.transform.localPosition = Vector3.up * EyeHeight;
+            Apply(pose);
+        }
+        void EndSeatedLook() { Looking = false; }
+        // Eases the seated yaw/pitch so `world` lands on `viewport` (x right, y up, 0..1).
+        public void LookAt(Vector3 world, Vector2 viewport, float seconds)
+        {
+            if (!Seated) return;
+            gliding = false;
+            var origin = transform.parent != null ? transform.parent.InverseTransformPoint(View.transform.position) : View.transform.position;
+            var target = transform.parent != null ? transform.parent.InverseTransformPoint(world) : world;
+            var d = (target - origin).normalized;
+            if (d.sqrMagnitude < .5f) return;
+            float tan = Mathf.Tan(View.fieldOfView * .5f * Mathf.Deg2Rad);
+            var r = new Vector3((viewport.x - .5f) * 2 * tan * View.aspect, (viewport.y - .5f) * 2 * tan, 1).normalized;
+            // (Rx(p) r).y = d.y with y' = ry cos p - rz sin p; take the root nearest the current pitch.
+            float radius = Mathf.Sqrt(r.y * r.y + r.z * r.z), phase = Mathf.Atan2(r.z, r.y) * Mathf.Rad2Deg;
+            float arc = Mathf.Acos(Mathf.Clamp(d.y / radius, -1, 1)) * Mathf.Rad2Deg;
+            float a = Mathf.DeltaAngle(0, arc - phase), b = Mathf.DeltaAngle(0, -arc - phase);
+            float toPitch = Mathf.Clamp(Mathf.Abs(a - pitch) <= Mathf.Abs(b - pitch) ? a : b, -85, 85);
+            float p = toPitch * Mathf.Deg2Rad;
+            var v = new Vector3(r.x, r.y * Mathf.Cos(p) - r.z * Mathf.Sin(p), r.y * Mathf.Sin(p) + r.z * Mathf.Cos(p));
+            float toYaw = (Mathf.Atan2(d.x, d.z) - Mathf.Atan2(v.x, v.z)) * Mathf.Rad2Deg;
+            toYaw = yaw + Mathf.DeltaAngle(yaw, toYaw);
+            if (seconds <= 0) { yaw = toYaw; pitch = toPitch; ApplySeatedLook(); Looking = false; return; }
+            lookFromYaw = yaw; lookFromPitch = pitch; lookToYaw = toYaw; lookToPitch = toPitch;
+            lookProgress = 0; lookSeconds = seconds; Looking = true;
+        }
+        // Seated right-button press: the pointer is captured for looking.
+        public void BeginHoldToLook()
+        {
+            if (!Seated) return;
+            HoldingToLook = true; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
+        }
+        public void HoldToLook(bool rightPressed)
+        {
+            if (!Seated || !HoldingToLook) return;
+            if (!rightPressed) ReleasePointer();
+        }
+        void UpdateSeated()
+        {
+            float dt = Time.unscaledDeltaTime;
+            var mouse = Mouse.current;
+            if (HoldingToLook) HoldToLook(mouse != null && mouse.rightButton.isPressed);
+            if (gliding)
+            {
+                glideProgress = Mathf.Min(1, glideProgress + dt / glideSeconds);
+                float t = 1 - Mathf.Pow(1 - glideProgress, 3);
+                var to = Quaternion.Euler(pitch, yaw, 0);
+                transform.localPosition = Vector3.Lerp(glideFrom, glideTo, t);
+                var angles = Quaternion.Slerp(glideFromRotation, to, t).eulerAngles;
+                transform.localRotation = Quaternion.Euler(0, angles.y, 0); View.transform.localRotation = Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0, angles.x), -85, 85), 0, 0);
+                if (glideProgress >= 1) { gliding = false; ApplySeatedLook(); }
+            }
+            if (HoldingToLook && Captured && Application.isFocused && mouse != null)
+            {
+                var movement = mouse.delta.ReadValue();
+                if (movement.sqrMagnitude > 0)
+                {
+                    Looking = false;
+                    yaw += movement.x * .12f; pitch = Mathf.Clamp(pitch - movement.y * .12f, -85, 85); ApplySeatedLook();
+                }
+            }
+            if (Looking)
+            {
+                lookProgress = Mathf.Min(1, lookProgress + dt / lookSeconds);
+                float t = lookProgress * lookProgress * (3 - 2 * lookProgress);
+                yaw = Mathf.Lerp(lookFromYaw, lookToYaw, t); pitch = Mathf.Lerp(lookFromPitch, lookToPitch, t); ApplySeatedLook();
+                if (lookProgress >= 1) Looking = false;
+            }
         }
         // A move of `seconds` along `ease` (smoothstep when null), in real time so a paused game does not stop it.
         public void MoveTo(Pose pose, Action<DesktopMoveResult> completed, bool ignoreObstacles = false, float seconds = .8f, Func<float, float> ease = null)
@@ -123,6 +235,7 @@ namespace WorkplaceStudio.Desktop
                 if (progress >= 1) { Moving = false; walkingNeedsGrounding = true; body.enabled = true; var callback = moveCompleted; moveCompleted = null; callback?.Invoke(DesktopMoveResult.Completed); }
                 return;
             }
+            if (Seated) { UpdateSeated(); return; }
             if (!Ready || !Captured || keyboard == null || !Application.isFocused) return;
             var mouse = Mouse.current;
             if (mouse != null)
@@ -162,7 +275,7 @@ namespace WorkplaceStudio.Desktop
         // Shared walking step for desktop input and future device adapters.
         public void MoveWalking(Vector3 direction, bool faster, float deltaTime)
         {
-            if (!Ready || Moving || Spectator) return;
+            if (!Ready || Moving || Spectator || Seated) return;
             PrepareWalking();
             float dt = Mathf.Clamp(deltaTime, 0, .05f);
             direction = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(direction, Vector3.up), 1);

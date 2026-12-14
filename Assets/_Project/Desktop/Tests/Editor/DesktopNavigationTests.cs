@@ -13,7 +13,7 @@ namespace WorkplaceStudio.Tests
 {
     public sealed class DesktopNavigationTests
     {
-        GameObject rig, obstacle;
+        GameObject rig, obstacle, seatObject;
         DesktopNavigation navigation;
         [SetUp] public void SetUp()
         {
@@ -21,7 +21,7 @@ namespace WorkplaceStudio.Tests
             navigation = rig.AddComponent<DesktopNavigation>(); navigation.Initialize();
             navigation.Apply(new Pose { position = new[] { -3000f, 2f, 3000f }, target = new[] { -3000f, 2f, 2990f } });
         }
-        [TearDown] public void TearDown() { Object.DestroyImmediate(rig); if (obstacle != null) Object.DestroyImmediate(obstacle); }
+        [TearDown] public void TearDown() { Object.DestroyImmediate(rig); if (seatObject != null) Object.DestroyImmediate(seatObject); if (obstacle != null) Object.DestroyImmediate(obstacle); }
         [Test] public void SourceCoordinatesRoundTripWithoutHandednessDrift()
         {
             var source = new[] { -5.1407764f, 2.7760885f, -4.3897204f };
@@ -79,6 +79,65 @@ namespace WorkplaceStudio.Tests
             navigation.Spectator = false;
             for (int i = 0; i < 120; i++) navigation.MoveWalking(Vector3.zero, false, .02f);
             Assert.That(navigation.View.transform.position.y, Is.EqualTo(2.4f).Within(.06));
+        }
+        Transform CreateSeat(Vector3 position, float yawDegrees)
+        {
+            seatObject = new GameObject("Seat"); seatObject.transform.position = position; seatObject.transform.rotation = Quaternion.Euler(0, yawDegrees, 0);
+            return seatObject.transform;
+        }
+        [Test] public void SeatPutsTheEyeOnTheSeatAndFollowsIt()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 30); var eye = new Vector3(.3f, 1.2f, .2f);
+            navigation.Seat(seat, eye, 0, -8);
+            Assert.That(navigation.Seated, Is.True);
+            Assert.That(Vector3.Distance(navigation.View.transform.position, seat.TransformPoint(eye)), Is.LessThan(1e-4f));
+            seat.position += new Vector3(0, 10, 100); seat.rotation = Quaternion.Euler(8, 30, 0);
+            Assert.That(Vector3.Distance(navigation.View.transform.position, seat.TransformPoint(eye)), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Angle(navigation.View.transform.forward, seat.forward), Is.EqualTo(8).Within(.1f));
+        }
+        [Test] public void UnseatRestoresWalkingAndThePose()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 30); var oldParent = rig.transform.parent;
+            navigation.Seat(seat, new Vector3(0, 1.2f, 0), 0, 0);
+            var pose = new Pose { position = new[] { -3000f, 2f, 3000f }, target = new[] { -3000f, 2f, 2990f } };
+            navigation.Unseat(pose);
+            Assert.That(navigation.Seated, Is.False);
+            Assert.That(rig.transform.parent, Is.EqualTo(oldParent));
+            Assert.That(rig.GetComponent<CharacterController>().enabled, Is.True);
+            Assert.That(Vector3.Distance(navigation.View.transform.position, Coordinates.ToUnity(pose.position)), Is.LessThan(1e-3f));
+        }
+        [Test] public void LookAtBringsAPointFarBelowTheEyeIntoView()
+        {
+            var seat = CreateSeat(Vector3.zero, 0); navigation.Seat(seat, new Vector3(0, 1.5f, 0), 0, 0);
+            var point = navigation.View.transform.position + Quaternion.Euler(71, 44, 0) * Vector3.forward * .9f;
+            Assert.That(navigation.View.WorldToViewportPoint(point).y, Is.LessThan(0));
+            navigation.LookAt(point, new Vector2(.4f, .45f), 0);
+            var view = navigation.View.WorldToViewportPoint(point);
+            Assert.That(view.z, Is.GreaterThan(0));
+            Assert.That(view.x, Is.EqualTo(.4f).Within(.04f)); Assert.That(view.y, Is.EqualTo(.45f).Within(.04f));
+        }
+        [Test] public void SeatedPitchStaysWithinLimits()
+        {
+            var seat = CreateSeat(Vector3.zero, 0); navigation.Seat(seat, new Vector3(0, 1.5f, 0), 0, 0);
+            navigation.LookAt(navigation.View.transform.position + Vector3.down * 2, new Vector2(.5f, .5f), 0);
+            Assert.That(Mathf.DeltaAngle(0, navigation.View.transform.localEulerAngles.x), Is.GreaterThanOrEqualTo(-85.001f));
+            Assert.That(Mathf.DeltaAngle(0, navigation.View.transform.localEulerAngles.x), Is.LessThanOrEqualTo(85.001f));
+        }
+        [Test] public void SeatedLookEndsWhenTheRightButtonIsUp()
+        {
+            var seat = CreateSeat(Vector3.zero, 0); navigation.Seat(seat, new Vector3(0, 1.5f, 0), 0, 0);
+            navigation.BeginHoldToLook(); Assert.That(navigation.HoldingToLook, Is.True);
+            navigation.HoldToLook(true); Assert.That(navigation.HoldingToLook, Is.True);
+            navigation.HoldToLook(false); Assert.That(navigation.HoldingToLook, Is.False);
+            navigation.BeginHoldToLook(); navigation.Unseat(new Pose { position = new[] { 0f, 2f, 0f }, target = new[] { 0f, 2f, -10f } });
+            Assert.That(navigation.HoldingToLook, Is.False);
+        }
+        [Test] public void SeatedIgnoresWalking()
+        {
+            var seat = CreateSeat(Vector3.zero, 0); navigation.Ready = true; navigation.Seat(seat, new Vector3(0, 1.5f, 0), 0, 0);
+            var before = navigation.View.transform.position;
+            navigation.MoveWalking(Vector3.forward, false, 1);
+            Assert.That(navigation.View.transform.position, Is.EqualTo(before));
         }
     }
     public sealed class HospitalFloorTests
