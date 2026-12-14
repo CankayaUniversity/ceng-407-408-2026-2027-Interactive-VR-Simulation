@@ -77,7 +77,7 @@ namespace WorkplaceStudio.Desktop
             : Capture();
         public void Apply(Pose pose)
         {
-            CancelMove(); body.enabled = false;
+            LeaveSeat(); CancelMove(); body.enabled = false;
             transform.position = Coordinates.ToUnity(pose.position) - Vector3.up * EyeHeight;
             var direction = Coordinates.ToUnity(pose.target) - View.transform.position;
             var look = Quaternion.LookRotation(direction.normalized, Vector3.up).eulerAngles;
@@ -87,7 +87,7 @@ namespace WorkplaceStudio.Desktop
         }
         public void CapturePointer()
         {
-            if (!Ready || Moving) return;
+            if (!Ready || Moving || Seated) return;
             if (!Spectator) PrepareWalking();
             Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
         }
@@ -104,6 +104,7 @@ namespace WorkplaceStudio.Desktop
         public void Seat(Transform seat, Vector3 eyeLocal, float yaw, float pitch, float seconds = 0f)
         {
             CancelMove(); EndSeatedLook();
+            if (HoldingToLook) ReleasePointer();
             var fromEye = View.transform.position; var fromRotation = View.transform.rotation;
             if (!Seated) seatParent = transform.parent;
             Seated = true; body.enabled = false; vertical = 0;
@@ -121,21 +122,30 @@ namespace WorkplaceStudio.Desktop
         }
         public void Unseat(Pose pose)
         {
-            if (!Seated) { Apply(pose); return; }
+            LeaveSeat(); Apply(pose);
+        }
+        // Back to the old parent with the camera where it is now; Apply and MoveTo call it first, so no other move runs under a seat.
+        void LeaveSeat()
+        {
+            if (!Seated) return;
             EndSeatedLook(); gliding = false;
             if (HoldingToLook) ReleasePointer();
+            var eye = View.transform.position; var look = View.transform.rotation.eulerAngles;
             Seated = false;
             transform.SetParent(seatParent, false); seatParent = null;
             View.transform.localPosition = Vector3.up * EyeHeight;
-            Apply(pose);
+            yaw = look.y; pitch = Mathf.Clamp(Mathf.DeltaAngle(0, look.x), -85, 85);
+            transform.position = eye - Vector3.up * EyeHeight;
+            transform.rotation = Quaternion.Euler(0, yaw, 0); View.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+            vertical = 0; walkingNeedsGrounding = true; body.enabled = true;
         }
         void EndSeatedLook() { Looking = false; }
         // Eases the seated yaw/pitch so `world` lands on `viewport` (x right, y up, 0..1).
         public void LookAt(Vector3 world, Vector2 viewport, float seconds)
         {
             if (!Seated) return;
-            gliding = false;
-            var origin = transform.parent != null ? transform.parent.InverseTransformPoint(View.transform.position) : View.transform.position;
+            // A glide keeps running; the look is solved from where the eye will be.
+            var origin = gliding ? glideTo : transform.localPosition;
             var target = transform.parent != null ? transform.parent.InverseTransformPoint(world) : world;
             var d = (target - origin).normalized;
             if (d.sqrMagnitude < .5f) return;
@@ -167,19 +177,8 @@ namespace WorkplaceStudio.Desktop
         }
         void UpdateSeated()
         {
-            float dt = Time.unscaledDeltaTime;
             var mouse = Mouse.current;
             if (HoldingToLook) HoldToLook(mouse != null && mouse.rightButton.isPressed);
-            if (gliding)
-            {
-                glideProgress = Mathf.Min(1, glideProgress + dt / glideSeconds);
-                float t = 1 - Mathf.Pow(1 - glideProgress, 3);
-                var to = Quaternion.Euler(pitch, yaw, 0);
-                transform.localPosition = Vector3.Lerp(glideFrom, glideTo, t);
-                var angles = Quaternion.Slerp(glideFromRotation, to, t).eulerAngles;
-                transform.localRotation = Quaternion.Euler(0, angles.y, 0); View.transform.localRotation = Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0, angles.x), -85, 85), 0, 0);
-                if (glideProgress >= 1) { gliding = false; ApplySeatedLook(); }
-            }
             if (HoldingToLook && Captured && Application.isFocused && mouse != null)
             {
                 var movement = mouse.delta.ReadValue();
@@ -189,18 +188,35 @@ namespace WorkplaceStudio.Desktop
                     yaw += movement.x * .12f; pitch = Mathf.Clamp(pitch - movement.y * .12f, -85, 85); ApplySeatedLook();
                 }
             }
+            AdvanceSeated(Time.unscaledDeltaTime);
+        }
+        // The seat glide and the eased look, per frame; public so tests can step them without a player loop.
+        public void AdvanceSeated(float dt)
+        {
+            if (!Seated) return;
             if (Looking)
             {
                 lookProgress = Mathf.Min(1, lookProgress + dt / lookSeconds);
                 float t = lookProgress * lookProgress * (3 - 2 * lookProgress);
-                yaw = Mathf.Lerp(lookFromYaw, lookToYaw, t); pitch = Mathf.Lerp(lookFromPitch, lookToPitch, t); ApplySeatedLook();
+                yaw = Mathf.Lerp(lookFromYaw, lookToYaw, t); pitch = Mathf.Lerp(lookFromPitch, lookToPitch, t);
                 if (lookProgress >= 1) Looking = false;
+                if (!gliding) ApplySeatedLook();
+            }
+            if (gliding)
+            {
+                glideProgress = Mathf.Min(1, glideProgress + dt / glideSeconds);
+                float t = 1 - Mathf.Pow(1 - glideProgress, 3);
+                var to = Quaternion.Euler(pitch, yaw, 0);
+                transform.localPosition = Vector3.Lerp(glideFrom, glideTo, t);
+                var angles = Quaternion.Slerp(glideFromRotation, to, t).eulerAngles;
+                transform.localRotation = Quaternion.Euler(0, angles.y, 0); View.transform.localRotation = Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0, angles.x), -85, 85), 0, 0);
+                if (glideProgress >= 1) { gliding = false; transform.localPosition = glideTo; ApplySeatedLook(); }
             }
         }
         // A move of `seconds` along `ease` (smoothstep when null), in real time so a paused game does not stop it.
         public void MoveTo(Pose pose, Action<DesktopMoveResult> completed, bool ignoreObstacles = false, float seconds = .8f, Func<float, float> ease = null)
         {
-            CancelMove(); ReleasePointer();
+            LeaveSeat(); CancelMove(); ReleasePointer();
             Vector3 to = Coordinates.ToUnity(pose.position), from = View.transform.position;
             Vector3 delta = to - from;
             // Preserve the existing editor's blocked-path behavior; no teleport through equipment.

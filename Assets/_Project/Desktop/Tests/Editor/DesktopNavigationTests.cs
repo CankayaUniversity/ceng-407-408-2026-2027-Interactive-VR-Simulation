@@ -139,6 +139,49 @@ namespace WorkplaceStudio.Tests
             navigation.MoveWalking(Vector3.forward, false, 1);
             Assert.That(navigation.View.transform.position, Is.EqualTo(before));
         }
+        [Test] public void ApplyWhileSeatedLeavesTheSeatFirst()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 30); var oldParent = rig.transform.parent;
+            navigation.Seat(seat, new Vector3(0, 1.2f, 0), 0, 0);
+            var pose = new Pose { position = new[] { -3000f, 2f, 3000f }, target = new[] { -3000f, 2f, 2990f } };
+            navigation.Apply(pose);
+            Assert.That(navigation.Seated, Is.False);
+            Assert.That(rig.transform.parent, Is.EqualTo(oldParent));
+            Assert.That(rig.GetComponent<CharacterController>().enabled, Is.True);
+            Assert.That(Vector3.Distance(navigation.View.transform.position, Coordinates.ToUnity(pose.position)), Is.LessThan(1e-3f));
+        }
+        [Test] public void MoveToWhileSeatedLeavesTheSeatFirst()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 30); var oldParent = rig.transform.parent;
+            navigation.Seat(seat, new Vector3(0, 1.2f, 0), 0, 0);
+            navigation.MoveTo(new Pose { position = new[] { -3000f, 2f, 2997f }, target = new[] { -3000f, 2f, 2990f } }, value => { });
+            Assert.That(navigation.Seated, Is.False);
+            Assert.That(rig.transform.parent, Is.EqualTo(oldParent));
+            Assert.That(navigation.Moving, Is.True);
+        }
+        [Test] public void CapturePointerWhileSeatedDoesNothing()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 30); navigation.Ready = true;
+            navigation.Seat(seat, new Vector3(0, 1.2f, 0), 0, 0);
+            var before = navigation.View.transform.position;
+            navigation.CapturePointer();
+            Assert.That(navigation.Seated, Is.True);
+            Assert.That(navigation.View.transform.position, Is.EqualTo(before));
+            Assert.That(rig.GetComponent<CharacterController>().enabled, Is.False);
+            Assert.That(navigation.HoldingToLook, Is.False);
+        }
+        [Test] public void AGlideSurvivesALookAt()
+        {
+            var seat = CreateSeat(Vector3.zero, 0); var eye = new Vector3(0, 1.5f, 0);
+            navigation.Seat(seat, eye, 0, 0, 1);
+            var point = seat.TransformPoint(eye + Quaternion.Euler(30, 40, 0) * Vector3.forward * 2);
+            navigation.LookAt(point, new Vector2(.4f, .45f), .5f);
+            for (int i = 0; i < 25; i++) navigation.AdvanceSeated(.1f);
+            Assert.That(navigation.Looking, Is.False);
+            Assert.That(Vector3.Distance(navigation.View.transform.position, seat.TransformPoint(eye)), Is.LessThan(1e-3f));
+            var view = navigation.View.WorldToViewportPoint(point);
+            Assert.That(view.x, Is.EqualTo(.4f).Within(.01f)); Assert.That(view.y, Is.EqualTo(.45f).Within(.01f));
+        }
     }
     public sealed class HospitalFloorTests
     {
