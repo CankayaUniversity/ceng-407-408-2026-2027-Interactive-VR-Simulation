@@ -151,6 +151,45 @@ Unity'den bağımsız kurallar Core'dadır:
 `--hud-tour-only scene` bu ekranı iki sahnede gezer
 (`desktop-tools/Run-HudTour.ps1 -Only scene`).
 
+## Kokpit kalkış eğitimi
+
+Pist 27 kokpitinde öğrenci 12 adımlık kalkış öncesi listeyi gerçek kumandalara
+tıklayarak yapar, 55 knot'ta lövyeyi çeker, uçak kalkıp yaklaşık bir dakika uçar
+ve sonuç kartı süreyi ve hataları gösterir. Aynı akış yardımsız bir sınav olarak
+da çalışır. Kokpit `project.json`'da yer almaz; cihaz yalnız bellekte durur ve
+`EquipmentSession.Kinds`'e `cockpit` eklenmez. Hiçbir şey kaydedilmez.
+
+Core (`Assets/_Project/Desktop/Core`, UnityEngine yok, `desktop-tests` içinde test edilir):
+- `CockpitChecklist`: 12 adım, 10 kumanda, adım sayısına göre poz. Sağ lövye yarısı sol lövyedir. Bir kumandaya tıklamak sıradaki kullanımını, hepsi geçmişse son kullanımını anlatır.
+- `EquipmentSession`: kokpit eylemleri ve durum alanları. Sıra kuralı burada: yanlış kumanda, "zaten yapıldı" ve "erken" ret nedenleridir. `EquipmentAction`'a değerler yalnız sona eklenir.
+- `CockpitPracticeGuide`, `CockpitText`: hataları sayar, ipucunu ve geri bildirimi verir; Türkçe ve İngilizce metinler (dil yalnız Settings'te seçilir).
+- `TakeoffRoute`: koşu ve rota, zamanın saf fonksiyonu (fizik yok). 5,5 kt/s hızlanma, 55 kt'ta çekiş, 2 s kalkış dönüşü, 700 fpm tırmanış, 20. saniyeden sonra 25 s'lik 15° bankla sola dönüş, 60 s uçuş.
+- `CockpitDials`: adıma ve örneğe göre ibre açıları.
+- `CockpitRecognition`: kokpiti yalnız düğüm adlarından tanır.
+
+Runtime (`Assets/_Project/Desktop/Runtime`):
+- `CockpitRig`: sahnedeki düğümleri bağlar, tıklamayı (`Pick`, ilk ışın isabeti) kumandaya çevirir, göz yerini verir.
+- `CockpitControls`: kumanda hareketleri (eylem başına adım tablosu, hareket sürerken ikinci tıklama yok sayılır). `CockpitGauges`: ibreler, kartlar, panel ışıkları.
+- `CockpitFlight`: uçak düğümü (kabinin kökleri bu düğümün çocuğu olur), rota, geniş düz zemin, sis, far 15 000 m. `End` her şeyi eski haline getirir.
+- `CockpitLesson`: bir dersi yürütür (Checklist, Rolling, Flying, Result). `CockpitEngine`: sentezlenmiş motor sesi ve dönen pervane diski.
+- `DesktopCockpitLesson.cs` (`DesktopBootstrap`'in kısmi dosyası): başlangıç kartı, ders kartı, kumanda çevresindeki halka, uçuş ve sonuç kartları, tıklama. `DesktopNavigation` oturma modunu sağlar.
+- Sahneden çıkmadan önce `EndCockpitLesson` oturağı bırakır ve kamerayı, sisi, düğümleri eski haline getirir.
+
+Tanıma: `LocalSceneLoader` sahneyi yüklerken `CockpitRecognition` ile kokpiti arar; bulursa `CockpitRig` kurulur ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve `Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir (eski pişirme tanınmaz).
+
+Pişirme ad sözleşmesi (`ai-scene-generator/blender/bake_parts.py`, `ai-scene-generator/web/atelier_brief.md`):
+- Kumandanın grubu yalnız oynayan parçayı taşır; başlangıç noktası eksen ya da kayma başlangıcıdır.
+- Sabit parçalar `_plate`, `_slot`, `_scale`, `_boot`, `_bushing` ile biter ve kumanda oynarken yerinde kalır.
+- İbreler `<Gösterge>_needle<n>` (en uzun önce), eğilen simge `_symbol`, dönen kadran `_card` olarak adlandırılır.
+- Parçalar ad sonuna göre ayrı bırakılır; `blender/glb_tree.py` sonucu GLB düğüm ağacından okur.
+
+Yeniden pişirme: `ai-scene-generator/tools/rebake_atelier.py --job <iş klasörü> --project <v1 projesi> --out <klasör> [--rename ESKİ=YENİ]` Claude'suz yeni sürüm projesi üretir (başlık "· v2"). `blender/rename_objects.py` blend'de nesne adlarını değiştirir. Canlı motor `ai3d` değişmez; Studio'nun kütüphanesine kopyalamak elle yapılır.
+
+Tur: `desktop-tools/Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit` kütüphanedeki
+`ai-pist-27…-v2` sahnesini açar, eğitimi ve sınavı uçtan uca yapar
+(`cockpit-01-card` … `cockpit-08-exam-result`, `done.txt`). Betik v2 klasörünü
+tur verisine kopyalar. Kare süreleri `--fps-log` ile günlüğe yazılır.
+
 ## Gelecek modüller
 
 Yerel AI üretimi bu dilimde yoktur. Gelecekteki modülün ilk sınırı yerel

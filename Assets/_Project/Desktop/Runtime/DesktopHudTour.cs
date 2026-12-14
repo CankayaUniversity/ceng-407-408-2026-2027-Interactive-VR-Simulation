@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -17,6 +17,8 @@ namespace WorkplaceStudio.Desktop
     // into the folder (the pictures in Resources/StudioThumbnails come from here).
     // "--hud-tour-only scene" walks the scene screen in the team's nursing room and in a copy of Pist 27
     // (desktop-tools/Run-HudTour.ps1 -Only scene).
+    // "--hud-tour-only cockpit" flies the takeoff training and then the exam in Pist 27's cockpit (v2)
+    // (desktop-tools/Run-HudTour.ps1 -Only cockpit).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -123,6 +125,126 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
+        // The takeoff training and the exam in the rebaked Pist 27 (folder ai-pist-27…-v2): the start card, the checklist
+        // with a look at the panel, the run, the climb and the turn, the result, then the exam with a mistake, a few
+        // steps and the rest at four times the speed. Every step is clicked through UseCockpitControl, the same path as
+        // a click at the control's centre; a control that does not take its click is named in the log.
+        IEnumerator CockpitTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot, Func<string, VisualElement, bool> press)
+        {
+            // The frame times are measured at the focused pace even when another window has the focus.
+            bool touring = true;
+            IEnumerator KeepPace() { while (touring) { OnApplicationFocus(true); yield return new WaitForSecondsRealtime(1f); } }
+            StartCoroutine(KeepPace());
+            yield return wait(120f, () => home.FogGone && !LoadRunning);
+            var entry = scenes.FirstOrDefault(s => s.IsUserScene && s.Folder != null
+                && Path.GetFileName(s.Folder).StartsWith("ai-pist-27", StringComparison.Ordinal)
+                && Path.GetFileName(s.Folder).EndsWith("-v2", StringComparison.Ordinal));
+            if (entry == null) { Debug.LogWarning("HUD tour: no Pist 27 v2 scene in the library"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no scene"); yield break; }
+            var opening = EnterScene(entry, EnterMode.Open);
+            yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy && environment?.Cockpit != null);
+            if (environment?.Cockpit == null) { Debug.LogWarning("HUD tour: the scene opened without a cockpit"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no cockpit"); yield break; }
+            yield return wait(1.5f, null);
+            yield return shot("cockpit-01-card");
+
+            // One step: the click, then the wait for the step to count (and for the control to stop moving).
+            IEnumerator Do(int step)
+            {
+                var guide = cockpitLesson.Guide;
+                var control = CockpitChecklist.Steps[step].Control;
+                // A person reads the card and the camera turns to the control (1 s) before the click.
+                yield return wait(1.3f, null);
+                yield return wait(6f, () => !cockpitLesson.Rig.IsMoving(control));
+                if (!UseCockpitControl(control)) Debug.LogWarning("HUD tour: step " + (step + 1) + " " + control + " was not used (picked " + PickedAt(control) + ")");
+                yield return wait(3f, () => guide.CurrentStep > step || guide.Completed);
+                if (guide.CurrentStep > step || guide.Completed) yield break;
+                // A control hidden behind another one cannot be clicked from the eye: say so, then take the step
+                // straight, so the rest of the tour still shows.
+                Debug.LogWarning("HUD tour: step " + (step + 1) + " " + control + " did not advance (picked " + PickedAt(control) + ")");
+                cockpitLesson.Use(control);
+                yield return wait(3f, () => guide.CurrentStep > step || guide.Completed);
+            }
+            Func<string> finish = () => CockpitText.Get(CockpitLanguage, "finish");
+
+            // Training.
+            if (!press(CockpitText.Get(CockpitLanguage, "begin"), cockpitStartCard)) { Debug.LogWarning("HUD tour: no start button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no start"); yield break; }
+            yield return wait(3f, () => cockpitLesson != null);
+            yield return wait(2f, null);
+            // The dark panel before the master switch, then the first two steps.
+            var rig = cockpitLesson.Rig;
+            navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
+            yield return wait(1f, null);
+            yield return shot("cockpit-01b-dark-panel");
+            for (int step = 0; step < 2; step++) yield return Do(step);
+            // The third step: the ring on the fuel selector with the lever at LEFT, then the lever at BOTH.
+            yield return wait(1.3f, null);
+            yield return shot("cockpit-02a-fuel-before");
+            yield return Do(2);
+            yield return wait(.1f, null);
+            yield return shot("cockpit-02c-fuel-after");
+            yield return wait(2.5f, null);
+            yield return shot("cockpit-02-step3");
+            // A look at the panel (the dials and the lights), then back to the checklist.
+            navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
+            yield return wait(1f, null);
+            yield return shot("cockpit-02b-gauges");
+            for (int step = 3; step < 10; step++) yield return Do(step);
+            yield return Do(10);
+            yield return wait(5f, null);
+            yield return shot("cockpit-03-roll");
+            yield return wait(30f, () => cockpitLesson.Flight.Sample.Knots >= 55);
+            yield return Do(11);
+            yield return wait(30f, () => cockpitLesson.Phase == CockpitPhase.Flying);
+            yield return wait(40f, () => cockpitLesson.Flight.Sample.FlightSeconds >= 10);
+            yield return shot("cockpit-04-climb");
+            yield return wait(40f, () => cockpitLesson.Flight.Sample.FlightSeconds >= 32);
+            yield return shot("cockpit-05-turn");
+            yield return wait(60f, () => cockpitLesson.Phase == CockpitPhase.Result);
+            yield return wait(2f, null);
+            yield return shot("cockpit-06-result");
+            if (cockpitLesson.Phase != CockpitPhase.Result) Debug.LogWarning("HUD tour: the training did not reach the result");
+            press(finish(), cockpitResultCard);
+            yield return wait(3f, () => cockpitLesson == null);
+            if (cockpitLesson != null) EndCockpitLesson();
+            yield return wait(2f, null);
+
+            // Exam: one wrong control, two steps, then the rest quickly.
+            if (!press(CockpitText.Get(CockpitLanguage, "exam"), cockpitStartCard)) { Debug.LogWarning("HUD tour: no exam button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no exam"); yield break; }
+            yield return wait(3f, () => cockpitLesson != null);
+            yield return wait(2f, null);
+            UseCockpitControl("Throttle");
+            yield return wait(.5f, null);
+            for (int step = 0; step < 2; step++) yield return Do(step);
+            yield return wait(2.5f, null);
+            yield return shot("cockpit-07-exam-step");
+            Time.timeScale = 4;
+            for (int step = 2; step < 10; step++) yield return Do(step);
+            yield return Do(10);
+            yield return wait(30f, () => cockpitLesson.Flight.Sample.Knots >= 55);
+            yield return Do(11);
+            yield return wait(120f, () => cockpitLesson.Phase == CockpitPhase.Result);
+            Time.timeScale = 1;
+            yield return wait(2f, null);
+            yield return shot("cockpit-08-exam-result");
+            press(finish(), cockpitResultCard);
+            yield return wait(3f, () => cockpitLesson == null);
+            if (cockpitLesson != null) EndCockpitLesson();
+            Time.timeScale = 1;
+            touring = false;
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
+        // What a click at the control's centre would pick, for the tour's log.
+        string PickedAt(string control)
+        {
+            var rig = cockpitLesson?.Rig;
+            if (rig == null) return "no lesson";
+            var point = StagePoint(rig.ControlBounds(control).center);
+            if (!point.HasValue) return "off the screen";
+            var size = stage.contentRect.size;
+            var ray = navigation.View.ViewportPointToRay(new Vector3(point.Value.x / size.x, 1 - point.Value.y / size.y));
+            return rig.Pick(ray, point.Value, StagePoint) ?? "nothing";
+        }
+
         IEnumerator HudTour(string folder)
         {
             Directory.CreateDirectory(folder);
@@ -162,6 +284,11 @@ namespace WorkplaceStudio.Desktop
             if (HudTourOnly() == "scene")
             {
                 yield return SceneTour(folder, Wait, Shot);
+                yield break;
+            }
+            if (HudTourOnly() == "cockpit")
+            {
+                yield return CockpitTour(folder, Wait, Shot, Press);
                 yield break;
             }
             // The camera coming down onto the overview while the fog parts (about halfway).

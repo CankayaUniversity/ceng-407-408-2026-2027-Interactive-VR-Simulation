@@ -2,13 +2,14 @@
 #   .\desktop-tools\Run-HudTour.ps1 -Name t09
 #   .\desktop-tools\Run-HudTour.ps1 -Name home -Only studio -Width 1280 -Height 720
 #   .\desktop-tools\Run-HudTour.ps1 -Name scene-1440 -Only scene
+#   .\desktop-tools\Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit
 # Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
 # so the tour never touches the user's own data. Three of the user's generated scenes are copied in as samples.
 # Every run logs its frame times (--fps-log); the lines are printed at the end.
 # The app opens a window for 1-3 minutes (the full tour takes longer).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
-    [ValidateSet('', 'studio', 'thumbnails', 'scene')][string]$Only = '',
+    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit')][string]$Only = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',
@@ -16,6 +17,8 @@ param(
     [int]$TimeoutSeconds = 360
 )
 $ErrorActionPreference = 'Stop'
+# The cockpit tour flies the training (about 3 minutes) and the exam after it.
+if ($Only -eq 'cockpit' -and -not $PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = 720 }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Uygulama bulunamadı: $Exe. Önce desktop-tools\Build-Windows.ps1 çalıştırın." }
@@ -29,6 +32,12 @@ foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe
     $source = Join-Path $userProjects $sample
     if (Test-Path -LiteralPath (Join-Path $source 'project.json')) { Copy-Item -LiteralPath $source -Destination $projects -Recurse }
     else { Write-Warning "Örnek sahne bulunamadı: $source" }
+}
+if ($Only -eq 'cockpit') {
+    # The cockpit tour needs the rebaked Pist 27 (its folder ends with -v2).
+    $v2 = Get-ChildItem -LiteralPath $userProjects -Directory -Filter 'ai-pist-27*-v2' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($v2) { Copy-Item -LiteralPath $v2.FullName -Destination $projects -Recurse }
+    else { Write-Warning "Pist 27 v2 bulunamadı: $userProjects" }
 }
 # The samples are copied without source\: Studio finds their photo and layers in the engine's job folders itself
 # (SourceLocator.Backfill) and keeps them in each copy's source\ folder.
