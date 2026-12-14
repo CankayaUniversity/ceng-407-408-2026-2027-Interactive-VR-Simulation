@@ -506,12 +506,6 @@ namespace WorkplaceStudio.Tests
                     if (radius == 0) tried = "centre " + centre.Value + " picks " + (picked ?? "nothing");
                     if (picked == name) click = point;
                 }
-            // The primitive's right yoke stands in front of the flap lever from the left seat: that one goes in by the lesson's entry.
-            if (!click.HasValue && name == "FlapSwitch")
-            {
-                Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>().Use(name), Is.True, name + " was not used.");
-                yield break;
-            }
             Assert.That(stage.contentRect.Contains(click ?? Vector2.one * -1), Is.True, name + " cannot be clicked on the scene: " + tried);
             var world = stage.LocalToWorld(click.Value);
             foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })

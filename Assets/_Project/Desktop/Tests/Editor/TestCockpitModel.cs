@@ -87,7 +87,7 @@ namespace WorkplaceStudio.Tests
             foreach (var (name, x) in new[] { ("CarbHeat", -0.07f), ("Throttle", -0.01f), ("Mixture", 0.05f) })
                 all.Add(P(name, x, 0.62f, -0.552f, 0.03f, 0.03f, 0.06f, offset: new[] { 0, 0, 0.03f }));
             all.Add(P("IgnitionKey", -0.45f, 0.62f, -0.552f, 0.02f, 0.03f, 0.03f));
-            all.Add(P("FlapSwitch", 0.25f, 0.62f, -0.552f, 0.01f, 0.01f, 0.03f));
+            all.Add(P("FlapSwitch", 0.25f, 0.50f, -0.552f, 0.01f, 0.01f, 0.03f));
             all.Add(P("TrimWheel", -0.035f, 0.30f, -0.305f, 0.016f, 0.14f, 0.14f));
             all.Add(P("Yoke_Left", -0.238f, 0.774f, -0.552f, 0.28f, 0.1f, 0.2f, offset: new[] { 0, 0, 0.1f }));
             all.Add(P("Yoke_Right", 0.238f, 0.774f, -0.552f, 0.28f, 0.1f, 0.2f, offset: new[] { 0, 0, 0.1f }));
@@ -99,8 +99,8 @@ namespace WorkplaceStudio.Tests
             all.Add(P("FuelSelector_plate", 0, 0.075f, -0.03f, 0.11f, 0.004f, 0.11f));
             foreach (var (name, x) in new[] { ("CarbHeat", -0.07f), ("Throttle", -0.01f), ("Mixture", 0.05f) })
                 all.Add(P(name + "_bushing", x, 0.62f, -0.5545f, 0.04f, 0.04f, 0.008f));
-            all.Add(P("FlapSwitch_slot", 0.25f, 0.62f, -0.552f, 0.016f, 0.056f, 0.004f));
-            all.Add(P("FlapSwitch_scale", 0.275f, 0.62f, -0.5555f, 0.02f, 0.056f, 0.002f));
+            all.Add(P("FlapSwitch_slot", 0.25f, 0.50f, -0.552f, 0.016f, 0.056f, 0.004f));
+            all.Add(P("FlapSwitch_scale", 0.275f, 0.50f, -0.5555f, 0.02f, 0.056f, 0.002f));
             all.Add(P("Yoke_Left_boot", -0.238f, 0.774f, -0.5565f, 0.12f, 0.12f, 0.01f));
             all.Add(P("Yoke_Right_boot", 0.238f, 0.774f, -0.5565f, 0.12f, 0.12f, 0.01f));
             if (bake == TestCockpitBake.NoNeedles) return all;
