@@ -28,7 +28,8 @@ namespace WorkplaceStudio.Desktop
         bool fogOn;
         FogMode fogMode;
         float fogStart, fogEnd, far;
-        Color fogColour;
+        Color fogColour, background;
+        CameraClearFlags clearFlags;
 
         public CockpitFlight(CockpitRig rig, Camera view)
         {
@@ -94,6 +95,7 @@ namespace WorkplaceStudio.Desktop
             RenderSettings.fog = fogOn; RenderSettings.fogMode = fogMode;
             RenderSettings.fogStartDistance = fogStart; RenderSettings.fogEndDistance = fogEnd; RenderSettings.fogColor = fogColour;
             view.farClipPlane = far;
+            view.clearFlags = clearFlags; view.backgroundColor = background;
             // Inactive first: Destroy waits for the end of the frame, a search must not find the node meanwhile.
             ground.SetActive(false); aircraft.gameObject.SetActive(false);
             Object.Destroy(ground); Object.Destroy(aircraft.gameObject); Object.Destroy(groundMaterial);
@@ -114,6 +116,7 @@ namespace WorkplaceStudio.Desktop
         {
             fogOn = RenderSettings.fog; fogMode = RenderSettings.fogMode; fogStart = RenderSettings.fogStartDistance;
             fogEnd = RenderSettings.fogEndDistance; fogColour = RenderSettings.fogColor; far = view.farClipPlane;
+            clearFlags = view.clearFlags; background = view.backgroundColor;
 
             var environment = rig.transform;
             var airfield = environment.Cast<Transform>().FirstOrDefault(t => t.name == "Airfield");
@@ -137,6 +140,8 @@ namespace WorkplaceStudio.Desktop
             RenderSettings.fogStartDistance = FogStart; RenderSettings.fogEndDistance = FogEnd;
             RenderSettings.fogColor = hazeMaterial != null ? ColourOf(hazeMaterial) : new Color(.72f, .78f, .85f);
             view.farClipPlane = FarClip;
+            // The sky is the horizon's fog colour, not black: the ground's far edge melts into it.
+            view.clearFlags = CameraClearFlags.SolidColor; view.backgroundColor = RenderSettings.fogColor;
             foreach (var node in haze) { hidden.Add((node.gameObject, node.gameObject.activeSelf)); node.gameObject.SetActive(false); }
         }
 

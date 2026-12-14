@@ -25,7 +25,13 @@ namespace WorkplaceStudio.Desktop
             public readonly Material Material;
             public readonly string Property;
             public readonly Color Color;
-            public Glow(Material material, string property, Color color) { Material = material; Property = property; Color = color; }
+            // The base colour (the face, the digits baked into its picture) goes dim with the glow.
+            public readonly string FaceProperty;
+            public readonly Color Face;
+            public Glow(Material material, string property, Color color, string faceProperty, Color face)
+            {
+                Material = material; Property = property; Color = color; FaceProperty = faceProperty; Face = face;
+            }
         }
 
         const string FirstNeedle = "Airspeed_needle0";
@@ -96,8 +102,10 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        // Panel lights are the renderers whose material name starts with "Emit": the stored colour with the master on,
-        // black without it. Each gets its own material, so no other scene sharing the model's materials changes.
+        // Panel lights are the renderers whose material name starts with "Emit" (not the horizon haze): the stored
+        // colour with the master on, black without it. The real model bakes the radio digits and the lamp colours into
+        // the base colour as well as the emissive one, so a dark light has its face dimmed too. Each gets its own
+        // material, so no other scene sharing the model's materials changes.
         void CollectLights(Transform environment)
         {
             foreach (var renderer in environment.GetComponentsInChildren<Renderer>(true))
@@ -107,16 +115,25 @@ namespace WorkplaceStudio.Desktop
                 {
                     if (!IsLight(material)) continue;
                     var property = material.HasProperty("emissiveFactor") ? "emissiveFactor" : material.HasProperty("_EmissionColor") ? "_EmissionColor" : null;
-                    if (property != null) lights.Add(new Glow(material, property, material.GetColor(property)));
+                    var face = material.HasProperty("baseColorFactor") ? "baseColorFactor" : material.HasProperty("_BaseColor") ? "_BaseColor" : null;
+                    if (property != null) lights.Add(new Glow(material, property, material.GetColor(property), face, face != null ? material.GetColor(face) : Color.black));
                 }
             }
         }
 
-        static bool IsLight(Material material) => material != null && material.name.StartsWith("Emit", StringComparison.Ordinal);
+        static bool IsLight(Material material) =>
+            material != null && material.name.StartsWith("Emit", StringComparison.Ordinal) && material.name.IndexOf("Haze", StringComparison.Ordinal) < 0;
+
+        // A dark light keeps this share of its face colour.
+        const float DarkFace = .12f;
 
         public void SetLights(bool on)
         {
-            foreach (var light in lights) light.Material.SetColor(light.Property, on ? light.Color : Color.black);
+            foreach (var light in lights)
+            {
+                light.Material.SetColor(light.Property, on ? light.Color : Color.black);
+                if (light.FaceProperty != null) light.Material.SetColor(light.FaceProperty, on ? light.Face : new Color(light.Face.r * DarkFace, light.Face.g * DarkFace, light.Face.b * DarkFace, light.Face.a));
+            }
         }
 
         // The lights' own materials go with the rig.

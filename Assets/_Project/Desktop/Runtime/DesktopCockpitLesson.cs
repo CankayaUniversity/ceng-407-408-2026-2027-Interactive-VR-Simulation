@@ -213,12 +213,13 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The ring around the next control (training only, until the pull): centred on the box's projection, a little
-        // wider than the box; hidden when the control is off the scene.
+        // wider than the box; hidden when the control is off the scene. The yoke's box is its grip (see RingBounds),
+        // and its ring is never larger than the largest ring the other controls get in this view.
         void UpdateCockpitRing()
         {
             var lesson = cockpitLesson;
             var next = lesson.Exam || lesson.Phase >= CockpitPhase.Flying ? null : lesson.Next;
-            var box = next == null ? default : lesson.Rig.ControlBounds(next);
+            var box = next == null ? default : lesson.Rig.RingBounds(next);
             Vector2? centre = next == null ? null : StagePoint(box.center);
             var size = stage.contentRect.size;
             if (!centre.HasValue || centre.Value.x < 0 || centre.Value.y < 0 || centre.Value.x > size.x || centre.Value.y > size.y)
@@ -226,15 +227,15 @@ namespace WorkplaceStudio.Desktop
                 if (cockpitRing != null) cockpitRing.style.display = DisplayStyle.None;
                 return;
             }
-            Vector2 min = centre.Value, max = centre.Value;
-            for (int i = 0; i < 8; i++)
+            float diameter = RingDiameter(box);
+            if (CockpitChecklist.ControlFor(next) == "Yoke_Left")
             {
-                var corner = new Vector3(i % 2 == 0 ? box.min.x : box.max.x, (i / 2) % 2 == 0 ? box.min.y : box.max.y, i / 4 == 0 ? box.min.z : box.max.z);
-                var point = StagePoint(corner);
-                if (!point.HasValue) continue;
-                min = Vector2.Min(min, point.Value); max = Vector2.Max(max, point.Value);
+                float cap = 0;
+                foreach (var control in CockpitChecklist.Controls)
+                    if (control != "Yoke_Left" && lesson.Rig.HasControl(control) && StagePoint(lesson.Rig.RingBounds(control).center).HasValue)
+                        cap = Mathf.Max(cap, RingDiameter(lesson.Rig.RingBounds(control)));
+                if (cap > 0) diameter = Mathf.Min(diameter, cap);
             }
-            float diameter = Mathf.Max(RingMinimum, Mathf.Max(max.x - min.x, max.y - min.y) + RingMargin);
             if (cockpitRing == null)
             {
                 cockpitRing = Box("cockpit-ring"); cockpitRing.pickingMode = PickingMode.Ignore;
@@ -245,6 +246,22 @@ namespace WorkplaceStudio.Desktop
             style.left = centre.Value.x - diameter / 2; style.top = centre.Value.y - diameter / 2;
             style.width = diameter; style.height = diameter;
             style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = diameter / 2;
+        }
+
+        // A ring's size: the box's widest projected side and a margin, at least the minimum.
+        float RingDiameter(Bounds box)
+        {
+            var centre = StagePoint(box.center);
+            if (!centre.HasValue) return RingMinimum;
+            Vector2 min = centre.Value, max = centre.Value;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3(i % 2 == 0 ? box.min.x : box.max.x, (i / 2) % 2 == 0 ? box.min.y : box.max.y, i / 4 == 0 ? box.min.z : box.max.z);
+                var point = StagePoint(corner);
+                if (!point.HasValue) continue;
+                min = Vector2.Min(min, point.Value); max = Vector2.Max(max, point.Value);
+            }
+            return Mathf.Max(RingMinimum, Mathf.Max(max.x - min.x, max.y - min.y) + RingMargin);
         }
 
         // Training only: when the step changes (and the glide to the eye is over), the camera turns to a control that is

@@ -13,6 +13,7 @@ namespace WorkplaceStudio.Desktop
     {
         // The airframe's box grown by 0.5 m on every side (Bounds.Expand adds to the whole size).
         const float AircraftMargin = 1f;
+        const string Yoke = "Yoke_Left";
         CockpitControls controls;
         CockpitGauges gauges;
         readonly List<Transform> aircraft = new List<Transform>();
@@ -115,21 +116,42 @@ namespace WorkplaceStudio.Desktop
         // The renderers of the control (Yoke_Left includes Yoke_Right).
         public Bounds ControlBounds(string control) => controls.ControlBounds(control);
 
+        // The box the lesson's ring is drawn around.
+        public Bounds RingBounds(string control) => controls.RingBounds(control);
+
+        // The scene has a node for the control.
+        public bool HasControl(string control) => controls.Has(control);
+
         // The control under the ray, else the one whose box centre is nearest the click within `tolerance` pixels
-        // (`toStage` puts a world point on the stage, or null behind the camera); null when none.
+        // (`toStage` puts a world point on the stage, or null behind the camera); null when none. The yoke hides the
+        // brake, the master switch and the carb heat from the pilot's eye, so a ray that meets a yoke picks the next
+        // control it meets behind it, and the yoke only when the next thing behind is no control. No step comes into it.
         public string Pick(Ray ray, Vector2 click, Func<Vector3, Vector2?> toStage, float tolerance = 24f)
         {
             Physics.SyncTransforms();
-            if (Physics.Raycast(ray, out var hit, 5f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
-                for (var node = hit.transform; node != null && node != transform; node = node.parent)
+            var hits = Physics.RaycastAll(ray, 5f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
+            if (hits.Length > 0)
+            {
+                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                var first = ControlOf(hits[0].transform);
+                if (first == Yoke)
                 {
-                    var control = CockpitChecklist.ControlFor(node.name) ?? CockpitRecognition.ControlOfPart(node.name);
-                    if (control != null) return control;
+                    for (int i = 1; i < hits.Length; i++)
+                    {
+                        var behind = ControlOf(hits[i].transform);
+                        if (behind == Yoke) continue;
+                        return behind ?? Yoke;
+                    }
+                    return Yoke;
                 }
+                if (first != null) return first;
+            }
             string nearest = null;
             float best = tolerance;
             foreach (var control in CockpitChecklist.Controls)
             {
+                // A control the scene has no node for has no box to point at.
+                if (!controls.Has(control)) continue;
                 var point = toStage(ControlBounds(control).center);
                 if (!point.HasValue) continue;
                 float distance = Vector2.Distance(point.Value, click);
@@ -137,6 +159,17 @@ namespace WorkplaceStudio.Desktop
                 best = distance; nearest = control;
             }
             return nearest;
+        }
+
+        // The control a hit part belongs to (itself, a fixed part of it, or a node above it), else null.
+        string ControlOf(Transform part)
+        {
+            for (var node = part; node != null && node != transform; node = node.parent)
+            {
+                var control = CockpitChecklist.ControlFor(node.name) ?? CockpitRecognition.ControlOfPart(node.name);
+                if (control != null) return control;
+            }
+            return null;
         }
 
         // The session back to its start, every control at its cold pose at once, the needles at their start values and

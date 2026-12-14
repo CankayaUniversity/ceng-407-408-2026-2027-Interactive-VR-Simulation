@@ -96,19 +96,35 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Four cylinders at 1000 RPM fire at 33.3 Hz. The loop is 2 s long, so the pitch is snapped to 33.5 Hz (67 whole
-        // cycles): the loop point has no click. Six harmonics at 1/n, 10 % low-passed noise and a slow swell.
+        // cycles): the loop point has no click. Six harmonics at 1/n, low-passed noise at about 10 % of the tone's
+        // level and a slow swell. The noise runs 0.1 s past the loop and that tail is crossfaded into the head, so the
+        // filter's state at the end carries on into the start (it used to begin at 0 and end anywhere: a tick).
         static Func<int, float[]> EngineSamples(System.Random random) => count =>
         {
-            const float Fundamental = 33.5f;
-            var data = new float[count];
+            const float Fundamental = 33.5f, NoiseWeight = .3f;
+            int fade = SampleRate / 10;
+            var noise = new float[count + fade];
             float low = 0;
+            for (int i = 0; i < 4000; i++) low += ((float)random.NextDouble() * 2 - 1 - low) * .05f;
+            for (int i = 0; i < noise.Length; i++)
+            {
+                low += ((float)random.NextDouble() * 2 - 1 - low) * .05f;
+                noise[i] = low;
+            }
+            var data = new float[count];
             for (int i = 0; i < count; i++)
             {
                 float t = i / (float)SampleRate, tone = 0;
                 for (int n = 1; n <= 6; n++) tone += Mathf.Sin(2 * Mathf.PI * Fundamental * n * t) / n;
-                low += ((float)random.NextDouble() * 2 - 1 - low) * .05f;
+                float grain = noise[i];
+                if (i < fade)
+                {
+                    // Equal power: the head fades in from the tail's continuation, which is the last sample's neighbour.
+                    float k = i / (float)fade * Mathf.PI / 2;
+                    grain = noise[i] * Mathf.Sin(k) + noise[count + i] * Mathf.Cos(k);
+                }
                 float swell = 1 + .06f * Mathf.Sin(2 * Mathf.PI * 3f * t);
-                data[i] = Mathf.Clamp((tone * .3f + low * .6f) * swell, -1f, 1f);
+                data[i] = Mathf.Clamp((tone * .3f + grain * NoiseWeight) * swell, -1f, 1f);
             }
             return data;
         };

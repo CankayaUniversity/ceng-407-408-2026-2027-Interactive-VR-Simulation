@@ -95,6 +95,45 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => UnityEngine.Object.FindAnyObjectByType<CockpitRig>() == null, 10f, () => "The old bake got a rig.");
         }
 
+        // The yoke hides controls from the eye: a click on it that also meets a control right behind it picks that
+        // control, whatever the step; a click on a yoke spot with nothing behind it picks the yoke.
+        [UnityTest] public IEnumerator CockpitClickPassesThroughTheYoke()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitClickPassesThroughTheYokeInPlayMode();
+        }
+
+        IEnumerator CockpitClickPassesThroughTheYokeInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            yield return Settle();
+            var camera = host.Navigation.View;
+            Func<Vector3, Vector2?> toStage = world =>
+            {
+                var viewport = camera.WorldToViewportPoint(world);
+                return viewport.z > 0 ? new Vector2(viewport.x * 1200, (1 - viewport.y) * 700) : (Vector2?)null;
+            };
+            Transform Node(string name) => rig.GetComponentsInChildren<Transform>(true).First(t => t.name == name);
+            int mask = ~((1 << 30) | (1 << 31));
+            var click = toStage(Node("Yoke_Right").GetComponent<Renderer>().bounds.center).Value;
+            var ray = camera.ViewportPointToRay(new Vector3(click.x / 1200, 1 - click.y / 700, 0));
+            Physics.SyncTransforms();
+            var hits = Physics.RaycastAll(ray, 5f, mask, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).ToList();
+            Assert.That(hits.Count, Is.GreaterThanOrEqualTo(2), "The ray meets no yoke and panel.");
+            Assert.That(hits[0].transform.name, Does.StartWith("Yoke_Right"), "The ray does not meet the yoke first.");
+            var panel = hits.First(h => h.transform.name == "Panel");
+
+            // Nothing behind this spot but the panel: the yoke.
+            Assert.That(rig.Pick(ray, click, toStage), Is.EqualTo("Yoke_Left"), "A yoke spot with nothing behind it does not pick the yoke.");
+
+            // The flap lever right in front of the panel, on the same ray: it hides behind the yoke and is picked.
+            Node("FlapSwitch").position = panel.point - ray.direction * .01f;
+            Physics.SyncTransforms();
+            Assert.That(rig.Pick(ray, click, toStage), Is.EqualTo("FlapSwitch"), "The click stops at the yoke in front of the flap lever.");
+        }
+
         [UnityTest] public IEnumerator CockpitControlsMoveWithoutTheirFixedParts()
         {
             yield return new EnterPlayMode();
@@ -114,7 +153,12 @@ namespace WorkplaceStudio.Tests
             var cold = new[] { "ParkingBrake", "Throttle", "Yoke_Left" }.ToDictionary(name => name, name => Node(name).position);
             float Moved(string name, Vector3 direction) => Vector3.Dot(Node(name).position - cold[name], direction);
             Color Glow() => Node("Avionics_COM1_face.001").GetComponent<Renderer>().sharedMaterial.GetColor("emissiveFactor");
+            // The real model bakes the digits into the base colour picture as well as the emissive one, so a light's face
+            // goes dark with its glow: its face colour is a fraction of the model's value before the master, the whole of
+            // it after.
+            Color Face() => Node("Avionics_COM1_face.001").GetComponent<Renderer>().sharedMaterial.GetColor("baseColorFactor");
             Assert.That(Glow().maxColorComponent, Is.LessThan(.01f), "The panel lights are on before the master switch.");
+            float faceDark = Face().maxColorComponent;
 
             for (int step = 0; step < CockpitChecklist.StepCount; step++)
             {
@@ -127,7 +171,10 @@ namespace WorkplaceStudio.Tests
                 switch (step)
                 {
                     case 0: Assert.That(Moved("ParkingBrake", pilot), Is.EqualTo(.04f).Within(.002f), "The brake did not come out " + at); break;
-                    case 1: Assert.That(Glow().maxColorComponent, Is.GreaterThan(.1f), "The panel lights stay dark " + at); break;
+                    case 1:
+                        Assert.That(Glow().maxColorComponent, Is.GreaterThan(.1f), "The panel lights stay dark " + at);
+                        Assert.That(Face().maxColorComponent, Is.GreaterThan(faceDark * 3f), "The panel's faces stay dark " + at);
+                        break;
                     case 6: Assert.That(Vector3.Dot(Node("FlapSwitch").position - flapBefore, rig.Up), Is.LessThan(-.005f), "The flap lever did not go down " + at); break;
                     case 8: Assert.That(Moved("Yoke_Left", pilot), Is.EqualTo(0f).Within(.002f), "The yoke did not return " + at); break;
                     case 9: Assert.That(Moved("Throttle", pilot), Is.LessThan(-.02f), "The throttle did not go in " + at); break;
@@ -158,6 +205,7 @@ namespace WorkplaceStudio.Tests
             var before = environment.Cast<Transform>().ToDictionary(t => t, t => (Parent: t.parent, Position: t.position, Rotation: t.rotation));
             var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
             float far = view.farClipPlane;
+            var clear = (Flags: view.clearFlags, Colour: view.backgroundColor);
             Transform Root(string prefix) => before.Keys.First(t => t.name.StartsWith(prefix, StringComparison.Ordinal));
             var overview = host.Navigation.Capture();
             var start = rig.Airframe.position;
@@ -175,6 +223,9 @@ namespace WorkplaceStudio.Tests
             Assert.That(RenderSettings.fogEndDistance, Is.LessThanOrEqualTo(view.farClipPlane));
             Assert.That(view.farClipPlane, Is.LessThanOrEqualTo(half));
             Assert.That(Root("HorizonHaze").gameObject.activeSelf, Is.False, "The haze root stays visible.");
+            // No black sky: the camera clears to the horizon's fog colour, so the ground's far edge melts into it.
+            Assert.That(view.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor), "The sky is not a solid colour in flight.");
+            Assert.That(view.backgroundColor, Is.EqualTo(RenderSettings.fogColor), "The sky is not the fog colour in flight.");
             Assert.That(rig.Airframe.parent, Is.SameAs(flight.Aircraft));
             var eyeLocal = flight.Aircraft.InverseTransformPoint(rig.Eye);
             host.Navigation.Seat(flight.Aircraft, eyeLocal, 0, -8);
@@ -214,6 +265,8 @@ namespace WorkplaceStudio.Tests
             Assert.That(RenderSettings.fogColor, Is.EqualTo(fog.Colour));
             Assert.That(view.farClipPlane, Is.EqualTo(far));
             Assert.That(far, Is.EqualTo(200f));
+            Assert.That(view.clearFlags, Is.EqualTo(clear.Flags), "The clear flags did not come back.");
+            Assert.That(view.backgroundColor, Is.EqualTo(clear.Colour), "The background colour did not come back.");
             Assert.That(GameObject.Find("Cockpit ground"), Is.Null);
             Assert.That(GameObject.Find("Aircraft (lesson)"), Is.Null);
             Assert.That(Root("HorizonHaze").gameObject.activeSelf, Is.True);
@@ -372,6 +425,76 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
             yield return Until(() => UiTestHelpers.IsShown(hap), 5f, () => "The hap did not come back.");
             Assert.That(Vector3.Distance(view.transform.position, home), Is.LessThan(.05f), "The camera is not at the overview.");
+        }
+
+        // Step 12 (the pull): the ring is small and sits on the left yoke's grip, the upper part of its box, and is never
+        // larger than the largest ring the other controls get in the same view.
+        [UnityTest] public IEnumerator CockpitYokeRingSitsSmallOnTheGrip()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitYokeRingSitsSmallOnTheGripInPlayMode();
+        }
+
+        IEnumerator CockpitYokeRingSitsSmallOnTheGripInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Press(Visible("Let's begin"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson, Is.Not.Null, "No lesson.");
+            Time.timeScale = 8f;
+            try
+            {
+                for (int step = 0; step < 11; step++)
+                {
+                    yield return UseControl(lesson, lesson.Next);
+                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                }
+                yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
+            }
+            finally { Time.timeScale = 1f; }
+            Assert.That(lesson.Next, Is.EqualTo("Yoke_Left"), "Step 12 is not the pull.");
+            yield return Until(() => !host.Navigation.Looking, 5f, () => "The camera is still turning.");
+            yield return Settle(.3f);
+
+            var stage = ui.Q(className: "stage");
+            var camera = host.Navigation.View;
+            Vector2? Stage(Vector3 world)
+            {
+                var v = camera.WorldToViewportPoint(world);
+                return v.z > 0 ? stage.LocalToWorld(new Vector2(stage.contentRect.width * v.x, stage.contentRect.height * (1 - v.y))) : (Vector2?)null;
+            }
+            // The extent of a box on the stage, y from the top.
+            (Vector2 Min, Vector2 Max)? Extent(Bounds box)
+            {
+                Vector2? min = null, max = null;
+                for (int i = 0; i < 8; i++)
+                {
+                    var point = Stage(new Vector3(i % 2 == 0 ? box.min.x : box.max.x, (i / 2) % 2 == 0 ? box.min.y : box.max.y, i / 4 == 0 ? box.min.z : box.max.z));
+                    if (!point.HasValue) continue;
+                    min = min.HasValue ? Vector2.Min(min.Value, point.Value) : point.Value;
+                    max = max.HasValue ? Vector2.Max(max.Value, point.Value) : point.Value;
+                }
+                return min.HasValue ? (min.Value, max.Value) : ((Vector2, Vector2)?)null;
+            }
+            // The size rule of every ring: the box's widest projected side and 16 px, at least 28 px.
+            float Diameter(Bounds box)
+            {
+                var extent = Extent(box).Value;
+                return Mathf.Max(28f, Mathf.Max(extent.Max.x - extent.Min.x, extent.Max.y - extent.Min.y) + 16f);
+            }
+            float cap = CockpitChecklist.Controls.Where(c => c != "Yoke_Left" && Stage(rig.ControlBounds(c).center).HasValue)
+                .Max(c => Diameter(rig.ControlBounds(c)));
+            var ring = ui.Q(className: "cockpit-ring");
+            Assert.That(UiTestHelpers.IsShown(ring), Is.True, "No ring at step 12.");
+            Assert.That(ring.worldBound.width, Is.LessThanOrEqualTo(cap + 1f), "The yoke's ring is larger than the other rings (" + cap + ").");
+            // The cabin rides the lesson's aircraft node now.
+            var yoke = Extent(lesson.Flight.Aircraft.GetComponentsInChildren<Transform>(true).First(t => t.name == "Yoke_Left").GetComponent<Renderer>().bounds).Value;
+            float centre = ring.worldBound.center.y;
+            Assert.That(centre, Is.LessThan(yoke.Min.y + (yoke.Max.y - yoke.Min.y) * .45f), "The ring is not on the upper half of the yoke.");
+            Assert.That(centre, Is.GreaterThan(yoke.Min.y - 2f), "The ring is above the yoke.");
+            Assert.That(ring.worldBound.center.x, Is.InRange(yoke.Min.x, yoke.Max.x), "The ring is beside the left yoke.");
         }
 
         [UnityTest] public IEnumerator CockpitExamHidesTheHelp()
@@ -679,6 +802,17 @@ namespace WorkplaceStudio.Tests
             Assert.That(engine, Is.Not.Null, "No engine.");
             Assert.That(engine.PropDisc.parent, Is.EqualTo(lesson.Flight.Aircraft), "The disc is not on the aircraft.");
 
+            // The loop joins without a tick: the step from its last sample to its first is no bigger than the steps
+            // between any two neighbours inside it (the noise layer's filter used to start at 0 and end at a random value).
+            var loop = engine.EngineSource.clip;
+            var samples = new float[loop.samples];
+            Assert.That(loop.GetData(samples, 0), Is.True);
+            double squares = 0;
+            for (int i = 1; i < samples.Length; i++) squares += (samples[i] - samples[i - 1]) * (double)(samples[i] - samples[i - 1]);
+            double typical = Math.Sqrt(squares / (samples.Length - 1));
+            Assert.That(Math.Abs(samples[0] - samples[samples.Length - 1]), Is.LessThan(typical * 2),
+                "The engine loop ticks at its seam (the jump is more than twice the usual step " + typical + ").");
+
             for (int step = 0; step < 5; step++)
             {
                 yield return UseControl(lesson, lesson.Next);
@@ -723,12 +857,12 @@ namespace WorkplaceStudio.Tests
         VisualElement LessonCard() => ui.Q(className: "cockpit-lesson-card");
         static bool HasText(VisualElement scope, string text) => scope != null && scope.Query<TextElement>().ToList().Any(t => t.text.Contains(text));
 
-        // Where a control's box centre falls on the panel, in panel coordinates.
+        // Where the centre of a control's ring box falls on the panel, in panel coordinates.
         Vector2 StageCentre(string control)
         {
             var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
             var stage = ui.Q(className: "stage");
-            var viewport = host.Navigation.View.WorldToViewportPoint(rig.ControlBounds(control).center);
+            var viewport = host.Navigation.View.WorldToViewportPoint(rig.RingBounds(control).center);
             return stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
         }
 
