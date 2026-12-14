@@ -513,6 +513,27 @@ namespace WorkplaceStudio.Tests
             Assert.That(card.Q<Button>("point-card-next").enabledSelf, Is.False, "› works on the last point.");
         }
 
+        // A ‹ or › with nowhere to go shows dimmed, not nearly gone: 40 % of its colour, from Button:disabled alone
+        // (final review Minor 6: it showed at 10 %; the user chose 40 % on 2026-12-14).
+        [UnityTest] public IEnumerator ADisabledArrowShowsAtFortyPercent()
+        {
+            yield return new EnterPlayMode();
+            yield return ADisabledArrowShowsAtFortyPercentInPlayMode();
+        }
+
+        IEnumerator ADisabledArrowShowsAtFortyPercentInPlayMode()
+        {
+            yield return OpenScene();
+            var order = PointOrder.For(NursingRoom().editor);
+            var card = ui.Q(className: "point-card--scene");
+            yield return ChooseFromList(order[0]);
+            var previous = card.Q<Button>("point-card-prev");
+            Assert.That(previous.enabledSelf, Is.False, "‹ works on the first point.");
+            yield return Settle();
+            float shown = previous.resolvedStyle.opacity * previous.resolvedStyle.color.a;
+            Assert.That(shown, Is.EqualTo(.4f).Within(.02f), $"The disabled ‹ shows at {shown * 100f:0} % of its colour.");
+        }
+
         [UnityTest] public IEnumerator NextStaysOnScreenOrGlides()
         {
             yield return new EnterPlayMode();

@@ -385,7 +385,8 @@
 .point-card-nav-button { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-width: 0; border-radius: 15px; background-color: rgba(0, 0, 0, 0); color: var(--ink); font-size: 18px; -unity-text-align: middle-center; }
 .point-card-nav-button:hover, .point-card-nav-button:focus { background-color: rgba(246, 241, 232, 0.08); color: var(--amber); }
 .point-card-nav-button:active { background-color: rgba(246, 241, 232, 0.12); }
-.point-card-nav-button:disabled { color: rgba(236, 231, 220, 0.25); }
+/* A ‹ or › with nowhere to go keeps its colour, even under the pointer; Button:disabled dims it to 40 %. */
+.point-card-nav-button:disabled { color: var(--ink); background-color: rgba(0, 0, 0, 0); }
 .point-card-count { margin: 0 6px; color: #cfc9bd; font-size: 12px; -unity-text-align: middle-center; }
 .hotspot-video-still { background-color: rgb(8, 8, 7); align-items: center; justify-content: center; }
 .hotspot-video-play { position: absolute; width: 52px; height: 52px; border-radius: 26px; background-color: rgba(13, 12, 10, 0.7); color: var(--ink); font-size: 22px; -unity-text-align: middle-center; }
