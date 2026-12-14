@@ -690,6 +690,34 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        // Each Settings section starts the same distance under its heading: a label right under a heading adds no space
+        // of its own (home review: Piko's first row sat 40 px under its heading, the other sections' rows 12 px).
+        [UnityTest] public IEnumerator SettingsSectionsStartTheSameDistanceUnderTheirHeadings()
+        {
+            yield return new EnterPlayMode();
+            yield return SettingsSectionsStartTheSameDistanceUnderTheirHeadingsInPlayMode();
+        }
+
+        IEnumerator SettingsSectionsStartTheSameDistanceUnderTheirHeadingsInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+            Press(ui.Q<Button>("topbar-settings"));
+            var window = ui.Q(className: "settings-window");
+            Assert.That(window, Is.Not.Null, "No Settings window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            yield return Settle();
+            var gaps = window.Query<Label>(className: "iris-kicker").ToList().Select(heading =>
+            {
+                var row = heading.parent[heading.parent.IndexOf(heading) + 1];
+                return (name: heading.text, gap: row.worldBound.yMin - heading.worldBound.yMax);
+            }).ToList();
+            Assert.That(gaps.Count, Is.GreaterThanOrEqualTo(3), "Settings has fewer sections than expected.");
+            foreach (var (name, gap) in gaps)
+                Assert.That(gap, Is.EqualTo(gaps[0].gap).Within(1f),
+                    $"The row under {name} starts {gap} px under it, the row under {gaps[0].name} {gaps[0].gap} px.");
+        }
+
         // Esc closes only what is on top: the large video, a menu or a dialog over the card, never the card behind it
         // (final review).
         [UnityTest] public IEnumerator EscClosesTheLargeVideoAndKeepsTheCard()
