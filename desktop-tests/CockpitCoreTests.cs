@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using WorkplaceStudio.Core;
@@ -218,6 +219,61 @@ static partial class Program
             Check(CockpitText.Duration(0) == "0:00");
             Check(CockpitText.Duration(61.9) == "1:01");
             Check(CockpitText.Duration(600) == "10:00");
+        });
+        Test("the roll reaches 55 knots in about 10 seconds and holds 70", () =>
+        {
+            var k = TakeoffRoute.At(10, null).Knots;
+            Check(k >= 54.9 && k <= 55.1, k.ToString());
+            Check(TakeoffRoute.At(30, null).Knots == 70 && !TakeoffRoute.At(30, null).Airborne);
+            Check(TakeoffRoute.At(30, null).AlongMetres > TakeoffRoute.At(20, null).AlongMetres);
+        });
+        Test("the aircraft lifts off two seconds after the pull", () =>
+        {
+            Check(!TakeoffRoute.At(11.9, 10).Airborne);
+            var pitch = TakeoffRoute.At(11.9, 10).PitchDegrees;
+            Check(pitch >= 7.9 && pitch <= 8.0, pitch.ToString());
+            Check(TakeoffRoute.At(12.1, 10).Airborne);
+        });
+        Test("the route climbs to about 700 ft and turns from 270 to 180", () =>
+        {
+            const double p = 10;
+            double Near(double v, double want) => Math.Abs(v - want);
+            var end = TakeoffRoute.At(p + 2 + 60, p);
+            Check(end.AltitudeFeet >= 650 && end.AltitudeFeet <= 720, end.AltitudeFeet.ToString());
+            Check(Near(TakeoffRoute.At(p + 2 + 10, p).HeadingDegrees, 270) < 1e-9);
+            Check(Near(TakeoffRoute.At(p + 2 + 45, p).HeadingDegrees, 180) <= 0.5);
+            Check(Near(TakeoffRoute.At(p + 2 + 32.5, p).BankDegrees, -15) <= 0.5);
+            Check(Near(TakeoffRoute.At(p + 2 + 50, p).BankDegrees, 0) <= 0.5);
+            Check(Near(TakeoffRoute.At(p + 2 + 10, p).VerticalSpeedFpm, 700) < 1e-9);
+            Check(end.RightMetres < -100, end.RightMetres.ToString());
+        });
+        Test("the flight ends after sixty seconds", () =>
+        {
+            Check(!TakeoffRoute.Finished(71.9, 10));
+            Check(TakeoffRoute.Finished(72, 10));
+            Check(!TakeoffRoute.Finished(500, null));
+        });
+        Test("dials match the painted scales", () =>
+        {
+            Check(CockpitDials.Airspeed(0) == 30);
+            Check(CockpitDials.Airspeed(55) == 112.5);
+            Check(CockpitDials.Tachometer(0) == 215);
+            Check(Math.Abs(CockpitDials.Tachometer(2300) - 45.9) < 1e-6);
+            Check(CockpitDials.VerticalSpeed(0) == 270);
+            Check(CockpitDials.VerticalSpeed(700) == 333);
+            Check(CockpitDials.AltimeterLong(250) == 90);
+            Check(CockpitDials.AltimeterShort(2500) == 90);
+            Check(CockpitDials.HeadingCard(270) == -270);
+            Check(CockpitDials.TurnSymbol(-3.6) == -24);
+            Check(CockpitDials.TurnSymbol(-9) == -25);
+        });
+        Test("readings follow the steps", () =>
+        {
+            Check(CockpitDials.Read(5, null).Rpm == 0);
+            Check(CockpitDials.Read(6, null).Rpm == 1000);
+            Check(CockpitDials.Read(10, null).Rpm == 2300);
+            Check(CockpitDials.Read(0, null).HeadingDegrees == 270);
+            Check(CockpitDials.Read(0, null).Knots == 0);
         });
     }
 
