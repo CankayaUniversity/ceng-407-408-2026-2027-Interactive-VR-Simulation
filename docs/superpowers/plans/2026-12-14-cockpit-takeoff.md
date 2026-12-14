@@ -53,6 +53,12 @@ Spec'in ima ettiği ama tek bir görevin testinin kendiliğinden yakalamayacağ�
 4. **Küçük pencere** (1200×700 test penceresi): ders kartı sahnenin içinde kalır, Piko'yla ve halkalı kumandayla çakışmaz. → Görev 11, `CockpitTrainingWalksTheChecklist`.
 5. **Esc, H, sağ tuş ve WASD:** Esc dersi bitirmez; H derste Points ayarını değiştirmez; sağ tuş bırakılınca imleç serbest kalır; oturuyken yürüme tuşları kamerayı oynatmaz. → Görev 8 ve Görev 11.
 
+Görev 16 (kadran yüzleri) için:
+
+6. **Blender'ın ad eki:** gerçek modelde düğüm adları `.001` gibi bir ek taşıyabilir. Gösterge adı, `_face`/`_card`'dan önceki kısımdır ve sondaki `.NNN` eki yok sayılır. → Görev 16: fikstürün hız yüzü `Airspeed_face.001` adını taşır, `CockpitDialFacesAreDrawnSharp` onu bulur.
+7. **Yüzün yönü:** modelin UV'si aynalı ya da dönük olursa 55 kt'taki ibre 55'in yanında durmaz. → Görev 16 Step 7: `cockpit-03b-airspeed`'de ibre 50 ile 60 arasında; başlangıçta yön kartının tepesinde W.
+8. **Panel ışıkları:** Görev 15'in karartması yalnız `Emit*` malzemelerine dokunur; kadran yüzleri karartılmaz ve parlamaz. → Görev 16 Step 7: master'dan önce ve sonra yüzler aynı.
+
 ---
 
 ## Dosya haritası
@@ -851,3 +857,99 @@ public sealed class CockpitEngine : MonoBehaviour     // added by CockpitLesson.
 - [ ] **Step 6: Kare hızı** — turun `--fps-log` satırlarında ders boyunca ortalama ≤ 16,7 ms.
 - [ ] **Step 7: Commit** — "Add a cockpit tour and document the takeoff training."
 - [ ] **Step 8: Kullanıcı dener** — `Start-Process explorer.exe '"E:\Ders\Bitirme\ivs-takeoff\Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe"'`; kullanıcı Pist 27 v2'de eğitimi ve sınavı baştan sona birer kez yapar.
+
+### Task 16: Keskin ve rakamlı kadran yüzleri
+
+Spec: `docs/superpowers/specs/2026-12-14-cockpit-dials-design.md` (onaylı 2026-12-14). Neden: kullanıcının denemesinde (Task 14 Step 8) kadranlar okunmadı, 55 kt fark edilmedi.
+
+**Files:**
+- Create: `Assets/_Project/Desktop/Core/CockpitDialFaces.cs` — her kadran türünün yüz tarifi (çentik, yay, yazı, dolgu); açılar `CockpitDials`'tan.
+- Create: `Assets/_Project/Desktop/Runtime/CockpitDialPainter.cs` — tarifleri eşzamanlı olarak dokuya çizer, yüzlere koyar, `Release()` ile bırakır.
+- Modify: `Assets/_Project/Desktop/Runtime/CockpitRig.cs` (bağlarken boyar; `OnDestroy`'da `gauges?.Release()` yanında bırakır), `Assets/_Project/Desktop/Tests/Editor/TestCockpitModel.cs` (`Airspeed_face` ve tanınmayan `Hobbs_face` diskleri, 256×256 dokulu kendi malzemeleriyle), `Assets/_Project/Desktop/Runtime/DesktopHudTour.cs` (çekiş anında kare), `docs/DESKTOP_ARCHITECTURE.md` (kokpit bölümüne bir paragraf).
+- Test: `desktop-tests/CockpitCoreTests.cs`, `Assets/_Project/Desktop/Tests/Editor/CockpitTests.cs`.
+
+**Interfaces:**
+- Consumes:
+  - `CockpitDials`'tan açılar (derece, saat 12'den saat yönünde): `Airspeed(double knots)`, `VerticalSpeed(double fpm)`, `Tachometer(double rpm)`. `VerticalSpeed` ±1900 fpm'de kırpar.
+  - `CockpitRig`'in bağlama satırı `gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);` ve `nodes` (`IReadOnlyDictionary<string, Transform>`, düğüm adı → düğüm).
+- Produces:
+  - `public enum DialKind { Airspeed, Altimeter, VerticalSpeed, Tachometer, Heading, Attitude, TurnCoordinator, Vor, Adf, Clock, Suction, Ammeter, Fuel }`.
+  - `public static class CockpitDialFaces`:
+    - `public static bool TryKind(string gauge, out DialKind kind)`. Doğrudan eşleşenler: `Airspeed`, `Altimeter`, `VerticalSpeed`, `Tachometer`, `Heading`, `Attitude`, `TurnCoordinator`, `ADF`, `Clock`, `Suction`, `Ammeter`. Ayrıca `VOR1`/`VOR2` → `Vor` ve `FuelQty_Left`/`FuelQty_Right` → `Fuel`. Başka her ad `false` döner.
+    - `public static DialFace Describe(DialKind kind)`.
+  - `public sealed class DialFace` şu listeleri taşır: `IReadOnlyList<DialTick> Ticks`, `IReadOnlyList<DialArc> Arcs`, `IReadOnlyList<DialText> Texts` ve `IReadOnlyList<DialFill> Fills`. Kayıtlar:
+    - `DialTick(double Angle, double Inner, double Outer, double Width, DialColor Color)`;
+    - `DialArc(double From, double To, double Inner, double Outer, DialColor Color)`;
+    - `DialText(string Text, double Angle, double Radius, double Size, bool Turned)`.
+  - Tarif kuralları:
+    - Yarıçap ve boyutlar yüz yarıçapının kesridir.
+    - `Turned` yazının tepesi dışa bakar (yön kartı); diğer yazılar diktir.
+    - `DialColor` 0–1 RGB taşır. Adlı renkler `White`, `Green`, `Yellow`, `Red`; ufkun gök ve yer renkleri de var.
+    - `DialFill` şekilleri (daire, yarım daire, dikdörtgen…) yapanın kararıdır.
+  - `internal sealed class CockpitDialPainter`:
+    - `internal CockpitDialPainter(IReadOnlyDictionary<string, Transform> nodes)` kurulurken çizer.
+    - `internal Texture2D FaceOf(string gauge)` o göstergenin yüzüne konan dokuyu döner; Studio çizmediyse `null`.
+    - `internal void Release()` çizilen dokuları ve malzeme kopyalarını yok eder.
+
+**Değerler (spec'ten):**
+- **Hız:**
+  - Rakamlar 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200; her biri `Airspeed(kt)` açısında.
+  - Çentikler 40–200 arası her 5 kt'ta; 10'un katlarında uzun.
+  - Yaylar: beyaz 40–85, yeşil 48–129, sarı 129–163. Kırmızı çentik 163'te.
+  - Yazılar: "AIRSPEED" ve "KNOTS".
+- **Yön kartı:** çentik her 5°'de, 10°'lerde uzun. N, 3, 6, E, 12, 15, S, 21, 24, W, 30, 33 sırasıyla 0, 30, …, 330°'de; hepsi `Turned`.
+- **İrtifa:** 0–9 rakamları k × 36°'de. Çentikler her 7,2°'de (20 ft), 36°'lerde uzun. Yazılar: "ALT" ve "100 FEET".
+- **Devir:**
+  - Rakamlar 0, 5, …, 35; her biri `Tachometer(v × 100)` açısında.
+  - Çentikler her 100 RPM'de; 500'lerde uzun.
+  - Yeşil yay 2100–2700, kırmızı çentik 2700'de.
+  - Yazılar: "RPM" ve "x100".
+- **Dikey hız:**
+  - "0", `VerticalSpeed(0)` = 270°'de.
+  - 5, 10, 15 `VerticalSpeed(±n × 100)` açılarında, iki yönde.
+  - "20" tek: 90°'de.
+  - Yazılar: "VERTICAL SPEED" ve "100 FT/MIN".
+- **Ufuk, dönüş, VOR, ADF, saat ("12:34"), Suction, Ammeter, Fuel:** bugünkü `dial_px` çiziminin aynısı (`E:\Ders\Bitirme\ai3d\output\_atelier\f237c1cb559b\scene.py`, satır 614–712), yüksek çözünürlükte. Yazısı olmayan küçük kadranlara kısa ad yazmak yapanın kararıdır.
+
+**Çizim kuralları:**
+- **Doku:** en az 1024×1024, RGB24 ya da RGBA32, mipmap'li, trilinear, aniso 8. Kenarlar yumuşak olur (kapsama hesabı ya da üst örnekleme).
+- **Piksel kuralı:** `dial_px` ile aynı, çünkü modelin yüzleri onun resmine göre UV'lenmiş.
+  - y yukarı.
+  - Açı = atan2(x − c, y − c), derece, saat 12'den saat yönünde.
+  - Yarıçap 1 = dokunun yarı genişliği.
+- **Yazı:** `Resources/Fonts/BarlowSemiCondensed-Bold.ttf`, CPU'da eşzamanlı rasterleştirilir. Örneğin TextMesh Pro `TMP_FontAsset.CreateFontAsset` + `TryAddCharacters` ile okunabilir atlası örneklemek.
+  - Hem EditMode testlerinde hem Windows build'inde çalışmalı.
+  - UI Toolkit'in dokuya çizimi kullanılmaz, çünkü yalnız oyun döngüsünde çizer.
+- **Yüzler:**
+  - Çizilen resim, modelde kadran resmini taşıyan renderer'a konur: `<Gösterge>_face`. Resim kartın üstündeyse `Heading_card` ya da `Attitude_card`; gerçek modelde malzeme adı `Dial_<tür>`'dür, ona bakılır.
+  - Her renderer kendi malzeme kopyasını alır; yalnız `_BaseMap`/`_MainTex` değişir.
+  - Aynı türden göstergeler dokuyu paylaşabilir.
+- **Süre:** bağlarken yapılan toplam çizim süresi rapora yazılır. Hedef 300 ms altıdır.
+
+- [ ] **Step 1: Core testleri (RED)** — `CockpitCoreTests.cs`'e, dosyanın kendi biçiminde:
+  - "dial kinds come from gauge names": `TryKind("Airspeed")` → `Airspeed`, `"VOR2"` → `Vor`, `"FuelQty_Left"` → `Fuel`, `"Hobbs"` → `false`;
+  - "the airspeed face has a tick at 55 knots": `Ticks` içinde `Angle == CockpitDials.Airspeed(55)` (±1e-6); `"50"` `Airspeed(50)`'de, `"60"` `Airspeed(60)`'ta;
+  - "the airspeed numerals are 40 to 100 by 10, then 120 to 200 by 20": `Texts`'teki rakamlar tam olarak bu küme;
+  - "the heading card reads N 3 6 E 12 15 S 21 24 W 30 33": sırayla 0…330°'de, hepsi `Turned`;
+  - "the tachometer is green from 2100 to 2700 and red at 2700";
+  - "vertical speed reads 0 at nine o'clock and 20 at three": `"0"` 270°'de, `"20"` 90°'de.
+
+  Koş: `dotnet run --project desktop-tests/DesktopCoreTests.csproj -- .` → derleme hatası (`CockpitDialFaces` yok).
+- [ ] **Step 2: `CockpitDialFaces` ve `DialFace`** (Core). Koş → `0 failed`.
+- [ ] **Step 3: Unity testleri (RED)** — fikstüre `Airspeed_face.001` ve `Hobbs_face` (256×256 dokulu kendi malzemeleriyle); `CockpitTests.cs`'e:
+  - `CockpitDialFacesAreDrawnSharp`: bağlanan kokpitte hız yüzünün (`Airspeed_face.001`) dokusu `FaceOf("Airspeed")`, genişliği ≥ 1024; eski 256'lık doku üstünde değil;
+  - `CockpitAirspeedFaceShowsTheFiftyFiveKnotTick`: `FaceOf("Airspeed")`'te `Airspeed(55)` açısında, o çentiğin ortasındaki yarıçapta parlaklık > 0,7; `Airspeed(57.5)`'te aynı yarıçapta < 0,2;
+  - `CockpitUnknownGaugeKeepsItsFace`: `Hobbs_face`'in malzemesi ve dokusu aynı;
+  - `CockpitDialFacesAreReleasedWithTheRig`: rig yok edilip bir kare geçince çizilen doku `== null`.
+
+  Koş: `-Filter 'Cockpit'` → yeni testler kırmızı.
+- [ ] **Step 4: `CockpitDialPainter` ve `CockpitRig` bağlantısı.** Koş: `-Filter 'Cockpit'` → hepsi yeşil.
+- [ ] **Step 5: Tur karesi ve belge** — `CockpitTour`'da çekiş anında (55 kt) panele bakan `cockpit-03b-airspeed`; `DESKTOP_ARCHITECTURE.md`'ye bir paragraf: kadranları Studio çizer; tür adından gelir; açılar `CockpitDials`'tan; tanınmayan gösterge modelin resmini korur.
+- [ ] **Step 6: Tam koşular** — Core `0 failed`; Unity tam takım `failed="0"` (yatak testi kararsızlığı için Task 14 Step 3 kuralı).
+- [ ] **Step 7: Build ve tur** — `Build-Windows.ps1`, sonra `Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit`. Görüntülerde bakılacaklar:
+  - bütün kadranlar keskin ve rakamlı;
+  - `03b`'de ibre 50 ile 60 arasında;
+  - başlangıçta yön kartının tepesinde W;
+  - master'dan önce panel ışıkları sönük, sonra yanık; kadran yüzleri bundan etkilenmez;
+  - ders boyunca ortalama kare süresi ≤ 16,7 ms.
+- [ ] **Step 8: Commit** — sade İngilizce mesajlar, örneğin "Draw sharp, numbered dial faces for recognized cockpits."
