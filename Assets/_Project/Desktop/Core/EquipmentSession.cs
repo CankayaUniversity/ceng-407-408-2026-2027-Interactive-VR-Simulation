@@ -22,7 +22,9 @@ namespace WorkplaceStudio.Core
         ToggleFlowmeter, ToggleCannula, IncreaseFlow, DecreaseFlow, CheckFlow,
         DispenseHandRub,
         DisposeGeneral, DisposeMedical, DisposeSharps,
-        ToggleCuff, StartMeasurement
+        ToggleCuff, StartMeasurement,
+        SetParkingBrake, MasterOn, FuelBoth, MixtureRich, CarbHeatCold, StartEngine, FlapsTakeoff, TrimTakeoff,
+        CheckControls, FullThrottle, ReleaseParkingBrake, PullYoke
     }
     public enum WasteBin { General, Medical, Sharps }
     public sealed class WasteItem
@@ -171,6 +173,9 @@ namespace WorkplaceStudio.Core
         public int Systolic { get; internal set; }
         public int Diastolic { get; internal set; }
         public int PulseRate { get; internal set; }
+        // Cockpit: completed checklist steps (0 … 12) and the airspeed the flight reports
+        public int CockpitStep { get; internal set; }
+        public int AirspeedKnots { get; internal set; }
         // Infusion pump practice
         public bool SetLoaded { get; internal set; }
         public int RateMlPerHour { get; internal set; }
@@ -254,7 +259,14 @@ namespace WorkplaceStudio.Core
             state.HeartRate = MonitorAlarms.NormalHeartRate; state.SpO2 = MonitorAlarms.NormalSpO2;
             state.RespirationRate = MonitorAlarms.NormalRespiration; state.Alarm = null; state.AlarmSilenced = false;
         }
-        public EquipmentState Read(string id) => states.TryGetValue(id, out var state) ? state.Snapshot() : null;
+        // The flight reports its speed here; it is not a student action, so no event is raised.
+        public void SetAirspeed(string id, int knots)
+        {
+            if (!definitions.TryGetValue(id, out var d) || d.kind != CockpitChecklist.Kind)
+                throw new ArgumentException("The equipment is not a cockpit.");
+            states[id].AirspeedKnots = Math.Max(0, Math.Min(200, knots));
+        }
+        public EquipmentState Read(string id) =>states.TryGetValue(id, out var state) ? state.Snapshot() : null;
         public void StartBedTraining(string id)
         {
             if (!definitions.TryGetValue(id, out var bed) || bed.kind != "bed")
@@ -294,6 +306,18 @@ namespace WorkplaceStudio.Core
                 case EquipmentAction.DisposeSharps: return kind == "waste";
                 case EquipmentAction.ToggleCuff:
                 case EquipmentAction.StartMeasurement: return kind == "bp";
+                case EquipmentAction.SetParkingBrake:
+                case EquipmentAction.MasterOn:
+                case EquipmentAction.FuelBoth:
+                case EquipmentAction.MixtureRich:
+                case EquipmentAction.CarbHeatCold:
+                case EquipmentAction.StartEngine:
+                case EquipmentAction.FlapsTakeoff:
+                case EquipmentAction.TrimTakeoff:
+                case EquipmentAction.CheckControls:
+                case EquipmentAction.FullThrottle:
+                case EquipmentAction.ReleaseParkingBrake:
+                case EquipmentAction.PullYoke: return kind == CockpitChecklist.Kind;
                 case EquipmentAction.Reset: return true;
                 default: return false;
             }
@@ -421,6 +445,23 @@ namespace WorkplaceStudio.Core
                     state.Measurements++;
                     state.Systolic = reading.systolic; state.Diastolic = reading.diastolic; state.PulseRate = reading.pulse;
                     return null;
+                case EquipmentAction.SetParkingBrake:
+                case EquipmentAction.MasterOn:
+                case EquipmentAction.FuelBoth:
+                case EquipmentAction.MixtureRich:
+                case EquipmentAction.CarbHeatCold:
+                case EquipmentAction.StartEngine:
+                case EquipmentAction.FlapsTakeoff:
+                case EquipmentAction.TrimTakeoff:
+                case EquipmentAction.CheckControls:
+                case EquipmentAction.FullThrottle:
+                case EquipmentAction.ReleaseParkingBrake:
+                case EquipmentAction.PullYoke:
+                    var step = CockpitChecklist.IndexOf(action);
+                    if (step < state.CockpitStep) return CockpitChecklist.AlreadyDone;
+                    if (step > state.CockpitStep) return CockpitChecklist.WrongControl;
+                    if (action == EquipmentAction.PullYoke && state.AirspeedKnots < CockpitChecklist.RotateKnots) return CockpitChecklist.TooEarly;
+                    state.CockpitStep++; return null;
                 default: return "This control is not available.";
             }
         }
