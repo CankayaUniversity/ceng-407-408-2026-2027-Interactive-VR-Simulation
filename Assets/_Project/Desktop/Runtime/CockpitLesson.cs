@@ -23,6 +23,7 @@ namespace WorkplaceStudio.Desktop
         public bool Exam { get; private set; }
         public CockpitPhase Phase { get; private set; }
         public CockpitFlight Flight { get; private set; }
+        public CockpitEngine Engine { get; private set; }
         // The control of the current step; null after the pull.
         public string Next => Guide.Completed || Guide.CurrentStep >= CockpitChecklist.StepCount ? null : CockpitChecklist.Steps[Guide.CurrentStep].Control;
         // Since Begin.
@@ -43,6 +44,7 @@ namespace WorkplaceStudio.Desktop
             rig.Session.Rejected += lesson.OnRejected;
             lesson.Flight = new CockpitFlight(rig, navigation.View);
             lesson.Flight.Begin();
+            lesson.Engine = CockpitEngine.Attach(rig, lesson.Flight.Aircraft);
             navigation.Seat(lesson.Flight.Aircraft, lesson.Flight.Aircraft.InverseTransformPoint(rig.Eye), 0, -8, GlideSeconds);
             return lesson;
         }
@@ -81,6 +83,8 @@ namespace WorkplaceStudio.Desktop
             if (ended) return;
             ended = true;
             Unsubscribe();
+            // Silent now, not at the end of the frame; the aircraft node takes the disc with it.
+            Engine.Silence(); Destroy(Engine);
             Flight.End();
             Rig.ColdStart();
             Destroy(this);

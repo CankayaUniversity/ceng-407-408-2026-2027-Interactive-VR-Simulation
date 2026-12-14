@@ -661,6 +661,53 @@ namespace WorkplaceStudio.Tests
             Assert.That(again.transform.childCount, Is.EqualTo(first.Count));
         }
 
+        [UnityTest] public IEnumerator CockpitEngineSoundAndPropDisc()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitEngineSoundAndPropDiscInPlayMode();
+        }
+
+        IEnumerator CockpitEngineSoundAndPropDiscInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Press(Visible("Let's begin"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson, Is.Not.Null, "No lesson.");
+            var engine = rig.GetComponent<CockpitEngine>();
+            Assert.That(engine, Is.Not.Null, "No engine.");
+            Assert.That(engine.PropDisc.parent, Is.EqualTo(lesson.Flight.Aircraft), "The disc is not on the aircraft.");
+
+            for (int step = 0; step < 5; step++)
+            {
+                yield return UseControl(lesson, lesson.Next);
+                yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                Assert.That(engine.EngineSource.isPlaying, Is.False, "The engine runs before the start.");
+                Assert.That(engine.PropDisc.gameObject.activeInHierarchy, Is.False, "The disc shows before the start.");
+            }
+            yield return UseControl(lesson, lesson.Next);
+            yield return Until(() => engine.EngineSource.isPlaying, 1.5f, () => "The engine does not run after the start.");
+            Assert.That(engine.EngineSource.pitch, Is.EqualTo(1f).Within(.05f));
+            Assert.That(engine.PropDisc.gameObject.activeInHierarchy, Is.True, "The disc stays hidden.");
+            var before = engine.PropDisc.localRotation;
+            yield return Settle(.2f);
+            Assert.That(Quaternion.Angle(before, engine.PropDisc.localRotation), Is.GreaterThan(1f), "The disc does not spin.");
+
+            for (int step = 6; step < 10; step++)
+            {
+                yield return Until(() => lesson.Guide.CurrentStep == step, 5f);
+                yield return UseControl(lesson, lesson.Next);
+            }
+            yield return Until(() => lesson.Guide.CurrentStep == 10, 5f);
+            yield return Settle(2f);
+            Assert.That(engine.EngineSource.pitch, Is.EqualTo(2.3f).Within(.05f), "The full throttle pitch.");
+
+            host.GoHome(false);
+            yield return Until(() => UnityEngine.Object.FindAnyObjectByType<CockpitEngine>() == null, 5f, () => "The engine stays.");
+            Assert.That(UnityEngine.Object.FindObjectsByType<AudioSource>().Any(a => a.isPlaying), Is.False, "A sound plays after leaving.");
+        }
+
         // The lesson's own entry for a click, once the control has stopped moving.
         static IEnumerator UseControl(CockpitLesson lesson, string control)
         {
