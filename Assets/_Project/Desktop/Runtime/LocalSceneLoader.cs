@@ -34,6 +34,8 @@ namespace WorkplaceStudio.Desktop
         public IReadOnlyDictionary<string, Transform> Nodes => nodes;
         readonly Dictionary<string, Transform> nodes;
         public EquipmentRig Equipment { get; internal set; }
+        // Set when the model is recognized as the cockpit (see CockpitRecognition); null for every other scene.
+        public CockpitRig Cockpit { get; internal set; }
         readonly GltfImport importer;
         public LoadedScene(GameObject root, GltfImport importer, Bounds bounds)
         {
@@ -97,6 +99,7 @@ namespace WorkplaceStudio.Desktop
                 cancellation.ThrowIfCancellationRequested();
                 var loaded = new LoadedScene(root, importer, bounds);
                 if (project.equipment.Count > 0) loaded.Equipment = EquipmentRig.Create(root, project.equipment, loaded.Nodes);
+                loaded.Cockpit = CockpitRig.TryCreate(loaded);
                 return loaded;
             }
             catch { UnityEngine.Object.Destroy(root); importer.Dispose(); throw; }

@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using WorkplaceStudio.Core;
+
+namespace WorkplaceStudio.Desktop
+{
+    // Binds the nodes of a recognized cockpit scene: the controls move when the checklist session says so, the needles
+    // show what the flight reports, and a click can be traced to a control. It lives on the environment root and exists
+    // only for a scene the node names recognize (CockpitRecognition); every other scene has none.
+    public sealed class CockpitRig : MonoBehaviour
+    {
+        // The airframe's box grown by 0.5 m on every side (Bounds.Expand adds to the whole size).
+        const float AircraftMargin = 1f;
+        CockpitControls controls;
+        CockpitGauges gauges;
+        readonly List<Transform> aircraft = new List<Transform>();
+
+        public EquipmentSession Session { get; private set; }
+        public Transform Airframe { get; private set; }
+        // The airframe and the roots lying wholly inside it: the cabin, the panel, the controls and their fixed parts,
+        // not the airfield, the hangar or a runway mark that merely has its centre there.
+        public IReadOnlyList<Transform> AircraftRoots => aircraft;
+        // World axes and the pilot's eye at creation: Forward toward the nose, Right of the pilot.
+        public Vector3 Forward { get; private set; }
+        public Vector3 Up { get; private set; }
+        public Vector3 Right { get; private set; }
+        public Vector3 Eye { get; private set; }
+        public bool HasNeedles => gauges.HasNeedles;
+        public bool Animating => controls.Animating;
+
+        // Null unless the scene is a cockpit. Ends with the cold start: needles at their start values.
+        public static CockpitRig TryCreate(LoadedScene scene)
+        {
+            if (scene == null || !scene.Nodes.TryGetValue("Airframe", out var airframe) || airframe.parent == null) return null;
+            var environment = airframe.parent;
+            var roots = environment.Cast<Transform>().ToList();
+            var below = roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true).Where(t => t != r)).Select(t => t.name);
+            if (!CockpitRecognition.Recognize(roots.Select(r => r.name), below)) return null;
+            // The first node of a name; a node deep in the model may repeat one.
+            var nodes = new Dictionary<string, Transform>(StringComparer.Ordinal);
+            foreach (var node in environment.GetComponentsInChildren<Transform>(true))
+                if (node != environment && !nodes.ContainsKey(node.name)) nodes.Add(node.name, node);
+            if (!nodes.TryGetValue("Yoke_Left", out var yoke) || yoke.GetComponentInChildren<Renderer>(true) == null) return null;
+            var rig = environment.gameObject.AddComponent<CockpitRig>();
+            rig.Bind(airframe, roots, nodes, yoke);
+            rig.ColdStart();
+            return rig;
+        }
+
+        void Bind(Transform airframe, List<Transform> roots, IReadOnlyDictionary<string, Transform> nodes, Transform yoke)
+        {
+            Airframe = airframe;
+            Up = Vector3.up;
+            // The column reaches toward the pilot: from the middle of its box to its origin is forward.
+            var toNose = yoke.position - BoxOf(yoke).center;
+            toNose.y = 0;
+            if (toNose.sqrMagnitude < 1e-8f) toNose = Vector3.ProjectOnPlane(airframe.forward, Up);
+            Forward = toNose.sqrMagnitude < 1e-8f ? Vector3.forward : toNose.normalized;
+            Right = Vector3.Cross(Up, Forward);
+            Eye = yoke.position - Forward * .79f + Up * .43f;
+
+            aircraft.Add(airframe);
+            var hull = BoxOf(airframe);
+            hull.Expand(AircraftMargin);
+            foreach (var root in roots)
+            {
+                if (root == airframe || root.GetComponentInChildren<Renderer>(true) == null) continue;
+                var box = BoxOf(root);
+                if (hull.Contains(box.min) && hull.Contains(box.max)) aircraft.Add(root);
+            }
+
+            controls = new CockpitControls(airframe, nodes, Forward, Up, Right);
+            gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);
+            Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });
+            Session.Performed += OnPerformed;
+        }
+
+        static Bounds BoxOf(Transform node)
+        {
+            var renderers = node.GetComponentsInChildren<Renderer>(true);
+            var bounds = new Bounds(node.position, Vector3.zero);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (i == 0) bounds = renderers[0].bounds; else bounds.Encapsulate(renderers[i].bounds);
+            }
+            return bounds;
+        }
+
+        void OnPerformed(EquipmentEvent e)
+        {
+            if (e.EquipmentId != CockpitChecklist.EquipmentId) return;
+            if (e.Action == EquipmentAction.Reset)
+            {
+                controls.ColdStart();
+                gauges.SetLights(false);
+                return;
+            }
+            controls.Perform(e.Action, Time.unscaledTime);
+            if (e.Action == EquipmentAction.MasterOn) gauges.SetLights(true);
+        }
+
+        void Update() => controls.Tick(Time.unscaledTime);
+
+        void OnDestroy()
+        {
+            if (Session != null) Session.Performed -= OnPerformed;
+            gauges?.Release();
+        }
+
+        // The control's motion is still running.
+        public bool IsMoving(string control) => controls.IsMoving(control);
+
+        // The renderers of the control (Yoke_Left includes Yoke_Right).
+        public Bounds ControlBounds(string control) => controls.ControlBounds(control);
+
+        // The control under the ray, else the one whose box centre is nearest the click within `tolerance` pixels
+        // (`toStage` puts a world point on the stage, or null behind the camera); null when none.
+        public string Pick(Ray ray, Vector2 click, Func<Vector3, Vector2?> toStage, float tolerance = 24f)
+        {
+            Physics.SyncTransforms();
+            if (Physics.Raycast(ray, out var hit, 5f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
+                for (var node = hit.transform; node != null && node != transform; node = node.parent)
+                {
+                    var control = CockpitChecklist.ControlFor(node.name) ?? CockpitRecognition.ControlOfPart(node.name);
+                    if (control != null) return control;
+                }
+            string nearest = null;
+            float best = tolerance;
+            foreach (var control in CockpitChecklist.Controls)
+            {
+                var point = toStage(ControlBounds(control).center);
+                if (!point.HasValue) continue;
+                float distance = Vector2.Distance(point.Value, click);
+                if (distance >= best) continue;
+                best = distance; nearest = control;
+            }
+            return nearest;
+        }
+
+        // The session back to its start, every control at its cold pose at once, the needles at their start values and
+        // the panel lights dark.
+        public void ColdStart()
+        {
+            Session.Execute(CockpitChecklist.EquipmentId, EquipmentAction.Reset, out _);
+            controls.ColdStart();
+            gauges.SetLights(false);
+            Show(CockpitDials.Read(0, null));
+        }
+
+        public void Show(CockpitReadings readings) => gauges.Show(readings);
+    }
+}
