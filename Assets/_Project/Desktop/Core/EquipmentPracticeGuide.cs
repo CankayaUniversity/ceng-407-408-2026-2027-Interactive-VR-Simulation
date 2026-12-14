@@ -83,6 +83,7 @@ namespace WorkplaceStudio.Core
                 case "hygiene": return new HygienePracticeGuide(device.id);
                 case "waste": return new WastePracticeGuide(device.id);
                 case "bp": return new BloodPressurePracticeGuide(device.id);
+                case "cockpit": return new CockpitPracticeGuide(device.id, PikoLanguage.English, exam: false);
                 default: return null;
             }
         }
@@ -152,7 +153,12 @@ namespace WorkplaceStudio.Core
             var hint = Hygiene == HandHygiene.Before && !HandsClean
                 ? StepHint(rejection.State)
                 : RejectionHint(rejection);
-            RecordMistake(rejection.Reason, hint);
+            if (!CountsAsMistake(rejection))
+            {
+                Feedback = RejectionFeedback(rejection);
+                return;
+            }
+            RecordMistake(RejectionFeedback(rejection), hint);
             UpdateHint(previousMistakes, rejection.State);
         }
 
@@ -183,6 +189,7 @@ namespace WorkplaceStudio.Core
             Mistakes++;
             Feedback = feedback;
             mistakeHint = hint ?? new PracticeHint(feedback);
+            OnMistakeRecorded();
         }
 
         void UpdateHint(int previousMistakes, EquipmentState state)
@@ -241,6 +248,11 @@ namespace WorkplaceStudio.Core
         }
 
         protected virtual void ResetProgress() { }
+        // Whether a refused action counts as a mistake; if not, only its feedback text is shown.
+        protected virtual bool CountsAsMistake(EquipmentRejection rejection) => true;
+        protected virtual string RejectionFeedback(EquipmentRejection rejection) => rejection.Reason;
+        // Called by RecordMistake right after Mistakes goes up.
+        protected virtual void OnMistakeRecorded() { }
         // For tasks with their own hand-hygiene steps: whether using the stand now completes one.
         protected virtual bool CleanHandsStep(EquipmentState state) => false;
         protected virtual void OnEvent(EquipmentEvent evt, double seconds) { }

@@ -95,5 +95,112 @@ static partial class Program
             Check(!CockpitChecklist.Pose(11).BrakeSet);
             Check(CockpitChecklist.Pose(12).YokePulled);
         });
+
+        Test("cockpit texts exist in both languages", () =>
+        {
+            Check(CockpitText.Keys.Count > 0);
+            foreach (var key in CockpitText.Keys)
+            {
+                var tr = CockpitText.Get(PikoLanguage.Turkish, key);
+                var en = CockpitText.Get(PikoLanguage.English, key);
+                Check(!string.IsNullOrEmpty(tr) && !string.IsNullOrEmpty(en), key);
+                if (key != "progress") Check(tr != en, key);
+            }
+            foreach (var language in new[] { PikoLanguage.Turkish, PikoLanguage.English })
+            {
+                for (var i = 0; i < CockpitChecklist.StepCount; i++)
+                {
+                    Check(!string.IsNullOrEmpty(CockpitText.Step(language, i)));
+                    Check(CockpitText.Hint(language, i).StartsWith("Piko · "));
+                }
+                Check(CockpitChecklist.Controls.Count == 10);
+                foreach (var control in CockpitChecklist.Controls) Check(!string.IsNullOrEmpty(CockpitText.ControlName(language, control)), control);
+            }
+            Check(CockpitText.Step(PikoLanguage.Turkish, 0) == "Park frenini çek");
+            Check(CockpitText.Step(PikoLanguage.Turkish, 5) == "Motoru çalıştır: anahtarı START'a çevir");
+            Check(CockpitText.Step(PikoLanguage.Turkish, 11) == "55 knot'ta lövyeyi çek");
+            Reject(() => CockpitText.Get(PikoLanguage.English, "nope"));
+        });
+        Test("training names the clicked control and the next one", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.Turkish, false, 2);
+            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
+            Check(guide.Feedback == "Bu karbüratör ısıtma. Sıradaki: yakıt seçici.", guide.Feedback);
+            Check(guide.Mistakes == 1);
+            Check(guide.MistakeSteps.SequenceEqual(new[] { 2 }));
+        });
+        Test("exam says only wrong control and hides help", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.Turkish, true, 2);
+            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
+            Check(guide.Feedback == "Yanlış kumanda.", guide.Feedback);
+            Check(guide.Hint == null);
+            var late = Guided(PikoLanguage.Turkish, true, 11);
+            late.session.SetAirspeed(id, CockpitChecklist.LateKnots);
+            Check(late.guide.Nudge(late.session.Read(id)) == null);
+            var training = Guided(PikoLanguage.Turkish, false, 2);
+            Check(training.guide.Hint == CockpitText.Hint(PikoLanguage.Turkish, 2));
+        });
+        Test("an already used control is not a mistake", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.Turkish, false, 3);
+            Check(!session.Execute(id, EquipmentAction.MasterOn, out _));
+            Check(guide.Mistakes == 0 && guide.MistakeSteps.Count == 0);
+            Check(guide.Feedback == "Bu zaten yapıldı. Sıradaki: karışım.", guide.Feedback);
+            var exam = Guided(PikoLanguage.Turkish, true, 3);
+            Check(!exam.session.Execute(id, EquipmentAction.MasterOn, out _));
+            Check(exam.guide.Mistakes == 0 && exam.guide.Feedback == "");
+        });
+        Test("early and late pulls count", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.English, false, 11);
+            session.SetAirspeed(id, 40);
+            Check(!session.Execute(id, EquipmentAction.PullYoke, out _));
+            Check(guide.Feedback == "Too early: wait for 55 knots.", guide.Feedback);
+            Check(guide.Mistakes == 1);
+            Check(guide.Nudge(session.Read(id)) == null);
+            session.SetAirspeed(id, 70);
+            Check(guide.Nudge(session.Read(id)) == "Pull now!");
+            Check(session.Execute(id, EquipmentAction.PullYoke, out _));
+            Check(guide.Mistakes == 2 && guide.Completed);
+            Check(guide.MistakeSteps.SequenceEqual(new[] { 11, 11 }));
+            Check(guide.Hint == null);
+        });
+        Test("exam passes with two mistakes and fails with three", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.English, true, 0);
+            Check(guide.Passed);
+            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(guide.Mistakes == 2 && guide.Passed);
+            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(guide.Mistakes == 3 && !guide.Passed);
+        });
+        Test("restart clears mistakes", () =>
+        {
+            var (session, guide) = Guided(PikoLanguage.English, false, 3);
+            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
+            Check(guide.Mistakes == 1 && guide.MistakeSteps.Count == 1);
+            Check(session.Execute(id, EquipmentAction.Reset, out _));
+            guide.Start(session.Read(id));
+            Check(guide.Mistakes == 0 && guide.MistakeSteps.Count == 0 && guide.CurrentStep == 0);
+        });
+        Test("durations read as minutes and seconds", () =>
+        {
+            Check(CockpitText.Duration(0) == "0:00");
+            Check(CockpitText.Duration(61.9) == "1:01");
+            Check(CockpitText.Duration(600) == "10:00");
+        });
+    }
+
+    static (EquipmentSession session, CockpitPracticeGuide guide) Guided(PikoLanguage language, bool exam, int steps)
+    {
+        var session = Cockpit();
+        var guide = new CockpitPracticeGuide(CockpitChecklist.EquipmentId, language, exam);
+        foreach (var step in CockpitChecklist.Steps.Take(steps)) session.Execute(CockpitChecklist.EquipmentId, step.Action, out _);
+        session.Performed += e => guide.Observe(e, 0);
+        session.Rejected += guide.Reject;
+        guide.Start(session.Read(CockpitChecklist.EquipmentId));
+        return (session, guide);
     }
 }
