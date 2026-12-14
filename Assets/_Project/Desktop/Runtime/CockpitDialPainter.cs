@@ -7,12 +7,15 @@ using Debug = UnityEngine.Debug;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Draws the dial faces of a recognized cockpit, sharp and numbered, and puts them on the model's face renderers
-    // (spec 2026-12-14-cockpit-dials-design.md). The marks come from CockpitDialFaces, whose angles are the needle
-    // formulas, and are painted on the CPU in one go: a face is a square of Size pixels, y up, an angle is degrees
-    // clockwise from 12 o'clock and radius 1 is half the width, the same rule the model's UVs were made for. A gauge
-    // Studio does not know keeps the model's own picture. Each renderer gets its own copy of its material; the textures
-    // and the copies go with Release.
+    // Draws the dial faces of a recognized cockpit, sharp and numbered (spec 2026-12-14-cockpit-dials-design.md). The marks
+    // come from CockpitDialFaces, whose angles are the needle formulas, and are painted on the CPU in one go: a face is a
+    // square of Size pixels, y up, an angle is degrees clockwise from 12 o'clock and radius 1 is half the width.
+    // Where the model has a node "<Gauge>_face" its picture is replaced (the face's own UVs are taken to match). A baked
+    // model has none: its gauge is one mesh with the face an island of a shared atlas, and its cards have UVs of their
+    // own, so there the picture goes on a disc laid a hair in front of the face (a "decal"), made in the pilot's own
+    // frame: the top of the texture is up for the pilot and its right is the pilot's right, whatever the UVs. A gauge
+    // Studio does not know keeps the model's own picture. Every renderer gets its own copy of its material; the
+    // textures, the discs and the copies go with Release.
     internal sealed class CockpitDialPainter
     {
         const int Size = 1024;
@@ -39,11 +42,23 @@ namespace WorkplaceStudio.Desktop
             public int FirstX, LastX, FirstY, LastY;
         }
 
-        sealed class Face { public string Gauge; public DialKind Kind; public Renderer Renderer; public int Slot; }
+        // Where a picture goes: onto `Renderer`'s material slot, or (Renderer null) onto a disc in front of the face found
+        // in `Mesh`, parented to `Parent`.
+        sealed class Face
+        {
+            public string Gauge; public DialKind Kind; public Renderer Renderer; public int Slot;
+            public Transform Parent; public MeshFilter Mesh;
+        }
+
+        // A disc stands this far in front of the face it covers (metres).
+        const float DecalLift = .0006f;
+        const int DecalSegments = 48;
 
         readonly Dictionary<DialKind, Texture2D> textures = new Dictionary<DialKind, Texture2D>();
         readonly Dictionary<string, Texture2D> byGauge = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         readonly List<Material> materials = new List<Material>();
+        readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
+        readonly Vector3 eye, up;
         // Glyphs of the font: where each lives in `atlas` and how it is set.
         readonly Dictionary<char, GlyphInfo> glyphs = new Dictionary<char, GlyphInfo>();
         byte[] atlas;
@@ -52,8 +67,10 @@ namespace WorkplaceStudio.Desktop
         // How long the drawing took.
         internal double Milliseconds { get; }
 
-        internal CockpitDialPainter(IReadOnlyDictionary<string, Transform> nodes)
+        // `eye` and `up` are the pilot's: the discs of a baked model are laid out in his view.
+        internal CockpitDialPainter(IReadOnlyDictionary<string, Transform> nodes, Vector3 eye, Vector3 up)
         {
+            this.eye = eye; this.up = up;
             var watch = Stopwatch.StartNew();
             var faces = FindFaces(nodes);
             if (faces.Count > 0)
@@ -85,9 +102,10 @@ namespace WorkplaceStudio.Desktop
 
         internal void Release()
         {
+            foreach (var thing in made) if (thing != null) Discard(thing);
             foreach (var material in materials) if (material != null) Discard(material);
             foreach (var texture in textures.Values) if (texture != null) Discard(texture);
-            materials.Clear(); textures.Clear(); byGauge.Clear();
+            made.Clear(); materials.Clear(); textures.Clear(); byGauge.Clear();
         }
 
         // ---- which renderers
@@ -96,22 +114,23 @@ namespace WorkplaceStudio.Desktop
         {
             var found = new List<Face>();
             var taken = new HashSet<Renderer>();
-            var withCard = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var name in nodes.Keys)
-            {
-                var gauge = CockpitDialFaces.GaugeOfNode(name, out var card);
-                if (card && gauge != null) withCard.Add(gauge);
-            }
-            // By node name: "<Gauge>_face", or the card that carries the picture ("Heading_card", "Attitude_card").
+            var covered = new HashSet<string>(StringComparer.Ordinal);
+            // By node name: "<Gauge>_face" has its picture replaced; "<Gauge>_card" (the turning card of the heading and
+            // the horizon) gets a disc, because a baked card's UVs have a turn of their own.
             foreach (var pair in nodes)
             {
                 var gauge = CockpitDialFaces.GaugeOfNode(pair.Key, out var card);
                 if (gauge == null || !CockpitDialFaces.TryKind(gauge, out var kind)) continue;
-                // A gauge with a card shows its picture there.
-                if (card != withCard.Contains(gauge)) continue;
                 var renderer = pair.Value.GetComponent<Renderer>() ?? pair.Value.GetComponentInChildren<Renderer>(true);
                 if (renderer == null || renderer.sharedMaterial == null || !taken.Add(renderer)) continue;
-                found.Add(new Face { Gauge = gauge, Kind = kind, Renderer = renderer, Slot = 0 });
+                if (card)
+                {
+                    var mesh = renderer.GetComponent<MeshFilter>();
+                    if (mesh == null) continue;
+                    found.Add(new Face { Gauge = gauge, Kind = kind, Parent = renderer.transform, Mesh = mesh });
+                }
+                else found.Add(new Face { Gauge = gauge, Kind = kind, Renderer = renderer, Slot = 0 });
+                covered.Add(gauge);
             }
             // By material name "Dial_<tag>" on a renderer the names did not give.
             foreach (var node in nodes.Values)
@@ -127,25 +146,159 @@ namespace WorkplaceStudio.Desktop
                         while (end < tag.Length && char.IsLetter(tag[end])) end++;
                         if (!MaterialKinds.TryGetValue(tag.Substring(0, end), out var kind)) continue;
                         var gauge = CockpitDialFaces.GaugeOfNode(node.name, out _) ?? node.name;
+                        if (covered.Contains(gauge)) continue;
                         found.Add(new Face { Gauge = gauge, Kind = kind, Renderer = renderer, Slot = slot });
                         taken.Add(renderer);
+                        covered.Add(gauge);
                         break;
                     }
                 }
+            // A gauge with no face of its own (a baked model): a disc over the face inside the gauge's mesh.
+            foreach (var pair in nodes)
+            {
+                if (!CockpitDialFaces.TryKind(pair.Key, out var kind) || covered.Contains(pair.Key)) continue;
+                var mesh = pair.Value.GetComponent<MeshFilter>();
+                if (mesh == null || mesh.sharedMesh == null) continue;
+                found.Add(new Face { Gauge = pair.Key, Kind = kind, Parent = pair.Value, Mesh = mesh });
+            }
             return found;
         }
 
         void Put(Face face)
         {
             var texture = textures[face.Kind];
+            if (face.Renderer != null) PutOnRenderer(face, texture);
+            else if (!PutOnDisc(face, texture)) return;
+            if (!byGauge.ContainsKey(face.Gauge)) byGauge[face.Gauge] = texture;
+        }
+
+        void PutOnRenderer(Face face, Texture2D texture)
+        {
             var shared = face.Renderer.sharedMaterials;
-            var copy = new Material(shared[face.Slot]);
-            foreach (var property in TextureProperties)
-                if (copy.HasProperty(property)) copy.SetTexture(property, texture);
-            materials.Add(copy);
+            var copy = Copy(shared[face.Slot], texture);
             shared[face.Slot] = copy;
             face.Renderer.sharedMaterials = shared;
-            if (!byGauge.ContainsKey(face.Gauge)) byGauge[face.Gauge] = texture;
+        }
+
+        // A copy of the model's material that shows `texture` and nothing of the model's own picture.
+        Material Copy(Material source, Texture2D texture)
+        {
+            var copy = new Material(source);
+            foreach (var property in TextureProperties)
+                if (copy.HasProperty(property)) copy.SetTexture(property, texture);
+            // The model's own normal map belongs to its own UVs.
+            foreach (var property in new[] { "normalTexture", "_BumpMap" })
+                if (copy.HasProperty(property)) copy.SetTexture(property, null);
+            copy.DisableKeyword("_NORMALMAP");
+            foreach (var property in new[] { "baseColorFactor", "_BaseColor" })
+                if (copy.HasProperty(property)) copy.SetColor(property, Color.white);
+            materials.Add(copy);
+            return copy;
+        }
+
+        // The face of the mesh: the largest island of triangles that look at the pilot, flat. Its middle and radius come
+        // from the pilot's view of it.
+        bool FindFace(MeshFilter filter, out Vector3 centre, out float radius, out Vector3 normal)
+        {
+            centre = Vector3.zero; radius = 0; normal = Vector3.zero;
+            var mesh = filter.sharedMesh;
+            if (mesh == null || !mesh.isReadable) return false;
+            var local = mesh.vertices;
+            var world = new Vector3[local.Length];
+            for (int i = 0; i < local.Length; i++) world[i] = filter.transform.TransformPoint(local[i]);
+            var triangles = mesh.triangles;
+            var parent = new int[local.Length];
+            for (int i = 0; i < parent.Length; i++) parent[i] = i;
+            int Root(int v) { while (parent[v] != v) { parent[v] = parent[parent[v]]; v = parent[v]; } return v; }
+            var facing = new List<int>();
+            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            {
+                Vector3 a = world[triangles[t]], b = world[triangles[t + 1]], c = world[triangles[t + 2]];
+                var cross = Vector3.Cross(b - a, c - a);
+                if (cross.sqrMagnitude < 1e-14f) continue;
+                var toEye = (eye - (a + b + c) / 3).normalized;
+                if (Vector3.Dot(cross.normalized, toEye) < .3f) continue;
+                facing.Add(t);
+                parent[Root(triangles[t])] = Root(triangles[t + 1]);
+                parent[Root(triangles[t + 1])] = Root(triangles[t + 2]);
+            }
+            var area = new Dictionary<int, float>();
+            var sum = new Dictionary<int, Vector3>();
+            foreach (var t in facing)
+            {
+                Vector3 a = world[triangles[t]], b = world[triangles[t + 1]], c = world[triangles[t + 2]];
+                var cross = Vector3.Cross(b - a, c - a);
+                int key = Root(triangles[t]);
+                area[key] = (area.TryGetValue(key, out var m) ? m : 0f) + cross.magnitude / 2;
+                sum[key] = (sum.TryGetValue(key, out var n) ? n : Vector3.zero) + cross;
+            }
+            int best = -1;
+            foreach (var pair in area) if (best < 0 || pair.Value > area[best]) best = pair.Key;
+            if (best < 0) return false;
+            normal = sum[best].normalized;
+            // Seen from the pilot: x to his right, y up.
+            var right = Vector3.Cross(up, -normal);
+            if (right.sqrMagnitude < 1e-8f) return false;
+            right.Normalize();
+            var top = Vector3.Cross(-normal, right);
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue, depth = 0;
+            int count = 0;
+            foreach (var t in facing)
+                for (int k = 0; k < 3; k++)
+                {
+                    int v = triangles[t + k];
+                    if (Root(v) != best) continue;
+                    var p = world[v];
+                    float x = Vector3.Dot(p, right), y = Vector3.Dot(p, top);
+                    minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+                    depth += Vector3.Dot(p, normal); count++;
+                }
+            if (count == 0) return false;
+            radius = Mathf.Max(maxX - minX, maxY - minY) / 2;
+            centre = right * ((minX + maxX) / 2) + top * ((minY + maxY) / 2) + normal * (depth / count);
+            return radius > .002f && radius < .5f;
+        }
+
+        // A disc of `DecalSegments` triangles over the face, in the pilot's frame: the texture's right is his right and its
+        // top his up.
+        bool PutOnDisc(Face face, Texture2D texture)
+        {
+            var model = face.Mesh.GetComponent<Renderer>();
+            if (model == null || model.sharedMaterial == null || !FindFace(face.Mesh, out var centre, out var radius, out var normal)) return false;
+            var right = Vector3.Cross(up, -normal).normalized;
+            var top = Vector3.Cross(-normal, right);
+            var parent = face.Parent;
+            var origin = centre + normal * DecalLift;
+            var positions = new Vector3[DecalSegments + 1];
+            var normals = new Vector3[DecalSegments + 1];
+            var uvs = new Vector2[DecalSegments + 1];
+            var localNormal = parent.InverseTransformDirection(normal).normalized;
+            positions[0] = parent.InverseTransformPoint(origin); normals[0] = localNormal; uvs[0] = new Vector2(.5f, .5f);
+            for (int i = 0; i < DecalSegments; i++)
+            {
+                // Clockwise as the pilot sees it, from 12 o'clock.
+                float angle = i * 2 * Mathf.PI / DecalSegments;
+                float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+                positions[i + 1] = parent.InverseTransformPoint(origin + (right * sin + top * cos) * radius);
+                normals[i + 1] = localNormal;
+                uvs[i + 1] = new Vector2(.5f + .5f * sin, .5f + .5f * cos);
+            }
+            var triangles = new int[DecalSegments * 3];
+            for (int i = 0; i < DecalSegments; i++)
+            {
+                triangles[i * 3] = 0; triangles[i * 3 + 1] = i + 1; triangles[i * 3 + 2] = (i + 1) % DecalSegments + 1;
+            }
+            var mesh = new Mesh { name = "Dial face " + face.Gauge, vertices = positions, normals = normals, uv = uvs, triangles = triangles };
+            mesh.RecalculateBounds();
+            made.Add(mesh);
+            var disc = new GameObject("Dial face (" + face.Gauge + ")");
+            disc.transform.SetParent(parent, false);
+            disc.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = disc.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = Copy(model.sharedMaterial, texture);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            made.Add(disc);
+            return true;
         }
 
         // ---- the font

@@ -927,6 +927,41 @@ namespace WorkplaceStudio.Tests
             Assert.That(Bright(CockpitDials.Airspeed(57.5)), Is.LessThan(.2f), "A mark between the ticks.");
         }
 
+        // A baked model has no face node: the picture goes on a disc in front of the face, laid out in the pilot's view
+        // (the top of the texture up, its right to his right), whatever the mesh's UVs are.
+        [UnityTest] public IEnumerator CockpitDialFacesStandUprightForThePilot()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            // North up and wings level: the cards of the heading and the horizon stand at their model pose.
+            rig.Show(new CockpitReadings(0, 0, 0, 0, 0, 0, 0));
+            foreach (var gauge in new[] { "Altimeter", "VerticalSpeed", "Tachometer", "TurnCoordinator", "Attitude", "Heading" })
+            {
+                var disc = rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Dial face (" + gauge + ")");
+                Assert.That(disc, Is.Not.Null, "No disc on " + gauge + ".");
+                var drawn = rig.DialFaceOf(gauge);
+                Assert.That(drawn, Is.Not.Null, gauge);
+                Assert.That(drawn.width, Is.GreaterThanOrEqualTo(1024), gauge);
+                var shown = FaceTexture(disc.GetComponent<Renderer>());
+                Assert.That(shown, Is.SameAs(drawn), gauge + " shows another picture.");
+                var mesh = disc.GetComponent<MeshFilter>().sharedMesh;
+                Vector3 At(int vertex) => disc.TransformPoint(mesh.vertices[vertex]);
+                // The vertex at the top of the texture and the one at its right.
+                int top = 0, right = 0;
+                for (int i = 1; i < mesh.vertexCount; i++)
+                {
+                    if (mesh.uv[i].y > mesh.uv[top].y) top = i;
+                    if (mesh.uv[i].x > mesh.uv[right].x) right = i;
+                }
+                var centre = At(0);
+                Assert.That(Vector3.Dot(At(top) - centre, rig.Up), Is.GreaterThan(.02f), gauge + " is not upright.");
+                Assert.That(Vector3.Dot(At(right) - centre, rig.Right), Is.GreaterThan(.02f), gauge + " is mirrored.");
+                Assert.That(Vector3.Dot(disc.TransformDirection(mesh.normals[0]), rig.Eye - centre), Is.GreaterThan(0f), gauge + " looks away from the pilot.");
+            }
+        }
+
         [UnityTest] public IEnumerator CockpitUnknownGaugeKeepsItsFace()
         {
             yield return new EnterPlayMode();
@@ -949,15 +984,17 @@ namespace WorkplaceStudio.Tests
             Assert.That(rig, Is.Not.Null);
             var drawn = rig.DialFaceOf("Airspeed");
             Assert.That(drawn, Is.Not.Null);
+            var disc = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Dial face (Altimeter)").gameObject;
             UnityEngine.Object.Destroy(rig);
             // The game's frames can fall behind the clock: wait up to five seconds for the rig and its pictures to go.
-            for (float until = Time.realtimeSinceStartup + 5f; (rig != null || drawn != null) && Time.realtimeSinceStartup < until;)
+            for (float until = Time.realtimeSinceStartup + 5f; (rig != null || drawn != null || disc != null) && Time.realtimeSinceStartup < until;)
             {
                 testWindow.Repaint();
                 yield return null;
             }
             Assert.That(rig == null, Is.True, "The rig is still there.");
             Assert.That(drawn == null, Is.True, "The drawn face outlived the rig.");
+            Assert.That(disc == null, Is.True, "A disc outlived the rig.");
         }
 
         // Opens the primitive cockpit (and whatever else `prepare` writes into the projects folder) and waits until the
