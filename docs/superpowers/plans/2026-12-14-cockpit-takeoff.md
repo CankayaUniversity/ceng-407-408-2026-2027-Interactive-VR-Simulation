@@ -592,7 +592,7 @@ public static float ClockAngle(Transform part, Vector3 eye, Vector3 up);
     // clockwise angle from 12 o'clock, as seen from `eye`, of the part's mesh vertex farthest from its origin
 ```
 
-**Eksenler ve göz:** `Up` = dünya yukarısı; `Forward` = yatay(`Yoke_Left` orijini − `Yoke_Left` renderer kutusunun merkezi), normalize (kolon pilota doğru uzanır); `Right` = `Vector3.Cross(Up, Forward)`; `Eye` = `Yoke_Left` orijini − `Forward`·0,79 + `Up`·0,43 (scene.py'deki `EYE`'nin lövyeye göre yeri). Pozlar `Airframe`'e göre saklanır, böylece kumandalar her ebeveynin altında doğru durur. `T` = pilota doğru (`-Forward`). `AngleAxis(+a, Forward)` pilotun gözünden saat yönüdür.
+**Eksenler ve göz:** `Up` = dünya yukarısı; `Forward` = yatay(`Yoke_Left` orijini − `Yoke_Left` renderer kutusunun merkezi), normalize (kolon pilota doğru uzanır); `Right` = `Vector3.Cross(Up, Forward)`; `Eye` = `Yoke_Left` orijini − `Forward`·0,79 + `Up`·0,43 (scene.py'deki `EYE`'nin lövyeye göre yeri). Pozlar `Airframe`'e göre saklanır, böylece kumandalar her ebeveynin altında doğru durur. `T` = pilota doğru (`-Forward`). İbreler ve kartlar `-Forward` (pilota doğru) çevresinde döner: `AngleAxis(-a, Forward)` pilotun gözünden saat yönüdür; `AngleAxis(+a, Forward)` saat yönünün tersidir (Ruling 6).
 
 **Kumanda hareketleri** (`CockpitControls.cs`; süre 0,45 s, ease-out; yalnız kumanda düğümü oynar, `_plate/_slot/_scale/_boot/_bushing` kökleri yerinde kalır):
 
@@ -858,9 +858,21 @@ public sealed class CockpitEngine : MonoBehaviour     // added by CockpitLesson.
 - [ ] **Step 7: Commit** — "Add a cockpit tour and document the takeoff training."
 - [ ] **Step 8: Kullanıcı dener** — `Start-Process explorer.exe '"E:\Ders\Bitirme\ivs-takeoff\Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe"'`; kullanıcı Pist 27 v2'de eğitimi ve sınavı baştan sona birer kez yapar.
 
+### Task 15: Gerçek modelde tur bulguları
+
+Kapsam: `.superpowers/sdd/2026-12-14-cockpit-takeoff/task-15-brief.md` (Ruling 10). Task 14 turu "Pist 27 · v2" gerçek modelinde çalışınca, ilkel test kokpitinin göstermediği kusurlar çıktı:
+- Tıklama lövyenin içinden geçer: `Pick` lövyenin arkasındaki kumandayı seçer; arkada bir şey yoksa lövye kalır (adım bilgisi kullanılmaz, sınav ipucu vermez). Eksik düğümlü kumanda atlanır.
+- Uçuşta gökyüzü sis renginde düz bir renktir (siyah gök yok); `End` kameranın temizleme ayarını geri koyar.
+- 12. adımın halkası küçüktür ve lövyenin kavrama yerindedir (üst yarı), diğer halkalardan büyük olmaz.
+- Panel yüzleri master'dan önce koyudur (ışığın yüz rengi de kısılır).
+- Motor sesi döngüsü dikişsizdir (gürültü katmanının kuyruğu başına geçirilir); gürültü payı yaklaşık %10.
+- Tur sessizce `Use`'a düşmez: bir tıklama adımı ilerletmezse `failed.txt` yazar ve çıkar.
+
 ### Task 16: Keskin ve rakamlı kadran yüzleri
 
 Spec: `docs/superpowers/specs/2026-12-14-cockpit-dials-design.md` (onaylı 2026-12-14). Neden: kullanıcının denemesinde (Task 14 Step 8) kadranlar okunmadı, 55 kt fark edilmedi.
+
+Not: v2'nin göstergeleri pişirilmiştir (`<Gösterge>_face` düğümü ve `Dial_*` malzemesi yoktur), bu yüzden yüzler pilotun görüşündeki disklere çizilir (Ruling 13); aşağıdaki `_face`/`Dial_*` varsayımı v2'de geçerli değildir.
 
 **Files:**
 - Create: `Assets/_Project/Desktop/Core/CockpitDialFaces.cs` — her kadran türünün yüz tarifi (çentik, yay, yazı, dolgu); açılar `CockpitDials`'tan.
