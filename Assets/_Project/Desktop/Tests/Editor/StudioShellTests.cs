@@ -234,6 +234,12 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
             yield return WaitUntil(() => window.Query<Button>().ToList().Any(b => b.canGrabFocus), 2f);
 
+            // Language is the first section, with its note; the old "Piko language" label is gone.
+            Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("LANGUAGE"));
+            Assert.That(window.Query<Label>(className: "settings-note").ToList().Any(l => l.text == "Piko and trainings use this language."), Is.True,
+                "No language note.");
+            Assert.That(window.Query<Label>().ToList().Any(l => l.text == "Piko language"), Is.False, "The old Piko language label is still there.");
+
             // Reduce motion on and Turkish for Piko take effect at once and are saved; Esc closes the window.
             Press(window.Query<Button>(className: "settings-toggle").ToList().First(b => b.Q<Label>().text == "Reduce motion"));
             Press(window.Query<Button>().ToList().First(b => b.text == "Türkçe"));

@@ -5,7 +5,7 @@ using WorkplaceStudio.Core;
 namespace WorkplaceStudio.Desktop
 {
     // Settings (spec "Settings penceresi"), an iris window from the gear: where scenes are made (the mode Create starts
-    // with, the engine folder and its status), Piko (language and the Gemini key), motion, and the note that used to
+    // with, the engine folder and its status), the language, Piko (the Gemini key), motion, and the note that used to
     // sit on the home screen. Every change applies and is saved at once. The key is typed into a masked field, saved
     // to piko-ai.json and the field emptied; it is never shown or logged.
     public sealed class SettingsWindow : IrisWindow
@@ -33,6 +33,13 @@ namespace WorkplaceStudio.Desktop
         {
             var settings = host.Settings;
 
+            content.Add(Kicker("Language"));
+            languages = Segments(content, index =>
+            {
+                settings.pikoLanguage = index == 0 ? "en" : "tr"; Select(languages, index); host.SaveSettings();
+            }, "English", "Türkçe");
+            content.Add(Text("Piko and trainings use this language.", "settings-note"));
+
             content.Add(Kicker("Where scenes are made"));
             modes = Segments(content, index => { settings.defaultMode = index == 0 ? "atelier" : "fast"; Select(modes, index); host.SaveSettings(); },
                 "Atelier · ~15 min", "Fast · ~1 min");
@@ -43,11 +50,6 @@ namespace WorkplaceStudio.Desktop
             engineStatus = Text("", "settings-status"); content.Add(engineStatus);
 
             content.Add(Kicker("Piko"));
-            content.Add(Text("Piko language", "create-label"));
-            languages = Segments(content, index =>
-            {
-                settings.pikoLanguage = index == 0 ? "en" : "tr"; Select(languages, index); host.SaveSettings();
-            }, "English", "Türkçe");
             content.Add(Text("Gemini API key", "create-label"));
             var keyRow = Box("settings-key-row"); content.Add(keyRow);
             key = new TextField { isPasswordField = true, maskChar = '•', maxLength = 200 };
