@@ -17,6 +17,8 @@ namespace WorkplaceStudio.Desktop
         CockpitControls controls;
         CockpitGauges gauges;
         CockpitDialPainter dials;
+        // A test hook: called inside the painter once a first picture is on, to make it fail.
+        internal static Action DialFault;
         readonly List<Transform> aircraft = new List<Transform>();
 
         public EquipmentSession Session { get; private set; }
@@ -78,8 +80,10 @@ namespace WorkplaceStudio.Desktop
 
             controls = new CockpitControls(airframe, nodes, Forward, Up, Right);
             gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);
-            dials = new CockpitDialPainter(nodes, Eye, Up);
-            Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
+            // The drawing is cosmetic: whatever it does, the cockpit binds (and the painter undoes its own work).
+            try { dials = new CockpitDialPainter(nodes, Eye, Up, DialFault); }
+            catch (Exception problem) { Debug.LogError("Cockpit dial faces failed, the model's own faces stay: " + problem); dials = null; }
+            if (dials != null) Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
             Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });
             Session.Performed += OnPerformed;
         }

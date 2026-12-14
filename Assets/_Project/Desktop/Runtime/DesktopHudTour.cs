@@ -195,6 +195,21 @@ namespace WorkplaceStudio.Desktop
             navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
             yield return wait(1f, null);
             yield return shot("cockpit-02b-gauges");
+            // The other dials close up (a narrow view), one frame each.
+            foreach (var dial in new[] { "Altimeter", "Tachometer", "VerticalSpeed", "VOR1", "ADF" })
+            {
+                if (!environment.Nodes.TryGetValue(dial, out var dialNode)) continue;
+                var closeView = navigation.View;
+                float wide = closeView.fieldOfView;
+                navigation.LookAt(dialNode.position, new Vector2(.5f, .5f), .1f);
+                yield return wait(.3f, null);
+                closeView.fieldOfView = 22f;
+                yield return wait(.1f, null);
+                yield return shot("cockpit-02d-" + dial);
+                closeView.fieldOfView = wide;
+            }
+            navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
+            yield return wait(.5f, null);
             for (int step = 3; step < 10; step++)
             {
                 yield return Do(step);

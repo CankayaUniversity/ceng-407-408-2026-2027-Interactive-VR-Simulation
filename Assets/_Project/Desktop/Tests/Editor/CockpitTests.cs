@@ -972,6 +972,29 @@ namespace WorkplaceStudio.Tests
             Assert.That(rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Heading_card").GetComponent<Renderer>().enabled, Is.False);
         }
 
+        // A painter that fails must not take the cockpit with it: it binds, with the model's own faces and nothing of ours.
+        [UnityTest] public IEnumerator CockpitDialFailureLeavesTheRigBoundWithTheModelsFaces()
+        {
+            yield return new EnterPlayMode();
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Cockpit dial faces failed"));
+            CockpitRig.DialFault = () => throw new InvalidOperationException("test failure");
+            try { yield return OpenCockpit(); }
+            finally { CockpitRig.DialFault = null; }
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null, "The cockpit did not bind.");
+            var face = rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Airspeed_face.001").GetComponent<Renderer>();
+            Assert.That(FaceTexture(face).width, Is.EqualTo(256), "The model's own speed face was not put back.");
+            Assert.That(rig.DialFaceOf("Airspeed"), Is.Null);
+            Assert.That(rig.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("Dial face (")), Is.False, "A disc was left behind.");
+            Assert.That(rig.GetComponentsInChildren<Transform>(true).First(t => t.name == "Heading_card").GetComponent<Renderer>().enabled, Is.True);
+            for (float until = Time.realtimeSinceStartup + 5f; Resources.FindObjectsOfTypeAll<Texture2D>().Any(x => x.name == "Cockpit dial face") && Time.realtimeSinceStartup < until;)
+            {
+                testWindow.Repaint();
+                yield return null;
+            }
+            Assert.That(Resources.FindObjectsOfTypeAll<Texture2D>().Any(x => x.name == "Cockpit dial face"), Is.False, "A texture was left behind.");
+        }
+
         [UnityTest] public IEnumerator CockpitUnknownGaugeKeepsItsFace()
         {
             yield return new EnterPlayMode();

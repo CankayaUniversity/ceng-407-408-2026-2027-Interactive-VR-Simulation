@@ -354,6 +354,23 @@ static partial class Program
             Check(Math.Abs(face.Texts.Single(t => t.Text == "20").Angle - 90) < 1e-6);
             Check(face.Texts.Count(t => t.Text == "10") == 2);
         });
+        Test("upright texts on a dial clear each other", () =>
+        {
+            // A text box: a digit or capital is about 0.72 of the cap height wide, the text as high as its size.
+            foreach (DialKind kind in Enum.GetValues(typeof(DialKind)))
+            {
+                var texts = CockpitDialFaces.Describe(kind).Texts.Where(t => !t.Turned).ToList();
+                (double x, double y, double w, double h) Box(DialText t) =>
+                    (t.Radius * Math.Sin(t.Angle * Math.PI / 180), t.Radius * Math.Cos(t.Angle * Math.PI / 180), t.Text.Length * t.Size * .72, t.Size);
+                for (int i = 0; i < texts.Count; i++)
+                    for (int j = i + 1; j < texts.Count; j++)
+                    {
+                        var a = Box(texts[i]); var b = Box(texts[j]);
+                        bool apart = Math.Abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.Abs(a.y - b.y) >= (a.h + b.h) / 2;
+                        Check(apart, kind + ": \"" + texts[i].Text + "\" and \"" + texts[j].Text + "\" touch");
+                    }
+            }
+        });
         Test("every dial kind has a face", () =>
         {
             foreach (DialKind kind in Enum.GetValues(typeof(DialKind)))

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using UnityEngine;
 using WorkplaceStudio.Core;
 using Debug = UnityEngine.Debug;
@@ -71,28 +72,58 @@ namespace WorkplaceStudio.Desktop
         byte[] atlas;
         int atlasWidth, atlasHeight;
 
-        // How long the drawing took.
-        internal double Milliseconds { get; }
+        // The model's own materials of the renderers whose picture was replaced, put back by Release.
+        readonly List<KeyValuePair<Renderer, Material[]>> originals = new List<KeyValuePair<Renderer, Material[]>>();
 
-        // `eye` and `up` are the pilot's: the discs of a baked model are laid out in his view.
-        internal CockpitDialPainter(IReadOnlyDictionary<string, Transform> nodes, Vector3 eye, Vector3 up)
+        // How long the drawing took.
+        internal double Milliseconds { get; private set; }
+        // Recognized gauges that got a picture, and recognized gauges in all.
+        internal int Drawn => byGauge.Count;
+        internal int Total { get; private set; }
+        // The drawing failed and was undone: every gauge keeps the model's own picture.
+        internal bool Failed { get; private set; }
+
+        // `eye` and `up` are the pilot's: the discs of a baked model are laid out in his view. `fault` is a test hook,
+        // called once a first picture is on. Whatever goes wrong, the cockpit is left with the model's own faces and
+        // nothing of ours.
+        internal CockpitDialPainter(IReadOnlyDictionary<string, Transform> nodes, Vector3 eye, Vector3 up, Action fault = null)
         {
             this.eye = eye; this.up = up;
             var watch = Stopwatch.StartNew();
-            var faces = FindFaces(nodes);
-            if (faces.Count > 0)
+            try
             {
-                var needed = new HashSet<DialKind>();
-                foreach (var face in faces) needed.Add(face.Kind);
-                var recipes = new Dictionary<DialKind, DialFace>();
-                foreach (var kind in needed) recipes[kind] = CockpitDialFaces.Describe(kind);
-                LoadGlyphs(recipes.Values);
-                // The pixels of every kind are drawn side by side; only the textures are made on this thread.
-                var kinds = new List<DialKind>(needed);
-                var drawn = new byte[kinds.Count][];
-                System.Threading.Tasks.Parallel.For(0, kinds.Count, i => drawn[i] = Draw(recipes[kinds[i]]));
-                for (int i = 0; i < kinds.Count; i++) textures[kinds[i]] = Upload(drawn[i]);
-                foreach (var face in faces) Put(face);
+                var faces = FindFaces(nodes);
+                foreach (var name in nodes.Keys) if (CockpitDialFaces.TryKind(name, out _)) Total++;
+                if (faces.Count > 0)
+                {
+                    var needed = new HashSet<DialKind>();
+                    foreach (var face in faces) needed.Add(face.Kind);
+                    var recipes = new Dictionary<DialKind, DialFace>();
+                    foreach (var kind in needed) recipes[kind] = CockpitDialFaces.Describe(kind);
+                    LoadGlyphs(recipes.Values);
+                    // The pixels of every kind are drawn side by side; only the textures are made on this thread.
+                    var kinds = new List<DialKind>(needed);
+                    var drawn = new byte[kinds.Count][];
+                    System.Threading.Tasks.Parallel.For(0, kinds.Count, i => drawn[i] = Draw(recipes[kinds[i]]));
+                    for (int i = 0; i < kinds.Count; i++) textures[kinds[i]] = Upload(drawn[i]);
+                    bool first = true;
+                    foreach (var face in faces)
+                    {
+                        Put(face);
+                        if (first) { first = false; fault?.Invoke(); }
+                    }
+                }
+                // Every recognized gauge is accounted for: drawn, or named here.
+                foreach (var name in nodes.Keys)
+                    if (CockpitDialFaces.TryKind(name, out _) && !byGauge.ContainsKey(name))
+                        Debug.LogWarning("Cockpit dial faces: no face found for " + name + "; it keeps the model's own picture.");
+                Debug.Log("Cockpit dial faces: " + Drawn + " of " + Total + " gauges drawn.");
+            }
+            catch (Exception problem)
+            {
+                Debug.LogError("Cockpit dial faces failed, the model's own faces stay: " + problem);
+                Failed = true;
+                Release();
             }
             watch.Stop();
             Milliseconds = watch.Elapsed.TotalMilliseconds;
@@ -120,11 +151,12 @@ namespace WorkplaceStudio.Desktop
 
         internal void Release()
         {
+            foreach (var renderer in hidden) if (renderer != null) renderer.enabled = true;
+            foreach (var pair in originals) if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
             foreach (var thing in made) if (thing != null) Discard(thing);
             foreach (var material in materials) if (material != null) Discard(material);
             foreach (var texture in textures.Values) if (texture != null) Discard(texture);
-            foreach (var renderer in hidden) if (renderer != null) renderer.enabled = true;
-            made.Clear(); materials.Clear(); textures.Clear(); byGauge.Clear(); hidden.Clear(); turners.Clear();
+            originals.Clear(); made.Clear(); materials.Clear(); textures.Clear(); byGauge.Clear(); hidden.Clear(); turners.Clear();
         }
 
         // ---- which renderers
@@ -198,6 +230,7 @@ namespace WorkplaceStudio.Desktop
         void PutOnRenderer(Face face, Texture2D texture)
         {
             var shared = face.Renderer.sharedMaterials;
+            originals.Add(new KeyValuePair<Renderer, Material[]>(face.Renderer, (Material[])shared.Clone()));
             var copy = Copy(shared[face.Slot], texture);
             shared[face.Slot] = copy;
             face.Renderer.sharedMaterials = shared;
@@ -219,8 +252,10 @@ namespace WorkplaceStudio.Desktop
             return copy;
         }
 
-        // The face of the mesh: the largest island of triangles that look at the pilot, flat. Its middle and radius come
-        // from the pilot's view of it.
+        // The face of the mesh: among the big flat islands of triangles that look at the pilot, the roundest. A square
+        // plate or a hollow bezel ring may be as big, but only the face is a full disc. Triangles join into an island
+        // across an edge they share by position (a seam in the vertices does not split a face) when they lie in one plane.
+        // Its middle and radius come from the pilot's view of it.
         bool FindFace(MeshFilter filter, out Vector3 centre, out float radius, out Vector3 normal)
         {
             centre = Vector3.zero; radius = 0; normal = Vector3.zero;
@@ -228,12 +263,20 @@ namespace WorkplaceStudio.Desktop
             if (mesh == null || !mesh.isReadable) return false;
             var local = mesh.vertices;
             var world = new Vector3[local.Length];
-            for (int i = 0; i < local.Length; i++) world[i] = filter.transform.TransformPoint(local[i]);
+            var welded = new int[local.Length];
+            var ids = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < local.Length; i++)
+            {
+                var p = filter.transform.TransformPoint(local[i]);
+                world[i] = p;
+                // Positions within a hundredth of a millimetre are one point.
+                var key = new Vector3Int(Mathf.RoundToInt(p.x * 1e5f), Mathf.RoundToInt(p.y * 1e5f), Mathf.RoundToInt(p.z * 1e5f));
+                if (!ids.TryGetValue(key, out var id)) { id = ids.Count; ids[key] = id; }
+                welded[i] = id;
+            }
             var triangles = mesh.triangles;
-            var parent = new int[local.Length];
-            for (int i = 0; i < parent.Length; i++) parent[i] = i;
-            int Root(int v) { while (parent[v] != v) { parent[v] = parent[parent[v]]; v = parent[v]; } return v; }
             var facing = new List<int>();
+            var normals = new Dictionary<int, Vector3>();
             for (int t = 0; t + 2 < triangles.Length; t += 3)
             {
                 Vector3 a = world[triangles[t]], b = world[triangles[t + 1]], c = world[triangles[t + 2]];
@@ -242,56 +285,88 @@ namespace WorkplaceStudio.Desktop
                 var toEye = (eye - (a + b + c) / 3).normalized;
                 if (Vector3.Dot(cross.normalized, toEye) < .3f) continue;
                 facing.Add(t);
-                parent[Root(triangles[t])] = Root(triangles[t + 1]);
-                parent[Root(triangles[t + 1])] = Root(triangles[t + 2]);
+                normals[t] = cross.normalized;
             }
+            var group = new Dictionary<int, int>();
+            foreach (var t in facing) group[t] = t;
+            int Root(int t) { while (group[t] != t) { group[t] = group[group[t]]; t = group[t]; } return t; }
+            var edges = new Dictionary<long, List<int>>();
+            long Edge(int u, int v) => u < v ? ((long)u << 32) | (uint)v : ((long)v << 32) | (uint)u;
+            foreach (var t in facing)
+                for (int k = 0; k < 3; k++)
+                {
+                    int u = welded[triangles[t + k]], v = welded[triangles[t + (k + 1) % 3]];
+                    if (u == v) continue;
+                    if (!edges.TryGetValue(Edge(u, v), out var sharing)) edges[Edge(u, v)] = sharing = new List<int>();
+                    sharing.Add(t);
+                }
+            foreach (var sharing in edges.Values)
+                for (int i = 1; i < sharing.Count; i++)
+                    if (Vector3.Dot(normals[sharing[0]], normals[sharing[i]]) > .98f) group[Root(sharing[i])] = Root(sharing[0]);
             var area = new Dictionary<int, float>();
             var sum = new Dictionary<int, Vector3>();
+            var perimeter = new Dictionary<int, float>();
             foreach (var t in facing)
             {
                 Vector3 a = world[triangles[t]], b = world[triangles[t + 1]], c = world[triangles[t + 2]];
                 var cross = Vector3.Cross(b - a, c - a);
-                int key = Root(triangles[t]);
+                int key = Root(t);
                 area[key] = (area.TryGetValue(key, out var m) ? m : 0f) + cross.magnitude / 2;
                 sum[key] = (sum.TryGetValue(key, out var n) ? n : Vector3.zero) + cross;
             }
-            int largest = -1;
-            foreach (var pair in area) if (largest < 0 || pair.Value > area[largest]) largest = pair.Key;
-            if (largest < 0) return false;
-            // Seen from the pilot: x to his right, y up.
-            var right = Vector3.Cross(up, -sum[largest].normalized);
-            if (right.sqrMagnitude < 1e-8f) return false;
-            right.Normalize();
-            var top = Vector3.Cross(-sum[largest].normalized, right);
-            var boxes = new Dictionary<int, Vector4>();
-            var depths = new Dictionary<int, Vector2>();
-            foreach (var t in facing)
-                for (int k = 0; k < 3; k++)
+            // An edge with no neighbour in its own island is on the island's outline.
+            foreach (var pair in edges)
+            {
+                var counts = new Dictionary<int, int>();
+                foreach (var t in pair.Value) { int key = Root(t); counts[key] = counts.TryGetValue(key, out var n) ? n + 1 : 1; }
+                foreach (var count in counts)
                 {
-                    int v = triangles[t + k], key = Root(v);
-                    var p = world[v];
-                    float x = Vector3.Dot(p, right), y = Vector3.Dot(p, top), d = Vector3.Dot(p, sum[largest].normalized);
-                    var box = boxes.TryGetValue(key, out var known) ? known : new Vector4(float.MaxValue, float.MinValue, float.MaxValue, float.MinValue);
-                    boxes[key] = new Vector4(Mathf.Min(box.x, x), Mathf.Max(box.y, x), Mathf.Min(box.z, y), Mathf.Max(box.w, y));
-                    var depth = depths.TryGetValue(key, out var seen) ? seen : Vector2.zero;
-                    depths[key] = new Vector2(depth.x + d, depth.y + 1);
+                    if (count.Value != 1) continue;
+                    int u = (int)(pair.Key >> 32), v = (int)(pair.Key & 0xffffffff);
+                    // Any vertex of the island at those welded ids gives the edge's length.
+                    int t = pair.Value.First(x => Root(x) == count.Key);
+                    Vector3? pu = null, pv = null;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        if (welded[triangles[t + k]] == u) pu = world[triangles[t + k]];
+                        if (welded[triangles[t + k]] == v) pv = world[triangles[t + k]];
+                    }
+                    if (pu.HasValue && pv.HasValue) perimeter[count.Key] = (perimeter.TryGetValue(count.Key, out var l) ? l : 0f) + Vector3.Distance(pu.Value, pv.Value);
                 }
-            // The face is the island that fills its box best among the big ones: a bezel ring in front of it is as big
-            // but hollow.
+            }
+            if (area.Count == 0) return false;
+            float biggest = area.Values.Max();
             int best = -1;
-            float bestFill = -1;
+            float bestRound = -1;
             foreach (var pair in area)
             {
-                if (pair.Value < .3f * area[largest]) continue;
-                var box = boxes[pair.Key];
-                float fill = pair.Value / Mathf.Max(1e-9f, (box.y - box.x) * (box.w - box.z));
-                if (fill > bestFill) { bestFill = fill; best = pair.Key; }
+                if (pair.Value < .3f * biggest || !perimeter.TryGetValue(pair.Key, out var outline) || outline <= 0) continue;
+                // 1 for a circle, 0.785 for a square, less for a ring.
+                float round = 4 * Mathf.PI * pair.Value / (outline * outline);
+                if (round > bestRound) { bestRound = round; best = pair.Key; }
             }
             if (best < 0) return false;
             normal = sum[best].normalized;
-            var chosen = boxes[best];
-            radius = Mathf.Max(chosen.y - chosen.x, chosen.w - chosen.z) / 2;
-            centre = right * ((chosen.x + chosen.y) / 2) + top * ((chosen.z + chosen.w) / 2) + sum[largest].normalized * (depths[best].x / depths[best].y);
+            // Seen from the pilot: x to his right, y up.
+            var right = Vector3.Cross(up, -normal);
+            if (right.sqrMagnitude < 1e-8f) return false;
+            right.Normalize();
+            var top = Vector3.Cross(-normal, right);
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue, depth = 0;
+            int count2 = 0;
+            foreach (var t in facing)
+            {
+                if (Root(t) != best) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    var p = world[triangles[t + k]];
+                    float x = Vector3.Dot(p, right), y = Vector3.Dot(p, top);
+                    minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+                    depth += Vector3.Dot(p, normal); count2++;
+                }
+            }
+            radius = Mathf.Max(maxX - minX, maxY - minY) / 2;
+            centre = right * ((minX + maxX) / 2) + top * ((minY + maxY) / 2) + normal * (depth / count2);
             return radius > .002f && radius < .5f;
         }
 

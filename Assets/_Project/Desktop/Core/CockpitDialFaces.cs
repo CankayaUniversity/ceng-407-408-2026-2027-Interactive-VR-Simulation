@@ -193,8 +193,8 @@ namespace WorkplaceStudio.Core
                 if (kt % 10 == 0) Tick(face, CockpitDials.Airspeed(kt), .80, .93, .022);
                 else Tick(face, CockpitDials.Airspeed(kt), .86, .93, .014);
             }
-            for (int kt = 40; kt <= 100; kt += 10) Text(face, Number(kt), CockpitDials.Airspeed(kt), .54, .082);
-            for (int kt = 120; kt <= 200; kt += 20) Text(face, Number(kt), CockpitDials.Airspeed(kt), .54, .082);
+            for (int kt = 40; kt <= 100; kt += 10) Text(face, Number(kt), CockpitDials.Airspeed(kt), .54, .072);
+            for (int kt = 120; kt <= 200; kt += 20) Text(face, Number(kt), CockpitDials.Airspeed(kt), .54, .072);
             Text(face, "AIRSPEED", 0, .32, .055);
             Text(face, "KNOTS", 0, .22, .055);
         }
