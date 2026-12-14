@@ -38,6 +38,8 @@ namespace WorkplaceStudio.Desktop
         readonly Transform airframe;
         readonly List<Dial> dials = new List<Dial>();
         readonly List<Glow> lights = new List<Glow>();
+        // The renderers whose light slots hold a copy, with the materials they had.
+        readonly List<KeyValuePair<Renderer, Material[]>> originals = new List<KeyValuePair<Renderer, Material[]>>();
         public bool HasNeedles { get; }
 
         internal CockpitGauges(Transform airframe, Transform environment, IReadOnlyDictionary<string, Transform> nodes, Vector3 eye, Vector3 up)
@@ -104,20 +106,30 @@ namespace WorkplaceStudio.Desktop
 
         // Panel lights are the renderers whose material name starts with "Emit" (not the horizon haze): the stored
         // colour with the master on, black without it. The real model bakes the radio digits and the lamp colours into
-        // the base colour as well as the emissive one, so a dark light has its face dimmed too. Each gets its own
-        // material, so no other scene sharing the model's materials changes.
+        // the base colour as well as the emissive one, so a dark light has its face dimmed too. Only the light slots get
+        // a copy of their own, so no other scene sharing the model's materials changes and the renderer's other
+        // materials stay the model's; Release puts the originals back.
         void CollectLights(Transform environment)
         {
             foreach (var renderer in environment.GetComponentsInChildren<Renderer>(true))
             {
-                if (!Array.Exists(renderer.sharedMaterials, m => IsLight(m))) continue;
-                foreach (var material in renderer.materials)
+                var shared = renderer.sharedMaterials;
+                Material[] swapped = null;
+                for (int i = 0; i < shared.Length; i++)
                 {
-                    if (!IsLight(material)) continue;
-                    var property = material.HasProperty("emissiveFactor") ? "emissiveFactor" : material.HasProperty("_EmissionColor") ? "_EmissionColor" : null;
-                    var face = material.HasProperty("baseColorFactor") ? "baseColorFactor" : material.HasProperty("_BaseColor") ? "_BaseColor" : null;
-                    if (property != null) lights.Add(new Glow(material, property, material.GetColor(property), face, face != null ? material.GetColor(face) : Color.black));
+                    var original = shared[i];
+                    if (!IsLight(original)) continue;
+                    var property = original.HasProperty("emissiveFactor") ? "emissiveFactor" : original.HasProperty("_EmissionColor") ? "_EmissionColor" : null;
+                    if (property == null) continue;
+                    var face = original.HasProperty("baseColorFactor") ? "baseColorFactor" : original.HasProperty("_BaseColor") ? "_BaseColor" : null;
+                    var material = new Material(original);
+                    if (swapped == null) swapped = (Material[])shared.Clone();
+                    swapped[i] = material;
+                    lights.Add(new Glow(material, property, material.GetColor(property), face, face != null ? material.GetColor(face) : Color.black));
                 }
+                if (swapped == null) continue;
+                renderer.sharedMaterials = swapped;
+                originals.Add(new KeyValuePair<Renderer, Material[]>(renderer, shared));
             }
         }
 
@@ -136,9 +148,11 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        // The lights' own materials go with the rig.
+        // The model's materials come back and the lights' own copies go.
         internal void Release()
         {
+            foreach (var pair in originals) if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
+            originals.Clear();
             foreach (var light in lights) if (light.Material != null) UnityEngine.Object.Destroy(light.Material);
             lights.Clear();
         }

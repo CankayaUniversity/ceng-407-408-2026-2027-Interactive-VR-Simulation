@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -737,6 +738,7 @@ namespace WorkplaceStudio.Tests
             var view = host.Navigation.View;
             var first = rig.transform.Cast<Transform>().ToDictionary(t => t.name, t => (Parent: t.parent.name, Position: t.position, Rotation: t.rotation));
             var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
+            var clear = (Flags: view.clearFlags, Colour: view.backgroundColor);
 
             Press(Visible("Let's begin"));
             yield return Settle(1.2f);
@@ -764,6 +766,8 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
             Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>(), Is.Null);
             Assert.That(host.Navigation.View.farClipPlane, Is.EqualTo(200f));
+            Assert.That(view.clearFlags, Is.EqualTo(clear.Flags), "The camera still clears to the flight's sky.");
+            Assert.That(view.backgroundColor, Is.EqualTo(clear.Colour), "The camera keeps the flight's background.");
             Assert.That(RenderSettings.fog, Is.EqualTo(fog.On));
             Assert.That(RenderSettings.fogMode, Is.EqualTo(fog.Mode));
             Assert.That(RenderSettings.fogStartDistance, Is.EqualTo(fog.Start));
@@ -995,6 +999,49 @@ namespace WorkplaceStudio.Tests
             Assert.That(Resources.FindObjectsOfTypeAll<Texture2D>().Any(x => x.name == "Cockpit dial face"), Is.False, "A texture was left behind.");
         }
 
+        // A cockpit that cannot be bound still opens, as a plain scene without the lesson.
+        [UnityTest] public IEnumerator CockpitBindingFailureLeavesTheSceneOpenWithoutARig()
+        {
+            yield return new EnterPlayMode();
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Cockpit binding failed"));
+            CockpitRig.BindFault = () => throw new InvalidOperationException("test failure");
+            try { yield return OpenCockpit(); }
+            finally { CockpitRig.BindFault = null; }
+            yield return Settle();
+            Assert.That(host.Navigation.Ready, Is.True, "The scene did not open.");
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitRig>(), Is.Null, "A rig was left behind.");
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>(), Is.Null);
+        }
+
+        // Quitting can destroy the aircraft node before the flight ends: the camera and the fog still come back.
+        [UnityTest] public IEnumerator CockpitFlightEndsAfterItsAircraftIsDestroyed()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(rig, Is.Not.Null);
+            var view = host.Navigation.View;
+            Assert.That(view, Is.Not.Null, "No camera.");
+            var fog = (On: RenderSettings.fog, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
+            float far = view.farClipPlane;
+            var clear = (Flags: view.clearFlags, Colour: view.backgroundColor);
+            var flight = new CockpitFlight(rig, view);
+            try { flight.Begin(); } catch (Exception problem) { Assert.Fail("Begin: " + problem); }
+            Assert.That(flight.Aircraft, Is.Not.Null, "The flight did not begin.");
+            Assert.That(view.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
+            UnityEngine.Object.DestroyImmediate(flight.Aircraft.gameObject);
+            try { flight.End(); } catch (Exception problem) { Assert.Fail("End: " + problem); }
+            Assert.That(view.farClipPlane, Is.EqualTo(far));
+            Assert.That(view.clearFlags, Is.EqualTo(clear.Flags));
+            Assert.That(view.backgroundColor, Is.EqualTo(clear.Colour));
+            Assert.That(RenderSettings.fog, Is.EqualTo(fog.On));
+            Assert.That(RenderSettings.fogStartDistance, Is.EqualTo(fog.Start));
+            Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(fog.End));
+            Assert.That(RenderSettings.fogColor, Is.EqualTo(fog.Colour));
+            yield return null;
+            Assert.That(GameObject.Find("Cockpit ground"), Is.Null);
+        }
+
         [UnityTest] public IEnumerator CockpitUnknownGaugeKeepsItsFace()
         {
             yield return new EnterPlayMode();
@@ -1085,6 +1132,47 @@ namespace WorkplaceStudio.Tests
             foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
                 testWindow.SendEvent(new Event { type = type, mousePosition = world, button = 0 });
             yield return null;
+        }
+    }
+
+    // The panel lights' own materials: a renderer that mixes a light with other materials keeps the others, and nothing leaks.
+    public sealed class CockpitGaugesLightTests
+    {
+        [UnityTest] public IEnumerator MixedRendererKeepsItsOtherMaterialsAndLeaksNothing()
+        {
+            yield return new EnterPlayMode();
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+            var grey = new Material(shader) { name = "TestGrey" };
+            var light = new Material(shader) { name = "EmitTestLight" };
+            light.SetColor("_EmissionColor", new Color(.2f, .9f, .6f));
+            var environment = new GameObject("env").transform;
+            var airframe = new GameObject("Airframe").transform; airframe.SetParent(environment, false);
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cube); part.transform.SetParent(environment, false);
+            var renderer = part.GetComponent<MeshRenderer>();
+            renderer.sharedMaterials = new[] { grey, light };
+            int Count(string name) => Resources.FindObjectsOfTypeAll<Material>().Count(m => m.name == name);
+            try
+            {
+                var gauges = new CockpitGauges(airframe, environment, new Dictionary<string, Transform>(), new Vector3(0, 0, 1), Vector3.up);
+                Assert.That(renderer.sharedMaterials[0], Is.SameAs(grey), "The other material was replaced.");
+                Assert.That(renderer.sharedMaterials[1], Is.Not.SameAs(light), "The light has no copy of its own.");
+                Assert.That(Count("TestGrey"), Is.EqualTo(1), "The other material was copied.");
+                gauges.SetLights(false);
+                Assert.That(light.GetColor("_EmissionColor"), Is.EqualTo(new Color(.2f, .9f, .6f)), "The model's own light changed.");
+                Assert.That(renderer.sharedMaterials[1].GetColor("_EmissionColor"), Is.EqualTo(Color.black));
+                gauges.Release();
+                Assert.That(renderer.sharedMaterials[0], Is.SameAs(grey));
+                Assert.That(renderer.sharedMaterials[1], Is.SameAs(light), "The model's light was not put back.");
+                yield return null;
+                Assert.That(Count("EmitTestLight"), Is.EqualTo(1), "A light copy leaked.");
+                Assert.That(Count("TestGrey"), Is.EqualTo(1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(environment.gameObject);
+                UnityEngine.Object.DestroyImmediate(grey); UnityEngine.Object.DestroyImmediate(light);
+            }
         }
     }
 }

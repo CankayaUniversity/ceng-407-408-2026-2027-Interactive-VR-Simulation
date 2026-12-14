@@ -19,6 +19,8 @@ namespace WorkplaceStudio.Desktop
         CockpitDialPainter dials;
         // A test hook: called inside the painter once a first picture is on, to make it fail.
         internal static Action DialFault;
+        // A test hook: called first inside the binding, to make it fail.
+        internal static Action BindFault;
         readonly List<Transform> aircraft = new List<Transform>();
 
         public EquipmentSession Session { get; private set; }
@@ -51,8 +53,20 @@ namespace WorkplaceStudio.Desktop
                 if (node != environment && !nodes.ContainsKey(node.name)) nodes.Add(node.name, node);
             if (!nodes.TryGetValue("Yoke_Left", out var yoke) || yoke.GetComponentInChildren<Renderer>(true) == null) return null;
             var rig = environment.gameObject.AddComponent<CockpitRig>();
-            rig.Bind(airframe, roots, nodes, yoke);
-            rig.ColdStart();
+            // An unusual cockpit must not stop the scene from opening: without the lesson it is a plain model.
+            try
+            {
+                BindFault?.Invoke();
+                rig.Bind(airframe, roots, nodes, yoke);
+                rig.ColdStart();
+            }
+            catch (Exception problem)
+            {
+                Debug.LogError("Cockpit binding failed, the scene opens without the lesson: " + problem);
+                rig.enabled = false;
+                UnityEngine.Object.Destroy(rig);
+                return null;
+            }
             return rig;
         }
 
@@ -83,7 +97,7 @@ namespace WorkplaceStudio.Desktop
             // The drawing is cosmetic: whatever it does, the cockpit binds (and the painter undoes its own work).
             try { dials = new CockpitDialPainter(nodes, Eye, Up, DialFault); }
             catch (Exception problem) { Debug.LogError("Cockpit dial faces failed, the model's own faces stay: " + problem); dials = null; }
-            if (dials != null) Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
+            if (dials != null && !dials.Failed) Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
             Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });
             Session.Performed += OnPerformed;
         }

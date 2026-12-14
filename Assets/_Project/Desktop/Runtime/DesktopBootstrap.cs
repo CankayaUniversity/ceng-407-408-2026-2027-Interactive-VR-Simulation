@@ -318,7 +318,7 @@ namespace WorkplaceStudio.Desktop
         void GoTo(Pose pose, string area, Action after = null, bool keepSelection = false)
         {
             CloseClusterList();
-            if (activeExam != null || equipmentPractice != null) return;
+            if (activeExam != null || equipmentPractice != null || cockpitLesson != null) return;
             var (roomView, roomArea) = CaptureTrainingReturn();
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(pose, result =>

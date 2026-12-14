@@ -82,7 +82,12 @@ namespace WorkplaceStudio.Desktop
 
         public void End()
         {
-            if (aircraft == null) return;
+            // The world settings come back first: whatever happened to the nodes, the camera must not keep the flight's sky.
+            // Never begun, or already ended (End clears the reference; a destroyed node is only Unity's fake null).
+            if (object.ReferenceEquals(aircraft, null)) return;
+            RenderSettings.fog = fogOn; RenderSettings.fogMode = fogMode;
+            RenderSettings.fogStartDistance = fogStart; RenderSettings.fogEndDistance = fogEnd; RenderSettings.fogColor = fogColour;
+            if (view != null) { view.farClipPlane = far; view.clearFlags = clearFlags; view.backgroundColor = background; }
             foreach (var (node, parent, position, rotation) in roots)
             {
                 if (node == null) continue;
@@ -92,13 +97,10 @@ namespace WorkplaceStudio.Desktop
             roots.Clear();
             foreach (var (node, active) in hidden) if (node != null) node.SetActive(active);
             hidden.Clear();
-            RenderSettings.fog = fogOn; RenderSettings.fogMode = fogMode;
-            RenderSettings.fogStartDistance = fogStart; RenderSettings.fogEndDistance = fogEnd; RenderSettings.fogColor = fogColour;
-            view.farClipPlane = far;
-            view.clearFlags = clearFlags; view.backgroundColor = background;
             // Inactive first: Destroy waits for the end of the frame, a search must not find the node meanwhile.
-            ground.SetActive(false); aircraft.gameObject.SetActive(false);
-            Object.Destroy(ground); Object.Destroy(aircraft.gameObject); Object.Destroy(groundMaterial);
+            if (ground != null) { ground.SetActive(false); Object.Destroy(ground); }
+            if (aircraft != null) { aircraft.gameObject.SetActive(false); Object.Destroy(aircraft.gameObject); }
+            if (groundMaterial != null) Object.Destroy(groundMaterial);
             ground = null; aircraft = null; groundMaterial = null;
             started = false; time = 0; pullAt = null;
         }
