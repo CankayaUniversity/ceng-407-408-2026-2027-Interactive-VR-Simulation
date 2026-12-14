@@ -275,6 +275,35 @@ static partial class Program
             Check(CockpitDials.Read(0, null).HeadingDegrees == 270);
             Check(CockpitDials.Read(0, null).Knots == 0);
         });
+        Test("a new bake with the cockpit names is recognized", () =>
+        {
+            var roots = new List<string>(CockpitRecognition.RequiredRoots) { "FuelSelector_plate" };
+            Check(CockpitRecognition.Recognize(roots, new string[0]));
+            Check(CockpitRecognition.Recognize(CockpitRecognition.RequiredRoots, new[] { "Airspeed_needle0" }));
+        });
+        Test("an old bake is not recognized", () =>
+        {
+            var roots = new List<string>(CockpitRecognition.RequiredRoots) { "Airfield", "HorizonHaze_far.001" };
+            Check(!CockpitRecognition.Recognize(roots, new string[0]));
+        });
+        Test("a missing name is not recognized", () =>
+        {
+            var roots = CockpitRecognition.RequiredRoots.Where(r => r != "TrimWheel").Concat(new[] { "FuelSelector_plate" });
+            Check(!CockpitRecognition.Recognize(roots, new string[0]));
+        });
+        Test("endings alone do not count", () =>
+        {
+            Check(!CockpitRecognition.IsFixedPart("_plate"));
+            Check(!CockpitRecognition.IsNeedle("needle0"));
+            Check(CockpitRecognition.IsNeedle("Altimeter_needle12"));
+        });
+        Test("fixed parts belong to their control", () =>
+        {
+            Check(CockpitRecognition.ControlOfPart("FuelSelector_plate") == "FuelSelector");
+            Check(CockpitRecognition.ControlOfPart("Yoke_Left_boot") == "Yoke_Left");
+            Check(CockpitRecognition.ControlOfPart("Yoke_Right_boot") == "Yoke_Left");
+            Check(CockpitRecognition.ControlOfPart("Panel_plate") == null);
+        });
     }
 
     static (EquipmentSession session, CockpitPracticeGuide guide) Guided(PikoLanguage language, bool exam, int steps)
