@@ -165,7 +165,7 @@ namespace WorkplaceStudio.Desktop
             Destroy(mesh.GetComponent<Collider>());
             var texture = BladeTexture();
             owned.Add(texture);
-            var material = DetailMaterials.Clear(template != null ? template.sharedMaterial : null, new Color(.08f, .08f, .08f, .22f), .6f, owned, "Prop disc");
+            var material = DetailMaterials.Clear(template != null ? template.sharedMaterial : null, new Color(.06f, .06f, .06f, .32f), .6f, owned, "Prop disc");
             foreach (var property in new[] { "baseColorTexture", "_BaseMap", "_MainTex" })
                 if (material.HasProperty(property)) material.SetTexture(property, texture);
             var renderer = mesh.GetComponent<MeshRenderer>();

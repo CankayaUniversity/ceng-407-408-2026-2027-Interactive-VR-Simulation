@@ -214,7 +214,7 @@ namespace WorkplaceStudio.Desktop
 
         // The ring around the next control (training only, until the pull): centred on the box's projection, a little
         // wider than the box; hidden when the control is off the scene. The yoke's box is its grip (see RingBounds),
-        // and its ring is never larger than the largest ring the other controls get in this view.
+        // and its ring is never larger than the largest ring the other controls on the screen get.
         void UpdateCockpitRing()
         {
             var lesson = cockpitLesson;
@@ -232,8 +232,12 @@ namespace WorkplaceStudio.Desktop
             {
                 float cap = 0;
                 foreach (var control in CockpitChecklist.Controls)
-                    if (control != "Yoke_Left" && lesson.Rig.HasControl(control) && StagePoint(lesson.Rig.RingBounds(control).center).HasValue)
+                {
+                    if (control == "Yoke_Left" || !lesson.Rig.HasControl(control)) continue;
+                    var other = StagePoint(lesson.Rig.RingBounds(control).center);
+                    if (other.HasValue && other.Value.x >= 0 && other.Value.y >= 0 && other.Value.x <= size.x && other.Value.y <= size.y)
                         cap = Mathf.Max(cap, RingDiameter(lesson.Rig.RingBounds(control)));
+                }
                 if (cap > 0) diameter = Mathf.Min(diameter, cap);
             }
             if (cockpitRing == null)

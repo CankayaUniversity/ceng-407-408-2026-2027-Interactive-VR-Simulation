@@ -484,11 +484,14 @@ namespace WorkplaceStudio.Tests
                 var extent = Extent(box).Value;
                 return Mathf.Max(28f, Mathf.Max(extent.Max.x - extent.Min.x, extent.Max.y - extent.Min.y) + 16f);
             }
-            float cap = CockpitChecklist.Controls.Where(c => c != "Yoke_Left" && Stage(rig.ControlBounds(c).center).HasValue)
+            // The other controls on the screen (a control below the view has a ring of its own size and does not count).
+            bool OnScreen(Vector3 world) { var p = Stage(world); return p.HasValue && stage.worldBound.Contains(p.Value); }
+            float cap = CockpitChecklist.Controls.Where(c => c != "Yoke_Left" && OnScreen(rig.ControlBounds(c).center))
                 .Max(c => Diameter(rig.ControlBounds(c)));
             var ring = ui.Q(className: "cockpit-ring");
             Assert.That(UiTestHelpers.IsShown(ring), Is.True, "No ring at step 12.");
             Assert.That(ring.worldBound.width, Is.LessThanOrEqualTo(cap + 1f), "The yoke's ring is larger than the other rings (" + cap + ").");
+            Assert.That(ring.worldBound.width, Is.LessThan(Diameter(rig.ControlBounds("Yoke_Left")) / 2), "The yoke's ring is as big as the yoke.");
             // The cabin rides the lesson's aircraft node now.
             var yoke = Extent(lesson.Flight.Aircraft.GetComponentsInChildren<Transform>(true).First(t => t.name == "Yoke_Left").GetComponent<Renderer>().bounds).Value;
             float centre = ring.worldBound.center.y;

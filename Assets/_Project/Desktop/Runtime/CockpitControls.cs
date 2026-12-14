@@ -176,17 +176,19 @@ namespace WorkplaceStudio.Desktop
             return control != null && controls.ContainsKey(control);
         }
 
-        // The box a ring is drawn around: the control's own box, except the yoke: the pilot's (left) half only and the
-        // upper half of it, where the horns are, not the column and not the other seat's half.
+        // How wide the yoke's grip spot is: a hand's width, about the size of the master switch's plate or the brake handle.
+        const float GripSize = .06f;
+
+        // The box a ring is drawn around: the control's own box, except the yoke: a hand-sized spot at the middle of the
+        // upper half of the pilot's (left) half, where the horns are, not the whole wheel and not the other seat's half.
         public Bounds RingBounds(string control)
         {
             control = CockpitChecklist.ControlFor(control);
             if (control == null || !controls.TryGetValue(control, out var c)) return default;
             if (control != "Yoke_Left") return BoundsOf(c);
             var box = BoundsOf(c.Parts[0].Node);
-            var grip = new Bounds();
-            grip.SetMinMax(new Vector3(box.min.x, box.center.y, box.min.z), box.max);
-            return grip;
+            var centre = new Vector3(box.center.x, box.center.y + box.extents.y / 2, box.center.z);
+            return new Bounds(centre, Vector3.Min(new Vector3(box.size.x, box.extents.y, box.size.z), Vector3.one * GripSize));
         }
 
         public bool IsMoving(string control)
