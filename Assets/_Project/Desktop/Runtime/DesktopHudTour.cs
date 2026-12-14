@@ -132,7 +132,7 @@ namespace WorkplaceStudio.Desktop
         IEnumerator CockpitTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot, Func<string, VisualElement, bool> press)
         {
             // The frame times are measured at the focused pace even when another window has the focus.
-            bool touring = true;
+            bool touring = true, failed = false;
             IEnumerator KeepPace() { while (touring) { OnApplicationFocus(true); yield return new WaitForSecondsRealtime(1f); } }
             StartCoroutine(KeepPace());
             yield return wait(120f, () => home.FogGone && !LoadRunning);
@@ -157,11 +157,14 @@ namespace WorkplaceStudio.Desktop
                 if (!UseCockpitControl(control)) Debug.LogWarning("HUD tour: step " + (step + 1) + " " + control + " was not used (picked " + PickedAt(control) + ")");
                 yield return wait(3f, () => guide.CurrentStep > step || guide.Completed);
                 if (guide.CurrentStep > step || guide.Completed) yield break;
-                // A control hidden behind another one cannot be clicked from the eye: say so, then take the step
-                // straight, so the rest of the tour still shows.
-                Debug.LogWarning("HUD tour: step " + (step + 1) + " " + control + " did not advance (picked " + PickedAt(control) + ")");
-                cockpitLesson.Use(control);
-                yield return wait(3f, () => guide.CurrentStep > step || guide.Completed);
+                // A click that does not advance is a defect, not something to step around: the tour fails loudly (no
+                // done.txt, an error in the log) and the app quits, so a hidden control cannot pass for a working one.
+                failed = true;
+                Debug.LogError("HUD tour FAILED: step " + (step + 1) + " " + control + " did not advance by click (picked " + PickedAt(control) + "); no done.txt");
+                File.WriteAllText(Path.Combine(folder, "failed.txt"), "step " + (step + 1) + " " + control + " (picked " + PickedAt(control) + ")");
+                Time.timeScale = 1;
+                touring = false;
+                Application.Quit();
             }
             Func<string> finish = () => CockpitText.Get(CockpitLanguage, "finish");
 
@@ -174,11 +177,16 @@ namespace WorkplaceStudio.Desktop
             navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
             yield return wait(1f, null);
             yield return shot("cockpit-01b-dark-panel");
-            for (int step = 0; step < 2; step++) yield return Do(step);
+            for (int step = 0; step < 2; step++)
+            {
+                yield return Do(step);
+                if (failed) yield break;
+            }
             // The third step: the ring on the fuel selector with the lever at LEFT, then the lever at BOTH.
             yield return wait(1.3f, null);
             yield return shot("cockpit-02a-fuel-before");
             yield return Do(2);
+            if (failed) yield break;
             yield return wait(.1f, null);
             yield return shot("cockpit-02c-fuel-after");
             yield return wait(2.5f, null);
@@ -187,12 +195,23 @@ namespace WorkplaceStudio.Desktop
             navigation.LookAt(rig.ControlBounds("MasterSwitch").center, new Vector2(.5f, .5f), .2f);
             yield return wait(1f, null);
             yield return shot("cockpit-02b-gauges");
-            for (int step = 3; step < 10; step++) yield return Do(step);
+            for (int step = 3; step < 10; step++)
+            {
+                yield return Do(step);
+                if (failed) yield break;
+            }
             yield return Do(10);
+            if (failed) yield break;
             yield return wait(5f, null);
+            // Where the propeller disc is for the eye: the log says whether it is on and in front of the camera.
+            var disc = cockpitLesson.Engine != null ? cockpitLesson.Engine.PropDisc : null;
+            if (disc != null)
+                Debug.Log("HUD tour: prop disc active=" + disc.gameObject.activeInHierarchy + " viewport=" + navigation.View.WorldToViewportPoint(disc.position)
+                    + " scale=" + disc.lossyScale.x.ToString("0.00") + " rpm=" + cockpitLesson.Engine.Rpm.ToString("0"));
             yield return shot("cockpit-03-roll");
             yield return wait(30f, () => cockpitLesson.Flight.Sample.Knots >= 55);
             yield return Do(11);
+            if (failed) yield break;
             yield return wait(30f, () => cockpitLesson.Phase == CockpitPhase.Flying);
             yield return wait(40f, () => cockpitLesson.Flight.Sample.FlightSeconds >= 10);
             yield return shot("cockpit-04-climb");
@@ -213,14 +232,24 @@ namespace WorkplaceStudio.Desktop
             yield return wait(2f, null);
             UseCockpitControl("Throttle");
             yield return wait(.5f, null);
-            for (int step = 0; step < 2; step++) yield return Do(step);
+            for (int step = 0; step < 2; step++)
+            {
+                yield return Do(step);
+                if (failed) yield break;
+            }
             yield return wait(2.5f, null);
             yield return shot("cockpit-07-exam-step");
             Time.timeScale = 4;
-            for (int step = 2; step < 10; step++) yield return Do(step);
+            for (int step = 2; step < 10; step++)
+            {
+                yield return Do(step);
+                if (failed) yield break;
+            }
             yield return Do(10);
+            if (failed) yield break;
             yield return wait(30f, () => cockpitLesson.Flight.Sample.Knots >= 55);
             yield return Do(11);
+            if (failed) yield break;
             yield return wait(120f, () => cockpitLesson.Phase == CockpitPhase.Result);
             Time.timeScale = 1;
             yield return wait(2f, null);
