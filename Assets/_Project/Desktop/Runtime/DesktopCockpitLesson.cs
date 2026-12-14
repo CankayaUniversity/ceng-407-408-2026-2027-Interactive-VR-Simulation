@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
@@ -11,12 +12,12 @@ namespace WorkplaceStudio.Desktop
     {
         const float RingMargin = 16f, RingMinimum = 28f;
         CockpitLesson cockpitLesson;
-        VisualElement cockpitStartCard, cockpitLessonCard, cockpitRing;
-        Label cockpitReadout;
+        VisualElement cockpitStartCard, cockpitLessonCard, cockpitRing, cockpitFlightCard, cockpitResultCard, cockpitDim;
+        Label cockpitReadout, cockpitFlightLine;
         PikoLanguage cockpitStartLanguage;
         string cockpitNudge;
         float cockpitSeatedAt;
-        int cockpitLookStep = -1;
+        int cockpitLookStep = -1, cockpitKnots = -1, cockpitFeet = -1;
 
         PikoLanguage CockpitLanguage => PikoText.Parse(settings.pikoLanguage);
 
@@ -28,16 +29,28 @@ namespace WorkplaceStudio.Desktop
             if (!offer) { cockpitStartCard?.RemoveFromHierarchy(); cockpitStartCard = null; }
             else if (cockpitStartCard == null || cockpitStartLanguage != CockpitLanguage) BuildCockpitStartCard();
             if (cockpitLesson == null) return;
-            var state = cockpitLesson.Rig.Session.Read(CockpitChecklist.EquipmentId);
-            var nudge = cockpitLesson.Guide.Nudge(state);
-            if (nudge != cockpitNudge) RenderCockpitCard();
-            if (cockpitReadout != null)
+            var phase = cockpitLesson.Phase;
+            // The cards' text is set in place, and only when a number changed: no frame rebuilds a card.
+            if (phase <= CockpitPhase.Rolling)
             {
-                var sample = cockpitLesson.Flight.Sample;
-                cockpitReadout.text = CockpitText.Format(cockpitLesson.Guide.Language, "readout", Mathf.RoundToInt((float)sample.Knots), Mathf.RoundToInt((float)sample.AltitudeFeet));
+                var nudge = cockpitLesson.Guide.Nudge(cockpitLesson.Rig.Session.Read(CockpitChecklist.EquipmentId));
+                if (nudge != cockpitNudge) RenderCockpitCard();
+                if (cockpitReadout != null && ReadingsChanged()) cockpitReadout.text = CockpitText.Format(cockpitLesson.Guide.Language, "readout", cockpitKnots, cockpitFeet);
             }
+            else if (phase == CockpitPhase.Flying && cockpitFlightLine != null && ReadingsChanged(10))
+                cockpitFlightLine.text = CockpitText.Format(cockpitLesson.Guide.Language, "flightLine", cockpitKnots, cockpitFeet);
             UpdateCockpitRing();
             UpdateCockpitLook();
+        }
+
+        // Takes the flight's knots and feet (rounded to `feetStep`) into the cached readings; true when either changed.
+        bool ReadingsChanged(int feetStep = 1)
+        {
+            var sample = cockpitLesson.Flight.Sample;
+            int knots = Mathf.RoundToInt((float)sample.Knots), feet = Mathf.RoundToInt((float)sample.AltitudeFeet / feetStep) * feetStep;
+            if (knots == cockpitKnots && feet == cockpitFeet) return false;
+            cockpitKnots = knots; cockpitFeet = feet;
+            return true;
         }
 
         void BuildCockpitStartCard()
@@ -63,6 +76,7 @@ namespace WorkplaceStudio.Desktop
             workspace.EnableInClassList("cockpit-exam", exam);
             cockpitLesson = CockpitLesson.Begin(rig, navigation, CockpitLanguage, exam);
             cockpitLesson.Changed += OnCockpitChanged;
+            cockpitKnots = cockpitFeet = -1;
             cockpitSeatedAt = Time.unscaledTime; cockpitLookStep = -1;
             RenderCockpitCard();
             UpdateScenePreview();
@@ -81,22 +95,93 @@ namespace WorkplaceStudio.Desktop
             if (!destroyed && navigation != null && project != null) navigation.Unseat(project.overview);
             lesson.End();
             workspace?.RemoveFromClassList("cockpit-lesson"); workspace?.RemoveFromClassList("cockpit-exam");
-            cockpitLessonCard?.RemoveFromHierarchy(); cockpitLessonCard = null; cockpitReadout = null; cockpitNudge = null;
+            RemoveCockpitCards();
+            cockpitDim?.RemoveFromHierarchy(); cockpitDim = null;
             cockpitRing?.RemoveFromHierarchy(); cockpitRing = null;
             if (hap != null) { UpdateScenePreview(); UpdateCockpitLesson(); }
         }
 
-        // The card follows the guide, and the camera turns in the same frame as the step changes.
+        void RemoveCockpitCards()
+        {
+            cockpitLessonCard?.RemoveFromHierarchy(); cockpitLessonCard = null; cockpitReadout = null; cockpitNudge = null;
+            cockpitFlightCard?.RemoveFromHierarchy(); cockpitFlightCard = null; cockpitFlightLine = null;
+            cockpitResultCard?.RemoveFromHierarchy(); cockpitResultCard = null;
+        }
+
+        // The card follows the guide, and the camera turns in the same frame as the step changes. The lesson card is
+        // for the checklist and the run, the flight card for the air, the result card (under the dim) for the end.
         void OnCockpitChanged()
         {
-            RenderCockpitCard();
-            if (cockpitLesson != null) UpdateCockpitLook();
+            var lesson = cockpitLesson;
+            if (lesson == null) return;
+            switch (lesson.Phase)
+            {
+                case CockpitPhase.Flying: if (cockpitFlightCard == null) { RemoveCockpitCards(); BuildCockpitFlightCard(); } break;
+                case CockpitPhase.Result: if (cockpitResultCard == null) { RemoveCockpitCards(); BuildCockpitResultCard(); } break;
+                default:
+                    if (cockpitLessonCard == null) RemoveCockpitCards();
+                    RenderCockpitCard();
+                    UpdateCockpitLook();
+                    break;
+            }
+        }
+
+        void BuildCockpitFlightCard()
+        {
+            var lesson = cockpitLesson; var language = lesson.Guide.Language;
+            var card = cockpitFlightCard = Box("cockpit-card"); card.AddToClassList("cockpit-flight-card");
+            cockpitKnots = cockpitFeet = -1; ReadingsChanged(10);
+            cockpitFlightLine = Label(CockpitText.Format(language, "flightLine", cockpitKnots, cockpitFeet), "cockpit-title");
+            card.Add(cockpitFlightLine);
+            var buttons = Box("cockpit-buttons"); card.Add(buttons);
+            buttons.Add(Button(CockpitText.Get(language, lesson.Exam ? "leaveExam" : "leaveTraining"), EndCockpitLesson, "cockpit-plain"));
+            stage.Add(card);
+        }
+
+        // The screen dims over 0,8 s and the result card stands in the middle: the title, the time, the mistakes and the
+        // steps they were made at, then Again and Finish. Nothing is saved.
+        void BuildCockpitResultCard()
+        {
+            var lesson = cockpitLesson; var guide = lesson.Guide; var language = guide.Language;
+            if (cockpitDim == null)
+            {
+                cockpitDim = Box("cockpit-dim"); cockpitDim.pickingMode = PickingMode.Ignore;
+                stage.Add(cockpitDim);
+            }
+            var dim = cockpitDim;
+            // The class comes on the next tick, so the opacity transition has a start to run from.
+            dim.schedule.Execute(() => dim.AddToClassList("cockpit-dim--shown"));
+            var card = cockpitResultCard = Box("cockpit-card"); card.AddToClassList("cockpit-result");
+            card.Add(Label(CockpitText.Get(language, !lesson.Exam ? "resultTraining" : guide.Passed ? "resultPassed" : "resultFailed"), "cockpit-title"));
+            card.Add(Label(CockpitText.Format(language, "resultTime", CockpitText.Duration(lesson.LiftOffSeconds ?? 0)), "cockpit-subtitle"));
+            card.Add(Label(CockpitText.Format(language, "mistakes", guide.Mistakes), "cockpit-subtitle"));
+            var steps = guide.MistakeSteps.Distinct().OrderBy(step => step).ToList();
+            if (steps.Count == 0) card.Add(Label(CockpitText.Get(language, "resultClean"), "cockpit-hint"));
+            foreach (var step in steps)
+                card.Add(Label(CockpitText.Format(language, "resultStep", step + 1, CockpitText.Step(language, step)), "cockpit-feedback"));
+            var buttons = Box("cockpit-buttons"); card.Add(buttons);
+            buttons.Add(Button(CockpitText.Get(language, "again"), RestartCockpitLesson, "cockpit-begin"));
+            buttons.Add(Button(CockpitText.Get(language, "finish"), EndCockpitLesson, "cockpit-plain"));
+            stage.Add(card);
+        }
+
+        // Again: the same mode from the first step; the dim closes and the lesson card comes back.
+        void RestartCockpitLesson()
+        {
+            var lesson = cockpitLesson;
+            if (lesson == null) return;
+            cockpitDim?.RemoveFromClassList("cockpit-dim--shown");
+            RemoveCockpitCards();
+            cockpitKnots = cockpitFeet = -1;
+            cockpitSeatedAt = Time.unscaledTime; cockpitLookStep = -1;
+            lesson.Restart();
         }
 
         void RenderCockpitCard()
         {
             var lesson = cockpitLesson;
             if (lesson == null) return;
+            cockpitKnots = cockpitFeet = -1;
             if (cockpitLessonCard == null)
             {
                 cockpitLessonCard = Box("cockpit-card"); cockpitLessonCard.AddToClassList("cockpit-lesson-card");
@@ -133,14 +218,14 @@ namespace WorkplaceStudio.Desktop
         {
             var lesson = cockpitLesson;
             var next = lesson.Exam || lesson.Phase >= CockpitPhase.Flying ? null : lesson.Next;
-            Vector2? centre = next == null ? null : StagePoint(lesson.Rig.ControlBounds(next).center);
+            var box = next == null ? default : lesson.Rig.ControlBounds(next);
+            Vector2? centre = next == null ? null : StagePoint(box.center);
             var size = stage.contentRect.size;
             if (!centre.HasValue || centre.Value.x < 0 || centre.Value.y < 0 || centre.Value.x > size.x || centre.Value.y > size.y)
             {
                 if (cockpitRing != null) cockpitRing.style.display = DisplayStyle.None;
                 return;
             }
-            var box = lesson.Rig.ControlBounds(next);
             Vector2 min = centre.Value, max = centre.Value;
             for (int i = 0; i < 8; i++)
             {

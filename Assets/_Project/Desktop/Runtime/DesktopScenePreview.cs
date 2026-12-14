@@ -415,6 +415,7 @@ namespace WorkplaceStudio.Desktop
             yield return ShownBounds(examCard);
             yield return ShownBounds(cockpitStartCard);
             yield return ShownBounds(cockpitLessonCard);
+            yield return ShownBounds(cockpitFlightCard);
         }
 
         static Rect ShownBounds(VisualElement element)

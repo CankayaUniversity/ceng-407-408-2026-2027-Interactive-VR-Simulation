@@ -66,8 +66,10 @@ namespace WorkplaceStudio.Desktop
 
         public void Advance(float deltaTime)
         {
-            if (aircraft == null || !Rolling) return;
-            time += deltaTime;
+            if (aircraft == null) return;
+            // Before the brake comes off the aircraft stands, and only trembles.
+            if (!Rolling && Shake <= 0) return;
+            if (Rolling) time += deltaTime;
             Place();
         }
 

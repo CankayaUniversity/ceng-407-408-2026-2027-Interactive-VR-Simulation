@@ -386,3 +386,6 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .cockpit-feedback { margin-top: 6px; color: #f2c38b; white-space: normal; }
 .cockpit-ring { position: absolute; border-width: 2px; border-color: #f2a93b; }
 .cockpit-exam .piko { display: none; }
+.cockpit-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.55); opacity: 0; transition-property: opacity; transition-duration: 0.8s; }
+.cockpit-dim--shown { opacity: 1; }
+.cockpit-result { top: 28%; right: auto; left: 50%; width: 340px; translate: -50% 0; }

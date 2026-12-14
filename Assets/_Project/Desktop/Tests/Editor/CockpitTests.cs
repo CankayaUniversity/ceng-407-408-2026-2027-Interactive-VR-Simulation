@@ -429,6 +429,249 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => LessonCard() != null && HasText(LessonCard(), "Park frenini çek"), 5f, () => "The lesson is not in Turkish.");
         }
 
+        [UnityTest] public IEnumerator CockpitTrainingFliesToTheResult()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitTrainingFliesToTheResultInPlayMode();
+        }
+
+        IEnumerator CockpitTrainingFliesToTheResultInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            var view = host.Navigation.View;
+            Press(Visible("Let's begin"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson, Is.Not.Null, "No lesson.");
+            var eyeLocal = lesson.Flight.Aircraft.InverseTransformPoint(rig.Eye);
+            float startHeight = rig.Airframe.position.y;
+            Vector3 PanelLook(string control) => rig.ControlBounds(control).center;
+
+            Time.timeScale = 8f;
+            try
+            {
+                for (int step = 0; step < 11; step++)
+                {
+                    string next = lesson.Next;
+                    Time.timeScale = 1f;
+                    yield return Until(() => !host.Navigation.Looking, 5f, () => "The camera is still turning to " + next);
+                    if (step >= 9) host.Navigation.LookAt(PanelLook(next), new Vector2(.4f, .45f), 0);
+                    yield return Settle(.1f);
+                    yield return ClickNode(next);
+                    yield return Until(() => HasText(LessonCard(), (step + 2) + "/12"), 5f, () => "Step " + (step + 1) + " did not count.");
+                }
+                Assert.That(lesson.Phase, Is.EqualTo(CockpitPhase.Rolling));
+                Time.timeScale = 8f;
+
+                // On the run a control that is done is "already done": no step, no mistake.
+                host.Navigation.LookAt(PanelLook("Mixture"), new Vector2(.4f, .45f), 0);
+                yield return null;
+                yield return ClickNode("Mixture");
+                yield return Until(() => HasText(LessonCard(), "Already done. Next: the yoke."), 5f, () => "No 'Already done.' on the run.");
+                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(0));
+
+                // The yoke at 40 knots is early, at 70 late.
+                host.Navigation.LookAt(PanelLook("Yoke_Left"), new Vector2(.4f, .45f), 0);
+                yield return Until(() => lesson.Flight.Sample.Knots >= 40, 30f, () => "The run does not speed up.");
+                yield return ClickNode("Yoke_Left");
+                yield return Until(() => HasText(LessonCard(), "Too early: wait for 55 knots."), 5f, () => "No early-pull feedback.");
+                Assert.That(lesson.Phase, Is.EqualTo(CockpitPhase.Rolling));
+                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(1));
+                yield return Until(() => lesson.Flight.Sample.Knots >= 70, 30f, () => "The run stops below 70 knots.");
+                yield return Until(() => HasText(LessonCard(), "Pull now!"), 5f, () => "No 'Pull now!'.");
+                yield return ClickNode("Yoke_Left");
+                yield return Until(() => lesson.Phase == CockpitPhase.Flying, 30f, () => "The aircraft did not lift off.");
+                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(2));
+                Assert.That(lesson.LiftOffSeconds.HasValue, Is.True);
+
+                var flightCard = ui.Q(className: "cockpit-flight-card");
+                Assert.That(UiTestHelpers.IsShown(flightCard), Is.True, "No flight card.");
+                Assert.That(LessonCard(), Is.Null, "The lesson card stays in flight.");
+                Assert.That(flightCard.Query<Label>().ToList().Any(l => System.Text.RegularExpressions.Regex.IsMatch(l.text, @"^Takeoff · \d+ kt · \d+ ft$")), Is.True,
+                    "The flight line is wrong: " + string.Join(" | ", flightCard.Query<TextElement>().ToList().Select(t => t.text)));
+                yield return Until(() => rig.Airframe.position.y > startHeight + 1f, 30f, () => "The airframe does not climb.");
+                Assert.That(Vector3.Distance(view.transform.position, lesson.Flight.Aircraft.TransformPoint(eyeLocal)), Is.LessThan(1e-3f), "The camera left the eye.");
+
+                // Clicks in flight are ignored.
+                host.Navigation.LookAt(PanelLook("Mixture"), new Vector2(.4f, .45f), 0);
+                yield return null;
+                yield return ClickNode("Mixture");
+                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(2));
+                Assert.That(lesson.Use("Mixture"), Is.False);
+
+                yield return Until(() => lesson.Phase == CockpitPhase.Result, 90f, () => "The flight did not finish.");
+            }
+            finally { Time.timeScale = 1f; }
+
+            var result = ui.Q(className: "cockpit-result");
+            yield return Until(() => UiTestHelpers.IsShown(result = ui.Q(className: "cockpit-result")), 5f, () => "No result card.");
+            foreach (var text in new[] { "Takeoff complete", "Mistakes: 2", "Step 12 · At 55 knots, pull the yoke" })
+                Assert.That(HasText(result, text), Is.True, text + " | " + string.Join(" | ", result.Query<TextElement>().ToList().Select(t => t.text)));
+            Assert.That(result.Query<TextElement>().ToList().Any(t => t.text.StartsWith("Time ")), Is.True, "No time line.");
+            Assert.That(result.Query<Button>().ToList().Select(b => b.text), Is.EquivalentTo(new[] { "Again", "Finish" }));
+            yield return Until(() => ui.Q(className: "cockpit-dim--shown") != null, 5f, () => "The screen is not dimmed.");
+            Assert.That(lesson.Use("Mixture"), Is.False, "A click counts in the result.");
+            Press(Visible("Finish"));
+            yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "Finish did not end the lesson.");
+        }
+
+        [UnityTest] public IEnumerator CockpitExamResultAndFinishRestore()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitExamResultAndFinishRestoreInPlayMode();
+        }
+
+        IEnumerator CockpitExamResultAndFinishRestoreInPlayMode()
+        {
+            yield return OpenCockpit();
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            var view = host.Navigation.View;
+            var before = rig.transform.Cast<Transform>().ToDictionary(t => t, t => (Parent: t.parent, Position: t.position, Rotation: t.rotation));
+            var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
+            bool points = host.Settings.showPoints;
+            Assert.That(view.farClipPlane, Is.EqualTo(200f));
+
+            Press(Visible("Exam"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson != null && lesson.Exam, Is.True, "No exam.");
+            host.Navigation.LookAt((rig.ControlBounds("ParkingBrake").center + rig.ControlBounds("CarbHeat").center) / 2, new Vector2(.5f, .5f), 0);
+            yield return Settle(.2f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return ClickNode("CarbHeat");
+                int count = i + 1;
+                yield return Until(() => lesson.Guide.Mistakes == count, 5f, () => "Wrong control " + count + " did not count.");
+            }
+
+            Time.timeScale = 8f;
+            try
+            {
+                for (int step = 0; step < 11; step++)
+                {
+                    string next = lesson.Next;
+                    yield return UseControl(lesson, next);
+                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                }
+                yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
+                yield return UseControl(lesson, "Yoke_Left");
+                yield return Until(() => lesson.Phase == CockpitPhase.Result, 90f, () => "The flight did not finish.");
+            }
+            finally { Time.timeScale = 1f; }
+
+            var result = ui.Q(className: "cockpit-result");
+            Assert.That(UiTestHelpers.IsShown(result), Is.True, "No result card.");
+            Assert.That(HasText(result, "Exam · Not passed"), Is.True);
+            Assert.That(HasText(result, "Mistakes: 3"), Is.True);
+
+            Press(Visible("Again"));
+            yield return Until(() => HasText(LessonCard(), "1/12"), 5f, () => "Again did not start over.");
+            Assert.That(LessonOf(), Is.SameAs(lesson));
+            Assert.That(lesson.Exam, Is.True, "The mode changed.");
+            Assert.That(lesson.Phase, Is.EqualTo(CockpitPhase.Checklist));
+            Assert.That(ui.Q(className: "cockpit-result"), Is.Null, "The result card stays.");
+            Assert.That(LessonCard().Query<TextElement>().ToList().Any(t => t.text.StartsWith("Mistakes")), Is.False, "A mistake count in the exam.");
+            Assert.That(Vector3.Distance(view.transform.position, rig.Eye), Is.LessThan(.05f), "The camera is not back at the eye.");
+
+            Press(Visible("Leave exam"));
+            yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
+            foreach (var pair in before)
+            {
+                Assert.That(pair.Key.parent, Is.SameAs(pair.Value.Parent), pair.Key.name);
+                Assert.That(Vector3.Distance(pair.Key.position, pair.Value.Position), Is.LessThan(1e-4f), pair.Key.name);
+                Assert.That(Quaternion.Angle(pair.Key.rotation, pair.Value.Rotation), Is.LessThan(.01f), pair.Key.name);
+            }
+            Assert.That(view.farClipPlane, Is.EqualTo(200f));
+            Assert.That(RenderSettings.fog, Is.EqualTo(fog.On));
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(fog.Mode));
+            Assert.That(RenderSettings.fogStartDistance, Is.EqualTo(fog.Start));
+            Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(fog.End));
+            Assert.That(RenderSettings.fogColor, Is.EqualTo(fog.Colour));
+            Assert.That(host.Settings.showPoints, Is.EqualTo(points));
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 5f, () => "The hap did not come back.");
+            var workspace = ui.Q(className: "workspace");
+            Assert.That(workspace.ClassListContains("cockpit-lesson"), Is.False);
+            Assert.That(workspace.ClassListContains("cockpit-exam"), Is.False);
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>(), Is.Null);
+        }
+
+        [UnityTest] public IEnumerator CockpitLeavingMidFlightRestoresEverything()
+        {
+            yield return new EnterPlayMode();
+            yield return CockpitLeavingMidFlightRestoresEverythingInPlayMode();
+        }
+
+        IEnumerator CockpitLeavingMidFlightRestoresEverythingInPlayMode()
+        {
+            string folder = null;
+            yield return LoadStudio(projects => folder = TestCockpitModel.WriteProject(projects, TestCockpitBake.New));
+            yield return EnterCockpit(folder);
+            var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            var view = host.Navigation.View;
+            var first = rig.transform.Cast<Transform>().ToDictionary(t => t.name, t => (Parent: t.parent.name, Position: t.position, Rotation: t.rotation));
+            var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
+
+            Press(Visible("Let's begin"));
+            yield return Settle(1.2f);
+            var lesson = LessonOf();
+            Assert.That(lesson, Is.Not.Null, "No lesson.");
+            Time.timeScale = 8f;
+            try
+            {
+                for (int step = 0; step < 11; step++)
+                {
+                    string next = lesson.Next;
+                    yield return UseControl(lesson, next);
+                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                }
+                yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
+                yield return UseControl(lesson, "Yoke_Left");
+                yield return Until(() => lesson.Phase == CockpitPhase.Flying, 30f, () => "The aircraft did not lift off.");
+                Assert.That(GameObject.Find("Cockpit ground"), Is.Not.Null);
+                Assert.That(view.farClipPlane, Is.GreaterThan(200f));
+            }
+            finally { Time.timeScale = 1f; }
+
+            host.GoHome(false);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
+            yield return Settle();
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<CockpitLesson>(), Is.Null);
+            Assert.That(host.Navigation.View.farClipPlane, Is.EqualTo(200f));
+            Assert.That(RenderSettings.fog, Is.EqualTo(fog.On));
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(fog.Mode));
+            Assert.That(RenderSettings.fogStartDistance, Is.EqualTo(fog.Start));
+            Assert.That(RenderSettings.fogEndDistance, Is.EqualTo(fog.End));
+            Assert.That(RenderSettings.fogColor, Is.EqualTo(fog.Colour));
+            Assert.That(GameObject.Find("Cockpit ground"), Is.Null);
+            Assert.That(GameObject.Find("Aircraft (lesson)"), Is.Null);
+            Assert.That(UnityEngine.Object.FindObjectsByType<AudioSource>().Any(a => a.isPlaying), Is.False, "A sound plays.");
+
+            yield return EnterCockpit(folder);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.True, "No start card after the scene reopens.");
+            var again = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
+            Assert.That(again, Is.Not.Null);
+            foreach (var t in again.transform.Cast<Transform>())
+            {
+                Assert.That(first.ContainsKey(t.name), Is.True, t.name);
+                Assert.That(t.parent.name, Is.EqualTo(first[t.name].Parent), t.name);
+                Assert.That(Vector3.Distance(t.position, first[t.name].Position), Is.LessThan(1e-4f), t.name);
+                Assert.That(Quaternion.Angle(t.rotation, first[t.name].Rotation), Is.LessThan(.01f), t.name);
+            }
+            Assert.That(again.transform.childCount, Is.EqualTo(first.Count));
+        }
+
+        // The lesson's own entry for a click, once the control has stopped moving.
+        static IEnumerator UseControl(CockpitLesson lesson, string control)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!lesson.Use(control))
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), control + " was not accepted.");
+                yield return null;
+            }
+        }
+
         static CockpitLesson LessonOf() => UnityEngine.Object.FindAnyObjectByType<CockpitLesson>();
         VisualElement LessonCard() => ui.Q(className: "cockpit-lesson-card");
         static bool HasText(VisualElement scope, string text) => scope != null && scope.Query<TextElement>().ToList().Any(t => t.text.Contains(text));
