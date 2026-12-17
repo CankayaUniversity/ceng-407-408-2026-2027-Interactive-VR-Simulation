@@ -1,9 +1,9 @@
 # Reproduction requirements and bounded commands
 
 ## Distribution boundary
-This branch contains the research presentation, aggregate measurements, record hashes and archive preview/audit tools.
-Private videos, frames, poses, point clouds, Gaussian checkpoints, weights, databases, raw logs, Docker images and the complete original POC bundle are not distributed.
-**A clean clone of this research branch cannot rerun the private experiments by itself.**
+This branch contains the research presentation, aggregate measurements, record hashes, archive preview/audit tools, and one specifically approved 339-camera final Brush PLY demo as a GitHub Release asset (see `../MODEL_DEMO_TR.md`). The demo shows the recorded room's appearance and layout.
+Private videos, frames, poses, source point clouds, databases, raw logs, Docker images and the complete original POC bundle are not distributed. The demo PLY is a trained scene output, not reusable model weights.
+**A clean clone of this research branch cannot process a new video or rerun the private experiments by itself.**
 Commands below describe the preserved local POC, not scripts shipped in this archive. Use the pinned sources and method settings to prepare an isolated POC and your own input.
 
 ## Tested local POC entry points

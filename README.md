@@ -6,6 +6,8 @@
 > [!NOTE]
 > **Privacy-limited research archive.** The archive contains equipment crops and two specifically user-approved reconstruction screenshots. The first screenshot's raw reference thumbnail is privacy-blurred; other original room photographs remain excluded. Remaining reserved panels are explicitly labelled; they are not synthetic reconstruction results. Raw captures, camera arrays and checkpoints are not distributed.
 
+> **Latest demo artifact:** a specific 339-camera V2+V3 Brush reconstruction is available as a download on the [`research/brush-v2-v3-model-demo` branch](research/monocular-3d-reconstruction/MODEL_DEMO_TR.md). This is a Gaussian scene of the recorded room, so it reveals its appearance and layout. It is provided for viewing and evaluation; it is not a generic model that accepts a new video. The original recordings, frames, cameras and training data remain excluded.
+
 ## What actually ran
 
 | Research output | How it was produced | What it establishes |
@@ -217,6 +219,7 @@ The research story is on this page. These notes support it without replacing it:
 - [Reproduction requirements and bounded commands](research/monocular-3d-reconstruction/technical/REPRODUCIBILITY.md)
 - [Image review, privacy boundary and publication status](research/monocular-3d-reconstruction/technical/PRIVACY_REVIEW.md)
 - [Limitations and the next experiment](research/monocular-3d-reconstruction/technical/LIMITATIONS_AND_NEXT.md)
+- [339-camera Brush demo: download and open](research/monocular-3d-reconstruction/MODEL_DEMO_TR.md)
 
 [Aggregate measurements](research/monocular-3d-reconstruction/data/results.json) and [source-record hashes](research/monocular-3d-reconstruction/data/evidence-sources.json) identify the actual metric records without distributing private media or raw geometry.
 

@@ -24,6 +24,12 @@ Any additional image outside the equipment-crop and two individually supplied sc
 Validate the actual derivative, not just a source filename. Keep crop hashes/provenance and truthful captions.
 Do not use private imagery to illustrate quality claims it cannot support; the tiny training-view crops are not the basis of the full-view PSNR/SSIM.
 
+## Separately authorized model artifact
+
+The user separately authorized publishing the exact final V2+V3 Brush scene as a demo artifact. It is published as the `splat_12000.ply` asset on the `brush-v2-v3-339-demo` GitHub Release; it is not stored in Git history. SHA-256: `ee92bc9a37ce3aecc12cf94a27a7f9c2ba0f28315f3beae45d498f265a91219a`.
+
+This is a full-room visual/geometry derivative and may reveal private interior details. It is not a source video, source frame set, COLMAP camera export, or training dataset. Its inclusion is limited to this exact model; it does not authorize publishing other room imagery or raw reconstruction data. See `../MODEL_DEMO_TR.md` for the artifact's scope and use.
+
 ## Publication scope
 Only research/monocular-3d-reconstruction is authorized for push.
 No main change, automatic merge, GitHub Pages website, repository-setting edit or application/Unity source change is authorized.
