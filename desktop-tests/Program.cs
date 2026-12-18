@@ -955,6 +955,7 @@ static partial class Program
         TrainingRunTests();
         SceneScreenCoreTests();
         CockpitCoreTests();
+        StepCatalogueTests();
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>
         {
             var options = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: new[] { "UNITY_EDITOR", "UNITY_EDITOR_WIN", "UNITY_STANDALONE_WIN", "UNITY_6000_0_OR_NEWER" });

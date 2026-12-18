@@ -24,6 +24,7 @@ Project and test sources
   - `CameraAndLayoutTests` (`:397-445`): `Easing`, `CloseUpPose.For`/`Framed`/`Project`, `CardPlacement.Place`, `CurtainShade.Alpha`.
   - `ReviseCommandTests` (`:447-466`): `SceneEngine.ReviseArguments`/`CanRevise` and `SceneJob` revision results.
   - `PikoLanguageTests` (`:468-522`): `PikoText` EN/TR parity, regex audit of `Assets/_Project/Desktop/Runtime/PikoPortrait.cs` (`:480-488`), language-aware Gemini prompts, and `PikoAiConfig` env-key non-persistence.
+- `StepCatalogueTests.cs` (`StepCatalogueTests`): `StepCatalogue.Accepts`, `CockpitTraining.Default` validity, `CockpitRules` late rotation, `NursingRules` hygiene, `CompositeRules`.
 - `TrainingMigrationTests.cs` (`TrainingMigrationTests`): formatVersion 1 to 2 conversion of bed lessons, exams and device tasks (fixture `fixtures/v1-bed-and-task.json`), idempotence, no duplicate exam copies, and `ProjectStore.Save` writing v2 while `project.previous.json` keeps the v1 text.
 - `SceneScreenCoreTests.cs` (`SceneScreenCoreTests`, `:10-98`): `showPoints` setting persistence, `PointClusters.Group`, `PointOrder.For`, `CloseUpPose.InFrame`, `PointMove.Choose`, `ClusterApproach.For`, and `CardPlacement.Dock`.
 

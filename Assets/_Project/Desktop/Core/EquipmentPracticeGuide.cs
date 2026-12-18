@@ -93,7 +93,8 @@ namespace WorkplaceStudio.Core
         // Whether the training room offers the hand-rub stand, and whether the task begins there.
         public virtual bool UsesHandRub => Hygiene != HandHygiene.None;
         public virtual bool StartsWithHandRub => Hygiene == HandHygiene.Before;
-        public bool HandsClean { get; private set; }
+        readonly NursingRules hygieneRules = new NursingRules();
+        public bool HandsClean => hygieneRules.HandsClean;
         public abstract string Title { get; }
         public abstract string Goal { get; }
         public IReadOnlyList<string> Steps => steps;
@@ -126,7 +127,7 @@ namespace WorkplaceStudio.Core
         public void Restart()
         {
             CurrentStep = 0; Completed = false; Mistakes = 0; Feedback = null;
-            HandsClean = false;
+            hygieneRules.Reset();
             ResetProgress();
             ClearHint();
         }
@@ -136,7 +137,7 @@ namespace WorkplaceStudio.Core
             if (evt == null || evt.EquipmentId != EquipmentId || Completed) return;
             int previousMistakes = Mistakes;
             Feedback = null;
-            if (Hygiene == HandHygiene.Before && !HandsClean && evt.Action != EquipmentAction.Reset)
+            if (Hygiene == HandHygiene.Before && evt.Action != EquipmentAction.Reset && hygieneRules.Touch(true, evt.Action.ToString()) != null)
             {
                 RecordMistake("Clean your hands with hand rub before touching the equipment.",
                     "Look for the hand-rub stand on your left. Clean your hands there before using the device.", EquipmentAction.DispenseHandRub);
@@ -226,12 +227,12 @@ namespace WorkplaceStudio.Core
             {
                 // The task places its own hand-hygiene steps.
                 if (!CleanHandsStep(state)) return false;
-                HandsClean = true;
+                hygieneRules.HandsClean = true;
                 Evaluate(state);
                 ClearHint();
                 return true;
             }
-            HandsClean = true;
+            hygieneRules.HandsClean = true;
             Feedback = "Hands cleaned: rub all surfaces until dry (20–30 s).";
             Evaluate(state);
             ClearHint();

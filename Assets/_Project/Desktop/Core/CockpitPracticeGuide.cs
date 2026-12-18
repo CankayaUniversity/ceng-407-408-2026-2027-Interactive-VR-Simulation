@@ -65,7 +65,7 @@ namespace WorkplaceStudio.Core
 
         protected override void OnEvent(EquipmentEvent evt, double seconds)
         {
-            if (evt.Action == EquipmentAction.PullYoke && evt.Before.AirspeedKnots >= CockpitChecklist.LateKnots)
+            if (CockpitRules.IsLate(evt.Action.ToString(), evt.Before.AirspeedKnots))
                 RecordMistake(Exam ? "" : CockpitText.Get(Language, "lateTraining"), CockpitText.Get(Language, "lateTraining"));
         }
 
