@@ -77,6 +77,7 @@ namespace WorkplaceStudio.Core
             var removed = 0;
             foreach (var training in project.trainings.Where(t => t?.steps != null)) removed += training.steps.RemoveAll(s => s?.target == targetId);
             project.trainings.RemoveAll(t => t?.steps != null && t.steps.Count == 0);
+            if (project.trainings.All(t => t?.id != project.defaultTrainingId)) project.defaultTrainingId = null;
             return removed;
         }
     }

@@ -71,5 +71,18 @@ static partial class Program
             Check(project.trainings.Count == 1 && project.trainings[0].id == "both" && project.trainings[0].steps.Count == 1);
             Check(TrainingTargets.Using(project, "point").Count == 0);
         });
+        Test("RemoveTargetClearsDefault", () =>
+        {
+            var project = Sample();
+            project.editor.hotspots.Add(new Hotspot { id = "other", title = "Other", position = new[] { 0f, 0f, 0f } });
+            project.trainings = new List<Training> { OneStep("only", "point"), OneStep("keep", "other") };
+            project.defaultTrainingId = "only";
+            TrainingTargets.Remove(project, "point");
+            Check(project.defaultTrainingId == null);
+            TrainingValidation.Project(project);
+            project.defaultTrainingId = "keep";
+            TrainingTargets.Remove(project, "point");
+            Check(project.defaultTrainingId == "keep");
+        });
     }
 }
