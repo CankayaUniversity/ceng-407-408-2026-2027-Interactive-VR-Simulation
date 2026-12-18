@@ -39,14 +39,22 @@ namespace WorkplaceStudio.Desktop
         public Texture2D DialFaceOf(string gauge) => dials?.FaceOf(gauge);
         public double DialPaintMilliseconds => dials != null ? dials.Milliseconds : 0;
 
+        // True when the node names say the scene is the cockpit (CockpitRecognition).
+        public static bool Recognizes(LoadedScene scene) => Recognizes(scene, out _, out _);
+        static bool Recognizes(LoadedScene scene, out Transform airframe, out List<Transform> roots)
+        {
+            airframe = null; roots = null;
+            if (scene == null || !scene.Nodes.TryGetValue("Airframe", out airframe) || airframe.parent == null) return false;
+            roots = airframe.parent.Cast<Transform>().ToList();
+            var below = roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true).Where(t => t != r)).Select(t => t.name);
+            return CockpitRecognition.Recognize(roots.Select(r => r.name), below);
+        }
+
         // Null unless the scene is a cockpit. Ends with the cold start: needles at their start values.
         public static CockpitRig TryCreate(LoadedScene scene)
         {
-            if (scene == null || !scene.Nodes.TryGetValue("Airframe", out var airframe) || airframe.parent == null) return null;
+            if (!Recognizes(scene, out var airframe, out var roots)) return null;
             var environment = airframe.parent;
-            var roots = environment.Cast<Transform>().ToList();
-            var below = roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true).Where(t => t != r)).Select(t => t.name);
-            if (!CockpitRecognition.Recognize(roots.Select(r => r.name), below)) return null;
             // The first node of a name; a node deep in the model may repeat one.
             var nodes = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (var node in environment.GetComponentsInChildren<Transform>(true))

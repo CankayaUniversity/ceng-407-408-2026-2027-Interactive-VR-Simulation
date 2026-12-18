@@ -37,6 +37,8 @@ namespace WorkplaceStudio.Desktop
         // Set when the model is recognized as the cockpit (see CockpitRecognition); null for every other scene.
         public CockpitRig Cockpit { get; internal set; }
         readonly GltfImport importer;
+        // A scene made of plain objects, for tests of code that only reads nodes.
+        internal LoadedScene(GameObject root, Bounds bounds) : this(root, null, bounds) { }
         public LoadedScene(GameObject root, GltfImport importer, Bounds bounds)
         {
             Root = root; this.importer = importer; Bounds = bounds;
@@ -51,7 +53,7 @@ namespace WorkplaceStudio.Desktop
         // A library device added or removed while the room is open.
         internal void AddNode(Transform device) => nodes[device.name] = device;
         internal void RemoveNode(string name) => nodes.Remove(name);
-        public void Dispose() { if (Root != null) UnityEngine.Object.Destroy(Root); importer.Dispose(); }
+        public void Dispose() { if (Root != null) UnityEngine.Object.Destroy(Root); importer?.Dispose(); }
     }
 
     public static class LocalSceneLoader
@@ -74,7 +76,7 @@ namespace WorkplaceStudio.Desktop
                 cancellation.ThrowIfCancellationRequested();
                 // Devices the model does not contain (oxygen, hand rub, waste, blood pressure) are built before colliders are added.
                 ProceduralEquipment.Ensure(root.transform, project.equipment, practice: false);
-                RoomRepairs.Apply(root.transform, project.environmentId == "nursing-skills-room");
+                RoomRepairs.Apply(root.transform, NursingPack.IsRoom(root.transform));
                 var template = DetailMaterials.FindTemplate(root.transform);
                 foreach (var device in project.equipment.Where(d => d.library != null))
                     await LibraryDevices.Create(device, root.transform, template, practice: false, cancellation);
@@ -99,7 +101,6 @@ namespace WorkplaceStudio.Desktop
                 cancellation.ThrowIfCancellationRequested();
                 var loaded = new LoadedScene(root, importer, bounds);
                 if (project.equipment.Count > 0) loaded.Equipment = EquipmentRig.Create(root, project.equipment, loaded.Nodes);
-                loaded.Cockpit = CockpitRig.TryCreate(loaded);
                 return loaded;
             }
             catch { UnityEngine.Object.Destroy(root); importer.Dispose(); throw; }

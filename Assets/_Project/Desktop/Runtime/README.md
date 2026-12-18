@@ -22,6 +22,7 @@ Scene loading, navigation, and input
 - `SceneForge : MonoBehaviour` (`SceneForge.cs:15`): 7-stage reveal shader driver (`Stages` `:17`, `Stage` `:47`, `Play` `:49`, `Skip` `:190`).
 - `NursingDaylight : IDisposable` (`NursingDaylight.cs:11`): `Apply(sun, camera)` (`:18`), `Dispose` (`:167`).
 - `RoomRepairs : MonoBehaviour` (`RoomRepairs.cs:10`, `NursingWorkstation.cs:5`): `Apply(modelRoot, nursingRoom)` (`RoomRepairs.cs:21`).
+- Scene session (`Components/`, `Packs/`, see their READMEs): `SceneSession.Open(context, components)` is opened by `DesktopBootstrap.OpenSession` (`DesktopEquipmentUI.cs`) right after a scene loads and closed by `CloseSession` when it unloads; `ContentPacks.All` = `NursingPack`, `CockpitPack`. `NursingPack.IsRoom` (node `NR_Bed`) drives `RoomRepairs.Apply` in `LocalSceneLoader`; the cockpit rig is now created by `CockpitPack.Build`, not by the loader.
 
 Equipment, practice props, and procedural geometry
 - `EquipmentRig : MonoBehaviour` (`EquipmentRig.cs:12`), `EquipmentTarget` (`:10`), `BedHandsetKey` (`:11`): `Session`, `Definitions`, `Practice`, `MotorMoving`, `Create`, `FindEquipment`, `SurfaceAction`, `StepVisuals`.
@@ -38,6 +39,7 @@ Piko assistant and Windows native adapters
 - `YoutubeVideoHost : IDisposable` (`YoutubeVideoHost.cs:13`): `TryRead`, `Update`, `Dispose`.
 
 ## Invariants
+- Shared Runtime and Core code never compare `environmentId` strings: room-specific code lives under `Packs/` (guarded by `SceneSessionTests.NoEnvironmentIdCompares`; `DesktopHudTour.cs` is exempt).
 - Coordinate handedness mirrors X between stored glTF space and Unity in `Coordinates.ToUnity` / `ToSource` (`LocalSceneLoader.cs:18-19`), and yaw mirrors sign in `LibraryDevices.UnityYaw` / `StoredYaw` (`LibraryDevices.cs:46-47`).
 - Every GLB loaded at runtime passes `GlbFiles.Verify` before `glTFast` import, and `NoExternalDownloads` blocks all glTF external URIs/textures (`LocalSceneLoader.cs:24-28,59,64`; `LibraryDevices.cs:58-59`; `PikoPortrait.cs:557,559`). `piko.glb` is pinned to SHA-256 `fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac` (`PikoPortrait.cs:18,557`).
 - Layer reservations: layer `29` holds interactive bed controls ignoring collisions with walking layer `31` (`BedDetail.cs:34,267`); layer `30` renders the isolated Piko portrait camera (`PikoPortrait.cs:561,580`) and is culled by the main camera (`DesktopNavigation.cs:43`) and directional light (`DesktopBootstrap.cs:64`); layer `31` holds the navigation rig (`DesktopNavigation.cs:36`). Gameplay raycasts mask out layers `30` and `31` (`DesktopNavigation.cs:97,151`; `BedDetail.cs:254`; `InfusionSet.cs:212`; `PracticeProps.cs:121`; `SceneForge.cs:131`).

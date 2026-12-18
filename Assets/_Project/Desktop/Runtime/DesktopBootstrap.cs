@@ -77,9 +77,7 @@ namespace WorkplaceStudio.Desktop
                 catalogue = TrainingJson.Read<Catalogue>(content.text);
                 if (catalogue.formatVersion != 1) throw new InvalidDataException("Unsupported content catalogue version.");
                 foreach (var item in catalogue.environments) TrainingValidation.Project(item);
-                // The device library takes the bed, monitor, pump and nurse call from the nursing skills room.
-                var nursing = catalogue.environments.FirstOrDefault(e => e.environmentId == "nursing-skills-room");
-                if (nursing != null) LibraryDevices.Configure(LocalPaths.Resolve(Application.streamingAssetsPath, "WorkplaceStudio/" + nursing.modelFile), nursing.modelSha256);
+                NursingPack.ConfigureLibrary(catalogue, Application.streamingAssetsPath);
                 settings = StudioSettings.Load(StudioPaths.SettingsFile);
                 recent = RecentScenes.Load(StudioPaths.RecentFile);
                 // Scenes deleted more than 30 days ago leave the trash, off the main thread.
@@ -215,12 +213,13 @@ namespace WorkplaceStudio.Desktop
                 TrainingValidation.Project(next);
                 await Task.Yield(); loaded = await LocalSceneLoader.Load(model, next, token);
                 token.ThrowIfCancellationRequested(); if (destroyed) throw new OperationCanceledException();
-                daylight?.Dispose(); daylight = null;
+                CloseSession();
                 environment?.Dispose(); environment = loaded; loaded = null;
                 ClearPendingVideos();
                 loadedProject = next; sourceModel = model; projectDirectory = directory;
                 loadedKey = KeyFor(next, directory, fit);
-                ConfigureEnvironmentLighting(next.environmentId);
+                ConfigureEnvironmentLighting();
+                OpenSession(next);
                 activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; dirty = fit;
                 previewFocus = null;
                 if (fit)
@@ -229,7 +228,7 @@ namespace WorkplaceStudio.Desktop
                     next.overview = new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(bounds.center), fovDegrees = 60 };
                 }
                 navigation.View.enabled = true; navigation.Spectator = next.navigationMode != "walking";
-                navigation.ConfigureForEnvironment(next.environmentId);
+                navigation.ConfigureForEnvironment(next.environmentId, ContentPacks.WalkSpeed(environment));
                 navigation.Apply(next.overview); busy = false;
                 CaptureThumbnailSoon();
                 return true;
@@ -796,9 +795,8 @@ namespace WorkplaceStudio.Desktop
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();
             inputGate?.Dispose();
             ClearEquipmentUI();
-            Application.wantsToQuit -= WantsToQuit; environment?.Dispose(); LibraryDevices.Release();
+            Application.wantsToQuit -= WantsToQuit; CloseSession(); environment?.Dispose(); LibraryDevices.Release();
             GraphicsSettings.defaultRenderPipeline = previousPipeline; QualitySettings.renderPipeline = previousQualityPipeline;
-            daylight?.Dispose(); daylight = null;
             RenderSettings.ambientMode = previousAmbientMode; RenderSettings.ambientLight = previousAmbientLight;
             if (panel != null) Destroy(panel);
         }

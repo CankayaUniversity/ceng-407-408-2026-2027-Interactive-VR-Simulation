@@ -1414,7 +1414,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(callLight.sharedMaterial.GetColor("_BaseColor").r, Is.LessThan(.1f));
             Assert.That(scene.Equipment.FindEquipment(scene.Nodes["NR_Monitor_Display"]), Is.EqualTo("monitor-01"));
             player = new GameObject("Nursing walking test"); var navigation = player.AddComponent<DesktopNavigation>(); navigation.Initialize();
-            navigation.ConfigureForEnvironment(project.environmentId); navigation.Apply(project.overview); navigation.Ready = true;
+            navigation.ConfigureForEnvironment(project.environmentId, ContentPacks.WalkSpeed(scene)); navigation.Apply(project.overview); navigation.Ready = true;
             for (int i = 0; i < 300; i++) navigation.MoveWalking(Vector3.zero, false, .02f);
             Assert.That(navigation.View.transform.position.y, Is.EqualTo(1.65).Within(.08));
             for (int i = 0; i < 100; i++) navigation.MoveWalking(Vector3.back, false, .01f);

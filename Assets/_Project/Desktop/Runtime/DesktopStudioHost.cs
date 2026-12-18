@@ -355,7 +355,7 @@ namespace WorkplaceStudio.Desktop
             titleLabel.text = project.title;
             activeArea = selectedArea = selectedHotspot = null; previousViews.Clear(); editing = false; previewFocus = null;
             navigation.View.enabled = true; navigation.Spectator = project.navigationMode != "walking";
-            navigation.ConfigureForEnvironment(project.environmentId);
+            navigation.ConfigureForEnvironment(project.environmentId, ContentPacks.WalkSpeed(environment));
             if (!keepView) navigation.Apply(project.overview);
             navigation.Ready = true; busy = false;
             BindEquipmentUI();
@@ -381,7 +381,7 @@ namespace WorkplaceStudio.Desktop
         void UnloadEnvironment()
         {
             EndCockpitLesson();
-            daylight?.Dispose(); daylight = null;
+            CloseSession();
             environment?.Dispose(); environment = null;
             loadedProject = null; loadedKey = null; backdrop = null;
         }

@@ -16,19 +16,26 @@ namespace WorkplaceStudio.Desktop
         const float SurfaceHotspotDistance = .5f;
         EquipmentRig boundEquipment;
         Bounds? handsetBounds;
-        NursingDaylight daylight;
-        void ConfigureEnvironmentLighting(string environmentId)
+        SceneSession session;
+        // The default light; a pack that applies to the scene changes it in Build.
+        void ConfigureEnvironmentLighting()
         {
-            bool nursing = environmentId == "nursing-skills-room";
-            daylight?.Dispose(); daylight = null;
             environmentLight.transform.rotation = Quaternion.Euler(45, -35, 0);
             environmentLight.color = Color.white; environmentLight.shadows = LightShadows.None;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            environmentLight.intensity = nursing ? .7f : 1.6f;
-            RenderSettings.ambientLight = nursing ? new Color(.45f, .48f, .52f) : new Color(.5f, .53f, .6f);
-            // The nursing room has a window: the sun shines in through it.
-            if (nursing) daylight = NursingDaylight.Apply(environmentLight, navigation.View);
+            environmentLight.intensity = 1.6f;
+            RenderSettings.ambientLight = new Color(.5f, .53f, .6f);
         }
+        // The session lives as long as the loaded scene (also while it is only the home screen's backdrop).
+        void OpenSession(TrainingProject loadedProject)
+        {
+            CloseSession();
+            session = SceneSession.Open(new SceneContext
+            {
+                Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,
+            }, new ISceneComponent[0]);
+        }
+        void CloseSession() { session?.Dispose(); session = null; }
         void ClearEquipmentUI()
         {
             CancelDevicePlacing(null);
