@@ -21,7 +21,18 @@ namespace WorkplaceStudio.Core
             return JsonConvert.DeserializeObject<T>(json, Settings) ?? throw new InvalidDataException("The project file is empty.");
         }
         public static string Write(object value) => JsonConvert.SerializeObject(value, Formatting.Indented, Settings);
-        public static TrainingProject Clone(TrainingProject project) => Read<TrainingProject>(Write(project));
+        // The legacy lists are not serialized, so the copy takes them over by hand.
+        public static TrainingProject Clone(TrainingProject project)
+        {
+            var copy = Read<TrainingProject>(Write(project));
+            copy.bedTrainings = project.bedTrainings?.Select(l => l?.Copy()).ToList();
+            copy.bedExams = project.bedExams?.Select(l => l?.Copy()).ToList();
+            if (project.equipment != null && copy.equipment != null)
+                for (var i = 0; i < project.equipment.Count && i < copy.equipment.Count; i++)
+                    if (project.equipment[i]?.task != null && copy.equipment[i] != null)
+                        copy.equipment[i].task = project.equipment[i].task.Select(step => step?.Copy()).ToList();
+            return copy;
+        }
     }
 
     public static class TrainingValidation
@@ -86,7 +97,7 @@ namespace WorkplaceStudio.Core
         }
         public static void Project(TrainingProject project)
         {
-            if (project == null || project.formatVersion != 1) throw new InvalidDataException("Unsupported project version.");
+            if (project == null || (project.formatVersion != 1 && project.formatVersion != 2)) throw new InvalidDataException("Unsupported project version.");
             Text(project.id, 100, "Project ID"); Text(project.title, 100, "Project name"); Camera(project.overview); Editor(project.editor);
             if (project.equipment == null || project.equipment.Count > 64) throw new InvalidDataException("Equipment list is invalid.");
             var equipmentIds = new HashSet<string>(StringComparer.Ordinal);

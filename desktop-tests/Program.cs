@@ -63,7 +63,7 @@ static partial class Program
         });
         Test("unknown versions, nonfinite vectors and duplicate IDs are rejected", () =>
         {
-            var p = Sample(); p.formatVersion = 2; Reject(() => TrainingValidation.Project(p));
+            var p = Sample(); p.formatVersion = 3; Reject(() => TrainingValidation.Project(p));
             p = Sample(); p.editor.hotspots[0].position[0] = float.NaN; Reject(() => TrainingValidation.Project(p));
             p = Sample(); p.editor.zones.Add(p.editor.zones[0]); Reject(() => TrainingValidation.Project(p));
             p = Sample(); p.overview.target = p.overview.position; Reject(() => TrainingValidation.Project(p));
@@ -171,18 +171,16 @@ static partial class Program
             var reopened = ProjectStore.Open(folder);
             Check(reopened.equipment.Select(e => e.id).SequenceEqual(nursing.equipment.Select(e => e.id)));
             Check(reopened.editor.hotspots.All(p => p.targetPosition != null && p.targetNode != null));
-            var lesson = reopened.bedTrainings.Single();
-            Check(lesson.equipmentId == "bed-01" && lesson.targetDegrees == 30);
-            Check(lesson.patientRequest == nursing.bedTrainings.Single().patientRequest);
-            reopened.bedTrainings.Remove(lesson);
-            ProjectStore.Save(folder, reopened, LocalPaths.Resolve(folder, reopened.modelFile));
-            Check(ProjectStore.Open(folder).bedTrainings.Count == 0);
-            Check(ProjectStore.Open(folder).bedExams.Single().targetDegrees == 30);
+            // Saved as formatVersion 2: the lesson and its exam twin became one training with an exam step.
+            Check(reopened.formatVersion == 2 && reopened.bedTrainings.Count == 0);
+            var lesson = reopened.trainings.Single(t => t.steps[0].target == "bed-01").steps.Single();
+            Check(lesson.action == BedTask.Backrest && lesson.value == 30 && lesson.exam);
+            Check(lesson.text.en == nursing.bedTrainings.Single().patientRequest);
         });
-        Test("legacy shared scenarios become independent exams and deleted exams stay deleted after reopening", () =>
+        Test("legacy shared scenarios become independent exams and are saved as trainings", () =>
         {
             var old = Newtonsoft.Json.Linq.JObject.Parse(TrainingJson.Write(nursing));
-            old.Remove("bedExams");
+            old["bedTrainings"] = Newtonsoft.Json.Linq.JArray.FromObject(nursing.bedTrainings);
             var migrated = TrainingJson.Read<TrainingProject>(old.ToString());
             var training = migrated.bedTrainings.Single();
             var exam = migrated.bedExams.Single();
@@ -193,11 +191,8 @@ static partial class Program
             var folder = Path.Combine(temporary, "independent-exams");
             ProjectStore.Save(folder, migrated, Path.Combine(root, nursing.editor.modelUrl));
             var saved = ProjectStore.Open(folder);
-            Check(saved.bedTrainings.Single().targetDegrees == 30 && saved.bedExams.Single().targetDegrees == 45);
-            saved.bedExams.Clear();
-            ProjectStore.Save(folder, saved, LocalPaths.Resolve(folder, saved.modelFile));
-            var reopened = ProjectStore.Open(folder);
-            Check(reopened.bedExams.Count == 0 && reopened.bedTrainings.Count == 1);
+            var bed = saved.trainings.Where(t => t.steps[0].target == "bed-01").ToList();
+            Check(bed.Count == 2 && bed.Single(t => t.steps[0].exam).steps[0].value == 45 && bed.Single(t => !t.steps[0].exam).steps[0].value == 30);
         });
         Test("bed training requires a reachable target and starts without a learner action", () =>
         {
@@ -590,7 +585,13 @@ static partial class Program
                 new DevicePlacement { position = new[] { 2f, 1.4f, 2f }, mount = DevicePlacement.Wall });
             old.equipment.Add(added);
 
-            var reopened = TrainingJson.Clone(old);
+            var oldJson = Newtonsoft.Json.Linq.JObject.Parse(TrainingJson.Write(old));
+            foreach (var device in (Newtonsoft.Json.Linq.JArray)oldJson["equipment"])
+            {
+                var source = old.equipment.Single(d => d.id == (string)device["id"]);
+                if (source.task != null) device["task"] = Newtonsoft.Json.Linq.JArray.FromObject(source.task);
+            }
+            var reopened = TrainingJson.Read<TrainingProject>(oldJson.ToString());
             TrainingValidation.Project(reopened);
             Check(!reopened.equipment.Any(d => d.id == "hygiene-01") && reopened.equipment.Any(d => d.id == added.id));
             Check(!reopened.editor.zones.Any(a => a.id == "nursing-hygiene") && !reopened.editor.hotspots.Any(h => h.id == "nursing-hygiene-point"));
@@ -950,6 +951,7 @@ static partial class Program
         });
         StudioCoreTests();
         TrainingModelTests();
+        TrainingMigrationTests();
         SceneScreenCoreTests();
         CockpitCoreTests();
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>

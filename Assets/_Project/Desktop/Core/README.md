@@ -27,6 +27,7 @@ Paths and storage
 Data model
 - `Pose`, `ModelTransform`, `Area`, `Hotspot`, `EditorDocument`, `Attribution`, `BedTraining`, `TrainingProject`, `Catalogue`, `ITrainingActions` (`TrainingData.cs`).
 - Scene-wide training model (`Training.cs`): `LocalText` (`In(PikoLanguage)` falls back to the other language), `StepKinds`, `StepQuestion`, `TrainingStep`, `Training`, `TrainingLimits`, `IStepCatalogue`, `TrainingTargets.Using / Remove`; `TrainingProject.trainings` / `defaultTrainingId` (`TrainingData.cs`); `TrainingValidation.Training(training, project, catalogue)` (`TrainingValidation.cs`).
+- `TrainingMigration.Upgrade(project)` (`TrainingMigration.cs`): converts formatVersion 1 `bedTrainings`, `bedExams` and `EquipmentDefinition.task` into `trainings`, sets `formatVersion = 2`, returns true only when it converted; `ProjectStore.Open`, `Save` and `Rename` call it. A bed exam equal to a lesson (title, bed, degrees, request) marks that lesson's step `exam = true` instead of adding a training. Text goes into `en`.
 - `AreaHierarchy.Children / Path / Move / Reorder / Remove` (`AreaHierarchy.cs`).
 - `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
 - `DeviceLibrary` (`All`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice`, `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
@@ -57,7 +58,7 @@ Piko assistant
 - Every project-relative path goes through `LocalPaths.Resolve`: no rooted paths, `:`, `..`, `.`, empty segments, NUL, paths escaping the root, or reparse points (`TrainingValidation.cs:138-157`).
 - GLB files must be GLB 2.0, at most 512 MB, self-contained (no `uri` in `buffers`/`images`), at most 20000 nodes, and match `modelSha256` (`GlbFiles.cs:14-58`).
 - Size caps on reads: `project.json` 2 MB (`ProjectStore.cs:12`, `TrainingValidation.cs:20`), `studio-settings.json` 64 KB (`StudioSettings.cs:25`), `recent.json` 256 KB (`RecentScenes.cs:48`), `source/build.json` 256 KB (`SceneSource.cs:50`), `piko-ai.json` 64 KB (`TrainingData.cs:192`).
-- `formatVersion == 1` and `schemaVersion == 1`; at most 32 areas, 100 hotspots, 64 equipment items; area hierarchy has no cycles (`TrainingValidation.cs:47-118`).
+- `formatVersion` is 1 or 2 (new projects are 2) and `schemaVersion == 1`; `bedTrainings`, `bedExams` and `EquipmentDefinition.task` are read but never written (`ShouldSerialize… => false`), and `TrainingJson.Clone` copies them by hand so Runtime keeps them in memory until it moves to `trainings`; at most 32 areas, 100 hotspots, 64 equipment items; area hierarchy has no cycles (`TrainingValidation.cs:47-118`).
 - Settings, recent list, build record and Piko config loaders fall back to defaults on IO/JSON errors instead of throwing (`StudioSettings.cs:28`, `RecentScenes.cs:59`, `SceneSource.cs:53`, `TrainingData.cs:198`).
 - An API key taken from `GEMINI_API_KEY` / `PIKO_API_KEY` is kept in memory only and never written (`TrainingData.cs:151-165`).
 - `SceneSource.SaveFromJob` never overwrites an existing photo, stage shot, `scene.py` or `build.json` (`SceneSource.cs:82-115`).

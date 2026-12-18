@@ -11,6 +11,7 @@ namespace WorkplaceStudio.Core
             var path = LocalPaths.Resolve(directory, "project.json");
             if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new InvalidDataException("The project file is too large.");
             var project = TrainingJson.Read<TrainingProject>(File.ReadAllText(path, Encoding.UTF8));
+            TrainingMigration.Upgrade(project);
             TrainingValidation.Project(project);
             GlbFiles.Verify(LocalPaths.Resolve(directory, project.modelFile), project.modelSha256);
             return project;
@@ -20,6 +21,7 @@ namespace WorkplaceStudio.Core
             // Validate and copy first; publish the manifest only after all assets exist.
             TrainingValidation.Project(project); GlbFiles.Verify(sourceModel, project.modelSha256);
             var saved = TrainingJson.Clone(project);
+            TrainingMigration.Upgrade(saved); TrainingValidation.Project(saved);
             saved.modelFile = "assets/" + saved.modelSha256.ToLowerInvariant() + ".glb";
             Directory.CreateDirectory(directory);
             var destination = LocalPaths.Resolve(directory, saved.modelFile);
@@ -57,6 +59,7 @@ namespace WorkplaceStudio.Core
             var path = LocalPaths.Resolve(directory, "project.json");
             if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new InvalidDataException("The project file is too large.");
             var project = TrainingJson.Read<TrainingProject>(File.ReadAllText(path, Encoding.UTF8));
+            TrainingMigration.Upgrade(project);
             TrainingValidation.Project(project);
             project.title = title;
             TrainingValidation.Project(project);

@@ -58,7 +58,7 @@ namespace WorkplaceStudio.Core
     }
     [Serializable] public sealed class TrainingProject
     {
-        public int formatVersion = 1;
+        public int formatVersion = 2;
         public string id, title, environmentId, modelFile, modelSha256;
         public string navigationMode = "walking";
         public Pose overview = new Pose();
@@ -67,6 +67,9 @@ namespace WorkplaceStudio.Core
         public List<EquipmentDefinition> equipment = new List<EquipmentDefinition>();
         public List<BedTraining> bedTrainings = new List<BedTraining>();
         public List<BedTraining> bedExams = new List<BedTraining>();
+        // Read from formatVersion 1 files and migrated by TrainingMigration; never written again.
+        public bool ShouldSerializebedTrainings() => false;
+        public bool ShouldSerializebedExams() => false;
         public List<Training> trainings = new List<Training>();
         public string defaultTrainingId;
 

@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "id": "v1-sample",
+  "title": "Old nursing room",
+  "environmentId": "test-environment",
+  "modelFile": "environment.glb",
+  "modelSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "navigationMode": "walking",
+  "editor": { "schemaVersion": 1, "environmentId": "test-environment", "modelUrl": "/test.glb", "zones": [], "hotspots": [] },
+  "equipment": [
+    { "id": "bed-01", "title": "Bed", "kind": "bed", "nodeName": "Bed_Node" },
+    {
+      "id": "pump-01", "title": "Infusion pump", "kind": "pump", "nodeName": "Pump_Node",
+      "task": [ { "action": "powerOn", "value": 0 }, { "action": "openDoor", "value": 0 }, { "action": "setRate", "value": 100 } ]
+    }
+  ],
+  "bedTrainings": [
+    { "title": "Sit up a little", "patientRequest": "Please raise my back a bit.", "equipmentId": "bed-01", "targetDegrees": 30 },
+    { "title": "Sit up fully", "patientRequest": "I want to sit straight.", "equipmentId": "bed-01", "targetDegrees": 60 }
+  ],
+  "bedExams": [
+    { "title": "Sit up a little", "patientRequest": "Please raise my back a bit.", "equipmentId": "bed-01", "targetDegrees": 30 }
+  ]
+}
