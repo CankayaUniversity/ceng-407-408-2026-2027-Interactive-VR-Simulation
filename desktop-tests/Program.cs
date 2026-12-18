@@ -949,6 +949,7 @@ static partial class Program
             Check(reported.Error == "Atölye modu hazır değil");
         });
         StudioCoreTests();
+        TrainingModelTests();
         SceneScreenCoreTests();
         CockpitCoreTests();
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>

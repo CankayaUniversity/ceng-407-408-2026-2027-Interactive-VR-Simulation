@@ -109,12 +109,79 @@ namespace WorkplaceStudio.Core
             }
             ValidateBedLessons(project.bedTrainings, project.equipment);
             ValidateBedLessons(project.bedExams, project.equipment);
+            ValidateTrainings(project);
             if (project.environmentId != project.editor.environmentId ||
                 (project.navigationMode != "walking" && project.navigationMode != "seated" && project.navigationMode != "spectator"))
                 throw new InvalidDataException("Project environment or navigation mode is invalid.");
             if (project.modelSha256 == null || project.modelSha256.Length != 64 || project.modelSha256.Any(c => !Uri.IsHexDigit(c)))
                 throw new InvalidDataException("The model integrity hash is missing.");
             LocalPaths.ValidateRelative(project.modelFile);
+        }
+
+        // Catalogue null: action/value rules are skipped (callers without a pack registry); all other rules apply.
+        public static void Training(Training training, TrainingProject project, IStepCatalogue catalogue)
+        {
+            if (training == null) throw new InvalidDataException("Training is missing.");
+            Text(training.id, 100, "Training ID"); LocalName(training.title, "Training title");
+            if (training.allowedMistakes < 0 || training.allowedMistakes > TrainingLimits.MaximumSteps) throw new InvalidDataException("Allowed mistakes is invalid.");
+            if (training.steps == null || training.steps.Count < 1 || training.steps.Count > TrainingLimits.MaximumSteps)
+                throw new InvalidDataException("A training needs 1 to " + TrainingLimits.MaximumSteps + " steps.");
+            var hotspots = new HashSet<string>(project.editor?.hotspots?.Select(h => h.id) ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var step in training.steps)
+            {
+                if (step == null) throw new InvalidDataException("Step is missing.");
+                Text(step.id, 100, "Step ID");
+                if (!ids.Add(step.id)) throw new InvalidDataException("Duplicate step ID.");
+                LocalText(step.text, "Step text"); LocalText(step.hint, "Step hint");
+                switch (step.kind)
+                {
+                    case StepKinds.Visit:
+                        if (!hotspots.Contains(step.target ?? "")) throw new InvalidDataException("A visit step points at a missing hotspot.");
+                        break;
+                    case StepKinds.Device:
+                        var device = project.equipment?.FirstOrDefault(e => e?.id == step.target) ?? throw new InvalidDataException("A device step points at a missing device.");
+                        Text(step.action, 100, "Step action");
+                        if (catalogue != null && !catalogue.Accepts(device.kind, step.action, step.value)) throw new InvalidDataException("The device does not accept this action.");
+                        break;
+                    case StepKinds.Say:
+                        if (step.text == null || string.IsNullOrWhiteSpace(step.text.en + step.text.tr)) throw new InvalidDataException("A say step needs text.");
+                        break;
+                    case StepKinds.Question:
+                        var q = step.question ?? throw new InvalidDataException("A question step needs a question.");
+                        LocalName(q.prompt, "Question");
+                        if (q.choices == null || q.choices.Count < TrainingLimits.MinimumChoices || q.choices.Count > TrainingLimits.MaximumChoices ||
+                            q.answer < 0 || q.answer >= q.choices.Count)
+                            throw new InvalidDataException("A question needs 2 to 4 choices and a valid answer.");
+                        foreach (var choice in q.choices) LocalName(choice, "Choice");
+                        break;
+                    default: throw new InvalidDataException("Unknown step kind.");
+                }
+            }
+        }
+
+        static void LocalText(LocalText text, string field)
+        {
+            if (text == null) return;
+            Text(text.en, TrainingLimits.MaximumText, field, false); Text(text.tr, TrainingLimits.MaximumText, field, false);
+        }
+        static void LocalName(LocalText text, string field)
+        {
+            if (text == null || string.IsNullOrWhiteSpace((text.en ?? "") + (text.tr ?? ""))) throw new InvalidDataException(field + " is invalid.");
+            LocalText(text, field);
+        }
+
+        static void ValidateTrainings(TrainingProject project)
+        {
+            if (project.trainings == null || project.trainings.Count > TrainingLimits.MaximumTrainings)
+                throw new InvalidDataException("A scene supports up to " + TrainingLimits.MaximumTrainings + " trainings.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var training in project.trainings)
+            {
+                Training(training, project, null);
+                if (!ids.Add(training.id)) throw new InvalidDataException("Duplicate training ID.");
+            }
+            if (project.defaultTrainingId != null && !ids.Contains(project.defaultTrainingId)) throw new InvalidDataException("The default training does not exist.");
         }
 
         static void ValidateBedLessons(List<BedTraining> lessons, List<EquipmentDefinition> equipment)

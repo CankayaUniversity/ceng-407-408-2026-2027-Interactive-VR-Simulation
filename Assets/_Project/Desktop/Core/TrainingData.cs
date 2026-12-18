@@ -67,6 +67,8 @@ namespace WorkplaceStudio.Core
         public List<EquipmentDefinition> equipment = new List<EquipmentDefinition>();
         public List<BedTraining> bedTrainings = new List<BedTraining>();
         public List<BedTraining> bedExams = new List<BedTraining>();
+        public List<Training> trainings = new List<Training>();
+        public string defaultTrainingId;
 
         // Older projects used their training list for both menus. An explicit
         // empty exam list in a newer save means the author deleted every exam.

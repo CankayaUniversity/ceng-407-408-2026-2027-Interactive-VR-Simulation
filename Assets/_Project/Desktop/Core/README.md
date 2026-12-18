@@ -26,6 +26,7 @@ Paths and storage
 
 Data model
 - `Pose`, `ModelTransform`, `Area`, `Hotspot`, `EditorDocument`, `Attribution`, `BedTraining`, `TrainingProject`, `Catalogue`, `ITrainingActions` (`TrainingData.cs`).
+- Scene-wide training model (`Training.cs`): `LocalText` (`In(PikoLanguage)` falls back to the other language), `StepKinds`, `StepQuestion`, `TrainingStep`, `Training`, `TrainingLimits`, `IStepCatalogue`, `TrainingTargets.Using / Remove`; `TrainingProject.trainings` / `defaultTrainingId` (`TrainingData.cs`); `TrainingValidation.Training(training, project, catalogue)` (`TrainingValidation.cs`).
 - `AreaHierarchy.Children / Path / Move / Reorder / Remove` (`AreaHierarchy.cs`).
 - `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
 - `DeviceLibrary` (`All`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice`, `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
@@ -63,6 +64,7 @@ Piko assistant
 - `SceneTrash.Move` accepts only direct, non-dot children of the Projects folder and refuses the open scene (`SceneTrash.cs:20-23`).
 - `EquipmentAction` values are append-only so saved/compared values keep their meaning (`EquipmentSession.cs:16`).
 - `RecentScenes` keeps at most 50 entries, keys compare case-insensitively (`RecentScenes.cs:12`, `:78`).
+- A scene has at most 32 trainings with unique ids; a training has 1..64 steps with unique ids, text at most 2000 chars per language, 2..4 choices per question with an in-range answer; `visit` steps target a hotspot id, `device` steps an equipment id (`TrainingValidation.cs` `Training`, `ValidateTrainings`). `TrainingValidation.Project` passes no catalogue, so action/value rules are skipped there. Old `bedTrainings`/`bedExams` are untouched.
 - Practice tasks have 1..12 steps and only step types/values from the device catalogue (`PracticeTasks.cs:115-127`, `BedTask.cs:125-137`).
 - (Documentation incomplete: per-device step rules read at declaration level only: `EquipmentPracticeGuide.cs:260-775`, `PracticeTasks.cs:131-235`, `PracticeTasks.cs:261-612`. These ranges contain no file, process or network calls.)
 
