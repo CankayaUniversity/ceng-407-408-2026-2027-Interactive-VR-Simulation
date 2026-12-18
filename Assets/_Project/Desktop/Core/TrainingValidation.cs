@@ -25,8 +25,8 @@ namespace WorkplaceStudio.Core
         public static TrainingProject Clone(TrainingProject project)
         {
             var copy = Read<TrainingProject>(Write(project));
-            copy.bedTrainings = project.bedTrainings?.Select(l => l?.Copy()).ToList();
-            copy.bedExams = project.bedExams?.Select(l => l?.Copy()).ToList();
+            copy.bedTrainings = project.bedTrainings?.Select(l => l?.Copy()).ToList() ?? new List<BedTraining>();
+            copy.bedExams = project.bedExams?.Select(l => l?.Copy()).ToList() ?? new List<BedTraining>();
             if (project.equipment != null && copy.equipment != null)
                 for (var i = 0; i < project.equipment.Count && i < copy.equipment.Count; i++)
                     if (project.equipment[i]?.task != null && copy.equipment[i] != null)

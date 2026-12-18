@@ -67,6 +67,7 @@ static partial class Program
             Check(File.ReadAllText(Path.Combine(folder, "project.previous.json")) == v1Text);
             Check(project.formatVersion == 1 && project.trainings.Count == 0);
             var reopened = ProjectStore.Open(folder); Check(reopened.trainings.Count == 3);
+            Check(reopened.bedTrainings != null && reopened.bedExams != null && TrainingJson.Clone(reopened).bedTrainings != null && TrainingJson.Clone(reopened).bedExams != null);
             Check(TrainingJson.Write(ProjectStore.Open(folder)) == TrainingJson.Write(reopened));
         });
         Test("OpenUpgradesV1WithoutLosingLegacyLists", () =>

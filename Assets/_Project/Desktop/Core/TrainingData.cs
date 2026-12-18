@@ -78,7 +78,8 @@ namespace WorkplaceStudio.Core
         [OnDeserializing] void BeforeRead(StreamingContext _) => bedExams = null;
         [OnDeserialized] void AfterRead(StreamingContext _)
         {
-            bedExams ??= bedTrainings?.Select(lesson => lesson?.Copy()).ToList();
+            bedTrainings ??= new List<BedTraining>();
+            bedExams ??= bedTrainings.Select(lesson => lesson?.Copy()).ToList();
             if (formatVersion != 1 || equipment == null) return;
 
             // Older saves may have an antiseptic step in a task that no longer offers a stand.
