@@ -35,7 +35,11 @@ namespace WorkplaceStudio.Core
         public string Check(TrainingStep current, string equipmentKind, string action, int value, IReadOnlyDictionary<string, double> signals)
         {
             string first = null;
-            foreach (var rule in rules) first = first ?? rule.Check(current, equipmentKind, action, value, signals);
+            foreach (var rule in rules)
+            {
+                var code = rule.Check(current, equipmentKind, action, value, signals);
+                if (first == null) first = code;
+            }
             return first;
         }
 

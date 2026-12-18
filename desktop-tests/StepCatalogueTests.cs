@@ -13,6 +13,19 @@ static partial class Program
         return catalogue;
     }
 
+    sealed class AlwaysCode : IStepRules
+    {
+        public string Check(TrainingStep current, string equipmentKind, string action, int value, IReadOnlyDictionary<string, double> signals) => "first";
+        public void Reset() { }
+    }
+
+    sealed class CountingRules : IStepRules
+    {
+        public int Calls;
+        public string Check(TrainingStep current, string equipmentKind, string action, int value, IReadOnlyDictionary<string, double> signals) { Calls++; return "second"; }
+        public void Reset() { }
+    }
+
     static void StepCatalogueTests()
     {
         var noSignals = new Dictionary<string, double>();
@@ -58,6 +71,14 @@ static partial class Program
             rules.Reset();
             Check(rules.Check(null, "bed", BedTask.LockBrake, 0, noSignals) != null);
             Check(rules.Check(null, "waste", "x", 0, noSignals) == null);
+        });
+        Test("CompositeCallsEveryRuleAfterACode", () =>
+        {
+            var spy = new CountingRules();
+            var composite = new CompositeRules(new IStepRules[] { new AlwaysCode(), spy });
+            Check(composite.Check(null, "bed", "x", 0, noSignals) == "first");
+            Check(composite.Check(null, "bed", "x", 0, noSignals) == "first");
+            Check(spy.Calls == 2);
         });
         Test("CompositeReturnsFirstCode", () =>
         {
