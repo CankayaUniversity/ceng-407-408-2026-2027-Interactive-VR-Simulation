@@ -54,7 +54,7 @@ namespace WorkplaceStudio.Desktop
         public void Open(Vector2 origin)
         {
             if (IsOpen) return;
-            if (!built) { built = true; Build(content); }
+            if (!built) { built = true; Build(content); TightenUnderHeadings(content); }
             this.origin = parent != null ? parent.WorldToLocal(origin) : origin;
             opener = panel?.focusController?.focusedElement ?? host.Root.panel?.focusController?.focusedElement;
             still = host.Settings?.reduceMotion == true;
@@ -171,6 +171,20 @@ namespace WorkplaceStudio.Desktop
             var size = Window();
             float x = Mathf.Max(origin.x, size.x - origin.x), y = Mathf.Max(origin.y, size.y - origin.y);
             return Mathf.Sqrt(x * x + y * y) + 1;
+        }
+
+        // A label right under a heading starts where the heading's own space ends, like every other section's first row.
+        // USS cannot see what comes before an element, so the label gets a class (create-label--first): without it the
+        // two margins add up (Settings: "Piko language" sat 40 px under its heading, the other first rows 12 px).
+        static void TightenUnderHeadings(VisualElement content)
+        {
+            VisualElement previous = null;
+            foreach (var child in content.Children())
+            {
+                if (previous != null && previous.ClassListContains("iris-kicker") && child.ClassListContains("create-label"))
+                    child.AddToClassList("create-label--first");
+                previous = child;
+            }
         }
 
         // The pieces both windows are made of.

@@ -160,3 +160,110 @@ teal / rust / ochre / violet palette, condensed display type and an "inner voice
 is original: no images, fonts, names, music or UI elements were taken from existing games or artworks.
 Fonts are Oswald, Spectral and IBM Plex Mono (Google Fonts, OFL). three.js r187 is vendored under
 `static/vendor/three` (MIT licence included).
+
+<!-- EGM contract sections below. The text above is human-written; keep it. -->
+
+## Interface
+- `server.py`: FastAPI `app` (docs disabled), `python -m web.server` serves on `127.0.0.1:7862` (uvicorn).
+  HTTP routes:
+  - GET `/` (index.html), static mount `/static`
+  - GET `/api/health`, POST `/api/atelier/probe`, GET `/api/atelier/{job_id}/stages/{n}.jpg`
+  - GET `/api/settings`, POST `/api/settings/choice`, POST `/api/settings/key`, DELETE `/api/settings/key?provider=`
+  - GET `/api/library`, GET `/api/projects/{env_id}/project.json`, GET `/api/projects/{env_id}/model`,
+    GET `/api/projects/{env_id}/file/{name}`
+  - GET `/api/samples`, GET `/api/samples/{name}`
+  - POST `/api/jobs` (multipart: `photo`, `request_text`, `title`, `outdoor`, `max_hotspots`, `walking`, `use_ai`,
+    `mode`), GET `/api/jobs/{job_id}/events` (SSE with `id:` = event seq, `Last-Event-ID` resume, `end` event)
+- `engine.py`: `python -m web.engine run|revise|status` (see the note at the top). API: `main(argv)`, `send`,
+  `with_paths`, `ensure_ollama`, `status`, `run`, `revise_scene`. Exit 0 = project produced, 1 = error, 2 = bad args.
+- `jobs.py`: `Job(photo, request_text, options)` with `emit`, `finish`, `stream(start)`; `JobQueue` with `submit`;
+  `run_job(job)`, `run_atelier_job(job)`; `PROGRESS_MARKS`, `TAGS`.
+- `atelier.py`: `JOBS`, `BLENDER`, `TIMEOUT`, `claude_exe()`, `probe()`, `status()`, `slug`, `palette(photo)`,
+  `prepare(job_id, photo, request_text)`, `write_launcher(work)`, `brief(request_text)`, `run(job, log, progress)`,
+  `drive_claude(...)`, `bake_and_export(work, job, log, progress, export=True)`.
+- `revise.py`: `MAX_NEW_PHOTOS=3`, `CARRIED`, `to_blender`, `current_points(project)`, `source_photos(project_dir)`,
+  `prepare(job_id, project_dir, new_photos, request_text, jobs_root=atelier.JOBS)`, `brief`, `carry_over(previous,
+  revised) -> (merged, dropped)`, `run(job, log, progress)`.
+- `director.py`: `PROVIDERS`, `GEMINI_MODELS`, `CLAUDE_MODEL`, `choice()`, `check_key(provider, key)`, `probe()`,
+  `status()`, `available()`, `analyse(photo_path, request_text)`, `polish_hotspots(...)`, `local_plan(...)`,
+  `LOCAL_VOICES`.
+- `keystore.py`: `DIR`, `PREFS`, `save(provider, key)`, `load(provider)`, `delete(provider)`, `load_prefs()`,
+  `save_prefs(**changes)`, `hint(key)`.
+- `credentials.py`: `load_local_env()` (allow-listed keys from `web/.env.local`, never overrides real env vars).
+- `atelier_brief.md`, `atelier_revise_brief.md`: prompt templates read by `atelier.brief` / `revise.brief`.
+- Browser code: [`./static/js/README.md`](./static/js/README.md).
+
+## Invariants
+- The server answers only clients `127.0.0.1`/`::1` with a local `Host`; state-changing requests from a foreign
+  `Origin` get 403 [`server.py:only_this_computer`].
+- `env_id` must match `^[a-z0-9][a-z0-9-]{0,99}$` and the folder must hold `project.json`; only the files in
+  `FILES` (`depth_preview.png`, `hotspots_preview.jpg`, `thumb.jpg`, `stage_1..7.jpg`) are served; the model path
+  must stay inside the project folder [`server.py:_project_dir`, `FILES`, `project_model`].
+- Uploads: suffix `.jpg/.jpeg/.png/.webp`, at most 30 MB, must pass `PIL.Image.verify` [`server.py:create_job`].
+- One job runs at a time (single worker thread) [`jobs.py:JobQueue`]. Event `seq` = index in `job.events`.
+- Atelier needs `atelier.status()["state"] == "ready"` (Claude Code logged in, Blender at `BLENDER`)
+  [`server.py:create_job`, `engine.py:run`].
+- Claude Code runs with `ANTHROPIC_*` and `CLAUDE*` env vars removed, tools limited to `Read`, `Glob`, `Grep`,
+  `Edit(./**)`, `Write(./**)`, `Bash(python atelier.py:*)`, `--max-turns 150`, killed after `TIMEOUT`
+  [`atelier.py:_clean_env`, `drive_claude`].
+- An Atelier job must leave `scene.blend` and `hotspots.json` in its folder [`atelier.py:drive_claude`].
+- Atelier env id: `ai-<slug(title)>-atolye-<job id[:6]>` [`atelier.py:bake_and_export`].
+- Revise never overwrites the old project; it carries `equipment`, `bedTrainings`, `bedExams`, `navigationMode`
+  and per-hotspot `targetNode`/`targetPosition` [`revise.py:CARRIED`, `carry_over`].
+- Keys: Settings key wins over env vars; keys match `KEY_SHAPE` and pass a token-free `models.list` check before
+  saving; keys are never returned to the browser (only `hint`) [`server.py:set_key`, `director.probe`].
+- `engine.py` keeps stdout for JSON event lines only (`sys.stdout = sys.stderr`) [`engine.py:40-41`].
+
+## Side Effects
+File-system writes (`ROOT` = `ai-scene-generator/`; `<work>` = `ROOT/output/_atelier/<job_id>/`, `job_id` = 12 hex):
+- WRITE: `web/server.py:307` | mkdir | `ai-scene-generator/output/_uploads/`
+- WRITE: `web/server.py:309` | uploaded photo bytes (never cleaned up) | `output/_uploads/<unix_time>_<hash % 1e8><suffix>`
+- DELETE: `web/server.py:315` | `unlink` of an upload that is not a valid image | `output/_uploads/<file>`
+- WRITE: `web/keystore.py:55,87` | mkdir | `%LOCALAPPDATA%/SahneAtolyesi/` (fallback `~/.local/share/SahneAtolyesi/`)
+- WRITE: `web/keystore.py:57` | API key, DPAPI-encrypted on Windows (plain + chmod 600 elsewhere) | `%LOCALAPPDATA%/SahneAtolyesi/gemini_key.bin` or `claude_key.bin`
+- DELETE: `web/keystore.py:74` | `unlink` of a saved key | `%LOCALAPPDATA%/SahneAtolyesi/<provider>_key.bin`
+- WRITE: `web/keystore.py:88` | provider/model choice JSON | `%LOCALAPPDATA%/SahneAtolyesi/settings.json`
+- WRITE: `web/jobs.py:112` | `project.json` with polished hotspot texts | `output/<env_id>/project.json`
+- WRITE: `web/jobs.py:189-190` | `project.json` copy after re-validation | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/project.json`
+- WRITE: `web/jobs.py:175` | indirect: `photo2scene.pipeline.run(..., style="lowpoly", export=True)` writes `output/<env_id>/` and the Studio copy | see `../photo2scene/README.md`
+- WRITE: `web/atelier.py:103` | mkdir | `<work>/stages/`
+- WRITE: `web/atelier.py:106` | photo resized to 1600 px, JPEG q90 | `<work>/photo.jpg`
+- WRITE: `web/atelier.py:107` | request text | `<work>/request.txt`
+- WRITE: `web/atelier.py:115` | launcher that runs `blender/atelier.py` | `<work>/atelier.py`
+- WRITE: `web/atelier.py:166` (subprocess) | Claude Code writes `scene.py`, `hotspots.json` and any file under `./**`; `python atelier.py stage` writes `events.jsonl`, `stages/<n>.jpg`, `scene.blend` | `<work>/` (see `../blender/README.md`)
+- WRITE: `web/atelier.py:246` | mkdir | `<work>/out/`
+- WRITE: `web/atelier.py:247` (Blender bake subprocess) | `scene.glb`, `scene_baked.blend`, `textures/<Group>_color.jpg`, `textures/<Group>_normal.jpg` | `<work>/out/`
+- WRITE: `web/atelier.py:261` | `hotspots.json` rewritten with the final title | `<work>/hotspots.json`
+- WRITE: `web/atelier.py:263` | indirect: `to_studio.from_hotspots_json` rmtree + rebuild of `output/<env_id>/` (GLB, `project.json`) and the Studio copy when `export` | `output/ai-<slug>-atolye-<6hex>/`, `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/`
+- WRITE: `web/atelier.py:268` | stage shots copy | `output/<env_id>/stage_<n>.jpg`
+- WRITE: `web/atelier.py:270` | thumbnail (stage 7) | `output/<env_id>/thumb.jpg`
+- WRITE: `web/revise.py:90` | mkdir | `<work>/stages/`
+- WRITE: `web/revise.py:78` (called at 92) | scene photos + new photos, 1600 px JPEG q90 | `<work>/photo.jpg`, `<work>/photo-<n>.jpg`
+- WRITE: `web/revise.py:94` | copy of the scene script | `<work>/scene.py` (from `<project>/source/scene.py`)
+- WRITE: `web/revise.py:95` | request text | `<work>/request.txt`
+- WRITE: `web/revise.py:96` | current points in Blender coordinates | `<work>/current_points.json`
+- WRITE: `web/revise.py:98` | source project path and title | `<work>/revise.json`
+- WRITE: `web/revise.py:100` | launcher | `<work>/atelier.py`
+- WRITE: `web/revise.py:139` | indirect: `atelier.bake_and_export(export=False)` | `<work>/out/`, `output/<new env_id>/`
+- WRITE: `web/revise.py:142` | merged `project.json` | `output/<new env_id>/project.json`
+- WRITE: `web/revise.py:145` | Studio copy via `pipeline._check_and_export` | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<new env_id>/`
+- Job folders `output/_atelier/<job_id>/` and uploads `output/_uploads/` are never deleted by code.
+- Reads: `credentials.py:22` reads `web/.env.local`; `server.py` lists `output/` and `samples/`; `revise.py` reads `<project>/source/photo*.{jpg,jpeg,png,webp}`.
+
+Subprocesses and processes:
+- `atelier.py:68` runs `<claude> auth status` (timeout 30 s) on probe.
+- `atelier.py:166` runs `<claude> -p <brief> --output-format stream-json --verbose --setting-sources project --strict-mcp-config --permission-mode dontAsk --allowedTools ... --max-turns 150 [--model $SAHNE_ATELIER_MODEL]`, cwd `<work>`, killed after `SAHNE_ATELIER_TIMEOUT` (default 3600 s). `claude` = `SAHNE_CLAUDE_EXE`, else the native `claude.exe` next to `claude.cmd` on PATH.
+- `atelier.py:247` runs `BLENDER -b <work>/scene.blend --python-exit-code 1 --python blender/bake.py -- <work>/out/scene.glb`, timeout 45 min.
+- `engine.py:86` starts `ROOT/ollama/ollama.exe serve` detached when Ollama is down (fast mode); it inherits `OLLAMA_MODELS=ROOT/models/ollama`.
+
+Network:
+- `director.py`: Google Gemini (`google-genai`: `models.get`, `models.list`, `generate_content`, timeout 180 s, 3 attempts) or Anthropic (`models.list`, `messages.create`, timeout 120 s, 2 retries). Only for analysis, hotspot polish and key checks.
+- `engine.py:74` GET `http://127.0.0.1:11434/api/tags`; `server.py:86` via `photo2scene.vlm.available()`.
+- Claude Code subprocess uses the user's Claude subscription login.
+
+Threads: `server.py:40-41` daemon threads for `director.probe` and `atelier.probe` at import; `jobs.py:73` daemon `pipeline-worker`; `atelier.py:200` daemon `follow_events` (polls `<work>/events.jsonl` every 0.5 s); `atelier.py:202` `threading.Timer` watchdog.
+
+Env vars: `engine.py:34-38` setdefault `HF_HOME=ROOT/models/hf`, `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `OLLAMA_MODELS=ROOT/models/ollama`, `OLLAMA_HOST=127.0.0.1:11434`. Read: `SAHNE_BLENDER`, `SAHNE_ATELIER_TIMEOUT`, `SAHNE_ATELIER_MODEL`, `SAHNE_CLAUDE_EXE`, `SAHNE_CLAUDE_MODEL`, `SAHNE_CLAUDE_EFFORT`, `SAHNE_PROVIDER`, `SAHNE_GEMINI_MODEL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `LOCALAPPDATA`. `credentials.py:28` copies allow-listed keys from `web/.env.local` into `os.environ`.
+
+## Verification
+- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_revise`

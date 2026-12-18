@@ -513,6 +513,27 @@ namespace WorkplaceStudio.Tests
             Assert.That(card.Q<Button>("point-card-next").enabledSelf, Is.False, "› works on the last point.");
         }
 
+        // A ‹ or › with nowhere to go shows dimmed, not nearly gone: 40 % of its colour, from Button:disabled alone
+        // (final review Minor 6: it showed at 10 %; the user chose 40 % on 2026-12-14).
+        [UnityTest] public IEnumerator ADisabledArrowShowsAtFortyPercent()
+        {
+            yield return new EnterPlayMode();
+            yield return ADisabledArrowShowsAtFortyPercentInPlayMode();
+        }
+
+        IEnumerator ADisabledArrowShowsAtFortyPercentInPlayMode()
+        {
+            yield return OpenScene();
+            var order = PointOrder.For(NursingRoom().editor);
+            var card = ui.Q(className: "point-card--scene");
+            yield return ChooseFromList(order[0]);
+            var previous = card.Q<Button>("point-card-prev");
+            Assert.That(previous.enabledSelf, Is.False, "‹ works on the first point.");
+            yield return Settle();
+            float shown = previous.resolvedStyle.opacity * previous.resolvedStyle.color.a;
+            Assert.That(shown, Is.EqualTo(.4f).Within(.02f), $"The disabled ‹ shows at {shown * 100f:0} % of its colour.");
+        }
+
         [UnityTest] public IEnumerator NextStaysOnScreenOrGlides()
         {
             yield return new EnterPlayMode();
@@ -688,6 +709,34 @@ namespace WorkplaceStudio.Tests
                 var line = item.Q<Label>(className: "scene-meta--strip");
                 Assert.That(name.worldBound.yMax, Is.LessThanOrEqualTo(line.worldBound.yMin + 0.5f), item.name + "'s name covers its line.");
             }
+        }
+
+        // Each Settings section starts the same distance under its heading: a label right under a heading adds no space
+        // of its own (home review: Piko's first row sat 40 px under its heading, the other sections' rows 12 px).
+        [UnityTest] public IEnumerator SettingsSectionsStartTheSameDistanceUnderTheirHeadings()
+        {
+            yield return new EnterPlayMode();
+            yield return SettingsSectionsStartTheSameDistanceUnderTheirHeadingsInPlayMode();
+        }
+
+        IEnumerator SettingsSectionsStartTheSameDistanceUnderTheirHeadingsInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+            Press(ui.Q<Button>("topbar-settings"));
+            var window = ui.Q(className: "settings-window");
+            Assert.That(window, Is.Not.Null, "No Settings window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            yield return Settle();
+            var gaps = window.Query<Label>(className: "iris-kicker").ToList().Select(heading =>
+            {
+                var row = heading.parent[heading.parent.IndexOf(heading) + 1];
+                return (name: heading.text, gap: row.worldBound.yMin - heading.worldBound.yMax);
+            }).ToList();
+            Assert.That(gaps.Count, Is.GreaterThanOrEqualTo(3), "Settings has fewer sections than expected.");
+            foreach (var (name, gap) in gaps)
+                Assert.That(gap, Is.EqualTo(gaps[0].gap).Within(1f),
+                    $"The row under {name} starts {gap} px under it, the row under {gaps[0].name} {gaps[0].gap} px.");
         }
 
         // Esc closes only what is on top: the large video, a menu or a dialog over the card, never the card behind it

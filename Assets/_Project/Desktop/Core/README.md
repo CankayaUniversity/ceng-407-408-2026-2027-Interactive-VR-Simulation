@@ -1,0 +1,120 @@
+# WorkplaceStudio.Core
+
+## Overview
+Engine-free domain core of the Workplace Studio desktop app. It holds the training data model
+(`TrainingProject`, areas, hotspots, equipment), its validation and JSON round-trip, the on-disk
+project store, scene library/trash/source bookkeeping, the equipment simulation and practice-task
+guides, camera/layout math for the scene screen, and the Piko (Gemini) prompt/payload builders.
+Assembly `WorkplaceStudio.Core` (`WorkplaceStudio.Core.asmdef`) has `noEngineReferences: true` and only
+references `Newtonsoft.Json.dll`, so the same sources also compile in the plain .NET test project
+`desktop-tests/DesktopCoreTests.csproj` (`<Compile Include="../Assets/_Project/Desktop/Core/**/*.cs" />`).
+Unity adapters live in `../Runtime` (documented separately) and call into this assembly.
+
+## Interface
+Paths and storage
+- `StudioPaths` (`StudioPaths.cs`): `DataRoot`, `Projects`, `SettingsFile`, `RecentFile`, `Thumbnails`, `TeamThumbnail(environmentId)`; env overrides `DataVariable = "WORKPLACE_STUDIO_DATA"`, `ProjectsVariable = "WORKPLACE_STUDIO_PROJECTS"`.
+- `AtomicFile.WriteAllText(path, text)` (`AtomicFile.cs`).
+- `ProjectStore.Open(directory)`, `ProjectStore.Save(directory, project, sourceModel, pendingVideos = null)`, `ProjectStore.Rename(directory, title)` (`ProjectStore.cs`).
+- `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints` (`StudioSettings.cs`).
+- `RecentScenes` (`Touch`, `Forget`, `Load`, `Save`, `Keys`, `Last`, `Opened`, `Max = 50`) and `SceneKeys` (`Team`, `Folder`, `Same`) (`RecentScenes.cs`).
+- `SceneTrash.Move / Restore / Purge`, `FolderName = ".trash"` (`SceneTrash.cs`).
+- `SceneSource` (`Read`, `Write`, `Photo`, `Photos`, `Stages`, `ScenePy`, `SaveFromJob`, `Folder = "source"`, `StageCount = 7`), `SceneBuildRecord`, `SceneStageRecord`, `SceneJobSources` (`SceneSource.cs`).
+- `SourceLocator.Find(engineRoot, project)`, `SourceLocator.Backfill(projectFolder, project, engineRoot)` (`SourceLocator.cs`).
+- `GlbFiles.Validate / Sha256 / Verify`, `MaximumBytes = 512 MB` (`GlbFiles.cs`).
+- `HotspotVideo` (`FromYoutube`, `StageLocal`, `Validate`, `LocalFile`, `FileFilter`) (`HotspotVideo.cs`).
+- `LocalPaths.ValidateRelative / Resolve`, `TrainingJson.Read / Write / Clone`, `TrainingValidation.Project / Editor / Camera / Vector / Text` (`TrainingValidation.cs`).
+
+Data model
+- `Pose`, `ModelTransform`, `Area`, `Hotspot`, `EditorDocument`, `Attribution`, `BedTraining`, `TrainingProject`, `Catalogue`, `ITrainingActions` (`TrainingData.cs`).
+- `AreaHierarchy.Children / Path / Move / Reorder / Remove` (`AreaHierarchy.cs`).
+- `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
+- `DeviceLibrary` (`All`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice`, `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
+
+Practice tasks
+- `EquipmentPracticeGuide.For(device)` and subclasses `PumpPracticeGuide`, `BedPracticeGuide`, `MonitorPracticeGuide`, `CallPracticeGuide`, `OxygenPracticeGuide`, `HygienePracticeGuide`, `WastePracticeGuide`, `BloodPressurePracticeGuide`; `PracticeChoice`, `PracticeHint`, `HandHygiene`, `PracticeHintSubject` (`EquipmentPracticeGuide.cs`).
+- `CustomPracticeGuide` (`CustomPracticeGuide.cs`); `BedTask`, `PracticeTaskStep` (`BedTask.cs`).
+- `PracticeTasks.For(kind)`, `PracticeTaskCatalogue`, `PracticeStepType`, `HandHygieneMoments`, `PracticeTasks.CleanHands`, `PracticeTasks.MaximumSteps = 12` (`PracticeTasks.cs`).
+
+Scene screen / Studio UI logic
+- `SceneEngine` (`Locate`, `IsEngine`, `Python`, `Arguments`, `ReviseArguments`, `CanRevise`, `Quote`, `Variable = "WORKPLACE_SCENE_ENGINE"`), `SceneJob` (`Apply`, `Exited`), `SceneStage` (`SceneEngine.cs`).
+- `SceneLibrary.Build / KindOf / Details / Opened / KindText / Ago`, `SceneEntry`, `SceneKind`, `HomeBackdrop.Choose` (`SceneLibrary.cs`).
+- `SceneActions.For`, `EngineState`, `SceneAction`, `ActionState` (`SceneActions.cs`).
+- `SceneVersions.Next / Rebuilt / BaseOf / VersionOf` (`SceneVersions.cs`).
+- `PointClusters.Group`, `MarkerCluster`, `PointMove.Choose`, `ClusterApproach.For`, `PointOrder.For` (`ScenePoints.cs`).
+- `Easing`, `CloseUpPose` (`For`, `Framed`, `Project`, `InFrame`) (`StudioCamera.cs`).
+- `ScreenPoint`, `ScreenSize`, `ScreenRect`, `CardPlacement.Place / Dock`, `CurtainShade.Alpha` (`StudioLayout.cs`).
+
+Piko assistant
+- `PikoAiConfig` (`Load`, `StoreKey`, `HasStoredKey`, `KeyFromEnvironment`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
+- `PikoText.Get / Format / Parse / Code`, `PikoLanguage` (`PikoText.cs`).
+
+## Invariants
+- Core must stay free of `UnityEngine` (`WorkplaceStudio.Core.asmdef: noEngineReferences`) and compile under C# 9 with warnings as errors (`desktop-tests/DesktopCoreTests.csproj: LangVersion 9.0, TreatWarningsAsErrors`).
+- Saved coordinates are right-handed, Y-up; only the Unity adapter mirrors X (`TrainingData.cs:12-13`).
+- `ProjectStore.Save` validates and copies the model and every hotspot video first; `project.json` is published last (`ProjectStore.cs:20`, `:50`).
+- Model files are content-addressed as `assets/<sha256>.glb` (`ProjectStore.cs:23`); local videos as `assets/video-<sha256><ext>` (`HotspotVideo.cs:15`). An existing file is verified, never overwritten.
+- Every project-relative path goes through `LocalPaths.Resolve`: no rooted paths, `:`, `..`, `.`, empty segments, NUL, paths escaping the root, or reparse points (`TrainingValidation.cs:138-157`).
+- GLB files must be GLB 2.0, at most 512 MB, self-contained (no `uri` in `buffers`/`images`), at most 20000 nodes, and match `modelSha256` (`GlbFiles.cs:14-58`).
+- Size caps on reads: `project.json` 2 MB (`ProjectStore.cs:12`, `TrainingValidation.cs:20`), `studio-settings.json` 64 KB (`StudioSettings.cs:25`), `recent.json` 256 KB (`RecentScenes.cs:48`), `source/build.json` 256 KB (`SceneSource.cs:50`), `piko-ai.json` 64 KB (`TrainingData.cs:192`).
+- `formatVersion == 1` and `schemaVersion == 1`; at most 32 areas, 100 hotspots, 64 equipment items; area hierarchy has no cycles (`TrainingValidation.cs:47-118`).
+- Settings, recent list, build record and Piko config loaders fall back to defaults on IO/JSON errors instead of throwing (`StudioSettings.cs:28`, `RecentScenes.cs:59`, `SceneSource.cs:53`, `TrainingData.cs:198`).
+- An API key taken from `GEMINI_API_KEY` / `PIKO_API_KEY` is kept in memory only and never written (`TrainingData.cs:151-165`).
+- `SceneSource.SaveFromJob` never overwrites an existing photo, stage shot, `scene.py` or `build.json` (`SceneSource.cs:82-115`).
+- `SceneTrash.Move` accepts only direct, non-dot children of the Projects folder and refuses the open scene (`SceneTrash.cs:20-23`).
+- `EquipmentAction` values are append-only so saved/compared values keep their meaning (`EquipmentSession.cs:16`).
+- `RecentScenes` keeps at most 50 entries, keys compare case-insensitively (`RecentScenes.cs:12`, `:78`).
+- Practice tasks have 1..12 steps and only step types/values from the device catalogue (`PracticeTasks.cs:115-127`, `BedTask.cs:125-137`).
+- (Documentation incomplete: per-device step rules read at declaration level only: `EquipmentPracticeGuide.cs:260-775`, `PracticeTasks.cs:131-235`, `PracticeTasks.cs:261-612`. These ranges contain no file, process or network calls.)
+
+## Side Effects
+File-system writes (format: `WRITE: file:line | what | destination`). Concrete roots:
+`DataRoot` = `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio` unless `WORKPLACE_STUDIO_DATA` is set;
+`Projects` = `<DataRoot>\Projects` unless `WORKPLACE_STUDIO_PROJECTS` is set (`StudioPaths.cs:15-17`).
+Callers named below are in `../Runtime`.
+
+- WRITE: `AtomicFile.cs:15` | creates the parent folder | folder of the target file
+- WRITE: `AtomicFile.cs:19` | temporary file `.<name>.<guid>.tmp`, flushed to disk | same folder as the target
+- WRITE: `AtomicFile.cs:24-25` | `File.Replace` (no backup) or `File.Move` onto the target | target path
+- WRITE: `AtomicFile.cs:27` | deletes a leftover temporary file | same folder as the target
+- WRITE: `StudioSettings.cs:38` | `studio-settings.json` via `AtomicFile` | `<DataRoot>\studio-settings.json` (`StudioPaths.SettingsFile`; callers `DesktopStudioHost.cs:69`, `DesktopScenePreview.cs:204`)
+- WRITE: `RecentScenes.cs:62` | `recent.json` via `AtomicFile` | `<DataRoot>\recent.json` (`StudioPaths.RecentFile`; callers `DesktopStudioHost.cs:401`, `Studio/ScenesLibrary.cs:461`)
+- WRITE: `TrainingData.cs:159` | rewrites `piko-ai.json` when an old model name is migrated on load | `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json`
+- WRITE: `TrainingData.cs:176` | `StoreKey` saves (or clears) the Gemini API key in plain text | `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json` (caller `Studio/SettingsWindow.cs:109`)
+- WRITE: `TrainingData.cs:204-206` | creates the folder, then writes `{apiKey, model}` via `AtomicFile` | `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json`. Note: `PikoAiConfig.ConfigFilePath` (`TrainingData.cs:136-138`) is hard-coded and ignores `WORKPLACE_STUDIO_DATA`, unlike every `StudioPaths` file.
+- WRITE: `ProjectStore.cs:24` | creates the project folder | `<Projects>\<32-hex guid>\` for a new project (caller `DesktopBootstrap.cs:706`) or the open project's folder
+- WRITE: `ProjectStore.cs:26` | creates `assets\` | `<project>\assets\`
+- WRITE: `ProjectStore.cs:33` | copies the source GLB to a temporary file | `<project>\assets\<sha256>.glb.<guid>.tmp.glb`
+- WRITE: `ProjectStore.cs:34` | moves the verified model into place | `<project>\assets\<sha256>.glb`
+- WRITE: `ProjectStore.cs:36` | deletes the temporary model copy | `<project>\assets\`
+- WRITE: `ProjectStore.cs:46` | copies each pending hotspot video (via `HotspotVideo.CopyToProject`) | from `%TEMP%\WorkplaceStudio-video-<guid>\assets\video-<sha256><ext>` (staging dir chosen at `DesktopHotspotVideo.cs:49`) to `<project>\assets\video-<sha256><ext>`
+- WRITE: `ProjectStore.cs:71` | temporary manifest, flushed to disk | `<project>\project-<guid>.tmp`
+- WRITE: `ProjectStore.cs:75` | `File.Replace` onto `project.json`, keeping the old manifest as a backup | `<project>\project.json`, backup `<project>\project.previous.json`
+- WRITE: `ProjectStore.cs:76` | first save: moves the temporary manifest into place | `<project>\project.json`
+- WRITE: `ProjectStore.cs:78` | deletes a leftover temporary manifest | `<project>\project-<guid>.tmp`
+- WRITE: `ProjectStore.cs:63` | `Rename` rewrites the manifest with the new title (same path as above, same backup) | `<project>\project.json`, `<project>\project.previous.json` (caller `Studio/ScenesLibrary.cs:402`)
+- WRITE: `HotspotVideo.cs:66` | `StageLocal` copies a chosen video into the staging folder | `%TEMP%\WorkplaceStudio-video-<guid>\assets\video-<sha256><ext>` (caller `DesktopHotspotVideo.cs:50`)
+- WRITE: `HotspotVideo.cs:79` | creates the target folder | parent of the video target
+- WRITE: `HotspotVideo.cs:83` | copies the video to a temporary file | `<target>.<guid>.tmp`
+- WRITE: `HotspotVideo.cs:85` | moves the verified copy into place | `...\assets\video-<sha256><ext>` (staging or project)
+- WRITE: `HotspotVideo.cs:88` | deletes the temporary copy | `<target>.<guid>.tmp`
+- WRITE: `SceneSource.cs:57` | `build.json` (mode, request, photos, stages, version, derivedFrom, atelierJob) via `AtomicFile` | `<project>\source\build.json`
+- WRITE: `SceneSource.cs:87` | creates `source\` | `<project>\source\`
+- WRITE: `SceneSource.cs:99` | copies job photos (`.jpg/.jpeg/.png/.webp`) | `<project>\source\photo<ext>`, `photo-2<ext>`, ... (caller `DesktopPhotoScene.cs:430` with the engine's `studio_dir`)
+- WRITE: `SceneSource.cs:107` | copies stage shots 1..7 | `<project>\source\stage-<n>.jpg`
+- WRITE: `SceneSource.cs:113` | copies the Blender script from the engine job folder | `<project>\source\scene.py`
+- WRITE: `SceneSource.cs:116` | writes `build.json` only if it is missing | `<project>\source\build.json`
+- WRITE: `SourceLocator.cs:41` | `Backfill` copies sources of older scenes found in the engine's output into the project via `SceneSource.SaveFromJob` | `<project>\source\...` (caller `DesktopStudioHost.cs:117`); read from `<engineRoot>\output\_atelier\<job>\{photo.jpg, request.txt, events.jsonl, stages\<n>.jpg, scene.py, out\scene.glb}`, `<engineRoot>\output\<environmentId>\ai_report.json`, `<engineRoot>\output\_uploads\<photo>`, `<engineRoot>\samples\<photo>`
+- WRITE: `SceneTrash.cs:25` | creates the trash folder | `<Projects>\.trash\`
+- WRITE: `SceneTrash.cs:29` | moves a deleted scene folder into the trash | `<Projects>\.trash\<name>@<yyyyMMddTHHmmssZ>[-n]` (caller `Studio/ScenesLibrary.cs:431`)
+- WRITE: `SceneTrash.cs:44` | moves a trashed folder back (Undo) | `<Projects>\<name>`, or `<name>-restored[-n]` on collision (caller `Studio/ScenesLibrary.cs:448`)
+- WRITE: `SceneTrash.cs:59` | recursively deletes trashed scenes older than `maxAge` | `<Projects>\.trash\<name>@<stamp>` (caller `DesktopBootstrap.cs:87` passes 30 days, on a background task)
+- Path only, written elsewhere: `StudioPaths.Thumbnails` / `TeamThumbnail(id)` = `<DataRoot>\Thumbnails\<environmentId>.jpg` (`StudioPaths.cs:20-26`); `SceneLibrary` reads `<project>\thumbnail.jpg` (`SceneLibrary.cs:111`). Core never writes these files.
+- Environment reads: `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` (`StudioPaths.cs:30`), `GEMINI_API_KEY`, `PIKO_API_KEY` (`TrainingData.cs:183-184`). `SceneEngine.Variable` names `WORKPLACE_SCENE_ENGINE`, but the caller reads it.
+- Process launch: none in Core. `SceneEngine.Arguments` / `ReviseArguments` build the `python -m web.engine run|revise ...` command line for `<engineRoot>\.venv\Scripts\python.exe` (`SceneEngine.cs:19`, `:52-73`); the launch is in `../Runtime`.
+- Network: none in Core. `PikoGeminiPayload.BuildRequestJson` builds the Gemini request body (`TrainingData.cs:587-629`); the HTTP call is in `../Runtime`.
+- No registry or PlayerPrefs access.
+- MSIX note: when the app runs packaged, Windows may redirect `%LOCALAPPDATA%` writes into the package's private `LocalCache`, so the concrete `DataRoot` can differ from the path above.
+
+## Verification
+- Run: `powershell -File desktop-tools/Test-Core.ps1` (runs `dotnet run --project desktop-tests/DesktopCoreTests.csproj`)
+- Unity EditMode tests: `powershell -File desktop-tools/Test-Unity.ps1`
