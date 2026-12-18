@@ -142,3 +142,39 @@ Bu tarihsel dallarda LFS pointer dosyaları bulunabilir; hedefte LFS kapalı
 olduğundan bu dallar tek başına modelleri geri yükleyemeyebilir.
 Main üzerindeki gerçek GLB dosyalarını kullanın. Mevcut atıflar ve kokpitin
 CC BY 4.0 / hastanenin CC BY-NC 4.0 koşulları aynen geçerlidir.
+
+<!-- EGM contract sections (egm-bootstrap). The text above is human-written and kept unchanged. -->
+
+## Interface
+
+- npm scripts (`package.json:6-11`): `dev` (`vite`), `build` (`tsc -b && vite build`), `lint` (`oxlint`), `preview` (`vite preview`). There is no `test` script; tests run with Node's built-in runner (below).
+- `vite.config.ts`: React plugin; `server.watch` uses polling (250 ms) only when `VITE_DOCKER_POLLING === 'true'` (`vite.config.ts:8-10`, set by `compose.yaml`).
+- Static assets are served from `public/` at the origin root: `/environments/...glb`, `/guides/piko/piko.glb`, `/previews/environments/*.jpg`.
+- Subdirectories:
+  - src: [./src/README.md](./src/README.md) - React app (`main.tsx`, `app/`, `features/`).
+  - scripts: [./scripts/README.md](./scripts/README.md) - `inspect-glb.mjs` GLB inspector (stdout only).
+- External consumer: `../desktop-tools/export-content.mjs` transpiles `src/features/environments/registry.ts` with this folder's `typescript` package and reads GLBs from `public/` to build the Unity desktop catalogue.
+
+## Invariants
+
+- Browser persistence is limited to the localStorage keys `workplace-studio.projects.v1` and `workplace-studio.environment-editor.v1.<encodeURIComponent(environmentId)>` (plus a one-time `.before-hierarchy.v1` backup). Unreadable records are kept and writing is disabled.
+- `registry.ts` model URLs, ids and `modelTransform` are part of the stored-record identity: changing them makes existing records fail `parseEditor` (no migration).
+- Asset URLs are absolute from the origin root; sub-path deployment is not supported.
+
+## Side Effects
+
+- WRITE: web-editor/src/features/projects/useProjects.ts:35 | project records JSON | localStorage `workplace-studio.projects.v1`
+- WRITE: web-editor/src/features/environments/editorStorage.ts:70 | environment editor JSON | localStorage `workplace-studio.environment-editor.v1.<id>`
+- WRITE: web-editor/src/features/environments/editorStorage.ts:67 | one-time pre-hierarchy backup | localStorage `workplace-studio.environment-editor.v1.<id>.before-hierarchy.v1`
+- WRITE: web-editor/package.json:8 | `vite build` bundle (Vite default outDir; `vite.config.ts` sets none) | `web-editor/dist/`
+- WRITE: web-editor/tsconfig.app.json:3 | `tsc -b` incremental build info | `web-editor/node_modules/.tmp/tsconfig.app.tsbuildinfo`
+- WRITE: web-editor/tsconfig.node.json:3 | `tsc -b` incremental build info | `web-editor/node_modules/.tmp/tsconfig.node.tsbuildinfo`
+- WRITE: web-editor/Dockerfile:6 | `npm ci` dependencies inside the image | `/app/node_modules` (compose named volume `frontend_node_modules`, `compose.yaml:22`)
+- HTTP servers: `npm run dev` serves on Vite's default port 5173 (it moves to another port if 5173 is busy). Docker publishes `127.0.0.1:5175` to container port `5173` with `--strictPort` (`compose.yaml:17`, `Dockerfile:12`). `compose.yaml:21` bind-mounts the folder to `/app`.
+- Network: same-origin GETs of GLB models, `piko.glb` and preview JPEGs (see child READMEs). No external requests.
+
+## Verification
+
+- Run: `npm run build`
+- Run: `npm run lint`
+- Run: `node --experimental-strip-types --test tests/*.test.ts`
