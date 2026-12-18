@@ -952,6 +952,7 @@ static partial class Program
         StudioCoreTests();
         TrainingModelTests();
         TrainingMigrationTests();
+        TrainingRunTests();
         SceneScreenCoreTests();
         CockpitCoreTests();
         Test("all desktop Unity sources have valid C# 9 syntax (engine type-check requires Unity)", () =>
