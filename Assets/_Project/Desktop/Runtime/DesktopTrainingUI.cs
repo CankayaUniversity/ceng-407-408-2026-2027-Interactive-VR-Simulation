@@ -14,8 +14,9 @@ namespace WorkplaceStudio.Desktop
         TrainingRunner trainingRunner;
         Button trainingButton;
         VisualElement trainingStartCard, trainingStepCard, trainingResultCard, trainingDim;
-        // The training whose start card shows; null offers the scene's default.
+        // The training whose start card shows; null offers the scene's default. A closed card comes back from the Training entry.
         string offeredTraining, startCardFor;
+        bool startCardClosed;
         PikoLanguage startCardLanguage;
 
         bool Running => trainingRunner?.Active == true;
@@ -24,7 +25,9 @@ namespace WorkplaceStudio.Desktop
         internal TrainingProject Project => project;
         PikoLanguage TrainingLanguage => PikoText.Parse(settings.pikoLanguage);
         Training OfferedTraining => trainingRunner == null ? null : offeredTraining != null ? trainingRunner.Find(offeredTraining) : trainingRunner.Default;
-        bool HasTrainings => trainingRunner != null && trainingRunner.Trainings.Count > 0;
+        // A training without steps (the default of a scene without points) is for the editor, not for a trainee.
+        static bool CanRun(Training training) => training?.steps?.Count > 0;
+        bool HasTrainings => trainingRunner != null && trainingRunner.Trainings.Any(CanRun);
 
         TrainingRunner NewTrainingRunner()
         {
@@ -55,7 +58,7 @@ namespace WorkplaceStudio.Desktop
             var menu = new GenericDropdownMenu();
             var names = new HashSet<string>();
             var offered = OfferedTraining;
-            foreach (var training in trainingRunner.Trainings)
+            foreach (var training in trainingRunner.Trainings.Where(CanRun))
             {
                 var name = training.title?.In(TrainingLanguage);
                 if (string.IsNullOrEmpty(name)) name = "Untitled";
@@ -70,7 +73,7 @@ namespace WorkplaceStudio.Desktop
         void OfferTraining(string id)
         {
             if (editing) SetMode(false);
-            offeredTraining = id; startCardFor = null;
+            offeredTraining = id; startCardFor = null; startCardClosed = false;
             UpdateTrainingCards();
         }
 
@@ -78,15 +81,15 @@ namespace WorkplaceStudio.Desktop
         void UpdateTrainingCards()
         {
             var offered = OfferedTraining;
-            bool offer = offered != null && !Running && project != null && PreviewLayout && !busy && forge == null;
+            bool offer = CanRun(offered) && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
             if (!offer) { trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null; }
             else if (trainingStartCard == null || startCardFor != offered.id || startCardLanguage != TrainingLanguage)
             {
                 trainingStartCard?.RemoveFromHierarchy();
                 startCardFor = offered.id; startCardLanguage = TrainingLanguage;
                 var id = offered.id;
-                Action close = id == trainingRunner.Default?.id ? (Action)null : () => { offeredTraining = null; UpdateTrainingCards(); };
-                trainingStartCard = TrainingCards.Start(offered, startCardLanguage, mode => BeginTraining(id, mode), close);
+                trainingStartCard = TrainingCards.Start(offered, startCardLanguage, mode => BeginTraining(id, mode),
+                    () => { startCardClosed = true; offeredTraining = null; UpdateTrainingCards(); });
                 stage.Add(trainingStartCard);
             }
             UpdateCockpitLesson();

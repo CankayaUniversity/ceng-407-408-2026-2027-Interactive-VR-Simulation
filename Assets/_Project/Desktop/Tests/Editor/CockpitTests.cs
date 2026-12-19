@@ -334,14 +334,13 @@ namespace WorkplaceStudio.Tests
             Press(Visible("Leave training"));
             yield return Until(() => LessonOf() == null, 5f);
 
-            // The old bake is no cockpit: no card, no Training button.
+            // The old bake is no cockpit: it offers the tour of its points, not the takeoff.
             host.GoHome(false);
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
             yield return EnterCockpit(old);
-            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The old bake got a card.");
-            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-training")), Is.False, "The old bake got a Training button.");
+            yield return Until(() => HasText(ui.Q(className: "cockpit-start"), "Tour of the scene"), 5f, () => "The old bake does not offer its tour.");
 
-            // The nursing room has neither.
+            // The nursing room offers its own training.
             host.GoHome(false);
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
             Func<SceneEntry> room = () => host.Scenes.FirstOrDefault(e => e.Kind == SceneKind.Team && e.EnvironmentId == "nursing-skills-room");
@@ -350,7 +349,7 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
                 () => "The room did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
             yield return Settle();
-            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The nursing room got a cockpit card.");
+            yield return Until(() => HasText(ui.Q(className: "cockpit-start"), "Adjust the bed backrest"), 5f, () => "The nursing room does not offer its own training.");
             Press(ui.Q<Button>("hap-training"));
             yield return null;
             Assert.That(ui.panel.visualTree.Query<TextElement>().ToList().Any(t => t.text == "Takeoff training"), Is.False, "The menu offers the takeoff to the nursing room.");

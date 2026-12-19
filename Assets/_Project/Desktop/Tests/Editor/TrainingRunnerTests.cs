@@ -107,6 +107,18 @@ namespace WorkplaceStudio.Tests
             Assert.That(runner.Run.Finished && runner.Run.Mistakes == 0, Is.True, runner.Run.Mistakes + " mistakes.");
         }
 
+        // The runner keeps the scene's default until the project changes.
+        [Test] public void TheDefaultIsChosenAgainAfterAChange()
+        {
+            var (runner, _) = Open(BedTraining());
+            Assert.That(runner.Default.id, Is.EqualTo(DefaultTraining.TourId));
+            var context = sessions.Last().Context;
+            context.Project.defaultTrainingId = "sit-up";
+            context.RaiseChanged();
+            Assert.That(runner.Default, Is.SameAs(context.Project.trainings.Single()));
+            Assert.That(runner.Trainings.Count, Is.EqualTo(1), "The tour is listed beside a saved default.");
+        }
+
         [Test] public void ExamHidesHints()
         {
             var (runner, _) = Open(BedTraining("Use the handset."));
@@ -264,6 +276,36 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
             var saved = ProjectStore.Open(Path.Combine(StudioPaths.Projects, "scene-copy"));
             Assert.That(saved.equipment.Any(e => e.id == bedId), Is.False, "The save did not go through.");
+        }
+
+        // A scene without trainings offers a tour of its points. Its card closes, and the Training entry brings it back.
+        [UnityTest] public IEnumerator ASceneWithoutTrainingsOffersATour()
+        {
+            yield return new EnterPlayMode();
+            yield return ASceneWithoutTrainingsOffersATourInPlayMode();
+        }
+
+        IEnumerator ASceneWithoutTrainingsOffersATourInPlayMode()
+        {
+            yield return OpenScene(copy => { copy.trainings.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear(); });
+            var project = ((DesktopBootstrap)host).Project;
+            VisualElement Card() => ui.Q(className: "cockpit-start");
+            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "No start card.");
+            Assert.That(HasText(Card(), "Tour of the scene") && HasText(Card(), project.editor.hotspots.Count + " steps"), Is.True);
+            Assert.That(Visible("Exam"), Is.Null, "A tour has no exam.");
+            Press(Visible("Close"));
+            yield return Settle();
+            Assert.That(Card(), Is.Null, "The card does not close.");
+            Press(ui.Q<Button>("hap-training"));
+            yield return null;
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
+            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
+            Press(Visible("Let's begin"));
+            yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
+            Assert.That(Runner.CurrentVisit, Is.EqualTo(PointOrder.For(project.editor)[0].id));
+            Assert.That(project.trainings, Is.Empty, "The tour was written into the project.");
+            Press(Visible("Leave training"));
+            yield return Until(() => !Runner.Active, 5f, () => "The tour did not end.");
         }
 
         // The cockpit's default training clicked through in both modes, to the result card (port of the takeoff lesson test).

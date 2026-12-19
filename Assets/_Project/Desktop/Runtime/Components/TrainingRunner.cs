@@ -30,32 +30,34 @@ namespace WorkplaceStudio.Desktop
         // A step finished, a mistake was made or the run finished.
         public event Action Changed;
 
-        public void Attach(SceneContext context) { this.context = context; }
-        public void Detach() { Stop(); context = null; }
+        public void Attach(SceneContext context) { this.context = context; context.Changed += ChooseAgain; }
+        public void Detach()
+        {
+            Stop();
+            if (context != null) context.Changed -= ChooseAgain;
+            context = null; chosen = null;
+        }
 
-        // The project's trainings, then the trainings the scene's packs bring that the project does not override.
+        // The project's trainings, then the ones the scene's packs bring and the scene's default, when the project does
+        // not have them (an edited one is in the project under the same id).
         public IReadOnlyList<Training> Trainings
         {
             get
             {
-                var own = context?.Project?.trainings?.Where(t => t != null).ToList() ?? new List<Training>();
-                var packs = (context?.ActivePacks ?? Array.Empty<IContentPack>())
-                    .Select(pack => pack.DefaultTraining(context.Project)).Where(t => t != null && own.All(o => o.id != t.id));
-                return own.Concat(packs).ToList();
+                var all = context?.Project?.trainings?.Where(t => t != null).ToList() ?? new List<Training>();
+                foreach (var more in PackDefaults.Append(Default))
+                    if (more != null && all.All(t => t.id != more.id)) all.Add(more);
+                return all;
             }
         }
 
-        // The training the scene offers on entry: the project's default, else the first pack's.
-        public Training Default
-        {
-            get
-            {
-                var all = Trainings;
-                var chosen = context?.Project?.defaultTrainingId;
-                return all.FirstOrDefault(t => chosen != null && t.id == chosen)
-                    ?? (context?.ActivePacks ?? Array.Empty<IContentPack>()).Select(pack => pack.DefaultTraining(context.Project)).FirstOrDefault(t => t != null);
-            }
-        }
+        // The training the scene offers on entry (DefaultTraining). Asked for every frame, so it is kept until the project
+        // changes (SceneContext.Changed).
+        Training chosen;
+        public Training Default => context == null ? null : chosen ?? (chosen = DefaultTraining.Choose(context.Project, PackDefaults));
+        void ChooseAgain() => chosen = null;
+        IEnumerable<Training> PackDefaults => (context?.ActivePacks ?? Array.Empty<IContentPack>())
+            .Select(pack => pack.DefaultTraining(context.Project)).Where(t => t != null);
 
         public Training Find(string id) => Trainings.FirstOrDefault(t => t.id == id);
 
@@ -107,13 +109,14 @@ namespace WorkplaceStudio.Desktop
         // The point the current step asks the trainee to reach, or null; that point stays reachable during the run.
         public string CurrentVisit => Run?.Current is TrainingStep step && step.kind == StepKinds.Visit ? step.target : null;
 
-        // The step's own text, else its question, else the action's catalogue title.
+        // The step's own text, else its question, the point's title or the action's catalogue title.
         public string Describe(TrainingStep step, PikoLanguage language)
         {
             if (step == null) return "";
             var text = step.text?.In(language);
             if (!string.IsNullOrEmpty(text)) return text;
             if (step.kind == StepKinds.Question) return step.question?.prompt?.In(language) ?? "";
+            if (step.kind == StepKinds.Visit) return context?.Project?.editor?.hotspots?.FirstOrDefault(s => s?.id == step.target)?.title ?? "";
             return ActionTitle(step, language);
         }
 

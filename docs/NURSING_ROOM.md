@@ -237,9 +237,10 @@ In the project file a library device is stored like this:
 
 ## Bed training and exam
 
-The room's bed lesson is a scene training now (`project.trainings`). In
-Preview, choose **Training** on the control bar and pick the training. Its
-start card shows the title and the step count, **Let's begin**, and **Exam**
+The room's bed lesson is a scene training now (`project.trainings`), and the
+room offers it on entry. **Close** hides its start card; **Training** on the
+control bar lists the trainings and brings a card back. A scene without
+trainings offers a tour of its points instead. The start card shows the title and the step count, **Let's begin**, and **Exam**
 when the training has exam steps. Starting resets the bed to its parked state
 (brake locked, backrest 15°). Use the handset to reach the backrest angle the
 step asks for. The step card names the action in Training mode; the exam shows

@@ -40,7 +40,7 @@ namespace WorkplaceStudio.Desktop
             });
         }
         // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
-        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; offeredTraining = null; }
+        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; offeredTraining = null; startCardClosed = false; }
         void ClearEquipmentUI()
         {
             CancelDevicePlacing(null);

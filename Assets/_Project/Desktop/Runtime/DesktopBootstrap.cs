@@ -600,7 +600,7 @@ namespace WorkplaceStudio.Desktop
         }
         void Changed()
         {
-            try { TrainingValidation.Project(project); dirty = true; RenderTree(); RenderInspector(); RenderMarkers(); UpdateContext(); Message("Changes are ready. Use Save to write the project to disk."); }
+            try { TrainingValidation.Project(project); dirty = true; session?.Context.RaiseChanged(); RenderTree(); RenderInspector(); RenderMarkers(); UpdateContext(); Message("Changes are ready. Use Save to write the project to disk."); }
             catch (Exception error) { Message(error.Message); }
         }
         void RenderMarkers()

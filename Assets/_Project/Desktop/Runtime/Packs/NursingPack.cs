@@ -32,7 +32,8 @@ namespace WorkplaceStudio.Desktop
             context.Own(NursingDaylight.Apply(context.KeyLight, context.Navigation.View));
         }
 
-        public Training DefaultTraining(TrainingProject project) => null;
+        // The room's own task: its first training (the shipped room has the bed backrest, with an exam).
+        public Training DefaultTraining(TrainingProject project) => project?.trainings?.FirstOrDefault(t => t?.steps?.Count > 0);
 
         public bool Recognizes(Transform node, out string equipmentKind)
         {
