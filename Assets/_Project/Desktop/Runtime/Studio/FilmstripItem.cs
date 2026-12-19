@@ -7,7 +7,7 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // One scene in the home strip and the library (232x140): its thumbnail, or the pin logo and its name while it has
+    // One scene in the home strip and the library (232x140): its thumbnail, or the Threshold mark and its name while it has
     // none; the photo it was made from in a circle at the bottom left; below, its name and "<kind> · <n> points" (the
     // open library shows "<kind>[ · v<n>] · <n> points · <n> areas" and when it was opened instead). Click or Enter opens
     // it. Hovering a scene made from a photo plays how it was built (spec "Film şeridi"): the picture fades to the photo,
@@ -67,7 +67,7 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 cover = new VisualElement { pickingMode = PickingMode.Ignore }; cover.AddToClassList("scene-placeholder");
-                cover.Add(new PinLogo(26));
+                cover.Add(new ThresholdMark(26));
                 var title = new Label(entry.Title); title.AddToClassList("scene-placeholder-name"); title.pickingMode = PickingMode.Ignore;
                 cover.Add(title);
             }

@@ -48,7 +48,7 @@
 /* scrim: panels over the 3D scene stay dark glass with light text in both themes (owner answer 3), so their
    children read the dark values of the token set. */
 #studio .scene-drawer, #studio .scene-hap, #studio .scene-help, #studio .scene-cursor-chip, #studio .scene-cluster,
-#studio .scene-cluster-list, #studio .scene-dot-label, #studio .point-card, #studio .point-label,
+#studio .scene-cluster-list, #studio .scene-dot-label, #studio .point-label,
 #studio .training-card, #studio .cockpit-card {
     --deepest: #07080d;
     --page: #0b0d14;
@@ -143,7 +143,7 @@
    and the actions. */
 .home-hero { position: absolute; left: 5%; top: 22%; align-items: flex-start; }
 .headline-mask { overflow: hidden; }
-.headline-line { -unity-font-style: bold; margin: 0; padding: 0; color: var(--text); letter-spacing: -1.5px; white-space: nowrap; translate: 0 105%; }
+.headline-line { margin: 0; padding: 0; color: var(--text); letter-spacing: -1.5px; white-space: nowrap; translate: 0 105%; }
 .home-motto { margin: 22px 0 0 0; padding: 0; max-width: 760px; color: var(--text-2); font-size: 15px; opacity: 0; }
 .home-actions { flex-direction: row; align-items: center; margin-top: 30px; opacity: 0; translate: 0 8px; }
 .home-hero--in .headline-line { translate: 0 0; transition-property: translate; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
@@ -184,6 +184,7 @@
 .scene-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: scale, opacity; transition-duration: 0.6s, 0.3s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
 .scene-item:hover .scene-thumb { scale: 1.03 1.03; }
 .scene-placeholder { flex-grow: 1; align-items: center; justify-content: center; padding: 0 12px; background-color: var(--deepest); transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.scene-placeholder .threshold-mark { color: var(--text-2); }
 .scene-placeholder-name { margin: 8px 0 0 0; padding: 0; max-width: 100%; color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-source { position: absolute; left: 8px; bottom: 8px; width: 38px; height: 38px; overflow: hidden; border-radius: 19px; border-width: 2px; border-color: var(--page); transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-source { scale: 1.12 1.12; }
@@ -261,15 +262,31 @@
    boxes) fades in 0.3 s after the circle starts. Reduce motion: the window only fades. */
 .iris { position: absolute; left: 0; top: 0; overflow: hidden; background-color: var(--page); }
 .iris--still { transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
-.iris-surface { position: absolute; left: 0; top: 0; background-color: var(--page); }
+.iris-surface { position: absolute; left: 0; top: 0; flex-direction: row; background-color: var(--page); }
+.iris-picture { flex-shrink: 0; background-color: var(--deepest); border-right-width: 1px; border-right-color: var(--hairline); overflow: hidden; }
+.iris-picture-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.iris-picture-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background-color: rgba(7, 8, 13, 0.62); } /* scrim */
+.iris-picture-brand { position: absolute; left: 36px; top: 32px; flex-direction: row; align-items: center; color: var(--scrim-text); }
+.iris-picture-brand .threshold-mark { color: var(--scrim-text); }
+.iris-picture-wordmark { margin: 0 0 0 10px; padding: 0; color: var(--scrim-text); font-size: 20px; white-space: nowrap; }
+.iris-picture-meta { position: absolute; left: 36px; right: 36px; bottom: 40px; }
+.iris-picture-caption { margin: 0 0 8px 0; padding: 0; color: var(--scrim-text); font-size: 32px; letter-spacing: -0.3px; -unity-font-style: bold; }
+.iris-picture-sub { margin: 0; padding: 0; color: var(--scrim-text-2); font-size: 14px; }
+.iris-picture-extra { flex-direction: row; align-items: center; margin-top: 12px; }
+.iris-picture-dot { width: 6px; height: 6px; flex-shrink: 0; margin-right: 8px; border-radius: 3px; background-color: var(--scrim-text-2); }
+.iris-picture-dot--ready { background-color: var(--positive); }
+.iris-picture-status { margin: 0; padding: 0; color: var(--scrim-text-2); font-size: 13px; }
+.iris-main { flex-grow: 1; position: relative; min-width: 0; }
 .iris-scroll { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.iris-content { align-self: center; width: 100%; max-width: 956px; padding: 104px 48px 96px 48px; opacity: 0; translate: 0 10px; transition-property: opacity, translate; transition-duration: 0.3s, 0.5s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
+.iris-content { align-self: center; width: 100%; max-width: 800px; padding: 56px 80px 56px 80px; opacity: 0; translate: 0 10px; transition-property: opacity, translate; transition-duration: 0.3s, 0.5s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
 .iris--shown .iris-content { opacity: 1; translate: 0 0; transition-delay: 0.3s, 0.3s; }
 .iris--still .iris-content { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
 .iris--still.iris--shown .iris-content { opacity: 1; }
-.iris-title { -unity-font-style: bold; margin: 0; padding: 0; color: var(--text); font-size: 64px; letter-spacing: -1px; }
-.iris-close { position: absolute; right: 28px; top: 10px; }
-.iris-kicker { margin: 46px 0 12px 0; padding: 0; color: var(--text-3); font-size: 13px; letter-spacing: 1px; -unity-font-style: bold; }
+.iris-title-row { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+.iris-title { -unity-font-style: bold; margin: 0 16px 0 0; padding: 0; color: var(--text); font-size: 32px; letter-spacing: -0.3px; flex-shrink: 1; }
+.iris-title-actions { flex-direction: row; align-items: center; flex-shrink: 0; }
+.iris-keycap { height: 28px; margin: 0 12px 0 0; padding: 0 8px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); color: var(--text-3); font-size: 13px; -unity-text-align: middle-center; }
+.iris-kicker { margin: 40px 0 12px 0; padding: 0; color: var(--text); font-size: 20px; -unity-font-style: bold; }
 .iris-row { flex-direction: row; align-items: center; margin: 0; min-height: 0; padding: 16px 0; border-width: 0 0 1px 0; border-radius: 0; border-color: var(--hairline); background-color: rgba(0, 0, 0, 0); -unity-text-align: middle-left; }
 .iris-row:hover, .iris-row:active { border-width: 0 0 1px 0; border-color: var(--hairline); background-color: var(--raised); }
 .iris-row:focus { border-width: 0 0 1px 0; border-color: var(--text-2); background-color: var(--raised); }
@@ -322,7 +339,6 @@
 
 /* Settings (spec "Settings penceresi"): the prototype's rows — a value with a link beside it, status lines in muted
    text, the key on an underline in mono, and switch rows separated by thin lines. */
-.settings-theme { position: absolute; right: 72px; top: 10px; }
 .settings-note { margin: 8px 0 0 0; padding: 0; color: var(--text-2); font-size: 13px; }
 .settings-line { flex-direction: row; align-items: center; flex-wrap: wrap; margin-top: 18px; }
 .settings-value { margin: 0 14px 0 0; padding: 0; color: var(--text); font-size: 14px; }

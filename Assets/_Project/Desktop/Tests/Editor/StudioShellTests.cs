@@ -243,7 +243,7 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => window.Query<Button>().ToList().Any(b => b.canGrabFocus), 2f);
 
             // Language is the first section, with its note; the old "Piko language" label is gone.
-            Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("LANGUAGE"));
+            Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("Language"));
             Assert.That(window.Query<Label>(className: "settings-note").ToList().Any(l => l.text == "Piko and trainings use this language."), Is.True,
                 "No language note.");
             Assert.That(window.Query<Label>().ToList().Any(l => l.text == "Piko language"), Is.False, "The old Piko language label is still there.");
@@ -320,6 +320,54 @@ namespace WorkplaceStudio.Tests
             {
                 if (!StudioTheme.Dark) StudioTheme.Apply(ui, true);
             }
+        }
+
+        [UnityTest] public IEnumerator IrisWindowsHaveATitleRowWithEscAndClose()
+        {
+            yield return new EnterPlayMode();
+            yield return IrisWindowsHaveATitleRowWithEscAndCloseInPlayMode();
+        }
+
+        IEnumerator IrisWindowsHaveATitleRowWithEscAndCloseInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+
+            Press(ui.Q<Button>("topbar-create"));
+            var create = ui.Q(className: "create-window");
+            Assert.That(create, Is.Not.Null, "No Create window.");
+            yield return WaitUntil(() => create.ClassListContains("iris--open"), 2f);
+            AssertSplitAndTitleRow(create, "create-window-close");
+            var createKickers = create.Query<Label>(className: "iris-kicker").ToList();
+            Assert.That(createKickers.First().text, Is.EqualTo("From a photo"));
+            foreach (var kicker in createKickers) Assert.That(kicker.text.Any(char.IsLower), Is.True, kicker.text);
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return WaitUntil(() => !host.Shell.WindowOpen, 2f);
+
+            Press(ui.Q<Button>("topbar-settings"));
+            var settings = ui.Q(className: "settings-window");
+            Assert.That(settings, Is.Not.Null, "No Settings window.");
+            yield return WaitUntil(() => settings.ClassListContains("iris--open"), 2f);
+            AssertSplitAndTitleRow(settings, "settings-window-close");
+            Assert.That(settings.Q<Label>(className: "iris-picture-sub").text, Is.EqualTo("Current scene"));
+            foreach (var kicker in settings.Query<Label>(className: "iris-kicker").ToList())
+                Assert.That(kicker.text.Any(char.IsLower), Is.True, kicker.text);
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return null;
+            Assert.That(settings.ClassListContains("iris--open"), Is.False);
+        }
+
+        static void AssertSplitAndTitleRow(VisualElement window, string closeName)
+        {
+            Assert.That(window.Q(className: "iris-picture"), Is.Not.Null);
+            var titleRow = window.Q(className: "iris-title-row");
+            Assert.That(titleRow, Is.Not.Null);
+            var actions = titleRow.Q(className: "iris-title-actions");
+            Assert.That(actions, Is.Not.Null);
+            var keycap = actions.Q<Label>(className: "iris-keycap");
+            Assert.That(keycap, Is.Not.Null);
+            Assert.That(keycap.text, Is.EqualTo("Esc"));
+            Assert.That(actions.Q<Button>(closeName), Is.Not.Null);
         }
 
         [UnityTest] public IEnumerator ReviseNeedsARequestOrAPhoto()

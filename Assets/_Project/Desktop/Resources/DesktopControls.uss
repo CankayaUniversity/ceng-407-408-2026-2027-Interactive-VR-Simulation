@@ -8,8 +8,10 @@ Button:hover { background-color: var(--raised); border-color: var(--dashed); }
 Button:active { background-color: var(--card); }
 Button:focus { border-color: var(--text-2); }
 Button:disabled { background-color: var(--raised); color: var(--text-3); }
-Button.primary, Button.selected { background-color: var(--accent); color: var(--on-accent); border-color: var(--accent); -unity-font-style: bold; }
-Button.primary:hover, Button.selected:hover { background-color: var(--accent); color: var(--on-accent); border-color: var(--dashed); }
+Button.primary { background-color: var(--accent); color: var(--on-accent); border-color: var(--accent); -unity-font-style: bold; }
+Button.primary:hover { background-color: var(--accent); color: var(--on-accent); border-color: var(--dashed); }
+Button.selected { background-color: var(--raised); color: var(--text); border-color: var(--hairline); -unity-font-style: bold; }
+Button.selected:hover { background-color: var(--raised); color: var(--text); border-color: var(--dashed); }
 Button.danger { color: var(--negative); border-color: var(--negative); margin-top: 20px; }
 Button.danger:hover { background-color: var(--raised); border-color: var(--dashed); }
 .quiet { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--text-2); }
@@ -37,8 +39,8 @@ Button.danger:hover { background-color: var(--raised); border-color: var(--dashe
 .toolbar { flex-direction: row; flex-wrap: wrap; min-height: 50px; align-items: center; padding: 6px 10px; background-color: var(--card); border-bottom-width: 1px; border-bottom-color: var(--hairline); }
 .toolbar Button { min-height: 32px; margin: 0 1px; padding: 5px 11px; background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--text-2); }
 .toolbar Button:hover { background-color: var(--raised); color: var(--text); }
-.toolbar Button.selected { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
-.toolbar Button.selected:hover { background-color: var(--accent); color: var(--on-accent); }
+.toolbar Button.selected { background-color: var(--raised); border-width: 1px; border-color: var(--hairline); color: var(--text); -unity-font-style: bold; }
+.toolbar Button.selected:hover { background-color: var(--raised); border-color: var(--dashed); color: var(--text); }
 .toolbar Button.primary { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; margin-left: 6px; padding: 5px 16px; }
 .toolbar Button.primary:hover { background-color: var(--accent); color: var(--on-accent); }
 .toolbar-group, .toolbar-actions { flex-direction: row; align-items: center; }
@@ -47,10 +49,13 @@ Button.danger:hover { background-color: var(--raised); border-color: var(--dashe
 /* Preview / Editor is one switch. */
 .segmented { flex-direction: row; padding: 3px; border-radius: 8px; background-color: var(--raised); border-width: 1px; border-color: var(--hairline); }
 .toolbar .segmented Button { min-height: 28px; margin: 0; padding: 4px 14px; border-radius: 8px; }
-.toolbar .segmented Button.selected { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.toolbar .segmented Button.selected { background-color: var(--raised); border-width: 1px; border-color: var(--hairline); color: var(--text); -unity-font-style: bold; }
 .toolbar Button.lesson-button { border-width: 1px; border-color: var(--hairline); color: var(--text); margin: 0 3px; }
 .toolbar Button.lesson-button:hover { background-color: var(--raised); border-color: var(--dashed); }
-.toolbar Button.lesson-button.selected { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.toolbar Button.lesson-button.selected { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
+.selectable, .toolbar Button.selectable, .toolbar .segmented Button.selectable { padding-left: 22px; }
+.selectable.selected, .toolbar Button.selectable.selected, .toolbar .segmented Button.selectable.selected, .toolbar Button.lesson-button.selectable.selected { background-color: var(--raised); border-width: 1px; border-color: var(--hairline); color: var(--text); -unity-font-style: bold; background-image: url("project://database/Assets/_Project/Desktop/Resources/Dot.png"); background-repeat: no-repeat; background-position: left 10px center; background-size: 6px 6px; -unity-background-image-tint-color: var(--accent); }
+.selectable.selected:hover, .toolbar Button.selectable.selected:hover, .toolbar .segmented Button.selectable.selected:hover, .toolbar Button.lesson-button.selectable.selected:hover { background-color: var(--raised); border-color: var(--dashed); color: var(--text); }
 .workspace-title { flex-shrink: 1; min-width: 100px; max-width: 260px; font-size: 15px; -unity-font-style: bold; margin: 0 14px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mode-chip { padding: 4px 10px; border-radius: 12px; background-color: var(--raised); color: var(--text-2); font-size: 11px; -unity-font-style: bold; white-space: nowrap; }
 .toolbar Button.back-button { border-width: 1px; border-color: var(--hairline); background-color: var(--raised); color: var(--text); border-radius: 16px; padding: 5px 16px 5px 12px; -unity-font-style: bold; }
@@ -114,6 +119,11 @@ TextField { flex-direction: column; }
 TextField .unity-base-field__label { margin-bottom: 6px; color: var(--text-2); font-size: 12px; }
 TextField .unity-base-text-field__input { background-color: var(--card); color: var(--text); padding: 8px 10px; border-width: 1px; border-color: var(--hairline); border-radius: 8px; }
 TextField:focus .unity-base-text-field__input { border-color: var(--text-2); }
+TextField.explorer-search .unity-base-field__label { color: var(--text-3); }
+TextField.explorer-search .unity-base-text-field__input { background-color: var(--card); color: var(--text); padding: 8px 10px; border-width: 1px; border-color: var(--hairline); border-radius: 8px; }
+TextField.explorer-search:hover .unity-base-text-field__input { border-color: var(--dashed); }
+TextField.explorer-search:focus .unity-base-text-field__input, TextField.explorer-search .unity-base-text-field__input:focus { border-color: var(--text-2); }
+TextField.explorer-search .unity-base-text-field__input--placeholder { color: var(--text-3); }
 
 /* Status bar */
 .statusbar { min-height: 28px; flex-direction: row; align-items: center; padding: 4px 14px; background-color: var(--page); border-top-width: 1px; border-top-color: var(--hairline); }
@@ -210,10 +220,11 @@ TextField:focus .unity-base-text-field__input { border-color: var(--text-2); }
 /* Moving the camera must not paint keyboard-focus or pointer-hover rings. */
 .input-captured Button:focus, .input-captured Button:hover { border-color: var(--hairline); background-color: var(--raised); }
 .input-captured .toolbar Button:focus, .input-captured .toolbar Button:hover, .input-captured .quiet:hover, .input-captured .topbar-link:hover { border-width: 0; background-color: rgba(0, 0, 0, 0); }
-.input-captured Button.primary, .input-captured Button.selected { background-color: var(--accent); border-color: var(--accent); }
-.input-captured .toolbar Button.selected { background-color: var(--accent); }
-.input-captured .toolbar .segmented Button.selected, .input-captured .toolbar Button.primary { background-color: var(--accent); }
+.input-captured Button.primary { background-color: var(--accent); border-color: var(--accent); }
+.input-captured Button.selected { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
 .input-captured .toolbar Button.lesson-button { border-width: 1px; border-color: var(--hairline); }
+.input-captured .toolbar Button.selected, .input-captured .toolbar .segmented Button.selected, .input-captured .toolbar Button.lesson-button.selected, .input-captured .toolbar Button.selectable.selected { background-color: var(--raised); border-width: 1px; border-color: var(--hairline); color: var(--text); }
+.input-captured .toolbar Button.primary { background-color: var(--accent); }
 .input-captured Button.quiet, .input-captured .piko-button { border-width: 0; background-color: rgba(0, 0, 0, 0); }
 
 /* Equipment */
@@ -300,8 +311,8 @@ TextField:focus .unity-base-text-field__input { border-color: var(--text-2); }
 .task-step-values { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 9px 0 0 60px; }
 .task-step-values-label { font-size: 11px; color: var(--text-2); -unity-font-style: bold; letter-spacing: 0.5px; margin-right: 8px; }
 .task-editor .task-value { min-height: 28px; padding: 3px 11px; margin: 2px 6px 2px 0; border-radius: 14px; font-size: 12px; }
-.task-editor .task-value.selected { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
-.task-editor .task-value.selected:hover { background-color: var(--accent); border-color: var(--dashed); color: var(--on-accent); }
+.task-editor .task-value.selected { background-color: var(--raised); border-color: var(--hairline); color: var(--text); -unity-font-style: bold; }
+.task-editor .task-value.selected:hover { background-color: var(--raised); border-color: var(--dashed); color: var(--text); }
 .task-step-preview { margin: 8px 0 0 60px; font-size: 12px; color: var(--text-3); -unity-font-style: italic; }
 .task-warning { flex-direction: row; align-items: flex-start; margin: 8px 0 0 60px; padding: 6px 10px; border-radius: 8px; background-color: var(--raised); border-width: 1px; border-color: var(--dashed); }
 .task-editor-scroll > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container > .task-warning { margin: 10px 0 4px 0; }

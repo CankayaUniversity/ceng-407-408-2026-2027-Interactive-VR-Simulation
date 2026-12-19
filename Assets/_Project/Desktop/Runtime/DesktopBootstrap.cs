@@ -129,7 +129,7 @@ namespace WorkplaceStudio.Desktop
             toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
             VisualElement Group(string className = "toolbar-group") { var group = Box(className); toolbar.Add(group); return group; }
             var modes = Group("segmented");
-            previewButton = Button("Preview", () => SetMode(false)); editorButton = Button("Editor", () => SetMode(true)); modes.Add(previewButton); modes.Add(editorButton);
+            previewButton = Button("Preview", () => SetMode(false), "selectable"); editorButton = Button("Editor", () => SetMode(true), "selectable"); modes.Add(previewButton); modes.Add(editorButton);
             toolbar.Add(Box("toolbar-separator"));
             var views = Group();
             views.Add(Button("Overview", ReturnToOverview));
@@ -137,21 +137,21 @@ namespace WorkplaceStudio.Desktop
             views.Add(Button("Spectator", ToggleSpectator));
             toolbar.Add(Box("toolbar-separator"));
             var panels = Group();
-            explorerToggle = Button("Explorer", () => { explorerOpen = !explorerOpen; focusView = false; UpdatePanels(); });
+            explorerToggle = Button("Explorer", () => { explorerOpen = !explorerOpen; focusView = false; UpdatePanels(); }, "selectable");
             explorerToggle.tooltip = "Show or hide Scene Explorer"; panels.Add(explorerToggle);
-            inspectorToggle = Button("Inspector", () => { inspectorOpen = !inspectorOpen; focusView = false; UpdatePanels(); });
+            inspectorToggle = Button("Inspector", () => { inspectorOpen = !inspectorOpen; focusView = false; UpdatePanels(); }, "selectable");
             inspectorToggle.tooltip = "Show or hide Inspector"; panels.Add(inspectorToggle);
-            focusToggle = Button("Focus view", ToggleFocusView); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
+            focusToggle = Button("Focus view", ToggleFocusView, "selectable"); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
             toolbar.Add(Box("toolbar-spacer"));
             var lessons = Group("toolbar-actions");
-            trainingButton = Button("Training", () => { if (editing) ToggleTrainingEditor(); else ShowTrainingPicker(); }, "lesson-button"); lessons.Add(trainingButton);
+            trainingButton = Button("Training", () => { if (editing) ToggleTrainingEditor(); else ShowTrainingPicker(); }, "lesson-button"); trainingButton.AddToClassList("selectable"); lessons.Add(trainingButton);
             lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
             var body = workspaceBody = Box("workspace-body"); workspace.Add(body);
             sidebar = Box("sidebar"); sidebar.Add(Label("Scene Explorer", "panel-title"));
             // The search and the tree; in Preview they move to the list over the scene (DesktopScenePreview).
             explorerContent = Box("explorer-content"); sidebar.Add(explorerContent);
-            var search = new TextField { label = "Find an area or point" }; search.RegisterValueChangedCallback(_ => RenderTree(search.value)); explorerContent.Add(search);
+            var search = new TextField { label = "Find an area or point" }; search.AddToClassList("explorer-search"); search.RegisterValueChangedCallback(_ => RenderTree(search.value)); explorerContent.Add(search);
             tree = new ScrollView(); tree.AddToClassList("tree"); explorerContent.Add(tree); body.Add(sidebar);
             stage = Box("stage"); stage.focusable = true; body.Add(stage);
             // A narrow stage (Now | Draft at 900 px) has no room for the equipment badge beside Piko's strip.

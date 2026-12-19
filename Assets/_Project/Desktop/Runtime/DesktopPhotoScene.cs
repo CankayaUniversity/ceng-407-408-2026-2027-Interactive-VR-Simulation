@@ -673,6 +673,7 @@ namespace WorkplaceStudio.Desktop
             catch (Exception) { }
             create?.Dispose();
             revise?.Dispose();
+            settingsWindow?.Dispose();
             scenePump?.Pause(); scenePump = null;
             StopForge();
             if (scenePhotoTexture != null) Destroy(scenePhotoTexture);

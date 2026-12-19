@@ -18,7 +18,9 @@ namespace WorkplaceStudio.Desktop
         const float FadeSeconds = .3f;
 
         readonly IStudioHost host;
-        readonly VisualElement surface, content;
+        readonly VisualElement surface, content, titleActions, pictureExtra;
+        readonly Image pictureImage;
+        readonly Label pictureCaption, pictureSub;
         readonly Button close;
         readonly ScrollView scroll;
         readonly Func<bool> escape;
@@ -38,13 +40,37 @@ namespace WorkplaceStudio.Desktop
             AddToClassList("iris"); AddToClassList(className);
             style.display = DisplayStyle.None;
             surface = new VisualElement(); surface.AddToClassList("iris-surface"); Add(surface);
+            float share = PictureShare;
+            if (share > 0f)
+            {
+                var picture = Box("iris-picture"); picture.pickingMode = PickingMode.Ignore;
+                picture.style.width = Length.Percent(share * 100f);
+                surface.Add(picture);
+                pictureImage = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
+                pictureImage.AddToClassList("iris-picture-image"); picture.Add(pictureImage);
+                var scrim = Box("iris-picture-scrim"); scrim.pickingMode = PickingMode.Ignore; picture.Add(scrim);
+                var brand = Box("iris-picture-brand"); brand.pickingMode = PickingMode.Ignore;
+                brand.Add(new ThresholdMark(22));
+                var wordmark = Text("Dryrun", "iris-picture-wordmark"); StudioTheme.ApplyWordmark(wordmark); brand.Add(wordmark);
+                picture.Add(brand);
+                var meta = Box("iris-picture-meta"); meta.pickingMode = PickingMode.Ignore;
+                pictureCaption = Text("", "iris-picture-caption"); meta.Add(pictureCaption);
+                pictureSub = Text("", "iris-picture-sub"); meta.Add(pictureSub);
+                pictureExtra = Box("iris-picture-extra"); pictureExtra.pickingMode = PickingMode.Ignore; meta.Add(pictureExtra);
+                picture.Add(meta);
+            }
+            var main = Box("iris-main"); surface.Add(main);
+            scroll = new ScrollView(ScrollViewMode.Vertical); scroll.AddToClassList("iris-scroll"); main.Add(scroll);
+            content = new VisualElement(); content.AddToClassList("iris-content"); scroll.Add(content);
+            var titleRow = Box("iris-title-row"); content.Add(titleRow);
+            var heading = new Label(title) { pickingMode = PickingMode.Ignore };
+            heading.AddToClassList("iris-title"); StudioTheme.ApplyDisplay(heading); titleRow.Add(heading);
+            titleActions = Box("iris-title-actions"); titleRow.Add(titleActions);
+            var esc = new Label("Esc") { pickingMode = PickingMode.Ignore };
+            esc.AddToClassList("iris-keycap"); titleActions.Add(esc);
             close = StudioButtons.Icon(StudioIconKind.Close, "Close", Close, className + "-close");
             close.AddToClassList("iris-close");
-            scroll = new ScrollView(ScrollViewMode.Vertical); scroll.AddToClassList("iris-scroll"); surface.Add(scroll);
-            content = new VisualElement(); content.AddToClassList("iris-content"); scroll.Add(content);
-            var heading = new Label(title) { pickingMode = PickingMode.Ignore };
-            heading.AddToClassList("iris-title"); StudioTheme.ApplyDisplay(heading); content.Add(heading);
-            surface.Add(close);
+            titleActions.Add(close);
             escape = () => { if (!IsOpen) return false; Close(); return true; };
             tick = schedule.Execute(Animate).Every(0);
             tick.Pause();
@@ -96,6 +122,18 @@ namespace WorkplaceStudio.Desktop
             }
             Mask(radius >= Cover() - .5f ? Cover() : radius);
             Move(radius, 0);
+        }
+
+        protected virtual float PictureShare => 0f;
+        protected VisualElement PictureExtra => pictureExtra;
+
+        protected void ShowPicture(Texture image, string caption, string sub)
+        {
+            if (pictureImage == null) return;
+            pictureImage.image = image;
+            pictureImage.style.display = image != null ? DisplayStyle.Flex : DisplayStyle.None;
+            pictureCaption.text = caption ?? "";
+            pictureSub.text = sub ?? "";
         }
 
         // Fills the content under the title once, on the first opening.
@@ -189,14 +227,14 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The pieces both windows are made of.
-        protected void AddHeaderButton(VisualElement button) => surface.Insert(surface.IndexOf(close), button);
-
-        protected static Label Kicker(string text)
+        protected void AddHeaderButton(VisualElement button)
         {
-            var label = Text(text.ToUpperInvariant(), "iris-kicker");
-            StudioTheme.ApplyMono(label);
-            return label;
+            if (button == null) return;
+            button.style.marginRight = 12;
+            titleActions.Insert(0, button);
         }
+
+        protected static Label Kicker(string text) => Text(text, "iris-kicker");
 
         protected static Button Plain(string text, string className, Action click)
         {

@@ -17,11 +17,12 @@ namespace WorkplaceStudio.Desktop
         public const string NoEngine = "The scene engine was not found on this computer.";
         public const string NoPhoto = "Choose or drop a photo first.";
         public const string AtelierNotReady = "Atelier needs Claude Code signed in on this computer (run claude, then /login). Fast works without it.";
-        // The preview's texture size: twice the 240x150 frame.
-        const int PreviewWidth = 480, PreviewHeight = 300;
+        // The preview's texture size: large enough for the split picture panel as well as the frame.
+        const int PreviewWidth = 960, PreviewHeight = 600;
         static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png" };
 
         readonly IStudioHost host;
+        readonly SceneImages images = new SceneImages();
         readonly IVisualElementScheduledItem poll;
         string photo;
         Texture2D preview;
@@ -42,6 +43,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         public string Photo => photo;
+        protected override float PictureShare => .42f;
 
         // A chosen or dropped file: kept when it reads as a photo, else the user is told why not.
         public bool UsePhoto(string path)
@@ -66,7 +68,13 @@ namespace WorkplaceStudio.Desktop
             ShowPhoto();
         }
 
-        public void Dispose() => ClearPhoto();
+        public void Dispose()
+        {
+            ShowPicture(null, "", "");
+            if (preview != null) Object.Destroy(preview);
+            preview = null;
+            images.Dispose();
+        }
 
         protected override void Build(VisualElement content)
         {
@@ -114,6 +122,7 @@ namespace WorkplaceStudio.Desktop
         protected override void OnOpened()
         {
             host.CheckEngine();
+            UpdatePicture();
             UpdateStart();
             poll.Resume();
         }
@@ -130,8 +139,15 @@ namespace WorkplaceStudio.Desktop
             UpdateStart();
         }
 
+        void UpdatePicture()
+        {
+            if (preview != null) ShowPicture(preview, "Your photo", "It becomes one walkable scene");
+            else ShowPicture(images.Picture(host.Backdrop), "Photos become a scene", "Choose a photo to start");
+        }
+
         void ShowPhoto()
         {
+            UpdatePicture();
             if (frame == null) return;
             previewImage.image = preview;
             previewImage.style.display = preview != null ? DisplayStyle.Flex : DisplayStyle.None;

@@ -16,7 +16,10 @@ namespace WorkplaceStudio.Desktop
         public const string NoKey = "No key: Piko uses its built-in answers";
 
         readonly IStudioHost host;
+        readonly SceneImages images = new SceneImages();
         readonly IVisualElementScheduledItem poll;
+        VisualElement pictureDot;
+        Label pictureStatus;
         Button[] modes, languages;
         Button playBuild, tourHome, reduceMotion, saveKey, removeKey, themeButton;
         Label engineFolder, engineStatus, keyStatus;
@@ -29,9 +32,24 @@ namespace WorkplaceStudio.Desktop
             poll.Pause();
         }
 
+        protected override float PictureShare => .30f;
+
+        public void Dispose()
+        {
+            ShowPicture(null, "", "");
+            images.Dispose();
+        }
+
         protected override void Build(VisualElement content)
         {
             var settings = host.Settings;
+
+            if (PictureExtra != null)
+            {
+                pictureDot = Box("iris-picture-dot"); pictureDot.pickingMode = PickingMode.Ignore;
+                pictureStatus = Text("", "iris-picture-status");
+                PictureExtra.Add(pictureDot); PictureExtra.Add(pictureStatus);
+            }
 
             themeButton = StudioButtons.Icon(StudioIconKind.Sun, "Switch to light theme", ToggleTheme, "settings-theme");
             themeButton.AddToClassList("settings-theme");
@@ -89,7 +107,8 @@ namespace WorkplaceStudio.Desktop
             StudioTheme.Changed -= RefreshTheme;
             StudioTheme.Changed += RefreshTheme;
             RefreshTheme();
-            host.RefreshEngine(ShowEngine);
+            UpdatePicture();
+            host.RefreshEngine(() => { if (IsOpen) UpdatePicture(); ShowEngine(); });
             ShowEngine();
             poll.Resume();
         }
@@ -99,7 +118,11 @@ namespace WorkplaceStudio.Desktop
             poll.Pause();
             StudioTheme.Changed -= RefreshTheme;
             key.value = "";
+            ShowPicture(null, "", "");
+            images.Dispose();
         }
+
+        void UpdatePicture() => ShowPicture(images.Picture(host.Backdrop), host.Backdrop?.Title ?? "No scene", "Current scene");
 
         void ShowEngine()
         {
@@ -107,6 +130,9 @@ namespace WorkplaceStudio.Desktop
             var state = host.Engine ?? new EngineState();
             engineFolder.text = "Engine folder: " + (state.Root ?? "not found");
             engineStatus.text = state.Describe();
+            if (pictureDot == null || pictureStatus == null) return;
+            pictureDot.EnableInClassList("iris-picture-dot--ready", state.Found && state.Checked);
+            pictureStatus.text = !state.Found ? "Scene engine missing" : state.Checked ? "Scene engine ready" : "Checking the scene engine";
         }
 
         void UpdateSaveKey()
