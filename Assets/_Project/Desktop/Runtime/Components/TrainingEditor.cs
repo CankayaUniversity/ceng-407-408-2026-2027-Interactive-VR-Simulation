@@ -984,10 +984,6 @@ namespace WorkplaceStudio.Desktop
             var draftCol = Box("training-editor-draft-col");
             var draftSteps = draft.Training?.steps ?? new List<TrainingStep>();
             draftCol.Add(DraftColumnHead("Draft", draftSteps.Count));
-            var draftList = Box("training-editor-steps");
-            for (int i = 0; i < draftSteps.Count; i++) draftList.Add(BuildStepRow(draftSteps[i], i, draftSteps.Count, editable: false));
-            draftCol.Add(draftList);
-
             if (draft.Dropped != null)
             {
                 foreach (var dropped in draft.Dropped)
@@ -1002,6 +998,10 @@ namespace WorkplaceStudio.Desktop
                     draftCol.Add(note);
                 }
             }
+            var draftList = Box("training-editor-steps");
+            for (int i = 0; i < draftSteps.Count; i++) draftList.Add(BuildStepRow(draftSteps[i], i, draftSteps.Count, editable: false));
+            draftCol.Add(draftList);
+
             columns.Add(draftCol);
 
             var acceptError = ErrorLabel();

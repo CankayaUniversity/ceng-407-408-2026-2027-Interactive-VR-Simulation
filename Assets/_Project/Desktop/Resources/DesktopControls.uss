@@ -245,6 +245,7 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .training-guidance { margin-top: 10px; color: rgb(150, 228, 206); }
 .training-angle { margin-top: 8px; -unity-font-style: bold; }
 .training-card Button { align-self: flex-start; margin: 10px 0 0 0; }
+.stage--narrow .equipment-badge { display: none; }
 .exam-running .toolbar, .exam-running .equipment-badge, .exam-running .piko { display: none; }
 .equipment-practice-active .toolbar, .equipment-practice-active .stage-help,
 .equipment-practice-active .equipment-badge, .equipment-practice-active .equipment-crosshair,

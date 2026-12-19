@@ -135,6 +135,22 @@ namespace WorkplaceStudio.Tests
         static HttpResponseMessage Busy() =>
             Reply(HttpStatusCode.ServiceUnavailable, "{\"error\":{\"message\":\"overloaded\"}}");
 
+        [UnityTest] public IEnumerator DraftShowsStepLeftOutNoteAboveTheSteps()
+        {
+            const string draftJson = "{\"title\":\"Care\",\"ordered\":true,\"steps\":[{\"kind\":\"say\",\"text\":\"Wash hands\"},{\"kind\":\"device\",\"target\":\"no-such-device\",\"action\":\"power\",\"value\":1}]}";
+            OpenEditor(async (_, __) => { await Task.Yield(); return draftJson; });
+            ui.Q<TextField>(className: "training-editor-request-input").value = "Wash hands";
+            Press(ui.Q<Button>("training-draft-btn"));
+            for (var end = DateTime.UtcNow.AddSeconds(5); ui.Q(className: "training-editor--draft") == null && DateTime.UtcNow < end;)
+                yield return null;
+
+            var note = ui.Q(className: "training-editor-draft-note");
+            Assert.That(note, Is.Not.Null, "a dropped step must be reported");
+            Assert.That(ui.Q<Label>(className: "training-editor-draft-note-text").text, Does.Contain("Step 2 left out"));
+            var siblings = note.parent.Children().ToList();
+            Assert.That(siblings.IndexOf(note), Is.LessThan(siblings.FindIndex(c => c.ClassListContains("training-editor-steps"))), "the note sits above the steps, not below the fold");
+        }
+
         [UnityTest] public IEnumerator NothingSavedBeforeAccept()
         {
             const string draftJson = "{\"title\":\"Care\",\"ordered\":true,\"steps\":[{\"kind\":\"say\",\"text\":\"Wash hands\"},{\"kind\":\"device\",\"target\":\"bed-01\",\"action\":\"backrest\",\"value\":45,\"exam\":true}]}";

@@ -151,6 +151,8 @@ namespace WorkplaceStudio.Desktop
             var search = new TextField { label = "Find an area or point" }; search.RegisterValueChangedCallback(_ => RenderTree(search.value)); explorerContent.Add(search);
             tree = new ScrollView(); tree.AddToClassList("tree"); explorerContent.Add(tree); body.Add(sidebar);
             stage = Box("stage"); stage.focusable = true; body.Add(stage);
+            // A narrow stage (Now | Draft at 900 px) has no room for the equipment badge beside Piko's strip.
+            stage.RegisterCallback<GeometryChangedEvent>(e => stage.EnableInClassList("stage--narrow", e.newRect.width < 420f));
             stage.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
             stage.RegisterCallback<PointerDownEvent>(OnStagePointer);
             stage.RegisterCallback<PointerMoveEvent>(OnStagePointerMove);
