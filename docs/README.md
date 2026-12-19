@@ -9,7 +9,8 @@ Official repository: [CankayaUniversity/ceng-407-408-2026-2027-Interactive-VR-Si
 ## Application Documentation
 
 - [Desktop application setup and use](DESKTOP_APP.md)
-- [Desktop architecture](DESKTOP_ARCHITECTURE.md)
+- [Component architecture design](designs/2026-12-18-component-architecture.md)
+- [Component architecture plan](superpowers/plans/2026-12-18-component-architecture.md)
 - [Nursing Skills Room and equipment interaction](NURSING_ROOM.md)
 - [Nursing room validation](NURSING_ROOM_VALIDATION_2026_11_14.md)
 - [Desktop migration changes](CHANGES_UNITY_DESKTOP.md)

@@ -5,19 +5,19 @@ The operating room and cockpit are separate catalogue entries.
 
 ## Use
 
-Open **Nursing Skills Room** on the Environments screen. Right-click for
+Open **Nursing Skills Room** from the **Scenes** list. Right-click for
 WASD walking, Shift for faster walking, Esc to release the cursor. While
-walking, aim at equipment and press **E** to inspect it. With the cursor
-released, click the equipment, a numbered hotspot or an item under
-**Equipment** in Scene Explorer. The right-hand Inspector shows the hotspot
-details and its **Training** button. Device controls are available in
-training or a running exam. Editor mode shows every pin for placement and
-editing.
+walking, aim at equipment and press **E** to inspect it. With the cursor released, click the equipment, a dot or an item under **List**
+in Preview (or in Scene Explorer in Editor). Preview opens the point or device
+card beside it with its **Training** button for the practice room. Editor opens
+the right-hand Inspector and shows numbered pins for placement and editing.
+Device controls are available in the practice room or during a running scene
+training or exam that uses that device.
 
 In Editor, select a hotspot and choose **Video source**. Choose a local
 file or paste a YouTube video link, then select **Save hotspot** and **Save**.
 The local video travels with the saved project folder. In Preview, click the
-equipment or its numbered hotspot to show the attached video. The square
+equipment or its dot to show the attached video. The square
 video starts muted when visible. Click the local video or use **Enlarge
 video** to play it in the larger view. The local player has **Play/Pause**,
 ten-second skip buttons and a timeline below the video. YouTube embeds use Microsoft Edge
@@ -31,7 +31,7 @@ WebView2 in the Windows application and require an internet connection.
   set, a practice rate in 25 mL/h steps and start/pause demo. Starting
   requires power, a closed door, a loaded set and a rate; opening the door
   or changing the rate requires a stopped demo.
-- Bed: backrest 0–60° in 15° increments, smoothly moving side rail.
+- Bed: backrest 0–90° in 15° increments, smoothly moving side rail.
   In the training room, click either arrow on the wired handset at the
   footboard or use the buttons in the right-hand panel. Click the movable
   side rail (or aim at it while walking and press E) to lower it; click it
@@ -51,15 +51,15 @@ WebView2 in the Windows application and require an internet connection.
   a ball-type flowmeter with a printed 0–15 L/min scale, a green knob with − and
   + keys, a holder below the outlet and a nasal cannula coiled on a hook. In the
   room it is plugged in with the flow off.
-- Hand-rub dispenser (hotspot 6) at the wash station near the entrance, with a
-  second dispenser on the wall beside the bed head (decoration only).
+- Hand-rub dispenser (kind `hygiene`): not part of the shipped room. Add it from
+  the library; the room's own wash-station dispensers are hidden.
 - Waste containers (hotspot 6) beside the nursing workstation: black general waste, red
   medical waste and a yellow sharps container on a stand. Colours are
   illustrative; local policy always applies.
-- Blood pressure unit (hotspot 8) on the headwall above the monitor side: a
+- Blood pressure unit (hotspot 7) on the headwall above the monitor side: a
   screen drawn at runtime (`EquipmentDisplay`, kind `bp`), a green START key,
   a hose and a cuff in a wall basket.
-- The four newer devices are built at runtime by `ProceduralEquipment` (the room
+- The newer devices are built at runtime by `ProceduralEquipment` (the room
   GLB only had plain placeholder boxes, which are hidden). They are display-only
   in the room; their controls (`DeviceControl`) exist only in their training rooms.
 - Each device can be reset. These are practice controls, not medication
@@ -71,7 +71,7 @@ The room has a physical floor/walls and walking uses a 1.65 m eye height,
 ## Individual equipment training
 
 For individual practice, open an equipment hotspot in Preview and select
-**Training** in the right-hand panel. A separate room with a floor and
+**Training** on the point card. A separate room with a floor and
 walls shows only the selected device and its working controls. The bed room is walkable like the
 main room: right-click to capture the mouse, walk with WASD (Shift for faster) around the bed in
 the middle, aim the centre dot at a handset arrow and press **E** (or left-click) to press it; Esc
@@ -91,7 +91,7 @@ explains where the item belongs and why, and highlights the correct bin. In
 other training rooms, Piko shows a hint after two consecutive mistakes. Piko
 reads each hint aloud once. Dismissing it or leaving training stops the speech.
 
-In a scene training (the **Training** entry, in every scene) Piko says each step
+In a scene training (the **Training** button, shown when the scene has a training or points) Piko says each step
 and its hint as the step starts. In an exam Piko says nothing. The voice is
 English, so with Piko's language set to Turkish the step card alone has the step.
 
@@ -176,19 +176,29 @@ Task logic lives in Core (`EquipmentPracticeGuide`) and only observes
 or the quiz-style exam can reuse it. All values are illustrative practice
 values, not clinical thresholds or medication programming.
 
-## Editing practice tasks (instructors)
+## Training editor and request box (instructors)
 
-The training room is a per-device drill on `EquipmentPracticeGuide`, separate
-from the scene's trainings. A device's saved task (`equipment[].task`, a list of
-`{ action, value }`) is still read, saved and followed by the drill; without one
-the device runs its standard guide. The **Edit task** editor is removed for now
-(component architecture, Task 6); the new training editor comes in a later task.
+In **Editor** mode, **Training** on the toolbar opens `TrainingEditor` on the
+right side. You can choose a training, create or duplicate one, rename it, set it
+as the scene default, add steps (`ItemPicker`: use a device, visit a point, Piko
+says, or ask a question), reorder or delete steps, edit text/hint/value, and
+toggle **Exam** on each step.
 
-## Device library (instructors)
+The request box in `TrainingEditor` sends your text to Gemini with only this
+scene's devices, actions, values, and points (`TrainingDraftPrompt`). Every step
+in the reply is checked, invalid steps are dropped and listed, and the draft
+opens next to your current steps (**Now** vs **Draft**). Nothing is applied or
+saved until you choose **Add to the end** or **Replace steps** and **Save**.
 
-In **Editor** mode, **Add device** (Scene Explorer) or **Add a device from the
-library** (Inspector) opens the device library. It has a card for each of the
-eight interactive devices:
+Each device's isolated practice room still runs its per-device drill on
+`EquipmentPracticeGuide`, using any saved `equipment[].task` steps or its
+standard guide.
+
+## Device library and Add to scene (instructors)
+
+In **Editor** mode, **Add to scene** in Scene Explorer (or the Inspector library
+button) opens `ItemPicker` with **Devices** (the eight built-in devices) and
+**Models** (devices cut from scenes with **Add to library**):
 
 | Card | Look comes from | Placed on |
 |---|---|---|
@@ -197,6 +207,7 @@ eight interactive devices:
 | Infusion pump | nursing room model (`NR_Pump`) | floor/table or wall |
 | Nurse call | nursing room model (`NR_NurseCall`) | wall |
 | Oxygen flowmeter | built in code | wall |
+| Hand-rub dispenser | built in code | wall |
 | Waste containers | built in code | floor |
 | Blood pressure monitor | built in code | wall |
 
@@ -209,15 +220,23 @@ you can walk to the spot. Click to place the device.
 
 The new device gets an equipment ID (`pump-02`, …), a saved view taken from
 your current eye, and a hotspot on top of the device. In Preview its
-**Training** button opens the same training room, practice task and task
-editor as the room's own device of that kind, and it works independently of
-that device.
+**Training** button opens the device's practice room, and the device can also
+be targeted by steps in `TrainingEditor`. It works independently of the room's
+own devices.
 
 Click a library device in the editor, or pick it in the Equipment list, to see
 **Move…**, **Turn left/right 15°** and **Remove device…**. Removing it also
-removes its hotspot, its own saved view and any lessons that use it. The
-room's own devices are part of the model and stay where they are. Use
+removes its hotspot, its own saved view and any training steps that use it
+(trainings left empty are removed); the confirmation lists affected trainings.
+The room's own devices are part of the model and stay where they are. Use
 **Save** to keep the changes.
+
+In **Editor** mode, opening an existing hotspot on a recognized model device
+(`bed`, `monitor`, `pump`, `call`, or a whole `cockpit`) offers **Add to
+library**. It exports the device's GLB and thumbnail into `<DataRoot>\Library`
+(`library.json`, `<sha256>.glb`, `<sha256>.png`) so the device appears under
+**Models** in `ItemPicker` for any scene. Saving a project that places a model
+from the library copies its `<sha256>.glb` into the project's `assets/` folder.
 
 In the project file a library device is stored like this:
 
@@ -250,7 +269,8 @@ fail against the allowed mistakes), **Again** and **Finish**. The nursing room's
 hand-hygiene rule applies: touching a patient device with uncleaned hands is one
 mistake until the hands are cleaned, and a hand-rub device in the room can be
 used during any training. While a training runs only the point the current
-visit step asks for can be reached; reaching it completes the step. Editing trainings comes back with the new training editor.
+visit step asks for can be reached; reaching it completes the step. Open **Training** on the
+toolbar in **Editor** mode to edit this training or add others (`TrainingEditor`).
 
 ## Equipment and lesson data
 
@@ -261,7 +281,7 @@ Old projects without it open with an empty list. Each definition contains:
   `waste-01`, `bp-01`). Kinds: `monitor`, `pump`, `bed`, `call`, `oxygen`,
   `waste`, `bp`. The device library also offers the `hygiene` kind.
 - Projects saved before the four newer devices were added keep their own
-  equipment list; open the room from the catalogue again to get hotspots 5–8.
+  equipment list; open the room from the catalogue again to get hotspots 5–7.
 - Kind, title, root node and named display/moving/indicator parts.
 
 `EquipmentSession` in Core owns device state and validates commands. Its
@@ -272,8 +292,8 @@ and `bedExams` lists are read once, converted into `trainings` and never
 written again.
 
 `EquipmentRig` binds model parts to that session and animates presentation.
-`DesktopEquipmentUI` handles desktop selection and controls. Displays draw
-locally into textures. No network, AI service or browser runtime is added.
+`DesktopEquipmentUI.cs` (a part of `DesktopBootstrap`) handles desktop selection and controls. Displays draw
+locally into textures. The rig itself uses no network; Gemini drafts and videos go through `GeminiClient` and `HotspotVideoHost`.
 
 Hotspots may include `targetNode` + `targetPosition`, a node-local source-space
 anchor. Those points follow moving parts. Existing points without a local

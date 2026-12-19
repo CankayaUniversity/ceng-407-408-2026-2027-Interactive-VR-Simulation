@@ -20,16 +20,19 @@ henüz yoktur. UI Toolkit ekran arayüzünün VR sunumu ayrıca tasarlanmalıdı
 
 ## Veri ve koordinat
 
-Eğitim verisi Unity GameObject referansları içermez. `TrainingProject`
-formatVersion=1; içindeki EditorDocument mevcut web schemaVersion=1 ve
-isteğe bağlı hierarchyVersion=1 alanlarını taşır. Nokta pozisyonları model
-köküne göre, alan kamera bakışları mutlak sağ el/Y-up uzayında kalır.
+Eğitim verisi Unity GameObject referansları içermez. `TrainingProject` artık
+`formatVersion=2` kullanır (eski `formatVersion=1` dosyaları açılışta
+`TrainingMigration.Upgrade` ile v2'ye geçer; `bedTrainings`/`bedExams` yalnız
+v1 dosyalarını okumak için tutulur, bir daha yazılmaz). İçindeki `EditorDocument`
+mevcut web `schemaVersion=1` ve isteğe bağlı `hierarchyVersion=1` alanlarını
+taşır. Nokta pozisyonları model köküne göre, alan kamera bakışları mutlak sağ
+el/Y-up uzayında kalır.
 
 glTFast, sağ el glTF'yi Unity'ye aktarırken X'i yansıtır. Runtime'ın
 Coordinates adaptörü kamera/hedef/noktalara aynı dönüşümü uygular. Kaydetme
 ters dönüşümle kaynak uzayına döner; GLB'ye ikinci ölçek/eksen dönüşümü yazılmaz.
 Katalog eski hastanenin 10 kaynak alan/noktasına ek olarak yeni hemşire
-odasının dört cihaz bakışı/noktasını içerir; kullanıcının tarayıcıya kaydettiği
+odasının yedi cihaz bakışı/noktasını içerir; kullanıcının tarayıcıya kaydettiği
 diğer içeriklere erişildiği varsayılmaz.
 
 ## Cihaz etkileşimleri
@@ -151,13 +154,63 @@ Unity'den bağımsız kurallar Core'dadır:
 `--hud-tour-only scene` bu ekranı iki sahnede gezer
 (`desktop-tools/Run-HudTour.ps1 -Only scene`).
 
+## Bileşen mimarisi ve ortak kütüphane
+
+Sahnede çalışan eğitim özellikleri tek bir sınıfta toplanmaz; açılan her sahne
+kendi `SceneSession` oturumunu kurar ve bileşenleri aynı sözleşmeyle bağlar
+([tasarım](designs/2026-12-18-component-architecture.md)).
+
+- **Oturum ve bileşen sözleşmesi (`Runtime/Components/`):** Sahne yüklenince
+  `SceneSession.Open` bir `SceneContext` hazırlar ve kayıtlı `ISceneComponent`
+  bileşenlerini bağlar; sahne kapanınca ters sırada `Detach` eder ve paketlerin
+  `Own` ettiği nesneleri serbest bırakır. Bileşenler birbirinin alanına
+  dokunmaz, `SceneContext` ve olaylar üzerinden konuşur:
+  - `TrainingRunner`: eğitimi yürütür (`Started`, `Ended`, `Changed`), cihaz
+    olaylarını `TrainingRun`'a aktarır.
+  - `PikoGuide`: `Training` modunda adım metnini `PikoPortrait.Speak` ile
+    okutur, sonraki adımı hazırlar; `Exam` modunda susar.
+  - `LibraryExport` ve `LibraryPlacer`: tanınan cihazları kütüphaneye aktarır
+    ve kütüphanedeki cihaz/modelleri zemine ya da duvara yerleştirir.
+  - `ItemPicker`: ekleme işleri için tek panel (`Devices`, `Models`, `Steps`,
+    `Trainings`).
+  - `TrainingEditor`: sağdaki adım düzenleyicisi ve Piko istek kutusu.
+- **İçerik paketleri (`Runtime/Packs/`, `Core/Packs/`):** `IContentPack`
+  uygulamaları (`NursingPack`, `CockpitPack`) cihazları, adım eylemlerini
+  (`StepCatalogue`), kuralları (`IStepRules`) ve sahne kurulumunu (`Build`)
+  taşır. `Actions` ve `Rules` her sahnede aktiftir; `Build` ve
+  `DefaultTraining` yalnız `AppliesTo(scene)` doğru olan paketlerden gelir.
+  Paylaşılan kod `nursing-skills-room` gibi odaya özel bir kimlikle dallanmaz.
+- **Eğitim modeli (`Core/Training.cs`, `TrainingRun.cs`, `DefaultTraining.cs`):**
+  `Training`, sahne geneli adım listesidir (`device`, `visit`, `say`, `question`;
+  iki dilli `LocalText`). İki mod vardır: `Training` (ipuçlu, Piko konuşur) ve
+  `Exam` (ipucusuz, Piko susar, yalnız `exam = true` adımları puanlar; hiç sınav
+  adımı yoksa gizlenir). Varsayılan eğitimi `DefaultTraining.Choose` seçer:
+  projenin `defaultTrainingId` değeri, yoksa paketin varsayılanı, yoksa
+  `PointOrder` sırasıyla `Tour`. (İzole cihaz alıştırma odası ayrıca
+  `EquipmentPracticeGuide` üzerinde kalır.)
+- **Diskteki cihaz kütüphanesi (`StudioPaths.Library` = `<DataRoot>\Library`):**
+  `LibraryIndex`, `library.json` dizinini, doğrulanmış `<sha256>.glb`
+  dosyalarını ve 480×360 `<sha256>.png` önizlemelerini (`DeviceThumbnail`)
+  tutar. Sahneye yerleştirilen cihazın GLB'si proje kaydedilirken projenin
+  kendi `assets/<sha256>.glb` klasörüne kopyalanır.
+- **Piko taslakları ve güvenlik sınırları (`TrainingDraftPrompt`,
+  `TrainingEditor`, `GeminiClient`):** İstek kutusu Gemini isteğine yalnız
+  sahnenin kendi cihaz, eylem, değer ve nokta sözlüğünü koyar; istek metni
+  yalnız veri alanıdır. `TrainingDraftPrompt.Parse`, yanıtı en fazla 64 adıma
+  keser, her adımı `TrainingValidation.Training` ile denetler ve geçersiz
+  adımları `TrainingDraft.Dropped` içinde listeleyip düşürür. Taslak **Now** /
+  **Draft** sütunlarında açılır; eğitmen **Replace steps** veya **Add to the
+  end** seçip **Save** yapmadan hiçbir şey değişmez ve kaydedilmez.
+
 ## Kokpit kalkış eğitimi
 
 Pist 27 kokpitinde öğrenci 12 adımlık kalkış öncesi listeyi gerçek kumandalara
 tıklayarak yapar, 55 knot'ta lövyeyi çeker, uçak kalkıp yaklaşık bir dakika uçar
 ve sonuç kartı süreyi ve hataları gösterir. Aynı akış yardımsız bir sınav olarak
-da çalışır. Kokpit `project.json`'da yer almaz; cihaz yalnız bellekte durur ve
-`EquipmentSession.Kinds`'e `cockpit` eklenmez. Hiçbir şey kaydedilmez.
+da çalışır. Sahnenin kendi kokpiti için `project.json`'da `equipment` kaydı
+gerekmez (`TrainingValidation`, `"cockpit"` hedefini `CockpitChecklist.Definition()`
+ile kabul eder); kütüphaneden sahneye eklenen kokpit ise `equipment` listesinde
+(`librarySha256` ile) ve projenin `assets/<sha256>.glb` kopyasında saklanır.
 
 Core (`Assets/_Project/Desktop/Core`, UnityEngine yok, `desktop-tests` içinde test edilir):
 - `CockpitChecklist`: 12 adım, 10 kumanda, adım sayısına göre poz. Sağ lövye yarısı sol lövyedir. Bir kumandaya tıklamak sıradaki kullanımını, hepsi geçmişse son kullanımını anlatır.
@@ -175,7 +228,11 @@ Runtime (`Assets/_Project/Desktop/Runtime`):
 - Başlangıç, adım ve sonuç kartları her sahnenin ortak eğitim kartlarıdır (`Components/TrainingCards.cs`, aynı USS sınıfları); ekranı `DesktopTrainingUI.cs` kurar. `DesktopCockpitLesson.cs` (`DesktopBootstrap`'in kısmi dosyası) yalnız kokpitin eklerini verir: kumanda çevresindeki halka, kameranın dönüşü, göstergesiz kokpitte hız satırı, uçuş kartı, sonuç kartındaki süre ve tıklama. `DesktopNavigation` oturma modunu sağlar.
 - Eğitim biter ya da sahne kapanırken `TrainingRunner` durur; `EndCockpitLesson` oturağı bırakır ve kamerayı, sisi, düğümleri eski haline getirir.
 
-Tanıma: `LocalSceneLoader` sahneyi yüklerken `CockpitRecognition` ile kokpiti arar; bulursa `CockpitRig` kurulur ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve `Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir (eski pişirme tanınmaz).
+Tanıma: `CockpitPack` sahne oturumu açılırken `CockpitRig.Recognizes`
+(`CockpitRecognition`) ile kokpiti arar; bulursa `CockpitPack.Build` `CockpitRig`'i
+kurar ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve
+`Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir
+(eski pişirme tanınmaz).
 
 Kadran yüzleri: Studio kokpiti tanıyınca her göstergenin yüzünü kendisi çizer (`CockpitDialPainter`, bağlama anında, 1024×1024, kenarları yumuşak). Tür, göstergenin adından gelir (`CockpitDialFaces.TryKind`). Çentik, yay ve rakam açıları `CockpitDials`'taki ibre formüllerinin aynısından gelir, bu yüzden 55 kt'ta ibre 50 ile 60 arasındaki çentiği gösterir; yazı `Resources/Fonts/BarlowSemiCondensed-Bold.ttf`'ten CPU'da rasterleştirilir. Resim iki yoldan konur: modelde `<Gösterge>_face` düğümü (sondaki `.001` eki sayılmaz) ya da `Dial_<tür>` malzemesi varsa modelin resmi yerine geçer; pişirilmiş modelde böyle bir yüz yoktur (gösterge tek bir mesh, yüz ortak atlasın bir adası, kartların UV'si kendi yönündedir), bu yüzden resim, mesh'teki yüze (pilota bakan büyük düz adaların en yuvarlağı) 0,6 mm önünde duran (`DecalLift`) bir diske konur ve pilotun görüşünde yerleştirilir (resmin tepesi pilotun yukarısı). Kartlar (`Heading_card`, `Attitude_card`) kartla birlikte dönen bir disk alır. Tanınmayan gösterge modelin kendi resmini korur; her yüz kendi malzeme kopyasını alır ve çizilen dokular, diskler ve kopyalar kokpitle birlikte serbest bırakılır.
 

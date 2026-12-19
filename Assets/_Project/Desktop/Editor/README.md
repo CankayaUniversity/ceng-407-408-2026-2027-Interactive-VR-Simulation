@@ -15,7 +15,7 @@ Piko's offline voice files.
 - Content catalogue read: `Assets/_Project/Desktop/Resources/DesktopCatalogue.json` (`DesktopBuild.cs:37`).
 
 ## Invariants
-- Every copied GLB is verified against its SHA-256 (`GlbFiles.Verify`) before and, for existing non-generated targets, after copying (`DesktopBuild.cs:54-61`). Only models under `desktop-content/` are refreshed in place (`DesktopBuild.cs:45`, `:58`).
+- Every source GLB is verified against its SHA-256 (`GlbFiles.Verify`) before copying; an existing non-generated target is verified instead of overwritten (`DesktopBuild.cs:54-61`). Only models under `desktop-content/` are refreshed in place (`DesktopBuild.cs:45`, `:58`).
 - `piko.glb` must hash to `fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac` (`DesktopBuild.cs:50-51`).
 - `BuildWindows` requires Windows build support and the scripting defines `GLTFAST_KEEP_MESH_DATA` and `GLTFAST_SAFE` (`DesktopBuild.cs:67-71`).
 - The output folder name must match `\A[A-Za-z0-9_-]+\z` (`DesktopBuild.cs:76`).
@@ -23,7 +23,7 @@ Piko's offline voice files.
 - Only one Kokoro model file ships: the other variant is deleted from the output (`DesktopBuild.cs:202-204`).
 
 ## Side Effects
-`<root>` = the Unity project root `E:\Ders\Bitirme\interactive-vr-simulation` (`Directory.GetParent(Application.dataPath)`).
+`<root>` = the Unity project root (`Directory.GetParent(Application.dataPath)`).
 StreamingAssets = `<root>\Assets\StreamingAssets`.
 
 - WRITE: `DesktopBuild.cs:57` | creates the target folder for each copied GLB | `<root>\Assets\StreamingAssets\WorkplaceStudio\<dir of project.modelFile>\`
