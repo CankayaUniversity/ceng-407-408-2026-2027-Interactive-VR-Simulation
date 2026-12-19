@@ -207,8 +207,11 @@ namespace WorkplaceStudio.Tests
             Assert.That(window, Is.Not.Null, "No Create window.");
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
             var texts = window.Query<Label>().ToList().Select(l => l.text).ToList();
-            foreach (var text in new[] { "From a photo", "Import a GLB model", "Open a project folder" })
+            foreach (var text in new[] { "Create a scene", "Drop a photo of one room" })
                 Assert.That(texts.Any(t => string.Equals(t, text, StringComparison.OrdinalIgnoreCase)), Is.True, text);
+            Assert.That(window.Query<Button>().ToList().Any(b => b.text == "Import a GLB model"), Is.True, "Import a GLB model");
+            Assert.That(window.Query<Button>().ToList().Any(b => b.text == "Choose photo…"), Is.True, "Choose photo…");
+            Assert.That(window.Query<TextElement>().ToList().Any(t => t.text == "Open a project folder"), Is.False, "Open a project folder stayed in Create.");
             var start = window.Query<Button>().ToList().FirstOrDefault(b => b.text == "Create scene");
             Assert.That(start, Is.Not.Null, "No Create scene button.");
             Assert.That(start.enabledSelf, Is.False, "Create scene is on without a photo.");
@@ -222,6 +225,19 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Shell.HandleEscape(), Is.True);
             yield return null;
             Assert.That(window.ClassListContains("iris--open"), Is.False);
+
+            // Open a project folder now lives in the Scenes library header.
+            yield return WaitUntil(() => !host.Shell.WindowOpen, 3f);
+            Press(ui.Q<Button>("topbar-scenes"));
+            var sheet = ui.Q(className: "scenes-sheet");
+            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open"), 5f);
+            var openFolder = sheet.Q<Button>("library-open-folder");
+            Assert.That(openFolder, Is.Not.Null);
+            Assert.That(openFolder.text, Is.EqualTo("Open a project folder"));
+            yield return WaitUntil(() => UiTestHelpers.IsShown(openFolder), 2f);
+            Assert.That(UiTestHelpers.IsShown(openFolder), Is.True);
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            yield return null;
         }
 
         [UnityTest] public IEnumerator SettingsSaveMotionAndPikoLanguage()
@@ -338,9 +354,8 @@ namespace WorkplaceStudio.Tests
             Assert.That(create, Is.Not.Null, "No Create window.");
             yield return WaitUntil(() => create.ClassListContains("iris--open"), 2f);
             AssertSplitAndTitleRow(create, "create-window-close");
-            var createKickers = create.Query<Label>(className: "iris-kicker").ToList();
-            Assert.That(createKickers.First().text, Is.EqualTo("From a photo"));
-            foreach (var kicker in createKickers) Assert.That(kicker.text.Any(char.IsLower), Is.True, kicker.text);
+            Assert.That(create.Q<Label>(className: "iris-title").text, Is.EqualTo("Create a scene"));
+            Assert.That(create.Query<Label>(className: "iris-kicker").ToList(), Is.Empty);
             Assert.That(host.Shell.HandleEscape(), Is.True);
             yield return WaitUntil(() => !host.Shell.WindowOpen, 2f);
 

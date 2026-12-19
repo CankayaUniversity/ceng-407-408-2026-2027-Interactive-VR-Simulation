@@ -104,6 +104,8 @@ namespace WorkplaceStudio.Desktop
             search.textEdition.placeholder = "Search by name";
             search.RegisterValueChangedCallback(_ => UpdateShown());
             head.Add(search);
+            var openFolder = StudioButtons.Make("Open a project folder", "secondary", () => host.OpenProjectFolder(), StudioIconKind.Folder, "library-open-folder");
+            openFolder.AddToClassList("library-open-folder"); head.Add(openFolder);
             var all = new Button(() => { if (this.active()) Open(); }) { name = "strip-all", text = "All scenes ↑" };
             all.AddToClassList("strip-all"); head.Add(all);
             // Esc and Scenes close the library from the keyboard, so ↓ stays out of the Tab order (search, then scenes).

@@ -18,9 +18,9 @@ namespace WorkplaceStudio.Desktop
         const float FadeSeconds = .3f;
 
         readonly IStudioHost host;
-        readonly VisualElement surface, content, titleActions, pictureExtra;
+        readonly VisualElement surface, content, titleActions, picture, pictureScrim, pictureMeta, pictureExtra, picturePlaceholder, footer;
         readonly Image pictureImage;
-        readonly Label pictureCaption, pictureSub;
+        readonly Label heading, pictureCaption, pictureSub, picturePlaceholderText;
         readonly Button close;
         readonly ScrollView scroll;
         readonly Func<bool> escape;
@@ -43,27 +43,34 @@ namespace WorkplaceStudio.Desktop
             float share = PictureShare;
             if (share > 0f)
             {
-                var picture = Box("iris-picture"); picture.pickingMode = PickingMode.Ignore;
+                picture = Box("iris-picture"); picture.pickingMode = PickingMode.Ignore;
                 picture.style.width = Length.Percent(share * 100f);
                 surface.Add(picture);
                 pictureImage = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
                 pictureImage.AddToClassList("iris-picture-image"); picture.Add(pictureImage);
-                var scrim = Box("iris-picture-scrim"); scrim.pickingMode = PickingMode.Ignore; picture.Add(scrim);
+                pictureScrim = Box("iris-picture-scrim"); pictureScrim.pickingMode = PickingMode.Ignore; picture.Add(pictureScrim);
+                picturePlaceholder = Box("iris-picture-placeholder"); picturePlaceholder.pickingMode = PickingMode.Ignore;
+                picturePlaceholder.style.display = DisplayStyle.None;
+                picturePlaceholder.Add(new ThresholdMark(64));
+                picturePlaceholderText = Text("", "iris-picture-placeholder-text");
+                picturePlaceholder.Add(picturePlaceholderText);
+                picture.Add(picturePlaceholder);
                 var brand = Box("iris-picture-brand"); brand.pickingMode = PickingMode.Ignore;
                 brand.Add(new ThresholdMark(22));
                 var wordmark = Text("Dryrun", "iris-picture-wordmark"); StudioTheme.ApplyWordmark(wordmark); brand.Add(wordmark);
                 picture.Add(brand);
-                var meta = Box("iris-picture-meta"); meta.pickingMode = PickingMode.Ignore;
-                pictureCaption = Text("", "iris-picture-caption"); meta.Add(pictureCaption);
-                pictureSub = Text("", "iris-picture-sub"); meta.Add(pictureSub);
-                pictureExtra = Box("iris-picture-extra"); pictureExtra.pickingMode = PickingMode.Ignore; meta.Add(pictureExtra);
-                picture.Add(meta);
+                pictureMeta = Box("iris-picture-meta"); pictureMeta.pickingMode = PickingMode.Ignore;
+                pictureCaption = Text("", "iris-picture-caption"); pictureMeta.Add(pictureCaption);
+                pictureSub = Text("", "iris-picture-sub"); pictureMeta.Add(pictureSub);
+                pictureExtra = Box("iris-picture-extra"); pictureExtra.pickingMode = PickingMode.Ignore; pictureMeta.Add(pictureExtra);
+                picture.Add(pictureMeta);
             }
             var main = Box("iris-main"); surface.Add(main);
             scroll = new ScrollView(ScrollViewMode.Vertical); scroll.AddToClassList("iris-scroll"); main.Add(scroll);
             content = new VisualElement(); content.AddToClassList("iris-content"); scroll.Add(content);
+            footer = Box("iris-foot"); footer.style.display = DisplayStyle.None; main.Add(footer);
             var titleRow = Box("iris-title-row"); content.Add(titleRow);
-            var heading = new Label(title) { pickingMode = PickingMode.Ignore };
+            heading = new Label(title) { pickingMode = PickingMode.Ignore };
             heading.AddToClassList("iris-title"); StudioTheme.ApplyDisplay(heading); titleRow.Add(heading);
             titleActions = Box("iris-title-actions"); titleRow.Add(titleActions);
             var esc = new Label("Esc") { pickingMode = PickingMode.Ignore };
@@ -126,14 +133,31 @@ namespace WorkplaceStudio.Desktop
 
         protected virtual float PictureShare => 0f;
         protected VisualElement PictureExtra => pictureExtra;
+        protected VisualElement Footer => footer;
+        protected ScrollView Scroll => scroll;
 
-        protected void ShowPicture(Texture image, string caption, string sub)
+        protected void SetTitle(string title) { if (heading != null) heading.text = title ?? ""; }
+
+        protected void ShowPicture(Texture image, string caption, string sub, string placeholder = null)
         {
             if (pictureImage == null) return;
+            bool empty = image == null && string.IsNullOrEmpty(caption) && string.IsNullOrEmpty(sub);
             pictureImage.image = image;
             pictureImage.style.display = image != null ? DisplayStyle.Flex : DisplayStyle.None;
+            pictureScrim.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+            picture.EnableInClassList("iris-picture--empty", empty);
             pictureCaption.text = caption ?? "";
+            pictureCaption.style.display = string.IsNullOrEmpty(caption) ? DisplayStyle.None : DisplayStyle.Flex;
             pictureSub.text = sub ?? "";
+            pictureSub.style.display = string.IsNullOrEmpty(sub) ? DisplayStyle.None : DisplayStyle.Flex;
+            bool showMeta = !empty && (!string.IsNullOrEmpty(caption) || !string.IsNullOrEmpty(sub) || (pictureExtra != null && pictureExtra.childCount > 0));
+            pictureMeta.style.display = showMeta ? DisplayStyle.Flex : DisplayStyle.None;
+            if (picturePlaceholder != null)
+            {
+                bool showPlaceholder = image == null && !string.IsNullOrEmpty(placeholder);
+                picturePlaceholderText.text = placeholder ?? "";
+                picturePlaceholder.style.display = showPlaceholder ? DisplayStyle.Flex : DisplayStyle.None;
+            }
         }
 
         // Fills the content under the title once, on the first opening.

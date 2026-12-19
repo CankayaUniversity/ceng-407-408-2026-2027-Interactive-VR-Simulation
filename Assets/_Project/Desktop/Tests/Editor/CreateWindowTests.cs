@@ -1,0 +1,345 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+using WorkplaceStudio.Desktop;
+using Object = UnityEngine.Object;
+using Pose = WorkplaceStudio.Core.Pose;
+
+namespace WorkplaceStudio.Tests
+{
+    public sealed class CreateWindowTests
+    {
+        const string ScenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
+        GameObject player;
+        InputGateTestWindow testWindow;
+        IStudioHost host;
+        VisualElement ui;
+        string dataFolder, savedData, savedProjects, savedEngine;
+
+        [UnityTearDown] public IEnumerator CleanUp()
+        {
+            if (player != null) Object.Destroy(player);
+            if (testWindow != null) testWindow.Close();
+            yield return null;
+            if (dataFolder != null)
+            {
+                Environment.SetEnvironmentVariable(StudioPaths.DataVariable, savedData);
+                Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, savedProjects);
+                Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", null);
+                Environment.SetEnvironmentVariable(SceneEngine.Variable, savedEngine);
+                try { if (Directory.Exists(dataFolder)) Directory.Delete(dataFolder, true); }
+                catch (IOException) { }
+            }
+            if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+
+        [UnityTest] public IEnumerator EmptyCreateShowsDropAreaAndLockedButton()
+        {
+            yield return new EnterPlayMode();
+            yield return EmptyCreateShowsDropAreaAndLockedButtonInPlayMode();
+        }
+
+        IEnumerator EmptyCreateShowsDropAreaAndLockedButtonInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "create-drop-area")), Is.True);
+            var start = window.Q<Button>("create-start");
+            Assert.That(start.enabledSelf, Is.False);
+            Assert.That(StudioButtons.CurrentIcon(start), Is.EqualTo(StudioIconKind.Lock));
+            Assert.That(window.Q<Label>(className: "create-reason").text, Is.EqualTo("Add at least one photo to start."));
+            var placeholder = window.Q<Label>(className: "iris-picture-placeholder-text");
+            Assert.That(UiTestHelpers.IsShown(placeholder), Is.True);
+            Assert.That(placeholder.text, Is.EqualTo("Your room will appear here"));
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "iris-picture-caption")), Is.False);
+            Assert.That(window.Query<TextElement>().ToList().Any(t => t.text == "Open a project folder"), Is.False);
+        }
+
+        [UnityTest] public IEnumerator OnePhotoFillsTheTrayAndASecondReplacesIt()
+        {
+            yield return new EnterPlayMode();
+            yield return OnePhotoFillsTheTrayAndASecondReplacesItInPlayMode();
+        }
+
+        IEnumerator OnePhotoFillsTheTrayAndASecondReplacesItInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var first = WriteTestJpg("first.jpg");
+            var second = WriteTestJpg("second.jpg");
+
+            Assert.That(window.UsePhoto(first), Is.True);
+            yield return null;
+            var tray = window.Q(className: "create-media-tray");
+            Assert.That(UiTestHelpers.IsShown(tray), Is.True);
+            var thumbs = tray.Query(className: "media-thumb").ToList().Where(UiTestHelpers.IsShown).ToList();
+            Assert.That(thumbs.Count, Is.EqualTo(1));
+            Assert.That(tray.Query<TextElement>().ToList().Any(t => t.text == "Add more"), Is.False);
+            Assert.That(window.Q<Label>(className: "create-count").text, Is.EqualTo("1 of 1"));
+            Assert.That(window.Q<Button>("create-start").enabledSelf, Is.True);
+
+            Assert.That(window.UsePhoto(second), Is.True);
+            yield return null;
+            thumbs = tray.Query(className: "media-thumb").ToList().Where(UiTestHelpers.IsShown).ToList();
+            Assert.That(thumbs.Count, Is.EqualTo(1));
+            Assert.That(window.Photo, Is.EqualTo(second));
+        }
+
+        [UnityTest] public IEnumerator UnsupportedFileShowsTheErrorRowAndKeepsCreateUsable()
+        {
+            yield return new EnterPlayMode();
+            yield return UnsupportedFileShowsTheErrorRowAndKeepsCreateUsableInPlayMode();
+        }
+
+        IEnumerator UnsupportedFileShowsTheErrorRowAndKeepsCreateUsableInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var good = WriteTestJpg("room.jpg");
+            var bad = Path.Combine(dataFolder, "x.webp");
+            File.WriteAllBytes(bad, new byte[] { 1, 2, 3, 4 });
+
+            Assert.That(window.UsePhoto(good), Is.True);
+            Assert.That(window.UsePhoto(bad), Is.False);
+            yield return null;
+
+            var errorRow = window.Q(className: "create-error-row");
+            Assert.That(UiTestHelpers.IsShown(errorRow), Is.True);
+            Assert.That(errorRow.Q<Label>(className: "create-error-text").text, Does.Contain("isn't supported"));
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "media-thumb--invalid")), Is.True);
+            Assert.That(window.Q<Label>(className: "media-thumb-caption").text, Is.EqualTo("x.webp · Not supported"));
+            Assert.That(window.Q<Label>(className: "create-count").text, Is.EqualTo("1 of 1 usable"));
+            Assert.That(window.Q<Button>("create-start").enabledSelf, Is.True);
+            Assert.That(ui.Q(className: "modal-card"), Is.Null);
+
+            Press(errorRow.Query<Button>().ToList().First(b => b.text == "Remove it"));
+            yield return null;
+            Assert.That(UiTestHelpers.IsShown(errorRow), Is.False);
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "media-thumb--invalid")), Is.False);
+            Assert.That(window.Q<Label>(className: "create-count").text, Is.EqualTo("1 of 1"));
+            Assert.That(window.Q<Button>("create-start").enabledSelf, Is.True);
+        }
+
+        [UnityTest] public IEnumerator ModeLabelsAndDot()
+        {
+            yield return new EnterPlayMode();
+            yield return ModeLabelsAndDotInPlayMode();
+        }
+
+        IEnumerator ModeLabelsAndDotInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var segments = window.Query<Button>(className: "iris-segment").ToList();
+            Assert.That(segments.Select(s => s.text).ToArray(), Is.EqualTo(new[] { "Detailed · about 15 min", "Quick · about 1 min" }));
+            Assert.That(segments[0].ClassListContains("iris-segment--on"), Is.True);
+            Assert.That(segments[1].ClassListContains("iris-segment--on"), Is.False);
+            Assert.That(segments[0].resolvedStyle.backgroundImage.texture, Is.Not.Null);
+
+            Press(segments[1]);
+            yield return null;
+            Assert.That(segments[1].ClassListContains("iris-segment--on"), Is.True);
+            Assert.That(segments[0].ClassListContains("iris-segment--on"), Is.False);
+            Assert.That(window.Q<Label>(className: "create-mode-hint").text, Is.EqualTo("Quick gives a rough room in a minute, made on this computer."));
+
+            Press(segments[0]);
+            yield return null;
+            Assert.That(segments[0].ClassListContains("iris-segment--on"), Is.True);
+            Assert.That(segments[1].ClassListContains("iris-segment--on"), Is.False);
+        }
+
+        [UnityTest] public IEnumerator PinnedFooterKeepsCreateVisibleAtSmallHeight()
+        {
+            yield return new EnterPlayMode();
+            yield return PinnedFooterKeepsCreateVisibleAtSmallHeightInPlayMode();
+        }
+
+        IEnumerator PinnedFooterKeepsCreateVisibleAtSmallHeightInPlayMode()
+        {
+            yield return LoadStudio();
+            testWindow.position = new Rect(50, 50, 1366, 768);
+            yield return null;
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var footSlot = window.Q(className: "iris-foot");
+            yield return WaitUntil(() => UiTestHelpers.IsShown(footSlot), 2f, () => "Pinned footer did not show under 800 px.");
+            var start = window.Q<Button>("create-start");
+            Assert.That(start.worldBound.yMax, Is.LessThanOrEqualTo(testWindow.rootVisualElement.worldBound.yMax + 0.5f));
+        }
+
+        [Test] public void BuildingStateShowsLayersAndStopsOnConfirm()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                stub.Job = new SceneJob
+                {
+                    Mode = "atelier", Title = "Nursing room", Progress = 0.52,
+                    Started = new DateTime(2026, 12, 19, 14, 2, 0), LatestStage = 3
+                };
+                stub.Job.Stages[1] = new SceneStage { Number = 1, Name = "Form", Seconds = 100 };
+                stub.Job.Stages[2] = new SceneStage { Number = 2, Name = "Colour", Seconds = 125 };
+                stub.Job.Stages[3] = new SceneStage { Number = 3, Name = "Material", Seconds = 150 };
+                stub.JobRunning = true;
+
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                Assert.That(window.ShowingBuilding, Is.True);
+                Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Building Nursing room"));
+                var rows = window.Query(className: "create-layer-row").ToList().Where(r => r.style.display != DisplayStyle.None).ToList();
+                Assert.That(rows.Count, Is.EqualTo(7));
+                Assert.That(rows[0].ClassListContains("create-layer-row--done"), Is.True);
+                Assert.That(rows[0].Q<Label>(className: "create-layer-time").text, Is.EqualTo("1:40"));
+                Assert.That(rows[2].ClassListContains("create-layer-row--done"), Is.True);
+                Assert.That(rows[2].Q<Label>(className: "create-layer-time").text, Is.EqualTo("2:30"));
+                Assert.That(rows[3].ClassListContains("create-layer-row--current"), Is.True);
+                Assert.That(rows[3].Q<Label>(className: "create-layer-name").text, Is.EqualTo("Light"));
+                Assert.That(rows[4].ClassListContains("create-layer-row--done") || rows[4].ClassListContains("create-layer-row--current"), Is.False);
+
+                PressButton(window.Query<Button>().ToList().First(b => b.text == "Hide"));
+                Assert.That(window.IsOpen, Is.False);
+                Assert.That(stub.Stopped, Is.False);
+
+                window.Open(Vector2.zero);
+                PressButton(window.Query<Button>().ToList().First(b => b.text == "Stop building"));
+                Assert.That(stub.ConfirmTitle, Is.EqualTo("Stop and lose this build?"));
+                Assert.That(stub.Stopped, Is.False);
+                stub.ConfirmYes();
+                Assert.That(stub.Stopped, Is.True);
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
+        string WriteTestJpg(string name)
+        {
+            var path = Path.Combine(dataFolder, name);
+            var tex = new Texture2D(64, 64);
+            File.WriteAllBytes(path, tex.EncodeToJPG());
+            Object.DestroyImmediate(tex);
+            return path;
+        }
+
+        IEnumerator OpenCreateWindow()
+        {
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+            Press(ui.Q<Button>("topbar-create"));
+            var window = ui.Q<CreateWindow>();
+            Assert.That(window, Is.Not.Null);
+            yield return WaitUntil(() => window.ClassListContains("iris--open") && !window.Moving, 3f);
+            yield return null;
+        }
+
+        static void Press(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            button.Focus();
+            Assert.That(button.focusController?.focusedElement, Is.SameAs(button), "The button did not take the keyboard.");
+            using (var evt = NavigationSubmitEvent.GetPooled()) button.SendEvent(evt);
+        }
+
+        static void PressButton(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            using (var evt = NavigationSubmitEvent.GetPooled()) { evt.target = button; button.SendEvent(evt); }
+        }
+
+        IEnumerator LoadStudio(Action<string> prepare = null)
+        {
+            savedData = Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
+            savedProjects = Environment.GetEnvironmentVariable(StudioPaths.ProjectsVariable);
+            savedEngine = Environment.GetEnvironmentVariable(SceneEngine.Variable);
+            Environment.SetEnvironmentVariable("WORKPLACE_TEST_ENGINE", "ready");
+            dataFolder = Path.Combine(Path.GetTempPath(), "WorkplaceStudioCreateTest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(dataFolder, "Projects"));
+            Environment.SetEnvironmentVariable(StudioPaths.DataVariable, dataFolder);
+            Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, Path.Combine(dataFolder, "Projects"));
+            prepare?.Invoke(Path.Combine(dataFolder, "Projects"));
+            var opening = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
+            while (!opening.isDone) yield return null;
+            player = SceneManager.GetSceneByPath(ScenePath).GetRootGameObjects().First(o => o.GetComponent<DesktopBootstrap>() != null);
+            host = player.GetComponent<DesktopBootstrap>();
+            ui = player.GetComponent<UIDocument>().rootVisualElement;
+            testWindow = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            testWindow.ShowUtility(); testWindow.position = new Rect(50, 50, 1200, 700); testWindow.rootVisualElement.Add(ui);
+            yield return null;
+        }
+
+        static IEnumerator WaitUntil(Func<bool> done, float seconds, Func<string> state = null)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (!done() && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(done(), Is.True, "Still waiting after " + seconds + " s." + (state != null ? " " + state() : ""));
+        }
+
+        sealed class StubHost : IStudioHost
+        {
+            public VisualElement Root { get; }
+            public DesktopNavigation Navigation => null;
+            public StudioShell Shell { get; }
+            public StudioSettings Settings { get; } = new StudioSettings { reduceMotion = true };
+            public IReadOnlyList<SceneEntry> Scenes { get; } = Array.Empty<SceneEntry>();
+            public RecentScenes Recent { get; } = new RecentScenes();
+            public EngineState Engine { get; } = new EngineState { Found = true, Checked = true, AtelierReady = true };
+            public SceneEntry Backdrop => null;
+            public TrainingProject BackdropProject => null;
+            public bool JobRunning { get; set; }
+            public SceneJob Job { get; set; }
+            public string JobPhoto => null;
+            public string JobHeading => null;
+            public string EngineRoot => "engine";
+            public bool Stopped;
+            public string ConfirmTitle;
+            public Action ConfirmYes;
+
+            public StubHost(VisualElement root) { Root = root; Shell = new StudioShell(Root); }
+            public void RefreshScenes() { }
+            public Task<bool> ShowBackdrop(SceneEntry scene) => Task.FromResult(false);
+            public Vector3 PointWorldPosition(Hotspot spot) => Vector3.zero;
+            public void Glide(Pose pose, float seconds, Action<DesktopMoveResult> done) { }
+            public void AskPiko(SceneEntry scene, Hotspot spot) { }
+            public Task EnterScene(SceneEntry scene, EnterMode mode, VisualElement from = null) => Task.CompletedTask;
+            public void GoHome(bool openLibrary) { }
+            public void ShowJobScreen() { }
+            public void StopPhotoJob() { Stopped = true; JobRunning = false; }
+            public void ShowCreate(VisualElement from) { }
+            public void CheckEngine() { }
+            public void RefreshEngine(Action done) => done?.Invoke();
+            public void ShowSettings(VisualElement from) { }
+            public void SaveSettings() { }
+            public bool LocateEngine() => false;
+            public string PickPhoto() => null;
+            public bool ImportModel() => false;
+            public bool OpenProjectFolder() => false;
+            public void StartPhotoJob(string photo, string request, bool atelier) { }
+            public void StartRebuild(SceneEntry scene) { }
+            public void ShowRevise(SceneEntry scene, VisualElement from) { }
+            public void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos) { }
+            public void Notice(string title, string text) { }
+            public void Confirm(string title, string text, Action yes) { ConfirmTitle = title; ConfirmYes = yes; }
+        }
+    }
+}
+#endif

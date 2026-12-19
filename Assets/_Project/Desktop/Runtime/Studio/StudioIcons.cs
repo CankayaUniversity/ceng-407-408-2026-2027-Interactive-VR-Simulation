@@ -7,7 +7,7 @@ namespace WorkplaceStudio.Desktop
 {
     public enum StudioIconKind
     {
-        Scenes, Create, Settings, Glb, Close, Plus, Play, Language, Layers, Piko, Motion, About, Check, Lock, Trash, Sun, Moon, Folder, Search
+        Scenes, Create, Settings, Glb, Close, Plus, Play, Language, Layers, Piko, Motion, About, Check, Lock, Trash, Sun, Moon, Folder, Search, Photos, Alert
     }
 
     // Crisp vector icons from the Threshold set, drawn on a 24x24 grid in resolvedStyle.color.
@@ -125,6 +125,18 @@ namespace WorkplaceStudio.Desktop
             {
                 p.CircleStroke(10.5f, 10.5f, 6.5f);
                 p.LineSegment(15.5f, 15.5f, 20f, 20f);
+            },
+            [StudioIconKind.Photos] = p =>
+            {
+                p.RoundedRect(3.5f, 5f, 17f, 14f, 2.5f);
+                p.Polyline(false, 3.5f, 15.5f, 8.5f, 11f, 12.5f, 14.5f, 15.5f, 12f, 20.5f, 16f);
+                p.Dot(15.5f, 9f, 1.5f);
+            },
+            [StudioIconKind.Alert] = p =>
+            {
+                p.CircleStroke(12f, 12f, 9f);
+                p.LineSegment(12f, 7.5f, 12f, 12.5f);
+                p.Dot(12f, 16f, 1.15f);
             },
         };
 

@@ -44,8 +44,11 @@ namespace WorkplaceStudio.Desktop
         // The photo job running in the background, if any.
         bool JobRunning { get; }
         SceneJob Job { get; }
+        string JobPhoto { get; }
+        string JobHeading { get; }
         void ShowJobScreen();
-        // Create opens as a circle from `from` (its centre); while a scene is being built the job screen opens instead.
+        void StopPhotoJob();
+        // Create opens as a circle from `from` (its centre); while a scene is being built it opens in the building view.
         void ShowCreate(VisualElement from);
         // The scene engine's folder (null when it is not on this computer); CheckEngine starts the engine's status check,
         // whose result shows in Engine (Checked, AtelierReady).
@@ -71,5 +74,6 @@ namespace WorkplaceStudio.Desktop
         void ShowRevise(SceneEntry scene, VisualElement from);
         void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos);
         void Notice(string title, string text);
+        void Confirm(string title, string text, Action yes);
     }
 }

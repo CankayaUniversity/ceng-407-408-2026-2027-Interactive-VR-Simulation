@@ -29,13 +29,7 @@ namespace WorkplaceStudio.Desktop
         bool sceneOpen;
         // What the finished job leaves in the project's source/ folder: filled in when it starts, completed at the end.
         SceneJobSources sceneSources;
-        Texture2D scenePhotoTexture, sceneShotTexture;
-        string sceneShotShown;
-        // Elements of the running view that change while the job runs.
-        Image sceneShot, sceneShotBack; Label sceneVoice, sceneStageName, sceneElapsed, sceneBannerNumber, sceneBannerName; ProgressBar sceneProgress; ScrollView sceneLog;
-        VisualElement sceneTracker, sceneBanner; int sceneLogShown, sceneStagesShown = -1, sceneBannerStage = -1;
-        Texture2D sceneShotPrevious;
-        string sceneVoiceFull = ""; int sceneVoiceShown; IVisualElementScheduledItem sceneTypewriter;
+        Texture2D sceneShotTexture;
         // The 3D reveal of a finished scene.
         SceneForge forge; VisualElement forgeOverlay; Label forgeNumber, forgeName, forgeVoice;
         // The engine's status check (python -m web.engine status), run once per engine folder; written from a worker
@@ -49,8 +43,12 @@ namespace WorkplaceStudio.Desktop
         readonly List<Action> engineWaiting = new List<Action>();
         CreateWindow create;
         ReviseWindow revise;
-        // The job screen's heading while the job runs ("Revising Ward"); null for a new scene from a photo.
+        // The heading while a Revise or Rebuild job runs ("Revising Ward"); null for a new scene from a photo.
         string sceneHeading;
+
+        public string JobPhoto => scenePhoto;
+        public string JobHeading => sceneHeading;
+        public void StopPhotoJob() => StopPhotoScene();
 
         string SceneSettingsFile => Path.Combine(Path.GetDirectoryName(ProjectsDirectory) ?? ProjectsDirectory, "scene-engine.json");
 
@@ -69,11 +67,10 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(SceneSettingsFile, new JObject { ["root"] = root }.ToString());
         }
 
-        // Create, or the job screen while a scene is being built. The circle opens from `from` (its centre).
+        // Create (or its building view while a scene is being built). The circle opens from `from` (its centre).
         public void ShowCreate(VisualElement from)
         {
             if (practiceLoading != null || entering != null || destroyed) return;
-            if (JobRunning) { ShowPhotoScene(); return; }
             OpenCreate(from?.panel != null ? from.worldBound.center : root.worldBound.center);
         }
 
@@ -81,10 +78,11 @@ namespace WorkplaceStudio.Desktop
         {
             if (create == null) { create = new CreateWindow(this); shell.Windows.Add(create); }
             navigation.ReleasePointer();
-            create.Open(origin);
+            if (create.IsOpen) create.RefreshJob();
+            else create.Open(origin);
         }
 
-        // A photo dropped onto the window goes to Create while it is open.
+        // A photo dropped onto the window goes to Create while it is open and not building.
         void FilesDropped(string[] files)
         {
             if (files == null) return;
@@ -93,7 +91,7 @@ namespace WorkplaceStudio.Desktop
                 foreach (var file in files) revise.AddPhoto(file);
                 return;
             }
-            if (create == null || !create.IsOpen) return;
+            if (create == null || !create.IsOpen || JobRunning) return;
             var photo = files.FirstOrDefault(f => new[] { ".jpg", ".jpeg", ".png" }.Contains(Path.GetExtension(f).ToLowerInvariant())) ?? files.FirstOrDefault();
             if (photo != null) create.UsePhoto(photo);
         }
@@ -211,8 +209,6 @@ namespace WorkplaceStudio.Desktop
                 catch (Exception error) { ShowNotice("Could not start the scene engine", error.Message); return; }
                 var source = SceneSource.Photo(scene.Folder) ?? photos.FirstOrDefault();
                 scenePhoto = source; sceneRequest = request ?? "";
-                if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
-                scenePhotoTexture = source != null ? ThumbnailCapture.Load(source, 1600, 1600) : null;
                 sceneSources = new SceneJobSources
                 {
                     Mode = "atelier", Request = sceneRequest, DerivedFrom = scene.ProjectId, Version = SceneVersions.VersionOf(title),
@@ -221,7 +217,7 @@ namespace WorkplaceStudio.Desktop
                 sceneHeading = "Revising " + scene.Title;
                 if (!StartSceneProcess(SceneEngine.ReviseArguments(scene.Folder, sceneRequestFile, photos, title), new SceneJob { Mode = "atelier" })) return;
                 revise?.Close();
-                OpenJobScreen();
+                OpenCreate(root.worldBound.center);
             });
         }
 
@@ -246,15 +242,12 @@ namespace WorkplaceStudio.Desktop
             }
             catch (Exception error) { ShowNotice("Could not start the scene engine", error.Message); return; }
             scenePhoto = photo; sceneRequest = request ?? "";
-            if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
-            scenePhotoTexture = ThumbnailCapture.Load(photo, 1600, 1600);
             sceneSources = new SceneJobSources
             {
                 Mode = atelier ? "atelier" : "fast", Request = sceneRequest, Photos = new[] { photo }, DerivedFrom = derivedFrom, Version = version
             };
             if (!StartSceneProcess(SceneEngine.Arguments(photo, sceneRequestFile, atelier, title ?? ""), new SceneJob { Mode = atelier ? "atelier" : "fast" })) return;
-            create?.Close();
-            OpenJobScreen();
+            OpenCreate(root.worldBound.center);
         }
 
         // Runs the engine with these arguments and follows its events in `job`; false (with a notice) when it cannot
@@ -294,12 +287,11 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        // The job screen (while a job runs or after it ended) covers the window; the scene behind the home screen
-        // stays loaded and waits. Without a job, Create opens instead.
+        // Create's building view while a job runs; the finished result screen once it ends. Without a job, Create opens.
         void ShowPhotoScene()
         {
             if (practiceLoading != null) return;
-            if (sceneJob == null) { ShowCreate(null); return; }
+            if (sceneJob == null || JobRunning) { ShowCreate(null); return; }
             GuardChanges(OpenJobScreen);
         }
 
@@ -316,13 +308,12 @@ namespace WorkplaceStudio.Desktop
 
         void RenderPhotoScene()
         {
-            dashboard.Clear(); sceneShot = null; sceneLogShown = 0; sceneStagesShown = -1; sceneShotShown = null;
-            if (sceneJob == null) { LeavePhotoScene(); return; }
+            dashboard.Clear();
+            if (sceneJob == null || !sceneJob.Finished) { LeavePhotoScene(); return; }
             var top = Box("actions"); top.Add(Button("← Home", LeavePhotoScene)); dashboard.Add(top);
-            var title = Label(sceneJob.Finished ? (sceneJob.Succeeded ? "Your scene is ready" : "The scene could not be made") : sceneHeading ?? "Building a scene from your photo", "hero-title");
+            var title = Label(sceneJob.Succeeded ? "Your scene is ready" : "The scene could not be made", "hero-title");
             StudioTheme.ApplyDisplay(title); dashboard.Add(title);
-            if (!sceneJob.Finished) RenderSceneRunning();
-            else RenderSceneResult();
+            RenderSceneResult();
         }
 
         // Runs on the UI thread: applies new engine lines and refreshes the open view.
@@ -343,76 +334,22 @@ namespace WorkplaceStudio.Desktop
                     Message("Scene ready: " + sceneJob.Title);
                 }
             }
-            if (!sceneOpen) return;
-            if (sceneJob.Finished && sceneShot != null) { RenderPhotoScene(); return; }
-            if (changed || sceneElapsed != null) UpdateSceneRunning();
-        }
-
-        void RenderSceneRunning()
-        {
-            dashboard.Add(Label(sceneJob.Mode == "atelier" ? "Claude is building the scene in Blender, one layer at a time." : "The local pipeline is turning the photo into a scene.", "hero-description"));
-            var row = Box("scene-run"); dashboard.Add(row);
-            var view = Box("scene-run-view"); row.Add(view);
-            // Two stacked images: each new layer render fades in over the previous one and slowly drifts closer.
-            var frame = Box("scene-shot"); frame.AddToClassList("scene-shot-frame"); view.Add(frame);
-            sceneShotBack = new Image { scaleMode = ScaleMode.ScaleAndCrop }; sceneShotBack.AddToClassList("scene-shot-layer"); frame.Add(sceneShotBack);
-            sceneShot = new Image { scaleMode = ScaleMode.ScaleAndCrop }; sceneShot.AddToClassList("scene-shot-layer"); frame.Add(sceneShot);
-            if (scenePhotoTexture != null) sceneShot.image = scenePhotoTexture;
-            sceneBanner = Box("scene-banner"); sceneBanner.pickingMode = PickingMode.Ignore;
-            sceneBannerNumber = Label("", "scene-banner-number"); sceneBannerName = Label("", "scene-banner-name");
-            sceneBanner.Add(sceneBannerNumber); sceneBanner.Add(sceneBannerName); frame.Add(sceneBanner);
-            sceneBannerStage = -1; sceneVoiceFull = ""; sceneVoiceShown = 0;
-            sceneStageName = Label("", "card-title"); view.Add(sceneStageName);
-            sceneVoice = Label("", "scene-voice"); view.Add(sceneVoice);
-            var side = Box("scene-run-side"); row.Add(side);
-            sceneTracker = Box("scene-tracker"); side.Add(sceneTracker);
-            sceneProgress = new ProgressBar { lowValue = 0, highValue = 100 }; side.Add(sceneProgress);
-            sceneElapsed = Label("", "muted"); side.Add(sceneElapsed);
-            side.Add(Label("LOG", "section-title"));
-            sceneLog = new ScrollView(); sceneLog.AddToClassList("scene-log"); side.Add(sceneLog);
-            side.Add(Button("Stop", () => Confirm("Stop generating?", "The engine is stopped and this scene is not saved.", StopPhotoScene), "danger"));
-            UpdateSceneRunning();
-        }
-
-        void UpdateSceneRunning()
-        {
-            if (sceneShot == null || sceneJob == null) return;
-            var latest = sceneJob.LatestStage > 0 ? sceneJob.Stages[sceneJob.LatestStage] : null;
-            if (latest?.ImagePath != null && latest.ImagePath + latest.Redone + latest.Seconds != sceneShotShown && File.Exists(latest.ImagePath))
+            if (create != null && create.IsOpen)
             {
-                try
+                if (sceneJob.Finished)
                 {
-                    var texture = new Texture2D(2, 2);
-                    if (texture.LoadImage(File.ReadAllBytes(latest.ImagePath)))
+                    if (create.ShowingBuilding)
                     {
-                        ShowSceneShot(texture);
-                        sceneShotShown = latest.ImagePath + latest.Redone + latest.Seconds;
+                        create.Close(true);
+                        OpenJobScreen();
                     }
-                    else Destroy(texture);
+                    return;
                 }
-                catch (IOException) { } // the engine may still be writing it: the next tick tries again
+                if (changed) create.RefreshJob();
+                return;
             }
-            sceneStageName.text = latest == null ? "Reading the photo…" : $"Layer {latest.Number} of 7 · {StageLabels[latest.Number - 1]}" + (latest.Redone ? " · redone" : "");
-            if (latest != null && latest.Number != sceneBannerStage) { sceneBannerStage = latest.Number; ShowBanner(sceneBanner, sceneBannerNumber, sceneBannerName, latest.Number - 1); }
-            TypeVoice(sceneJob.Voice ?? "");
-            if (sceneStagesShown != sceneJob.LatestStage)
-            {
-                sceneTracker.Clear();
-                for (int n = 1; n <= 7; n++)
-                {
-                    var step = Label($"{n}  {StageLabels[n - 1]}", "scene-step");
-                    step.EnableInClassList("done", sceneJob.Stages.ContainsKey(n));
-                    step.EnableInClassList("current", n == sceneJob.LatestStage);
-                    sceneTracker.Add(step);
-                }
-                if (sceneJob.Mode != "atelier") sceneTracker.style.display = DisplayStyle.None;
-                sceneStagesShown = sceneJob.LatestStage;
-            }
-            sceneProgress.value = (float)sceneJob.Progress * 100; sceneProgress.title = Mathf.RoundToInt((float)sceneJob.Progress * 100) + "%";
-            var elapsed = DateTime.Now - sceneJob.Started; sceneElapsed.text = $"{(int)elapsed.TotalMinutes} min {elapsed.Seconds:00} s";
-            for (; sceneLogShown < sceneJob.Log.Count; sceneLogShown++) sceneLog.Add(Label(sceneJob.Log[sceneLogShown], "scene-log-line"));
-            if (sceneLog.childCount > SceneJob.MaxLog) sceneLog.RemoveAt(0);
-            sceneLog.schedule.Execute(() => sceneLog.scrollOffset = new Vector2(0, float.MaxValue));
+            if (!sceneOpen) return;
+            if (sceneJob.Finished) RenderPhotoScene();
         }
 
         // The photo, the request, the layer shots and the Blender script go into the project's source/ folder, so the
@@ -449,7 +386,6 @@ namespace WorkplaceStudio.Desktop
 
         void RenderSceneResult()
         {
-            sceneElapsed = null;
             if (sceneJob.Succeeded)
             {
                 dashboard.Add(Label(sceneJob.Title ?? "Scene ready", "card-title"));
@@ -483,22 +419,6 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        // A new layer render: the previous one stays underneath while the new one fades in and slowly drifts closer.
-        void ShowSceneShot(Texture2D texture)
-        {
-            if (sceneShotPrevious != null && sceneShotPrevious != scenePhotoTexture) Destroy(sceneShotPrevious);
-            sceneShotPrevious = sceneShotTexture; sceneShotTexture = texture;
-            sceneShotBack.image = sceneShot.image;
-            sceneShot.RemoveFromClassList("animated");
-            sceneShot.style.opacity = 0; sceneShot.style.scale = new Scale(Vector3.one);
-            sceneShot.image = texture;
-            sceneShot.schedule.Execute(() =>
-            {
-                sceneShot.AddToClassList("animated");
-                sceneShot.style.opacity = 1; sceneShot.style.scale = new Scale(new Vector3(1.05f, 1.05f, 1));
-            }).StartingIn(40);
-        }
-
         // "I · FORM": the stage banner slides in, holds and fades, as in the web studio.
         void ShowBanner(VisualElement banner, Label number, Label name, int index)
         {
@@ -507,20 +427,6 @@ namespace WorkplaceStudio.Desktop
             banner.RemoveFromClassList("in"); banner.RemoveFromClassList("out");
             banner.schedule.Execute(() => banner.AddToClassList("in")).StartingIn(40);
             banner.schedule.Execute(() => banner.AddToClassList("out")).StartingIn(2600);
-        }
-
-        // Claude's sentence for the layer appears letter by letter.
-        void TypeVoice(string text)
-        {
-            if (sceneVoice == null || text == sceneVoiceFull) return;
-            sceneVoiceFull = text; sceneVoiceShown = 0; sceneVoice.text = "";
-            sceneTypewriter?.Pause();
-            sceneTypewriter = sceneVoice.schedule.Execute(() =>
-            {
-                if (sceneVoiceShown >= sceneVoiceFull.Length) { sceneTypewriter?.Pause(); return; }
-                sceneVoiceShown = Math.Min(sceneVoiceFull.Length, sceneVoiceShown + 2);
-                sceneVoice.text = sceneVoiceFull.Substring(0, sceneVoiceShown);
-            }).Every(30);
         }
 
         // Opens the generated project and builds it in front of the viewer in seven layers.
@@ -603,10 +509,9 @@ namespace WorkplaceStudio.Desktop
             yield return Shot("01-dashboard");
             ShowCreate(null); yield return Wait(1.2f);
             yield return Shot("02-create");
-            create?.Close(true);
             sceneJob = new SceneJob { Mode = "atelier" };
             scenePump ??= root.schedule.Execute(PumpPhotoScene).Every(250);
-            OpenJobScreen();
+            OpenCreate(root.worldBound.center);
             for (int n = 1; n <= 7; n++)
             {
                 var shot = new JObject { ["type"] = "stage_shot", ["stage"] = n, ["name"] = StageLabels[n - 1].ToLowerInvariant(), ["redo"] = false, ["seconds"] = 20 + n,
@@ -642,6 +547,7 @@ namespace WorkplaceStudio.Desktop
         {
             KillSceneProcess();
             if (sceneJob != null) { sceneJob.Error = "Stopped. Nothing was saved."; sceneJob.Exited(-1); }
+            if (create != null && create.IsOpen && create.ShowingBuilding) create.Close();
             if (sceneOpen) RenderPhotoScene();
         }
 
@@ -676,9 +582,7 @@ namespace WorkplaceStudio.Desktop
             settingsWindow?.Dispose();
             scenePump?.Pause(); scenePump = null;
             StopForge();
-            if (scenePhotoTexture != null) Destroy(scenePhotoTexture);
             if (sceneShotTexture != null) Destroy(sceneShotTexture);
-            if (sceneShotPrevious != null) Destroy(sceneShotPrevious);
         }
     }
 }

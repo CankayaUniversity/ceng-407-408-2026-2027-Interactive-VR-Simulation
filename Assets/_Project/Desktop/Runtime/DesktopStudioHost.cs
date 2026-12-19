@@ -243,6 +243,8 @@ namespace WorkplaceStudio.Desktop
 
         public void Notice(string title, string text) => ShowNotice(title, text);
 
+        void IStudioHost.Confirm(string title, string text, Action yes) => Confirm(title, text, yes);
+
         // The home screen. Coming back from a scene keeps it loaded behind the home screen, unless its changes were
         // discarded or it is not in the library (a model opened but not saved): then the backdrop loads again.
         void ShowHome(bool openLibrary = false)

@@ -18,7 +18,7 @@ namespace WorkplaceStudio.Desktop
         readonly IStudioHost host;
         readonly SceneImages images = new SceneImages();
         readonly IVisualElementScheduledItem poll;
-        VisualElement pictureDot;
+        VisualElement pictureDot, engineMissing;
         Label pictureStatus;
         Button[] modes, languages;
         Button playBuild, tourHome, reduceMotion, saveKey, removeKey, themeButton;
@@ -66,6 +66,7 @@ namespace WorkplaceStudio.Desktop
             modes = Segments(content, index => { settings.defaultMode = index == 0 ? "atelier" : "fast"; Select(modes, index); host.SaveSettings(); },
                 "Atelier · ~15 min", "Fast · ~1 min");
             content.Add(Text("The mode Create starts with. Atelier: Claude Code and Blender on this computer. Fast: local only, rougher.", "settings-note"));
+            engineMissing = CreateWindow.EngineMissingBanner(host); content.Add(engineMissing);
             var engine = Box("settings-line"); content.Add(engine);
             engineFolder = Text("", "settings-value"); engine.Add(engineFolder);
             engine.Add(StudioButtons.Make("Change…", "tertiary", () => { if (host.LocateEngine()) ShowEngine(); }));
@@ -128,6 +129,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (engineStatus == null) return;
             var state = host.Engine ?? new EngineState();
+            if (engineMissing != null) engineMissing.style.display = state.Found ? DisplayStyle.None : DisplayStyle.Flex;
             engineFolder.text = "Engine folder: " + (state.Root ?? "not found");
             engineStatus.text = state.Describe();
             if (pictureDot == null || pictureStatus == null) return;

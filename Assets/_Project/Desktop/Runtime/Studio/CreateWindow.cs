@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -8,52 +9,67 @@ using Object = UnityEngine.Object;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Create (spec "Create penceresi"), an iris window with three ways to a new scene, without boxes: from a photo
-    // (chosen or dropped onto the window, with what the scene should teach and the mode), a GLB model, or a project
-    // folder. Start stays off until there is a photo, the engine is on this computer, no other scene is being built and,
-    // for Atelier, Atelier is ready; the reason shows beside it.
+    // Create a scene (spec "Create penceresi"): a split iris window for building a scene from one photo (with an
+    // optional teach prompt and Detailed/Quick mode) or importing a GLB model, plus the live seven-layer building view
+    // while a scene job runs.
     public sealed class CreateWindow : IrisWindow
     {
         public const string NoEngine = "The scene engine was not found on this computer.";
-        public const string NoPhoto = "Choose or drop a photo first.";
-        public const string AtelierNotReady = "Atelier needs Claude Code signed in on this computer (run claude, then /login). Fast works without it.";
-        // The preview's texture size: large enough for the split picture panel as well as the frame.
+        public const string NoPhoto = "Add at least one photo to start.";
+        public const string AtelierNotReady = "Detailed needs Claude Code signed in on this computer (run claude, then /login). Quick works without it.";
         const int PreviewWidth = 960, PreviewHeight = 600;
+        const float NarrowHeight = 800f;
         static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png" };
 
-        readonly IStudioHost host;
-        readonly SceneImages images = new SceneImages();
-        readonly IVisualElementScheduledItem poll;
-        string photo;
-        Texture2D preview;
-        bool atelier;
-        VisualElement frame, engineMissing;
-        Image previewImage;
-        Label dropHint, fileName, reason, modeHint;
-        TextField request;
-        Button choose, start;
-        Button[] modes;
+        sealed class LayerRow
+        {
+            public VisualElement Root, Dot, Track, Fill;
+            public StudioIcon Check;
+            public Label Name, Time;
+        }
 
-        public CreateWindow(IStudioHost host) : base(host, "create-window", "Create")
+        readonly IStudioHost host;
+        readonly IVisualElementScheduledItem poll;
+        string photo, invalidFile, buildingImageKey;
+        Texture2D preview, buildingTexture;
+        bool atelier, buildingShown;
+        VisualElement form, building, engineMissing, errorRow, dropArea, tray, validThumb, invalidThumb, foot, otherSources, quickRow, quickFill;
+        Image previewImage;
+        Label errorText, invalidCaption, trayHint, countLabel, reason, modeHint, buildSub;
+        TextField request;
+        Button start;
+        Button[] modes;
+        LayerRow[] layerRows;
+
+        public CreateWindow(IStudioHost host) : base(host, "create-window", "Create a scene")
         {
             this.host = host;
             atelier = host.Settings?.defaultMode != "fast";
-            poll = schedule.Execute(UpdateStart).Every(500);
+            poll = schedule.Execute(RefreshJob).Every(500);
             poll.Pause();
+            RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            RegisterCallback<GeometryChangedEvent>(_ => LayoutFooter());
+            Footer.RegisterCallback<GeometryChangedEvent>(_ => UpdateScrollPadding());
         }
 
         public string Photo => photo;
+        public bool ShowingBuilding => buildingShown;
         protected override float PictureShare => .42f;
 
-        // A chosen or dropped file: kept when it reads as a photo, else the user is told why not.
+        // A chosen or dropped file: kept when it reads as a photo, else shown as an inline error tile in the tray.
         public bool UsePhoto(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
             var extension = Path.GetExtension(path).ToLowerInvariant();
             var loaded = PhotoExtensions.Contains(extension) ? ThumbnailCapture.Load(path, PreviewWidth, PreviewHeight) : null;
-            if (loaded == null) { host.Notice("Not a photo", "Choose a JPG or PNG photo of a workplace."); return false; }
+            if (loaded == null)
+            {
+                invalidFile = path;
+                ShowPhoto();
+                return false;
+            }
             if (preview != null) Object.Destroy(preview);
-            preview = loaded; photo = path;
+            preview = loaded; photo = path; invalidFile = null;
             ShowPhoto();
             return true;
         }
@@ -61,7 +77,7 @@ namespace WorkplaceStudio.Desktop
         // A scene was made from this photo: the window starts empty next time.
         public void ClearPhoto()
         {
-            photo = null;
+            photo = null; invalidFile = null;
             if (preview != null) Object.Destroy(preview);
             preview = null;
             if (request != null) request.value = "";
@@ -73,89 +89,346 @@ namespace WorkplaceStudio.Desktop
             ShowPicture(null, "", "");
             if (preview != null) Object.Destroy(preview);
             preview = null;
-            images.Dispose();
+            DisposeBuildingTexture();
+        }
+
+        public void RefreshJob()
+        {
+            if (form == null) return;
+            var job = host.Job;
+            if (host.JobRunning && job != null)
+            {
+                ShowBuilding(true);
+                UpdateBuilding(job);
+                return;
+            }
+            if (buildingShown) ShowBuilding(false);
+            UpdateStart();
+        }
+
+        internal static VisualElement EngineMissingBanner(IStudioHost host, Action openSettings = null)
+        {
+            var banner = Box("engine-banner");
+            var main = Box("engine-banner-main"); banner.Add(main);
+            var icon = new StudioIcon(StudioIconKind.Alert, 18); icon.AddToClassList("engine-banner-icon"); main.Add(icon);
+            main.Add(Text("The scene engine was not found.", "engine-banner-text"));
+            var actions = Box("engine-banner-actions"); banner.Add(actions);
+            actions.Add(StudioButtons.Make("How to install", "tertiary", () =>
+                host.Notice("Install the scene engine",
+                    "Put the scene engine folder (ai3d) on this computer, then choose it in Settings under Engine folder: Change… . Detailed mode also needs Claude Code signed in and Blender installed.")));
+            if (openSettings != null) actions.Add(StudioButtons.Make("Open Settings", "tertiary", openSettings));
+            return banner;
         }
 
         protected override void Build(VisualElement content)
         {
-            content.Add(Kicker("From a photo"));
-            engineMissing = Box("create-engine-missing"); content.Add(engineMissing);
-            engineMissing.Add(Text(NoEngine, "create-engine-text"));
-            Button settings = null;
-            settings = StudioButtons.Make("Open Settings", "tertiary", () => { Close(true); host.ShowSettings(settings); });
-            engineMissing.Add(settings);
+            form = Box("create-form"); content.Add(form);
+            Button openSettings = null;
+            engineMissing = EngineMissingBanner(host, () => { Close(true); host.ShowSettings(openSettings); });
+            openSettings = engineMissing.Query<Button>().ToList().FirstOrDefault(b => b.text == "Open Settings");
+            form.Add(engineMissing);
 
-            var photoRow = Box("create-photo"); content.Add(photoRow);
-            frame = Box("create-photo-frame"); photoRow.Add(frame);
+            var mediaBlock = Box("create-media-block"); form.Add(mediaBlock);
+            errorRow = Box("create-error-row"); errorRow.style.display = DisplayStyle.None; mediaBlock.Add(errorRow);
+            var errorMain = Box("create-error-main"); errorRow.Add(errorMain);
+            var alertIcon = new StudioIcon(StudioIconKind.Alert, 18); alertIcon.AddToClassList("create-error-icon"); errorMain.Add(alertIcon);
+            errorText = Text("", "create-error-text"); errorMain.Add(errorText);
+            errorRow.Add(StudioButtons.Make("Remove it", "tertiary", ClearInvalid));
+
+            dropArea = Box("create-drop-area"); mediaBlock.Add(dropArea);
+            var dropIcon = new StudioIcon(StudioIconKind.Photos, 24); dropIcon.AddToClassList("create-drop-icon"); dropArea.Add(dropIcon);
+            dropArea.Add(Text("Drop a photo of one room", "create-drop-title"));
+            dropArea.Add(StudioButtons.Make("Choose photo…", "secondary", () => { var picked = host.PickPhoto(); if (picked != null) UsePhoto(picked); }));
+
+            tray = new ScrollView(ScrollViewMode.Horizontal); tray.AddToClassList("create-media-tray");
+            tray.style.display = DisplayStyle.None; mediaBlock.Add(tray);
+            validThumb = Box("media-thumb"); validThumb.style.marginRight = 12;
             previewImage = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
-            previewImage.AddToClassList("create-photo-image"); frame.Add(previewImage);
-            dropHint = Text("Drop a photo here", "create-photo-drop"); frame.Add(dropHint);
-            var side = Box("create-photo-side"); photoRow.Add(side);
-            choose = StudioButtons.Make("Choose photo…", "secondary", () => { var picked = host.PickPhoto(); if (picked != null) UsePhoto(picked); });
-            side.Add(choose);
-            fileName = Text("", "create-file"); side.Add(fileName);
-            side.Add(Text("or drop a photo onto this window", "create-hint"));
+            previewImage.AddToClassList("media-thumb-image"); validThumb.Add(previewImage);
+            var remove = new Button(RemovePhoto) { tooltip = "Remove photo" };
+            remove.AddToClassList("thumb-remove"); remove.Add(new StudioIcon(StudioIconKind.Close, 12));
+            validThumb.Add(remove);
+            tray.Add(validThumb);
 
-            content.Add(Text("What should the scene teach? (optional)", "create-label"));
+            invalidThumb = Box("media-thumb-wrap");
+            var badBox = Box("media-thumb"); badBox.AddToClassList("media-thumb--invalid");
+            var badBadge = Box("media-thumb-invalid-badge"); badBadge.pickingMode = PickingMode.Ignore;
+            var badIcon = new StudioIcon(StudioIconKind.Alert, 16); badIcon.AddToClassList("media-thumb-invalid-icon");
+            badBadge.Add(badIcon); badBox.Add(badBadge); invalidThumb.Add(badBox);
+            invalidCaption = Text("", "media-thumb-caption"); invalidThumb.Add(invalidCaption);
+            tray.Add(invalidThumb);
+
+            var trayMeta = Box("create-tray-meta"); mediaBlock.Add(trayMeta);
+            trayHint = Text("", "create-hint"); trayMeta.Add(trayHint);
+            countLabel = Text("", "create-count"); trayMeta.Add(countLabel);
+
+            var fieldBlock = Box("create-field-block"); form.Add(fieldBlock);
+            var labelRow = Box("create-field-label-row"); fieldBlock.Add(labelRow);
+            labelRow.Add(Text("What should the scene teach?", "create-label"));
+            labelRow.Add(Text(" (optional)", "create-label-optional"));
             request = new TextField { multiline = true, maxLength = 2000 };
             request.AddToClassList("create-request");
             request.textEdition.placeholder = "Hand hygiene before touching the patient. Where the fire extinguisher is.";
-            content.Add(request);
+            fieldBlock.Add(request);
 
-            content.Add(Text("Mode", "create-label"));
-            modes = Segments(content, index => SetMode(index == 0), "Atelier · ~15 min", "Fast · ~1 min");
-            modeHint = Text("", "create-mode-hint"); content.Add(modeHint);
+            form.Add(Text("Mode", "create-label"));
+            modes = Segments(form, index => SetMode(index == 0), "Detailed · about 15 min", "Quick · about 1 min");
+            modeHint = Text("", "create-mode-hint"); form.Add(modeHint);
 
-            var foot = Box("create-foot"); content.Add(foot);
-            start = StudioButtons.Make("Create scene", "primary", Start, StudioIconKind.Create, "create-start");
-            foot.Add(start);
+            foot = Box("create-foot"); form.Add(foot);
             reason = Text("", "create-reason"); foot.Add(reason);
+            var footActions = Box("create-foot-actions"); foot.Add(footActions);
+            start = StudioButtons.Make("Create scene", "primary", Start, StudioIconKind.Create, "create-start");
+            footActions.Add(start);
+            footActions.Add(Text("Enter", "iris-keycap"));
 
-            content.Add(Kicker("From a file"));
-            content.Add(Row("Import a GLB model", "A 3D model made elsewhere, opened as a new scene.", () => { if (host.ImportModel()) Close(true); }));
-            content.Add(Row("Open a project folder", "A Studio project saved on this computer or shared with you.", () => { if (host.OpenProjectFolder()) Close(true); }));
+            otherSources = Box("create-other-sources"); form.Add(otherSources);
+            otherSources.Add(Text("Other sources", "create-other-label"));
+            otherSources.Add(StudioButtons.Make("Import a GLB model", "secondary", () => { if (host.ImportModel()) Close(true); }, StudioIconKind.Glb));
 
+            BuildBuilding(content);
             SetMode(atelier);
             ShowPhoto();
+        }
+
+        void BuildBuilding(VisualElement content)
+        {
+            building = Box("create-building"); building.style.display = DisplayStyle.None; content.Add(building);
+            buildSub = Text("", "create-build-sub"); building.Add(buildSub);
+            var layerList = Box("create-layer-list"); building.Add(layerList);
+            layerRows = new LayerRow[SceneEngine.StageNames.Length];
+            for (int i = 0; i < SceneEngine.StageNames.Length; i++)
+            {
+                var row = new LayerRow
+                {
+                    Root = Box("create-layer-row"),
+                    Dot = Box("create-layer-dot"),
+                    Check = new StudioIcon(StudioIconKind.Check, 16),
+                    Name = Text(SceneEngine.StageNames[i], "create-layer-name"),
+                    Time = Text("", "create-layer-time"),
+                    Track = Box("create-layer-track"),
+                    Fill = Box("create-layer-fill")
+                };
+                row.Check.AddToClassList("create-layer-check");
+                var left = Box("create-layer-left"); row.Root.Add(left);
+                var slot = Box("create-layer-slot"); left.Add(slot);
+                slot.Add(row.Check); slot.Add(row.Dot);
+                left.Add(row.Name);
+                row.Root.Add(row.Time);
+                row.Track.Add(row.Fill); row.Root.Add(row.Track);
+                layerList.Add(row.Root);
+                layerRows[i] = row;
+            }
+            quickRow = Box("create-layer-row"); quickRow.AddToClassList("create-layer-row--current");
+            var qLeft = Box("create-layer-left"); quickRow.Add(qLeft);
+            var qSlot = Box("create-layer-slot"); qSlot.Add(Box("create-layer-dot")); qLeft.Add(qSlot);
+            qLeft.Add(Text("Building", "create-layer-name"));
+            var qTrack = Box("create-layer-track");
+            quickFill = Box("create-layer-fill");
+            qTrack.Add(quickFill); quickRow.Add(qTrack);
+            layerList.Add(quickRow);
+
+            building.Add(Text("You can close this window. Dryrun keeps building and tells you when the room is ready.", "create-build-note"));
+            var actions = Box("create-build-actions"); building.Add(actions);
+            actions.Add(StudioButtons.Make("Hide", "secondary", Close));
+            actions.Add(StudioButtons.Make("Stop building", "tertiary", () =>
+                host.Confirm("Stop and lose this build?", "The engine is stopped and this scene is not saved.", host.StopPhotoJob)));
         }
 
         protected override void OnOpened()
         {
             host.CheckEngine();
-            UpdatePicture();
-            UpdateStart();
+            RefreshJob();
+            if (!buildingShown) UpdatePicture();
+            LayoutFooter();
             poll.Resume();
         }
 
-        protected override void OnClosed() => poll.Pause();
+        protected override void OnClosed()
+        {
+            poll.Pause();
+            Footer.style.display = DisplayStyle.None;
+            DisposeBuildingTexture();
+        }
+
+        void ShowBuilding(bool show)
+        {
+            if (buildingShown == show) return;
+            buildingShown = show;
+            form.style.display = show ? DisplayStyle.None : DisplayStyle.Flex;
+            building.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show)
+            {
+                SetTitle("Create a scene");
+                DisposeBuildingTexture();
+                UpdatePicture();
+            }
+            LayoutFooter();
+        }
+
+        void UpdateBuilding(SceneJob job)
+        {
+            SetTitle(BuildingTitle(job));
+            bool quick = job.Mode == "fast";
+            int totalMinutes = quick ? 1 : 15;
+            int elapsedMinutes = Math.Max(0, (int)Math.Floor((DateTime.Now - job.Started).TotalMinutes));
+            int left = Math.Max(1, totalMinutes - elapsedMinutes);
+            string modeLabel = quick ? "Quick" : "Detailed";
+            string started = job.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
+            buildSub.text = job.Finished
+                ? $"{modeLabel} mode · started {started}"
+                : $"{modeLabel} mode · started {started} · about {left} min left";
+
+            quickRow.style.display = quick ? DisplayStyle.Flex : DisplayStyle.None;
+            if (quick) quickFill.style.width = Length.Percent(Mathf.Clamp01((float)job.Progress) * 100f);
+
+            int current = job.Finished ? 8 : job.LatestStage + 1;
+            for (int i = 0; i < layerRows.Length; i++)
+            {
+                int stageNumber = i + 1;
+                var row = layerRows[i];
+                row.Root.style.display = quick ? DisplayStyle.None : DisplayStyle.Flex;
+                if (quick) continue;
+                bool hasStage = job.Stages.TryGetValue(stageNumber, out var stage);
+                bool done = hasStage && stageNumber < current;
+                bool isCurrent = stageNumber == current && !hasStage;
+                row.Root.EnableInClassList("create-layer-row--done", done);
+                row.Root.EnableInClassList("create-layer-row--current", isCurrent);
+                row.Check.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+                row.Dot.style.display = isCurrent ? DisplayStyle.Flex : DisplayStyle.None;
+                row.Time.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+                if (done)
+                {
+                    int sec = Math.Max(0, Mathf.RoundToInt((float)stage.Seconds));
+                    row.Time.text = $"{sec / 60}:{sec % 60:00}";
+                }
+                row.Track.style.display = isCurrent ? DisplayStyle.Flex : DisplayStyle.None;
+                if (isCurrent)
+                {
+                    float frac = Mathf.Clamp01((float)(job.Progress * 7.0 - (current - 1)));
+                    row.Fill.style.width = Length.Percent(frac * 100f);
+                }
+            }
+            UpdateBuildingPicture(job);
+        }
+
+        string BuildingTitle(SceneJob job)
+        {
+            if (!string.IsNullOrWhiteSpace(job.Title)) return "Building " + job.Title;
+            if (!string.IsNullOrWhiteSpace(host.JobHeading)) return host.JobHeading;
+            return "Building a scene";
+        }
+
+        void UpdateBuildingPicture(SceneJob job)
+        {
+            SceneStage latest = job.LatestStage > 0 && job.Stages.TryGetValue(job.LatestStage, out var s) ? s : null;
+            if (latest?.ImagePath != null && File.Exists(latest.ImagePath))
+            {
+                string key = latest.ImagePath + "|" + latest.Redone + "|" + latest.Seconds;
+                if (key != buildingImageKey)
+                {
+                    var loaded = ThumbnailCapture.Load(latest.ImagePath, PreviewWidth, PreviewHeight);
+                    if (loaded != null)
+                    {
+                        DisposeBuildingTexture();
+                        buildingTexture = loaded;
+                        buildingImageKey = key;
+                    }
+                }
+                string caption = $"Layer {latest.Number} of 7 · {SceneEngine.StageNames[latest.Number - 1]}";
+                ShowPicture(buildingTexture ?? preview, caption, "");
+                return;
+            }
+            Texture source = preview;
+            if (source == null && !string.IsNullOrEmpty(host.JobPhoto) && File.Exists(host.JobPhoto))
+            {
+                if (buildingImageKey != host.JobPhoto)
+                {
+                    var loaded = ThumbnailCapture.Load(host.JobPhoto, PreviewWidth, PreviewHeight);
+                    if (loaded != null)
+                    {
+                        DisposeBuildingTexture();
+                        buildingTexture = loaded;
+                        buildingImageKey = host.JobPhoto;
+                    }
+                }
+                source = buildingTexture;
+            }
+            ShowPicture(source, job.Mode == "fast" ? "Building" : "Reading the photo", "");
+        }
+
+        void DisposeBuildingTexture()
+        {
+            if (buildingTexture != null) Object.Destroy(buildingTexture);
+            buildingTexture = null;
+            buildingImageKey = null;
+        }
 
         void SetMode(bool value)
         {
             atelier = value;
             Select(modes, value ? 0 : 1);
             modeHint.text = value
-                ? "Claude Code and Blender build it layer by layer on this computer, with your Claude subscription."
-                : "A depth mesh made from the photo on this computer: quicker, rougher.";
+                ? "Detailed builds the room layer by layer on this computer, with your Claude subscription."
+                : "Quick gives a rough room in a minute, made on this computer.";
             UpdateStart();
         }
 
         void UpdatePicture()
         {
+            if (buildingShown) return;
             if (preview != null) ShowPicture(preview, "Your photo", "It becomes one walkable scene");
-            else ShowPicture(images.Picture(host.Backdrop), "Photos become a scene", "Choose a photo to start");
+            else ShowPicture(null, "", "", "Your room will appear here");
+        }
+
+        void RemovePhoto()
+        {
+            photo = null;
+            if (preview != null) Object.Destroy(preview);
+            preview = null;
+            ShowPhoto();
+        }
+
+        void ClearInvalid()
+        {
+            invalidFile = null;
+            ShowPhoto();
         }
 
         void ShowPhoto()
         {
             UpdatePicture();
-            if (frame == null) return;
+            if (form == null) return;
+            bool hasValid = preview != null && photo != null;
+            bool hasInvalid = !string.IsNullOrEmpty(invalidFile);
+            bool showTray = hasValid || hasInvalid;
+
+            dropArea.style.display = showTray ? DisplayStyle.None : DisplayStyle.Flex;
+            tray.style.display = showTray ? DisplayStyle.Flex : DisplayStyle.None;
+            validThumb.style.display = hasValid ? DisplayStyle.Flex : DisplayStyle.None;
             previewImage.image = preview;
-            previewImage.style.display = preview != null ? DisplayStyle.Flex : DisplayStyle.None;
-            dropHint.style.display = preview != null ? DisplayStyle.None : DisplayStyle.Flex;
-            frame.EnableInClassList("create-photo-frame--filled", preview != null);
-            choose.text = photo == null ? "Choose photo…" : "Change photo…";
-            fileName.text = photo != null ? Path.GetFileName(photo) : "";
-            fileName.style.display = photo != null ? DisplayStyle.Flex : DisplayStyle.None;
+
+            errorRow.style.display = hasInvalid ? DisplayStyle.Flex : DisplayStyle.None;
+            invalidThumb.style.display = hasInvalid ? DisplayStyle.Flex : DisplayStyle.None;
+            if (hasInvalid)
+            {
+                var ext = Path.GetExtension(invalidFile);
+                var extLabel = string.IsNullOrEmpty(ext) ? "This file" : ext.TrimStart('.').ToUpperInvariant();
+                errorText.text = $"1 file can't be used: {extLabel} isn't supported. Use JPG or PNG.";
+                invalidCaption.text = Path.GetFileName(invalidFile) + " · Not supported";
+            }
+
+            if (showTray)
+            {
+                trayHint.text = "JPG or PNG photo. Drop it anywhere on this window.";
+                countLabel.style.display = DisplayStyle.Flex;
+                countLabel.text = hasInvalid ? (hasValid ? "1 of 1 usable" : "0 of 1 usable") : "1 of 1";
+            }
+            else
+            {
+                trayHint.text = "JPG or PNG photo. A clear, well-lit view of one room works best.";
+                countLabel.style.display = DisplayStyle.None;
+            }
             UpdateStart();
         }
 
@@ -176,19 +449,50 @@ namespace WorkplaceStudio.Desktop
 
         void Start()
         {
-            if (photo == null) return;
+            if (photo == null || start == null || !start.enabledSelf) return;
             host.StartPhotoJob(photo, request.value ?? "", atelier);
         }
 
-        // One way in from a file: its name and a line under it, the arrow on the right.
-        static Button Row(string title, string line, Action click)
+        void OnKeyDown(KeyDownEvent evt)
         {
-            var row = new Button(click); row.AddToClassList("iris-row");
-            var words = Box("iris-row-words"); row.Add(words);
-            var name = Text(title, "iris-row-title"); StudioTheme.ApplyDisplay(name); words.Add(name);
-            words.Add(Text(line, "iris-row-line"));
-            row.Add(Text("→", "iris-row-arrow"));
-            return row;
+            if (!IsOpen || buildingShown) return;
+            if (evt.keyCode != KeyCode.Return && evt.keyCode != KeyCode.KeypadEnter) return;
+            bool ctrl = evt.ctrlKey || evt.commandKey;
+            var focused = panel?.focusController?.focusedElement as VisualElement;
+            if (!ctrl && focused != null && (focused == request || request.Contains(focused))) return;
+            if (!ctrl && focused is Button button && button != start) return;
+            if (start == null || !start.enabledSelf) return;
+            evt.StopPropagation();
+            Start();
+        }
+
+        void LayoutFooter()
+        {
+            if (foot == null || form == null) return;
+            float height = resolvedStyle.height;
+            if (float.IsNaN(height) || height <= 0) height = host.Root?.layout.height ?? 0;
+            bool pin = IsOpen && !buildingShown && height > 0 && height < NarrowHeight;
+            if (pin)
+            {
+                if (foot.parent != Footer) Footer.Add(foot);
+                Footer.style.display = DisplayStyle.Flex;
+                UpdateScrollPadding();
+                return;
+            }
+            Footer.style.display = DisplayStyle.None;
+            Scroll.style.paddingBottom = StyleKeyword.Null;
+            if (foot.parent != form)
+            {
+                int index = form.IndexOf(otherSources);
+                form.Insert(index >= 0 ? index : form.childCount, foot);
+            }
+        }
+
+        void UpdateScrollPadding()
+        {
+            if (Footer.style.display != DisplayStyle.Flex) return;
+            float height = Footer.layout.height;
+            if (!float.IsNaN(height) && height > 0) Scroll.style.paddingBottom = height;
         }
     }
 }
