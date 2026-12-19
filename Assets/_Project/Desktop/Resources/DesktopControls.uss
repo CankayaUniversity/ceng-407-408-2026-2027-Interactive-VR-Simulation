@@ -219,7 +219,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .sidebar, .tree, .inspector { min-height: 0; }
 /* Moving the camera must not paint keyboard-focus or pointer-hover rings. */
 .input-captured Button:focus, .input-captured Button:hover { border-color: var(--hairline); background-color: var(--raised); }
-.input-captured .toolbar Button:focus, .input-captured .toolbar Button:hover, .input-captured .quiet:hover, .input-captured .topbar-link:hover { border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.input-captured .toolbar Button:focus, .input-captured .toolbar Button:hover, .input-captured .quiet:hover { border-width: 0; background-color: rgba(0, 0, 0, 0); }
 .input-captured Button.primary { background-color: var(--accent); border-color: var(--accent); }
 .input-captured Button.selected { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
 .input-captured .toolbar Button.lesson-button { border-width: 1px; border-color: var(--hairline); }

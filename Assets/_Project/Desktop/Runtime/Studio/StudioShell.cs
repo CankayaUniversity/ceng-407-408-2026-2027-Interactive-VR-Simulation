@@ -10,7 +10,7 @@ namespace WorkplaceStudio.Desktop
     {
         readonly List<Func<bool>> escapes = new List<Func<bool>>();
         readonly HashSet<object> openWindows = new HashSet<object>();
-        readonly Button settingsButton;
+        readonly Button scenesButton, createButton, settingsButton;
         Action scenes, create, settings;
         VisualElement toast;
 
@@ -33,17 +33,29 @@ namespace WorkplaceStudio.Desktop
             var name = new Label("Dryrun"); name.AddToClassList("topbar-name"); StudioTheme.ApplyWordmark(name); brand.Add(name);
             TopBar.Add(brand);
             var spacer = new VisualElement(); spacer.AddToClassList("topbar-spacer"); spacer.pickingMode = PickingMode.Ignore; TopBar.Add(spacer);
-            TopBar.Add(Link("Scenes", "topbar-scenes", () => { if (!WindowOpen) scenes?.Invoke(); }));
-            TopBar.Add(Link("Create", "topbar-create", () => { if (!WindowOpen) create?.Invoke(); }));
+            var navPill = new VisualElement(); navPill.AddToClassList("nav-pill");
+            scenesButton = NavItem("Scenes", StudioIconKind.Scenes, "topbar-scenes", () => { if (!WindowOpen) scenes?.Invoke(); });
+            createButton = NavItem("Create", StudioIconKind.Create, "topbar-create", () => { if (!WindowOpen) create?.Invoke(); });
+            navPill.Add(scenesButton);
+            navPill.Add(createButton);
+            TopBar.Add(navPill);
             settingsButton = new Button(() => { if (!WindowOpen) settings?.Invoke(); }) { name = "topbar-settings", tooltip = "Settings" };
             settingsButton.AddToClassList("topbar-settings");
-            var gear = new StudioIcon(StudioIconKind.Settings, 20); gear.AddToClassList("gear-icon");
-            settingsButton.Add(gear);
+            settingsButton.Add(new StudioIcon(StudioIconKind.Settings, 20));
             settingsButton.style.display = DisplayStyle.None;
             TopBar.Add(settingsButton);
             root.Add(TopBar);
             Windows = Layer(root, "studio-windows-layer");
             Overlay = Layer(root, "studio-overlay-layer");
+        }
+
+        // Highlights the active top-bar page ("topbar-scenes" or "topbar-create"), or clears both when null.
+        public void SetCurrent(string name)
+        {
+            scenesButton.EnableInClassList("is-current", name == scenesButton.name);
+            createButton.EnableInClassList("is-current", name == createButton.name);
+            scenesButton.MarkDirtyRepaint();
+            createButton.MarkDirtyRepaint();
         }
 
         // What the top bar opens. Without a settings action the gear stays hidden.
@@ -113,13 +125,11 @@ namespace WorkplaceStudio.Desktop
             layer.pickingMode = PickingMode.Ignore; root.Add(layer); return layer;
         }
 
-        // The text is a child label: a Button that has children is sized by them, not by its own text.
-        static Button Link(string text, string name, Action click)
+        static Button NavItem(string text, StudioIconKind icon, string name, Action click)
         {
-            var link = new Button(click) { name = name }; link.AddToClassList("topbar-link");
-            var label = new Label(text); label.AddToClassList("topbar-link-text"); label.pickingMode = PickingMode.Ignore; link.Add(label);
-            var underline = new VisualElement(); underline.AddToClassList("topbar-underline"); underline.pickingMode = PickingMode.Ignore;
-            link.Add(underline); return link;
+            var button = StudioButtons.Make(text, "tertiary", click, icon, name);
+            button.AddToClassList("btn--nav");
+            return button;
         }
     }
 }

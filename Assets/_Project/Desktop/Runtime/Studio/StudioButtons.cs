@@ -88,7 +88,9 @@ namespace WorkplaceStudio.Desktop
                 if (!(state.Current is StudioIconKind kind)) return;
                 float height = button.resolvedStyle.height;
                 if (!(height > 0)) return;
-                float left = button.ClassListContains("btn--home") ? 20f : 16f;
+                float left = button.ClassListContains("btn--home") ? 20f
+                    : button.ClassListContains("btn--nav") ? (button.ClassListContains("is-current") ? 24f : 12f)
+                    : 16f;
                 StudioIcon.Paint(ctx.painter2D, kind, new Vector2(left, (height - 18f) * .5f), 18f, button.resolvedStyle.color);
             };
         }

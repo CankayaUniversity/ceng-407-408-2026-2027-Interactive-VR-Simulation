@@ -61,11 +61,13 @@ namespace WorkplaceStudio.Desktop
             hero = Box("home-hero"); screen.Add(hero);
             var firstMask = Box("headline-mask"); hero.Add(firstMask);
             secondMask = Box("headline-mask"); secondMask.AddToClassList("headline-mask--second"); hero.Add(secondMask);
-            lines = new[] { Headline("Out of the frame,", firstMask), Headline("into the scene.", secondMask) };
-            hero.Add(Text("Photograph any workplace. Walk into it. Train in it.", "home-motto"));
+            lines = new[] { Headline("Rehearse the shift", firstMask), Headline("before the shift", secondMask) };
+            hero.Add(Text("Build a walkable training room from photos of the real one", "home-motto"));
             var actions = Box("home-actions"); hero.Add(actions);
             newScene = StudioButtons.Make("Create scene", "primary", () => { if (Visible) host.ShowCreate(newScene); }, StudioIconKind.Create, "home-new");
             newScene.AddToClassList("btn--home"); actions.Add(newScene);
+            var openScene = StudioButtons.Make("Open scene", "tertiary", () => { if (Visible) host.GoHome(true); }, name: "home-open");
+            openScene.AddToClassList("btn--home"); actions.Add(openScene);
             continueButton = new Button(Continue) { name = "home-continue" };
             continueButton.AddToClassList("home-continue"); actions.Add(continueButton);
             continueThumb = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
@@ -118,6 +120,7 @@ namespace WorkplaceStudio.Desktop
             Refresh();
             // The library opens at once over a screen that was not showing; the tour waits while it is open.
             if (openLibrary) library.Open(false); else library.Close(false);
+            if (!openLibrary && !host.Shell.WindowOpen) host.Shell.SetCurrent(null);
             jobTick.Resume();
             if (!library.IsOpen) Tour.Start();
             if (opened) { Rise(); return; }
@@ -301,7 +304,11 @@ namespace WorkplaceStudio.Desktop
         void WindowToggled(bool open)
         {
             if (open) Tour.Stop();
-            else if (Visible && !library.IsOpen) Tour.Start();
+            else if (Visible)
+            {
+                if (library.IsOpen) host.Shell.SetCurrent("topbar-scenes");
+                else Tour.Start();
+            }
         }
 
         // Open, the library covers the headline block and the tour waits; closed, both come back.

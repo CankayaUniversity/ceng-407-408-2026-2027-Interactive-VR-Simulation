@@ -193,9 +193,8 @@ namespace WorkplaceStudio.Tests
 
             var shortcuts = section.Query(className: "settings-shortcut-row").ToList()
                 .Select(r => r.Q<Label>(className: "iris-keycap").text).ToList();
-            foreach (var key in new[] { "Esc", "H", "WASD", "Shift", "Right-click", "E" })
+            foreach (var key in new[] { "Ctrl+N", "Esc", "H", "WASD", "Shift", "Right-click", "E" })
                 Assert.That(shortcuts, Has.Member(key));
-            Assert.That(shortcuts, Has.No.Member("Ctrl+N"));
         }
 
         static void AssertOnlyShown(System.Collections.Generic.List<Button> items, System.Collections.Generic.List<VisualElement> sections, int active)

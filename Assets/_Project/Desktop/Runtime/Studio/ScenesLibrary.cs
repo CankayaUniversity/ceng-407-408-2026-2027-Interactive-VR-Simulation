@@ -19,7 +19,7 @@ namespace WorkplaceStudio.Desktop
     {
         public const int StripLength = 8;
         public const float MoveSeconds = .6f, UndoSeconds = 8f;
-        const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215;
+        const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215, PikoReserve = 156;
         // The actions this build has a place for (all of SceneAction).
         static readonly HashSet<SceneAction> Wired = new HashSet<SceneAction>
             { SceneAction.Open, SceneAction.WatchBuild, SceneAction.Revise, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
@@ -33,7 +33,8 @@ namespace WorkplaceStudio.Desktop
         readonly Func<bool> active, closeLibrary, closeMenu, cancelRename;
         readonly ScrollView scroll;
         readonly TextField search;
-        readonly Label empty;
+        readonly Button allTile;
+        readonly Label empty, allCount;
         readonly List<FilmstripItem> items = new List<FilmstripItem>();
         VisualElement menu, menuCatcher;
         FilmstripItem menuItem, renaming;
@@ -97,7 +98,7 @@ namespace WorkplaceStudio.Desktop
             Strip.AddToClassList("home-strip");
             Sheet.Add(Strip);
             head = Box("home-strip-head"); Strip.Add(head);
-            var title = Text("Scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
+            var title = Text("Recent scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
             hint = Text("hover to see the photo it came from", "home-strip-hint"); head.Add(hint);
             search = new TextField { name = "library-search" };
             search.AddToClassList("library-search");
@@ -106,8 +107,6 @@ namespace WorkplaceStudio.Desktop
             head.Add(search);
             var openFolder = StudioButtons.Make("Open a project folder", "secondary", () => host.OpenProjectFolder(), StudioIconKind.Folder, "library-open-folder");
             openFolder.AddToClassList("library-open-folder"); head.Add(openFolder);
-            var all = new Button(() => { if (this.active()) Open(); }) { name = "strip-all", text = "All scenes ↑" };
-            all.AddToClassList("strip-all"); head.Add(all);
             // Esc and Scenes close the library from the keyboard, so ↓ stays out of the Tab order (search, then scenes).
             var down = new Button(() => Close()) { name = "library-close", text = "↓", tooltip = "Back to the strip", tabIndex = -1 };
             down.AddToClassList("library-close"); head.Add(down);
@@ -119,10 +118,18 @@ namespace WorkplaceStudio.Desktop
             scroll.AddToClassList("library-scroll"); Strip.Add(scroll);
             scroll.verticalScroller.valueChanged += _ => CloseMenu();
             row = Box("home-strip-row"); scroll.Add(row);
+            allTile = new Button(() => { if (this.active()) Open(); }) { name = "scenes-all-tile" };
+            allTile.AddToClassList("scenes-all-tile");
+            var allIcon = new StudioIcon(StudioIconKind.Scenes, 24) { pickingMode = PickingMode.Ignore };
+            allIcon.AddToClassList("scenes-all-icon"); allTile.Add(allIcon);
+            allTile.Add(Text("All scenes", "scenes-all-title"));
+            allCount = Text("0 scenes", "scenes-all-count"); allTile.Add(allCount);
+            row.Add(allTile);
             empty = Text("", "library-empty"); empty.style.display = DisplayStyle.None; scroll.Add(empty);
             row.RegisterCallback<GeometryChangedEvent>(_ => { UpdateShown(); Remeasure(); });
             head.RegisterCallback<GeometryChangedEvent>(_ => Remeasure());
             Sheet.RegisterCallback<GeometryChangedEvent>(_ => Shift());
+            Sheet.RegisterCallback<KeyDownEvent>(OnSheetKeyDown, TrickleDown.TrickleDown);
         }
 
         // Rebuilds the scenes, most recent first; `current` is the key of the scene behind the home screen. Run inside
@@ -140,6 +147,8 @@ namespace WorkplaceStudio.Desktop
                 SetActions(item, engine);
                 row.Add(item); items.Add(item);
             }
+            row.Add(allTile);
+            allCount.text = items.Count == 1 ? "1 scene" : items.Count + " scenes";
             UpdateShown();
         }
 
@@ -169,6 +178,7 @@ namespace WorkplaceStudio.Desktop
         public void Open(bool animate = true)
         {
             host.Shell.PushEscape(closeLibrary);
+            host.Shell.SetCurrent("topbar-scenes");
             if (open) return;
             open = true;
             CloseMenu();
@@ -187,6 +197,7 @@ namespace WorkplaceStudio.Desktop
         {
             CancelRename(); CloseMenu();
             host.Shell.PopEscape(closeLibrary);
+            host.Shell.SetCurrent(null);
             if (!open) return;
             open = false;
             Sheet.RemoveFromClassList("scenes-sheet--open");
@@ -206,6 +217,7 @@ namespace WorkplaceStudio.Desktop
         {
             CancelRename(); CloseMenu();
             host.Shell.PopEscape(closeLibrary);
+            if (!host.Shell.WindowOpen) host.Shell.SetCurrent(null);
         }
 
         // Where the strip's top stands in a home screen `height` pixels tall (the headline block stays above it): the
@@ -223,7 +235,7 @@ namespace WorkplaceStudio.Desktop
         {
             var first = items.FirstOrDefault(i => i.style.display != DisplayStyle.None);
             float headHeight = head.layout.height + head.resolvedStyle.marginBottom;
-            float itemHeight = first != null ? first.StripHeight : 0;
+            float itemHeight = first != null ? first.StripHeight : allTile.layout.height;
             if (float.IsNaN(headHeight) || headHeight <= 0 || float.IsNaN(itemHeight)) return;
             float measured = Mathf.Ceil(headHeight + row.resolvedStyle.paddingTop + itemHeight);
             if (measured > 0) closedHeight = measured;
@@ -243,12 +255,34 @@ namespace WorkplaceStudio.Desktop
         // Closed, the strip is moved down inside the sheet until only its head and first row show; open, it fills it.
         void Shift()
         {
+            UpdateRowMargin();
             float room = Sheet.layout.height;
             if (float.IsNaN(room) || room <= 0) return;
             float offset = open ? 0 : Mathf.Max(0, Mathf.Round(room - closedHeight));
             if (offset == shift) return;
             shift = offset;
             Strip.style.translate = new Translate(0, offset);
+        }
+
+        // Keep Piko's bottom-right column free on the closed strip while Piko is visible.
+        void UpdateRowMargin()
+        {
+            var piko = host.Root?.Q(className: "piko");
+            bool pikoShown = piko != null && piko.resolvedStyle.display != DisplayStyle.None;
+            var wanted = !open && pikoShown ? new StyleLength(PikoReserve) : new StyleLength(StyleKeyword.Null);
+            if (row.style.marginRight != wanted) row.style.marginRight = wanted;
+        }
+
+        void OnSheetKeyDown(KeyDownEvent evt)
+        {
+            if (!open) return;
+            bool ctrlF = (evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.F;
+            bool slash = evt.character == '/' || evt.keyCode == KeyCode.Slash;
+            if (!ctrlF && !slash) return;
+            if (slash && !ShortcutGuard.Allows(Sheet.panel?.focusController?.focusedElement)) return;
+            if (search.panel == null) return;
+            search.Focus();
+            evt.StopPropagation();
         }
 
         // The strip moves over 0.6 s (ease-in-out-cubic, from the style sheet); with reduce motion, or when the home
@@ -263,12 +297,14 @@ namespace WorkplaceStudio.Desktop
             if (moving) settle = Sheet.schedule.Execute(() => Sheet.RemoveFromClassList("scenes-sheet--moving")).StartingIn((long)(MoveSeconds * 1000) + 50);
         }
 
-        // The strip shows only whole scenes, as many of the first eight as fit before Piko's column; the library shows
-        // every scene whose name holds the search text.
+        // The strip shows only whole scenes before the All scenes tile (as many as fit before Piko's column); the
+        // library shows every scene whose name holds the search text.
         void UpdateShown()
         {
+            UpdateRowMargin();
             if (open)
             {
+                Display(allTile, false);
                 var text = (search.value ?? "").Trim();
                 int shown = 0;
                 foreach (var item in items)
@@ -282,9 +318,11 @@ namespace WorkplaceStudio.Desktop
                 return;
             }
             Display(empty, false);
+            Display(allTile, true);
             float width = row.layout.width;
-            int fit = float.IsNaN(width) || width <= 0 ? StripLength
-                : Mathf.Clamp(Mathf.FloorToInt((width + ItemGap) / (FilmstripItem.ItemWidth + ItemGap)), 1, StripLength);
+            int slots = float.IsNaN(width) || width <= 0 ? StripLength + 1
+                : Mathf.Max(1, Mathf.FloorToInt((width + ItemGap) / (FilmstripItem.ItemWidth + ItemGap)));
+            int fit = Mathf.Clamp(slots - 1, 1, StripLength);
             // The hint to hover for the source photo, only while a scene on the strip has one.
             bool photo = false;
             for (int i = 0; i < items.Count; i++)

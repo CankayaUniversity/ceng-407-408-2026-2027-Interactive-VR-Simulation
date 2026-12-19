@@ -47,8 +47,8 @@ namespace WorkplaceStudio.Tests
             yield return new EnterPlayMode();
             yield return LoadStudio();
             yield return WaitUntil(() => host.Backdrop?.EnvironmentId == "nursing-skills-room" && FogGone(), 120f);
-            Assert.That(ui.Query<Label>(className: "headline-line").ToList().Select(l => l.text), Is.EqualTo(new[] { "Out of the frame,", "into the scene." }));
-            Assert.That(ui.Q<Label>(className: "home-motto").text, Is.EqualTo("Photograph any workplace. Walk into it. Train in it."));
+            Assert.That(ui.Query<Label>(className: "headline-line").ToList().Select(l => l.text), Is.EqualTo(new[] { "Rehearse the shift", "before the shift" }));
+            Assert.That(ui.Q<Label>(className: "home-motto").text, Is.EqualTo("Build a walkable training room from photos of the real one"));
             var homeNew = ui.Q<Button>("home-new");
             Assert.That(homeNew, Is.Not.Null);
             Assert.That(homeNew.text, Is.EqualTo("Create scene"));

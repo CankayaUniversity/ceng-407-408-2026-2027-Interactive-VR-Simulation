@@ -106,8 +106,8 @@ namespace WorkplaceStudio.Desktop
 
         public const float TopBarHeight = 56f;
 
-        // The home headline: 7.4% of the window width, 56-118 px.
-        public static float HeadlineSize(float windowWidth) => Mathf.Clamp(windowWidth * .074f, 56f, 118f);
+        // Fixed 56 px display size for the home headline.
+        public static float HeadlineSize(float windowWidth) => 56f;
 
         const string BodyFont = "Fonts/Inter";
         // A font asset is used only when it can draw these glyphs.
@@ -182,7 +182,8 @@ namespace WorkplaceStudio.Desktop
         {
             if (element == null) return;
             if (displayAsset != null) element.style.unityFontDefinition = FontDefinition.FromSDFFont(displayAsset);
-            element.style.unityFontStyleAndWeight = displaySyntheticBold ? FontStyle.Bold : FontStyle.Normal;
+            if (displaySyntheticBold) element.style.unityFontStyleAndWeight = FontStyle.Bold;
+            else if (displayAsset != bodyAsset) element.style.unityFontStyleAndWeight = FontStyle.Normal;
         }
 
         // Running text. Set once on the root; every element inherits it.

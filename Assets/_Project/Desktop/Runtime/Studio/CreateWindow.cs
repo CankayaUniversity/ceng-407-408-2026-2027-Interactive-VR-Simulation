@@ -223,6 +223,7 @@ namespace WorkplaceStudio.Desktop
 
         protected override void OnOpened()
         {
+            host.Shell.SetCurrent("topbar-create");
             host.CheckEngine();
             RefreshJob();
             if (!buildingShown) UpdatePicture();
@@ -232,6 +233,7 @@ namespace WorkplaceStudio.Desktop
 
         protected override void OnClosed()
         {
+            host.Shell.SetCurrent(null);
             poll.Pause();
             Footer.style.display = DisplayStyle.None;
             DisposeBuildingTexture();

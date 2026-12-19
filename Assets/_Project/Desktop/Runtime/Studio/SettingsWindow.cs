@@ -123,6 +123,7 @@ namespace WorkplaceStudio.Desktop
             aboutSection.Add(openData);
             aboutSection.Add(Text("Keyboard", "settings-subheading"));
             var shortcuts = Box("settings-shortcuts"); aboutSection.Add(shortcuts);
+            Shortcut(shortcuts, "Ctrl+N", "Create a scene");
             Shortcut(shortcuts, "Esc", "Close a window or release the mouse");
             Shortcut(shortcuts, "F11", "Toggle full screen");
             Shortcut(shortcuts, "H", "Show or hide points in a scene");

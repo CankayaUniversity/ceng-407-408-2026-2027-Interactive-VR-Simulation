@@ -169,6 +169,7 @@ namespace WorkplaceStudio.Desktop
             statusbar.Add(status); statusbar.Add(contextLabel); statusbar.Add(modeLabel); workspace.Add(statusbar);
             root.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
             inputGate = new DesktopInputGate(root, () => navigation.Captured, stage);
+            root.RegisterCallback<KeyDownEvent>(OnRootKeyDown, TrickleDown.TrickleDown);
             BuildScenePreview();
             UpdatePanels();
         }
@@ -684,11 +685,29 @@ namespace WorkplaceStudio.Desktop
             fpsSince = Time.unscaledTime; fpsFrames = 0; fpsWorst = 0;
         }
 
+        void OnRootKeyDown(KeyDownEvent evt)
+        {
+            if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.N && TryOpenCreateShortcut())
+                evt.StopPropagation();
+        }
+
+        bool TryOpenCreateShortcut()
+        {
+            if (shell == null || shell.WindowOpen || modal != null) return false;
+            if (!ShortcutGuard.Allows(root?.focusController?.focusedElement)) return false;
+            ShowCreate(shell.TopBar.Q("topbar-create"));
+            return create != null && create.IsOpen;
+        }
+
         void LateUpdate()
         {
             // F11 works on every screen, so it comes before any early return.
             if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
                 ToggleFullScreen();
+            // Ctrl+N opens Create from anywhere in Studio when no iris window is open and no text field has the keyboard.
+            if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame &&
+                (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed))
+                TryOpenCreateShortcut();
             // H does what Points on the control bar does, in Preview only; not while a text field has the keyboard.
             if (PreviewLayout && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
                 TogglePoints();
