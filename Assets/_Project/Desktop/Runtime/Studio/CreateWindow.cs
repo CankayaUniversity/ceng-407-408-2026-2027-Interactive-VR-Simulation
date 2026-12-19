@@ -74,7 +74,7 @@ namespace WorkplaceStudio.Desktop
             engineMissing = Box("create-engine-missing"); content.Add(engineMissing);
             engineMissing.Add(Text(NoEngine, "create-engine-text"));
             Button settings = null;
-            settings = Plain("Open Settings", "iris-link", () => { Close(true); host.ShowSettings(settings); });
+            settings = StudioButtons.Make("Open Settings", "tertiary", () => { Close(true); host.ShowSettings(settings); });
             engineMissing.Add(settings);
 
             var photoRow = Box("create-photo"); content.Add(photoRow);
@@ -83,7 +83,7 @@ namespace WorkplaceStudio.Desktop
             previewImage.AddToClassList("create-photo-image"); frame.Add(previewImage);
             dropHint = Text("Drop a photo here", "create-photo-drop"); frame.Add(dropHint);
             var side = Box("create-photo-side"); photoRow.Add(side);
-            choose = Plain("Choose photo…", "create-choose", () => { var picked = host.PickPhoto(); if (picked != null) UsePhoto(picked); });
+            choose = StudioButtons.Make("Choose photo…", "secondary", () => { var picked = host.PickPhoto(); if (picked != null) UsePhoto(picked); });
             side.Add(choose);
             fileName = Text("", "create-file"); side.Add(fileName);
             side.Add(Text("or drop a photo onto this window", "create-hint"));
@@ -99,8 +99,8 @@ namespace WorkplaceStudio.Desktop
             modeHint = Text("", "create-mode-hint"); content.Add(modeHint);
 
             var foot = Box("create-foot"); content.Add(foot);
-            start = new Button(Start) { text = "Start", name = "create-start" };
-            start.AddToClassList("create-start"); foot.Add(start);
+            start = StudioButtons.Make("Create scene", "primary", Start, StudioIconKind.Create, "create-start");
+            foot.Add(start);
             reason = Text("", "create-reason"); foot.Add(reason);
 
             content.Add(Kicker("From a file"));
@@ -154,7 +154,7 @@ namespace WorkplaceStudio.Desktop
             else if (photo == null) why = NoPhoto;
             else if (atelier && !engine.Checked) why = SceneActions.CheckingEngine;
             else if (atelier && !engine.AtelierReady) why = AtelierNotReady;
-            start.SetEnabled(why == null);
+            StudioButtons.Lock(start, why != null);
             reason.text = why ?? (atelier ? "About 15 minutes. You can leave this screen meanwhile." : "About a minute.");
         }
 

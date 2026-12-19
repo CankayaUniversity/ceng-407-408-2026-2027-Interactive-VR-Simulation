@@ -9,4 +9,4 @@ if not exist "%WORKPLACE_UNITY_EDITOR%" (
   pause
   exit /b 1
 )
-start "Unity - Workplace Studio" "%WORKPLACE_UNITY_EDITOR%" -projectPath "%~dp0."
+start "Unity - Dryrun" "%WORKPLACE_UNITY_EDITOR%" -projectPath "%~dp0."

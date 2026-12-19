@@ -9,12 +9,13 @@ using System.Windows.Forms;
 
 namespace WorkplaceStudio.Launcher
 {
-    // Opens the newest Workplace Studio build under Builds/, whoever produced it.
+    // Opens the newest Dryrun build under Builds/, whoever produced it.
     // If the project sources changed after that build, it offers to build first.
     static class Program
     {
-        const string Caption = "Workplace Studio";
-        const string AppExe = "WorkplaceStudio.exe";
+        const string Caption = "Dryrun";
+        const string AppExe = "Dryrun.exe";
+        const string DataFolder = "Dryrun_Data";
         const string LauncherBuildFolder = "WorkplaceStudio-Windows-Latest";
         const string DefaultUnity = @"C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe";
         static readonly string[] SourceExtensions =
@@ -31,7 +32,7 @@ namespace WorkplaceStudio.Launcher
                 var root = FindProjectRoot(AppDomain.CurrentDomain.BaseDirectory);
                 if (root == null)
                 {
-                    Error("Proje klasörü bulunamadı.\nBu dosyayı Workplace Studio proje klasörünün içinde çalıştırın.");
+                    Error("Proje klasörü bulunamadı.\nBu dosyayı Dryrun proje klasörünün içinde çalıştırın.");
                     return 1;
                 }
 
@@ -71,7 +72,7 @@ namespace WorkplaceStudio.Launcher
 
                 if (latest == null)
                 {
-                    Error("Builds klasöründe derlenmiş bir Workplace Studio bulunamadı.\n" +
+                    Error("Builds klasöründe derlenmiş bir Dryrun bulunamadı.\n" +
                           (buildProblem ?? "Önce uygulamayı derleyin."));
                     return 1;
                 }
@@ -100,7 +101,7 @@ namespace WorkplaceStudio.Launcher
             if (!Directory.Exists(buildsDirectory)) return null;
             return Directory.GetDirectories(buildsDirectory)
                 .Select(dir => new FileInfo(Path.Combine(dir, AppExe)))
-                .Where(exe => exe.Exists && Directory.Exists(Path.Combine(exe.DirectoryName, "WorkplaceStudio_Data")))
+                .Where(exe => exe.Exists && Directory.Exists(Path.Combine(exe.DirectoryName, DataFolder)))
                 .OrderByDescending(BuildTimeUtc)
                 .FirstOrDefault();
         }
@@ -110,7 +111,7 @@ namespace WorkplaceStudio.Launcher
         static DateTime BuildTimeUtc(FileInfo exe)
         {
             var newest = exe.LastWriteTimeUtc;
-            var data = Path.Combine(exe.DirectoryName, "WorkplaceStudio_Data");
+            var data = Path.Combine(exe.DirectoryName, DataFolder);
             var managed = Path.Combine(data, "Managed");
             var files = Directory.Exists(managed) ? Directory.GetFiles(managed, "*.dll") : new string[0];
             foreach (var file in files.Concat(new[]
@@ -194,7 +195,7 @@ namespace WorkplaceStudio.Launcher
             var output = Path.Combine(root, "Builds", LauncherBuildFolder);
             // A running copy locks its files, so the build could not replace them.
             while (RunningFrom(output))
-                if (MessageBox.Show("Bu klasördeki Workplace Studio şu anda açık:\n" + output + "\n\nDerlemeden önce kapatın, sonra Yeniden Dene'ye basın.",
+                if (MessageBox.Show("Bu klasördeki Dryrun şu anda açık:\n" + output + "\n\nDerlemeden önce kapatın, sonra Yeniden Dene'ye basın.",
                         Caption, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return null;
 
             var script = Path.Combine(root, "desktop-tools", "Build-Windows.ps1");
@@ -216,7 +217,7 @@ namespace WorkplaceStudio.Launcher
 
         static bool RunningFrom(string directory)
         {
-            foreach (var process in Process.GetProcessesByName("WorkplaceStudio"))
+            foreach (var process in Process.GetProcessesByName("Dryrun"))
             {
                 try
                 {
@@ -248,7 +249,7 @@ namespace WorkplaceStudio.Launcher
         public BuildForm(ProcessStartInfo start)
         {
             this.start = start;
-            Text = "Workplace Studio";
+            Text = "Dryrun";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ControlBox = false;

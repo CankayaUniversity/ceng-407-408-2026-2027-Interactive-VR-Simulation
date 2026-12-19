@@ -10,7 +10,7 @@ using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Developer aid: "WorkplaceStudio.exe --hud-tour <folder>" walks through the main screens
+    // Developer aid: "Dryrun.exe --hud-tour <folder>" walks through the main screens
     // (home, nursing room, a hotspot, the pump training room, the editor) and saves a
     // screenshot of each, so interface changes can be compared without clicking by hand.
     // "--hud-tour-only studio" stops after the Studio screens (desktop-tools/Run-HudTour.ps1 -Only studio);

@@ -29,14 +29,16 @@ namespace WorkplaceStudio.Desktop
 
             TopBar = new VisualElement(); TopBar.AddToClassList("studio-topbar");
             var brand = new VisualElement(); brand.AddToClassList("topbar-brand"); brand.pickingMode = PickingMode.Ignore;
-            brand.Add(new PinLogo(22));
-            var name = new Label("Workplace Studio"); name.AddToClassList("topbar-name"); StudioTheme.ApplyDisplay(name); brand.Add(name);
+            brand.Add(new ThresholdMark(22));
+            var name = new Label("Dryrun"); name.AddToClassList("topbar-name"); StudioTheme.ApplyWordmark(name); brand.Add(name);
             TopBar.Add(brand);
             var spacer = new VisualElement(); spacer.AddToClassList("topbar-spacer"); spacer.pickingMode = PickingMode.Ignore; TopBar.Add(spacer);
             TopBar.Add(Link("Scenes", "topbar-scenes", () => { if (!WindowOpen) scenes?.Invoke(); }));
             TopBar.Add(Link("Create", "topbar-create", () => { if (!WindowOpen) create?.Invoke(); }));
             settingsButton = new Button(() => { if (!WindowOpen) settings?.Invoke(); }) { name = "topbar-settings", tooltip = "Settings" };
-            settingsButton.AddToClassList("topbar-settings"); settingsButton.Add(new GearIcon(20));
+            settingsButton.AddToClassList("topbar-settings");
+            var gear = new StudioIcon(StudioIconKind.Settings, 20); gear.AddToClassList("gear-icon");
+            settingsButton.Add(gear);
             settingsButton.style.display = DisplayStyle.None;
             TopBar.Add(settingsButton);
             root.Add(TopBar);

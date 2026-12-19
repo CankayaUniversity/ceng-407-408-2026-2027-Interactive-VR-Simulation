@@ -308,7 +308,7 @@ namespace WorkplaceStudio.Desktop
             ShowHome();
             home.Hide(true);
             workspace.style.display = DisplayStyle.None; dashboard.style.display = DisplayStyle.Flex;
-            navigation.View.enabled = false; root.style.backgroundColor = StudioTheme.Ground;
+            navigation.View.enabled = false; root.style.backgroundColor = StudioTheme.Page;
             sceneOpen = true; RenderPhotoScene();
         }
 
@@ -575,7 +575,7 @@ namespace WorkplaceStudio.Desktop
             OpenCreate(origin);
         }
 
-        // Developer aid: "WorkplaceStudio.exe --scene-tour <shots> <project folder> <stage renders folder>" plays a
+        // Developer aid: "Dryrun.exe --scene-tour <shots> <project folder> <stage renders folder>" plays a
         // finished Atelier job through the photo screen (layer renders 1.jpg..7.jpg arrive as engine events), opens
         // the project with the seven-layer reveal and saves screenshots, without running Claude or Blender.
         void StartSceneTourIfRequested()

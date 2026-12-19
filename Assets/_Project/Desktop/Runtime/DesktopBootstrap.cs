@@ -67,6 +67,7 @@ namespace WorkplaceStudio.Desktop
             panel.scaleMode = PanelScaleMode.ConstantPixelSize; panel.scale = 1;
             panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("DesktopRuntimeTheme"); document.panelSettings = panel;
             root = document.rootVisualElement; root.name = "studio";
+            StudioTheme.Apply(root, true);
             var style = Resources.Load<StyleSheet>("DesktopControls"); if (style != null) root.styleSheets.Add(style);
             var studioStyle = Resources.Load<StyleSheet>("Studio"); if (studioStyle != null) root.styleSheets.Add(studioStyle);
             StudioTheme.LoadFonts(); StudioTheme.ApplyBody(root);
@@ -80,6 +81,8 @@ namespace WorkplaceStudio.Desktop
                 foreach (var item in catalogue.environments) { TrainingMigration.Upgrade(item); TrainingValidation.Project(item); }
                 NursingPack.ConfigureLibrary(catalogue, Application.streamingAssetsPath);
                 settings = StudioSettings.Load(StudioPaths.SettingsFile);
+                StudioTheme.Apply(root, StudioTheme.StartupDark(settings));
+                root.EnableInClassList("reduce-motion", settings.reduceMotion);
                 recent = RecentScenes.Load(StudioPaths.RecentFile);
                 // Scenes deleted more than 30 days ago leave the trash, off the main thread.
                 var projects = ProjectsDirectory;
@@ -819,7 +822,7 @@ namespace WorkplaceStudio.Desktop
         bool WantsToQuit()
         {
             if (!dirty || allowQuit) return true;
-            Confirm("Exit Workplace Studio?", "You have unsaved changes. Choose Cancel to return and save them.", () => { allowQuit = true; Application.Quit(); }); return false;
+            Confirm("Exit Dryrun?", "You have unsaved changes. Choose Cancel to return and save them.", () => { allowQuit = true; Application.Quit(); }); return false;
         }
         void OnDestroy()
         {

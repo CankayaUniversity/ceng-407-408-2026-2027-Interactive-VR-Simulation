@@ -49,6 +49,12 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => host.Backdrop?.EnvironmentId == "nursing-skills-room" && FogGone(), 120f);
             Assert.That(ui.Query<Label>(className: "headline-line").ToList().Select(l => l.text), Is.EqualTo(new[] { "Out of the frame,", "into the scene." }));
             Assert.That(ui.Q<Label>(className: "home-motto").text, Is.EqualTo("Photograph any workplace. Walk into it. Train in it."));
+            var homeNew = ui.Q<Button>("home-new");
+            Assert.That(homeNew, Is.Not.Null);
+            Assert.That(homeNew.text, Is.EqualTo("Create scene"));
+            Assert.That(homeNew.ClassListContains("btn") && homeNew.ClassListContains("btn--primary") && homeNew.ClassListContains("btn--home"), Is.True);
+            Assert.That(homeNew.childCount, Is.EqualTo(0));
+            Assert.That(StudioButtons.CurrentIcon(homeNew), Is.EqualTo(StudioIconKind.Create));
             Assert.That(ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), Is.True);
             var texts = ui.Query<TextElement>().ToList().Select(t => t.text).ToList();
             foreach (var gone in new[] { "Environments", "Offline", "Exit", "six students", "Çankaya" })
@@ -203,9 +209,11 @@ namespace WorkplaceStudio.Tests
             var texts = window.Query<Label>().ToList().Select(l => l.text).ToList();
             foreach (var text in new[] { "From a photo", "Import a GLB model", "Open a project folder" })
                 Assert.That(texts.Any(t => string.Equals(t, text, StringComparison.OrdinalIgnoreCase)), Is.True, text);
-            var start = window.Query<Button>().ToList().FirstOrDefault(b => b.text == "Start");
-            Assert.That(start, Is.Not.Null, "No Start button.");
-            Assert.That(start.enabledSelf, Is.False, "Start is on without a photo.");
+            var start = window.Query<Button>().ToList().FirstOrDefault(b => b.text == "Create scene");
+            Assert.That(start, Is.Not.Null, "No Create scene button.");
+            Assert.That(start.enabledSelf, Is.False, "Create scene is on without a photo.");
+            Assert.That(start.childCount, Is.EqualTo(0));
+            Assert.That(StudioButtons.CurrentIcon(start), Is.EqualTo(StudioIconKind.Lock));
             yield return WaitUntil(() => window.worldBound.Contains(new Vector2(ui.worldBound.xMax - 2, ui.worldBound.yMax - 2))
                 && window.worldBound.Contains(ui.worldBound.position + Vector2.one * 2), 3f, () => "Window " + window.worldBound + ", panel " + ui.worldBound + ".");
             Assert.That(window.panel.Pick(ui.Q<Button>("topbar-scenes").worldBound.center)?.FindCommonAncestor(window), Is.SameAs(window), "The top bar is not covered.");
@@ -255,6 +263,63 @@ namespace WorkplaceStudio.Tests
             Assert.That(saved.pikoLanguage, Is.EqualTo("tr"));
             var turkish = PikoText.Get(PikoLanguage.Turkish, "toggleChat");
             Assert.That(ui.Query<Button>().ToList().Any(b => b.tooltip == turkish), Is.True, "Piko's chat button is not in Turkish.");
+        }
+
+        [UnityTest] public IEnumerator SettingsSaveKeyLocksWhenEmptyAndThemeButtonFlipsTheme()
+        {
+            yield return new EnterPlayMode();
+            yield return SettingsSaveKeyLocksWhenEmptyAndThemeButtonFlipsThemeInPlayMode();
+        }
+
+        IEnumerator SettingsSaveKeyLocksWhenEmptyAndThemeButtonFlipsThemeInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+
+            Press(ui.Q<Button>("topbar-settings"));
+            var window = ui.Q(className: "settings-window");
+            Assert.That(window, Is.Not.Null, "No Settings window.");
+            yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
+            var themeButton = window.Q<Button>("settings-theme");
+            Assert.That(themeButton, Is.Not.Null);
+            yield return WaitUntil(() => themeButton.canGrabFocus, 2f);
+
+            var keyField = window.Q<TextField>(className: "settings-key");
+            var saveKey = window.Query<Button>().ToList().First(b => b.text == "Save key");
+            Assert.That(saveKey.enabledSelf, Is.False);
+            Assert.That(saveKey.childCount, Is.EqualTo(0));
+            Assert.That(StudioButtons.CurrentIcon(saveKey), Is.EqualTo(StudioIconKind.Lock));
+            keyField.value = "test-key";
+            yield return null;
+            Assert.That(saveKey.enabledSelf, Is.True);
+            Assert.That(StudioButtons.CurrentIcon(saveKey), Is.Null);
+            keyField.value = "";
+            yield return null;
+            Assert.That(saveKey.enabledSelf, Is.False);
+            Assert.That(StudioButtons.CurrentIcon(saveKey), Is.EqualTo(StudioIconKind.Lock));
+
+            bool beforeDark = StudioTheme.Dark;
+            try
+            {
+                var beforeKind = themeButton.Q<StudioIcon>().Kind;
+                Assert.That(beforeKind, Is.EqualTo(beforeDark ? StudioIconKind.Sun : StudioIconKind.Moon));
+                Press(themeButton);
+                yield return null;
+                Assert.That(StudioTheme.Dark, Is.EqualTo(!beforeDark));
+                Assert.That(host.Settings.theme, Is.EqualTo(StudioTheme.Dark ? "dark" : "light"));
+                Assert.That(themeButton.Q<StudioIcon>().Kind, Is.EqualTo(StudioTheme.Dark ? StudioIconKind.Sun : StudioIconKind.Moon));
+                Assert.That(themeButton.Q<StudioIcon>().Kind, Is.Not.EqualTo(beforeKind));
+
+                Press(themeButton);
+                yield return null;
+                Assert.That(StudioTheme.Dark, Is.EqualTo(beforeDark));
+                Assert.That(host.Settings.theme, Is.EqualTo(beforeDark ? "dark" : "light"));
+                Assert.That(themeButton.Q<StudioIcon>().Kind, Is.EqualTo(beforeKind));
+            }
+            finally
+            {
+                if (!StudioTheme.Dark) StudioTheme.Apply(ui, true);
+            }
         }
 
         [UnityTest] public IEnumerator ReviseNeedsARequestOrAPhoto()

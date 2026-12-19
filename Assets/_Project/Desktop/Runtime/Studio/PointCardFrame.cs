@@ -8,7 +8,7 @@ using WorkplaceStudio.Core;
 namespace WorkplaceStudio.Desktop
 {
     // What the home screen's point card and the scene's point card share (spec "Nokta kartı"): a layer over the screen
-    // with a pin on the point, a thin amber line from the pin to the card's near edge, and the card beside the point,
+    // with a pin on the point, a thin accent line from the pin to the card's near edge, and the card beside the point,
     // clear of the keep-out zones (CardPlacement). Where neither side has room only the title shows, in a small label
     // above the point. A card can also dock at the top right: with a line from its point when the label was pressed,
     // with no pin or line when the point is off the screen. The card fades in from its far side and fades out; the
@@ -69,6 +69,8 @@ namespace WorkplaceStudio.Desktop
             // A new window size or a new card height moves the card.
             layer.RegisterCallback<GeometryChangedEvent>(_ => { if (Shown) Place(); });
             card.RegisterCallback<GeometryChangedEvent>(_ => { if (Shown) Place(); });
+            layer.RegisterCallback<AttachToPanelEvent>(_ => { StudioTheme.Changed += RepaintLeader; RepaintLeader(); });
+            layer.RegisterCallback<DetachFromPanelEvent>(_ => StudioTheme.Changed -= RepaintLeader);
             parent.Add(layer);
         }
 
@@ -223,10 +225,12 @@ namespace WorkplaceStudio.Desktop
             float length = direction.magnitude, start = MarkerSize / 2 + 3;
             if (length <= start + 2) return;
             var painter = context.painter2D;
-            var colour = StudioTheme.Amber; colour.a = .9f;
+            var colour = StudioTheme.Accent; colour.a = .9f;
             painter.strokeColor = colour; painter.lineWidth = 1; painter.lineCap = LineCap.Butt;
             painter.BeginPath(); painter.MoveTo(at + direction / length * start); painter.LineTo(end); painter.Stroke();
         }
+
+        void RepaintLeader() => leader.MarkDirtyRepaint();
 
         static bool Measured(float value) => !float.IsNaN(value) && value > 0;
 

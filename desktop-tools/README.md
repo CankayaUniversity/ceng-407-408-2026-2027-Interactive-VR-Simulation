@@ -1,7 +1,7 @@
 # desktop-tools
 
 ## Overview
-Build, content-preparation and test scripts for the Unity desktop app (Workplace Studio
+Build, content-preparation and test scripts for the Unity desktop app (Dryrun
 for Windows), plus three small .NET Framework 4.8 helper programs. Scripts resolve the
 repository root as the parent of this folder (`$repoRoot = Split-Path -Parent $PSScriptRoot`;
 `path.resolve(<script dir>, '..')`; Python `Path(__file__).resolve().parent.parent`).
@@ -13,7 +13,7 @@ Unity Editor `6000.6.7f1` is expected at
 - `Build-Launcher.ps1 [-Dotnet <path>]`: builds `Launcher/` and copies the exe to the repo root. It uses the portable `../.tools/dotnet/dotnet.exe` (the folder above the repo) when that exists, otherwise `dotnet` (`Build-Launcher.ps1`).
 - `Prepare-DesktopContent.ps1 [-ProjectRoot <path>]`: copies SHA-256-verified GLBs listed in `Assets/_Project/Desktop/Resources/DesktopCatalogue.json`, plus `web-editor/public/guides/piko/piko.glb`, into `Assets/StreamingAssets/WorkplaceStudio/` (`Prepare-DesktopContent.ps1`).
 - `Get-PikoVoice.ps1`: downloads and unpacks sherpa-onnx v2.0.3 (win-x64) and the Kokoro multi-lang v1.0 model (about 365 MB). It needs `python` on PATH (`Get-PikoVoice.ps1`).
-- `Run-HudTour.ps1 -Name <id> [-Only studio|thumbnails|scene|cockpit|library|device-thumbnails|panels] [-Width 1440] [-Height 900] [-Exe <path>] [-SceneEngine E:\Ders\Bitirme\ai3d] [-TimeoutSeconds 360]`: runs the built app with `--hud-tour <out> --fps-log` on isolated data, then lists the PNG screenshots and `Frame time:` log lines (`Run-HudTour.ps1`).
+- `Run-HudTour.ps1 -Name <id> [-Only studio|thumbnails|scene|cockpit|library|device-thumbnails|panels] [-Theme light|dark] [-Width 1440] [-Height 900] [-Exe <path>] [-SceneEngine E:\Ders\Bitirme\ai3d] [-TimeoutSeconds 360]`: runs the built app (`Builds/WorkplaceStudio-Windows/Dryrun.exe` by default) with `--hud-tour <out> --fps-log` (and `--theme <Theme>` when set) on isolated data, then lists the PNG screenshots and `Frame time:` log lines (`Run-HudTour.ps1`).
 - `Test-Core.ps1 [-ProjectRoot <path>]`: `dotnet run --project desktop-tests/DesktopCoreTests.csproj -- <root>` (`Test-Core.ps1`).
 - `Test-Unity.ps1 [-UnityEditor <path>] [-Filter WorkplaceStudio.Tests]`: Unity EditMode tests. It excludes category `LiveGemini` unless `PIKO_TEST_LIVE_CHAT=1`, and builds PikoVoiceHost first when `WORKPLACE_TEST_PIKO_VOICE=1` (`Test-Unity.ps1`).
 - `export-content.mjs`: transpiles `web-editor/src/features/environments/registry.ts` with `web-editor`'s `typescript` package and writes the desktop catalogue (`export-content.mjs:1-54`).
@@ -41,7 +41,7 @@ Unity Editor `6000.6.7f1` is expected at
 - WRITE: desktop-tools/Build-Windows.ps1 | runs Prepare-DesktopContent.ps1 (its writes are listed below) | `Assets/StreamingAssets/WorkplaceStudio/`
 - WRITE: desktop-tools/Build-Windows.ps1 | New-Item log folder | `Logs/`
 - WRITE: desktop-tools/Build-Windows.ps1 | Unity `-logFile` build log | `Logs/desktop-build.log`
-- WRITE: desktop-tools/Build-Windows.ps1 | Windows player built by the Unity editor method `DesktopBuild.BuildWindows` (outside this folder) | `Builds/<OutputFolder>/` (default `Builds/WorkplaceStudio-Windows/WorkplaceStudio.exe`; the Launcher uses `Builds/WorkplaceStudio-Windows-Latest/`)
+- WRITE: desktop-tools/Build-Windows.ps1 | Windows player built by the Unity editor method `DesktopBuild.BuildWindows` (outside this folder) | `Builds/<OutputFolder>/` (default `Builds/WorkplaceStudio-Windows/Dryrun.exe`; the Launcher uses `Builds/WorkplaceStudio-Windows-Latest/`)
 - WRITE: desktop-tools/Get-PikoVoice.ps1 | New-Item voice download folder | `../.tools/sherpa-onnx/` (outside the repo, `E:/Ders/Bitirme/.tools/sherpa-onnx/`)
 - WRITE: desktop-tools/Get-PikoVoice.ps1 | Invoke-WebRequest archives `sherpa-onnx-v2.0.3-win-x64-shared-MT-Release.tar.bz2` and `kokoro-multi-lang-v1_0.tar.bz2`, skipped if present | `E:/Ders/Bitirme/.tools/sherpa-onnx/<archive>`
 - WRITE: desktop-tools/Get-PikoVoice.ps1 | python `tarfile.extractall(filter='data')` unpacks both archives | `E:/Ders/Bitirme/.tools/sherpa-onnx/`
@@ -74,7 +74,7 @@ Unity Editor `6000.6.7f1` is expected at
 - WRITE: desktop-tools/create-nursing-room.py:262 | project JSON (zones, hotspots, equipment, bed exercises, model SHA-256) | `desktop-content/nursing-room/project-template.json`
 - WRITE: desktop-tools/create-nursing-room.py:265 | rewrites the catalogue in place with the nursing-room entry first | `Assets/_Project/Desktop/Resources/DesktopCatalogue.json`
 - Reads: `create-nursing-room.py:151` imports `desktop-content/nursing-room/source/patient-monitor.glb` and `infusion-pump.glb`; `:12` resets the Blender session to factory settings.
-- Process launches: Unity.exe batchmode build (`Build-Windows.ps1`) and tests (`Test-Unity.ps1`), hidden and waited; `dotnet` (`Build-Launcher.ps1`, `Test-Core.ps1`, `Test-Unity.ps1`); `python` (`Get-PikoVoice.ps1`); the built `WorkplaceStudio.exe` (`Run-HudTour.ps1`), force-stopped on timeout.
+- Process launches: Unity.exe batchmode build (`Build-Windows.ps1`) and tests (`Test-Unity.ps1`), hidden and waited; `dotnet` (`Build-Launcher.ps1`, `Test-Core.ps1`, `Test-Unity.ps1`); `python` (`Get-PikoVoice.ps1`); the built `Dryrun.exe` (`Run-HudTour.ps1`), force-stopped on timeout.
 - Network: `Get-PikoVoice.ps1` downloads from `github.com/k2-fsa/sherpa-onnx/releases`.
 - Env vars read: `WORKPLACE_TEST_PIKO_VOICE`, `PIKO_TEST_LIVE_CHAT` (`Test-Unity.ps1`). Set for the child process only: `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`, `WORKPLACE_SCENE_ENGINE` (`Run-HudTour.ps1`).
 

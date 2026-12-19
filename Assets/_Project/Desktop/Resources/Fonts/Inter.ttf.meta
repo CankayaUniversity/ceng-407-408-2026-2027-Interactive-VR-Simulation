@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 8cc43b0a23b688d4bbeec3c025a17d8c
+guid: 064c8a532eb7c6f4c9d7d7b344cc6e06
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Barlow Semi Condensed
+  - Inter
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

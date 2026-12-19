@@ -12,6 +12,7 @@ namespace WorkplaceStudio.Desktop
         const int Size = 256;
         const float Drift = 4f;   // percent of a layer's size
         static Texture2D backTexture, frontTexture;
+        static bool textureDark;
         readonly Image back, front;
         readonly IVisualElementScheduledItem tick;
         readonly float shownAt;
@@ -28,8 +29,17 @@ namespace WorkplaceStudio.Desktop
             pickingMode = PickingMode.Ignore;
             back = Layer(BackTexture()); front = Layer(FrontTexture());
             shownAt = Time.unscaledTime;
+            RegisterCallback<AttachToPanelEvent>(_ => { StudioTheme.Changed += OnThemeChanged; if (textureDark != StudioTheme.Dark) OnThemeChanged(); });
+            RegisterCallback<DetachFromPanelEvent>(_ => StudioTheme.Changed -= OnThemeChanged);
             Animate();
             tick = schedule.Execute(Animate).Every(16);
+        }
+
+        void OnThemeChanged()
+        {
+            Release();
+            if (back != null) back.image = BackTexture();
+            if (front != null) front.image = FrontTexture();
         }
 
         // Starts parting the fog; quietly is the short fade used with reduce motion.
@@ -92,12 +102,24 @@ namespace WorkplaceStudio.Desktop
             backTexture = frontTexture = null;
         }
 
-        // Back layer: the opaque body of the fog, warm grey with lighter clouds. Front layer: thin light clouds.
-        // The colours follow the prototype (home-v2: fractal noise through a colour matrix).
-        static Texture2D BackTexture() => backTexture != null ? backTexture
-            : backTexture = Clouds(3.1f, new Color(.549f, .525f, .486f), new Color(.84f, .81f, .76f), 1.7f, -.38f, opaque: true);
-        static Texture2D FrontTexture() => frontTexture != null ? frontTexture
-            : frontTexture = Clouds(11.7f, new Color(.93f, .9f, .86f), new Color(.93f, .9f, .86f), 1.9f, -.62f, opaque: false);
+        // Back layer: the opaque body of the fog from Page and Text3; front layer: thin mist clouds.
+        static Texture2D BackTexture()
+        {
+            if (backTexture != null && textureDark != StudioTheme.Dark) Release();
+            if (backTexture != null) return backTexture;
+            textureDark = StudioTheme.Dark;
+            var ground = Color.Lerp(StudioTheme.Page, StudioTheme.Text3, .22f);
+            var cloud = StudioTheme.Dark ? Color.Lerp(StudioTheme.Page, StudioTheme.Text3, .55f) : StudioTheme.Page;
+            return backTexture = Clouds(3.1f, ground, cloud, 1.7f, -.38f, opaque: true);
+        }
+        static Texture2D FrontTexture()
+        {
+            if (frontTexture != null && textureDark != StudioTheme.Dark) Release();
+            if (frontTexture != null) return frontTexture;
+            textureDark = StudioTheme.Dark;
+            var cloud = StudioTheme.Dark ? Color.Lerp(StudioTheme.Page, StudioTheme.Text3, .75f) : Color.Lerp(StudioTheme.Page, StudioTheme.Text3, .08f);
+            return frontTexture = Clouds(11.7f, cloud, cloud, 1.9f, -.62f, opaque: false);
+        }
 
         static Texture2D Clouds(float seed, Color ground, Color cloud, float gain, float offset, bool opaque)
         {

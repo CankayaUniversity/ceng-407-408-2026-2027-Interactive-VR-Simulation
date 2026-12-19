@@ -1,7 +1,7 @@
 # WorkplaceStudio.Desktop (Runtime)
 
 ## Overview
-Unity runtime adapter layer of the Workplace Studio desktop application. It hosts the root `DesktopBootstrap` MonoBehaviour, local glTF/GLB scene loading and coordinate conversion, first-person and spectator navigation, UI Toolkit input gating, procedural/repaired medical equipment rigs and isolated practice rooms, procedural audio and displays, hotspot video playback (local `VideoPlayer` + external WebView2 YouTube host), the 3D Piko assistant portrait (Gemini chat + Windows TTS voice host), the Python scene-engine job bridge, and scripted HUD/scene screenshot tours.
+Unity runtime adapter layer of the Dryrun desktop application. It hosts the root `DesktopBootstrap` MonoBehaviour, local glTF/GLB scene loading and coordinate conversion, first-person and spectator navigation, UI Toolkit input gating, procedural/repaired medical equipment rigs and isolated practice rooms, procedural audio and displays, hotspot video playback (local `VideoPlayer` + external WebView2 YouTube host), the 3D Piko assistant portrait (Gemini chat + Windows TTS voice host), the Python scene-engine job bridge, and scripted HUD/scene screenshot tours.
 Assembly `WorkplaceStudio.Desktop` (`WorkplaceStudio.Desktop.asmdef`) targets `Editor`, `WindowsStandalone64`, and `WindowsStandalone32`, and references `WorkplaceStudio.Core`, `glTFast`, `glTFast.Export`, and `Unity.InputSystem`.
 This README covers the `.cs` files directly in `Assets/_Project/Desktop/Runtime/`. The `Studio/` subfolder (home screen, scene library, iris modals, point cards, thumbnail capture, and shell chrome) is documented separately in [Studio/README.md](Studio/README.md).
 
@@ -107,9 +107,9 @@ Network calls:
 
 Other external interactions:
 - Environment reads: `WORKPLACE_SCENE_ENGINE` (`DesktopPhotoScene.cs`), `WORKPLACE_TEST_ENGINE` (`DesktopStudioHost.cs`), plus `StudioPaths` (`WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`) via `DesktopBootstrap.cs`.
-- CLI flags read: `--fps-log` (`DesktopBootstrap.cs`), `--hud-tour` / `--hud-tour-only` (`DesktopHudTour.cs`), `--scene-tour` (`DesktopPhotoScene.cs`).
-- Win32 P/Invoke: `WindowsFileDialog.cs` (`comdlg32.dll` `GetOpenFileNameW`/`CommDlgExtendedError`, `user32.dll` `GetActiveWindow`); `YoutubeVideoHost.cs` (`user32.dll` `GetActiveWindow`/`GetClientRect`).
-- No `PlayerPrefs` or Windows Registry access.
+- CLI flags read: `--fps-log` (`DesktopBootstrap.cs`), `--hud-tour` / `--hud-tour-only` (`DesktopHudTour.cs`), `--scene-tour` (`DesktopPhotoScene.cs`), `--theme light|dark` (`Studio/StudioTheme.cs`).
+- Win32 P/Invoke: `WindowsFileDialog.cs` (`comdlg32.dll` `GetOpenFileNameW`/`CommDlgExtendedError`, `user32.dll` `GetActiveWindow`); `YoutubeVideoHost.cs` (`user32.dll` `GetActiveWindow`/`GetClientRect`); `Studio/StudioTheme.cs` (`advapi32.dll` `RegGetValueW`).
+- Windows Registry (read-only): `StudioTheme.WindowsUsesLightTheme` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme`. No `PlayerPrefs` access.
 
 ## Verification
 - Syntax check (C# 9 over all `Assets/_Project/Desktop/**/*.cs`): `powershell -File desktop-tools/Test-Core.ps1`

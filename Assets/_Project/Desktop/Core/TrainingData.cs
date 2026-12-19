@@ -153,6 +153,8 @@ namespace WorkplaceStudio.Core
 
         public static bool HasStoredKey(string file) => !string.IsNullOrWhiteSpace(ReadStored(file, out _).apiKey);
 
+        public static string StoredKey(string file) => ReadStored(file, out _).apiKey;
+
         // Saves the key typed in Settings; an empty key removes it. Reads only the file and keeps its model.
         public static void StoreKey(string file, string key)
         {
@@ -472,8 +474,8 @@ namespace WorkplaceStudio.Core
             bool tr = language == PikoLanguage.Turkish;
             string L(string english, string turkish) => tr ? turkish : english;
             var sb = new StringBuilder();
-            sb.AppendLine(L("You are 'Piko', the AI training assistant of Workplace Studio, a 3D VR/desktop training simulation.",
-                "Sen 'Piko' adında, Workplace Studio 3B VR/Masaüstü eğitim simülasyonunun yapay zeka eğitim asistanısın."));
+            sb.AppendLine(L("You are 'Piko', the AI training assistant of Dryrun, a 3D VR/desktop training simulation.",
+                "Sen 'Piko' adında, Dryrun 3B VR/Masaüstü eğitim simülasyonunun yapay zeka eğitim asistanısın."));
             sb.AppendLine(L("Your job: answer the user's questions about the areas and equipment information points (hotspots) in their workplace, take them to a point when they ask, and run a natural, chat-based quiz once they have looked at enough points.",
                 "Görevin: Kullanıcının çalışma ortamındaki bölgeler ve ekipman bilgi noktaları (hotspot) hakkındaki sorularını yanıtlamak, istediğinde onu ilgili bilgi noktasına götürmek ve yeterli bilgi noktasını incelediğinde doğal sohbet tabanlı quiz yapmaktır."));
             sb.AppendLine(L("Language and tone: Answer in English unless the user writes in another language. If they do, answer in their language. Be clear and friendly.",

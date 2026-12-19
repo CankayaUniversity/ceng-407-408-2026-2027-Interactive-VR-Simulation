@@ -1,6 +1,6 @@
-# Interactive VR Simulation — Workplace Studio
+# Interactive VR Simulation — Dryrun
 
-**Workplace Studio** is a Çankaya University CENG 407/408 graduation project for 2026–2027. In the Windows desktop prototype, an instructor can teach a nursing task as a guided exercise, then assess the same skill in an exam that the learner completes independently.
+**Dryrun** is a Çankaya University CENG 407/408 graduation project for 2026–2027. In the Windows desktop prototype, an instructor can teach a nursing task as a guided exercise, then assess the same skill in an exam that the learner completes independently.
 
 This release combines the nursing training and exam work with **Piko AI**. It includes a working bed handset and the first scenario, **Adjust the bed backrest**. A patient asks to sit up a little. The learner uses the handset at the foot of the bed to raise the backrest to **30°**.
 
@@ -153,7 +153,7 @@ git clone --single-branch --branch release/workplace-studio-2026-11-24 https://g
 cd ceng-407-408-2026-2027-Interactive-VR-Simulation
 ```
 
-Open the repository root in Unity Hub. In Unity, choose **Workplace Studio → Open Desktop Application Scene**, then press **Play**. For a standalone Windows application, choose **Workplace Studio → Build Windows Application** or run `.\desktop-tools\Build-Windows.ps1` from the repository root. After the build, run `Unity_Uygulama_Baslat.cmd` from that same folder. The generated Windows application lives under `Builds/WorkplaceStudio-Windows/` on your computer. [Desktop setup and build guide](docs/DESKTOP_APP.md)
+Open the repository root in Unity Hub. In Unity, choose **Dryrun → Open Desktop Application Scene**, then press **Play**. For a standalone Windows application, choose **Dryrun → Build Windows Application** or run `.\desktop-tools\Build-Windows.ps1` from the repository root. After the build, run `Unity_Uygulama_Baslat.cmd` from that same folder. The generated Windows application lives under `Builds/WorkplaceStudio-Windows/` on your computer. [Desktop setup and build guide](docs/DESKTOP_APP.md)
 
 ## Try the nursing room
 
@@ -184,7 +184,7 @@ Select **Chat** beside Piko. The message field shows a blinking caret while it h
 
 1. Create or copy your own Gemini API key. [Google AI Studio API keys](https://aistudio.google.com/apikey)
 2. Open **Edit environment variables for your account** in Windows. Under **User variables**, create `GEMINI_API_KEY` and paste the key as its value. Keep the key on your computer.
-3. Restart Workplace Studio. If you run the scene in Unity, restart the Unity Editor as well so the app inherits the new variable.
+3. Restart Dryrun. If you run the scene in Unity, restart the Unity Editor as well so the app inherits the new variable.
 4. In the nursing room, open **Chat** and ask `How do the patient monitor and infusion pump differ?` to test an online reply.
 
 The app also reads `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json` if a local configuration already exists. Its configured key takes priority over the environment variable. The default model is `gemini-3.5-flash`, with `gemini-3.5-flash-lite` as a fallback for eligible server errors. When Piko uses Gemini, it sends the conversation and the current environment's hotspot titles and descriptions to Google. Local navigation commands, device practice, training, and the bed exam work without a Gemini key.

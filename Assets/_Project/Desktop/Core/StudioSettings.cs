@@ -13,8 +13,13 @@ namespace WorkplaceStudio.Core
         public string defaultMode = "atelier";
         public bool playBuild = true, tourHome = true, reduceMotion;
         public string pikoLanguage = "en";
+        // "" = never chosen (the app follows Windows), else "light" or "dark".
+        public string theme = "";
         // Small point markers on the scene screen; the Points button and H turn them off and on.
         public bool showPoints = true;
+
+        // The saved choice, else Windows' own app theme.
+        public bool IsDark(bool windowsUsesLightTheme) => theme == "" ? !windowsUsesLightTheme : theme == "dark";
 
         public static StudioSettings Load(string file)
         {
@@ -28,6 +33,7 @@ namespace WorkplaceStudio.Core
             catch (Exception error) when (error is IOException || error is JsonException || error is UnauthorizedAccessException) { return settings; }
             settings.defaultMode = OneOf(json, "defaultMode", settings.defaultMode, "atelier", "fast");
             settings.pikoLanguage = OneOf(json, "pikoLanguage", settings.pikoLanguage, "en", "tr");
+            settings.theme = OneOf(json, "theme", settings.theme, "", "light", "dark");
             settings.playBuild = Flag(json, "playBuild", settings.playBuild);
             settings.tourHome = Flag(json, "tourHome", settings.tourHome);
             settings.reduceMotion = Flag(json, "reduceMotion", settings.reduceMotion);

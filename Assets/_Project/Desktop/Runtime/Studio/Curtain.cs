@@ -4,19 +4,28 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // The curtain between the live scene and the home text (spec: legibility rule A): ground colour that darkens
+    // The curtain between the live scene and the home text (spec: legibility rule A): page colour that fades over
     // the left, the bottom and the top of the window. USS has no gradients, so it is a small texture stretched
     // over the window with bilinear filtering.
     public sealed class Curtain : Image
     {
         const int Width = 320, Height = 180;
         static Texture2D shade;
+        static bool shadeDark;
 
         public Curtain()
         {
             AddToClassList("home-curtain");
             pickingMode = PickingMode.Ignore;
             scaleMode = ScaleMode.StretchToFill;
+            image = Shade();
+            RegisterCallback<AttachToPanelEvent>(_ => { StudioTheme.Changed += Refresh; Refresh(); });
+            RegisterCallback<DetachFromPanelEvent>(_ => StudioTheme.Changed -= Refresh);
+        }
+
+        void Refresh()
+        {
+            if (shade != null && shadeDark != StudioTheme.Dark) Release();
             image = Shade();
         }
 
@@ -29,8 +38,10 @@ namespace WorkplaceStudio.Desktop
 
         static Texture2D Shade()
         {
-            if (shade != null) return shade;
-            var ground = (Color32)StudioTheme.Ground;
+            if (shade != null && shadeDark == StudioTheme.Dark) return shade;
+            if (shade != null) Release();
+            shadeDark = StudioTheme.Dark;
+            var page = (Color32)StudioTheme.Page;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             var pixels = new Color32[Width * Height];
             for (int row = 0; row < Height; row++)
@@ -43,7 +54,7 @@ namespace WorkplaceStudio.Desktop
                     // In linear colour space blending happens in linear light; this keeps the darkness of the spec's
                     // values, which describe blending in sRGB like the prototype.
                     if (linear) alpha = 1f - Mathf.Pow(1f - alpha, 2.2f);
-                    pixels[row * Width + column] = new Color32(ground.r, ground.g, ground.b, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255));
+                    pixels[row * Width + column] = new Color32(page.r, page.g, page.b, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255));
                 }
             }
             shade = new Texture2D(Width, Height, TextureFormat.RGBA32, false) { name = "Studio curtain", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };

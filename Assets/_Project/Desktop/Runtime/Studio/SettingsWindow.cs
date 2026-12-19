@@ -18,7 +18,7 @@ namespace WorkplaceStudio.Desktop
         readonly IStudioHost host;
         readonly IVisualElementScheduledItem poll;
         Button[] modes, languages;
-        Button playBuild, tourHome, reduceMotion, removeKey;
+        Button playBuild, tourHome, reduceMotion, saveKey, removeKey, themeButton;
         Label engineFolder, engineStatus, keyStatus;
         TextField key;
 
@@ -33,6 +33,10 @@ namespace WorkplaceStudio.Desktop
         {
             var settings = host.Settings;
 
+            themeButton = StudioButtons.Icon(StudioIconKind.Sun, "Switch to light theme", ToggleTheme, "settings-theme");
+            themeButton.AddToClassList("settings-theme");
+            AddHeaderButton(themeButton);
+
             content.Add(Kicker("Language"));
             languages = Segments(content, index =>
             {
@@ -46,7 +50,7 @@ namespace WorkplaceStudio.Desktop
             content.Add(Text("The mode Create starts with. Atelier: Claude Code and Blender on this computer. Fast: local only, rougher.", "settings-note"));
             var engine = Box("settings-line"); content.Add(engine);
             engineFolder = Text("", "settings-value"); engine.Add(engineFolder);
-            engine.Add(Plain("Change…", "iris-link", () => { if (host.LocateEngine()) ShowEngine(); }));
+            engine.Add(StudioButtons.Make("Change…", "tertiary", () => { if (host.LocateEngine()) ShowEngine(); }));
             engineStatus = Text("", "settings-status"); content.Add(engineStatus);
 
             content.Add(Kicker("Piko"));
@@ -55,9 +59,11 @@ namespace WorkplaceStudio.Desktop
             key = new TextField { isPasswordField = true, maskChar = '•', maxLength = 200 };
             key.AddToClassList("settings-key");
             key.textEdition.placeholder = "Paste a key to save it on this computer";
+            key.RegisterValueChangedCallback(_ => UpdateSaveKey());
             keyRow.Add(key);
-            keyRow.Add(Plain("Save key", "settings-button", SaveKey));
-            removeKey = Plain("Remove key", "iris-link", () => StoreKey(""));
+            saveKey = StudioButtons.Make("Save key", "primary", SaveKey);
+            keyRow.Add(saveKey);
+            removeKey = StudioButtons.Make("Remove key", "secondary", RemoveKey, StudioIconKind.Trash);
             keyRow.Add(removeKey);
             keyStatus = Text("", "settings-status"); content.Add(keyStatus);
 
@@ -78,7 +84,11 @@ namespace WorkplaceStudio.Desktop
             Select(languages, settings.pikoLanguage == "tr" ? 1 : 0);
             foreach (var toggle in new[] { playBuild, tourHome, reduceMotion }) ShowToggle(toggle);
             key.value = "";
+            UpdateSaveKey();
             ShowKey();
+            StudioTheme.Changed -= RefreshTheme;
+            StudioTheme.Changed += RefreshTheme;
+            RefreshTheme();
             host.RefreshEngine(ShowEngine);
             ShowEngine();
             poll.Resume();
@@ -87,6 +97,7 @@ namespace WorkplaceStudio.Desktop
         protected override void OnClosed()
         {
             poll.Pause();
+            StudioTheme.Changed -= RefreshTheme;
             key.value = "";
         }
 
@@ -98,6 +109,11 @@ namespace WorkplaceStudio.Desktop
             engineStatus.text = state.Describe();
         }
 
+        void UpdateSaveKey()
+        {
+            if (saveKey != null) StudioButtons.Lock(saveKey, string.IsNullOrWhiteSpace(key?.value));
+        }
+
         void SaveKey()
         {
             var typed = key.value?.Trim() ?? "";
@@ -105,14 +121,39 @@ namespace WorkplaceStudio.Desktop
             StoreKey(typed);
         }
 
+        void RemoveKey()
+        {
+            var old = PikoAiConfig.StoredKey(PikoAiConfig.ConfigFilePath);
+            if (string.IsNullOrEmpty(old) || !StoreKey("")) return;
+            host.Shell.ShowToast("Key removed.", "Undo", () => StoreKey(old), StudioTheme.UndoSeconds);
+        }
+
         // Writes the key (empty removes it), empties the field and tells Piko.
-        void StoreKey(string value)
+        bool StoreKey(string value)
         {
             try { PikoAiConfig.StoreKey(PikoAiConfig.ConfigFilePath, value); }
-            catch (Exception error) { host.Notice("Could not save the key", error.Message); return; }
+            catch (Exception error) { host.Notice("Could not save the key", error.Message); return false; }
             key.value = "";
+            UpdateSaveKey();
             host.SaveSettings();
             ShowKey();
+            return true;
+        }
+
+        void ToggleTheme()
+        {
+            StudioTheme.Toggle();
+            host.Settings.theme = StudioTheme.Dark ? "dark" : "light";
+            host.SaveSettings();
+        }
+
+        void RefreshTheme()
+        {
+            if (themeButton == null) return;
+            bool dark = StudioTheme.Dark;
+            var icon = themeButton.Q<StudioIcon>();
+            if (icon != null) icon.Kind = dark ? StudioIconKind.Sun : StudioIconKind.Moon;
+            themeButton.tooltip = dark ? "Switch to light theme" : "Switch to dark theme";
         }
 
         void ShowKey()

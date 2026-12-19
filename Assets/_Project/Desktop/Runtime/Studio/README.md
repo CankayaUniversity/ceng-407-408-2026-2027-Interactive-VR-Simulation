@@ -8,23 +8,25 @@ All studio components talk to the Unity host (`../DesktopStudioHost.cs`) through
 Shell, host contract, and theme
 - `IStudioHost` and `EnterMode` (`Open`, `WatchBuild`, `EditPoints`) (`IStudioHost.cs`): boundary between Studio UI screens and `DesktopBootstrap`.
 - `StudioShell` (`StudioShell.cs`): layered root (`Home`, `TopBar`, `Windows`, `Overlay`), `WindowOpen`, `WindowToggled`, `SetLinks`, `PushEscape`, `PopEscape`, `SetWindowOpen`, `HandleEscape`, `ShowToast`.
-- `StudioTheme` (`StudioTheme.cs`): palette colors, animation durations (`CameraSeconds`, `IrisSeconds`, `PinSeconds`, `LibrarySeconds`, `FogDelaySeconds`, `FogSeconds`, `LayerStepSeconds`, `UndoSeconds`), `HeadlineSize`, `LoadFonts`, `FontReport`, `ApplyDisplay`, `ApplyBody`, `ApplyMono`.
+- `StudioTheme` (`StudioTheme.cs`): light and dark theme palette (`Deepest`, `Page`, `Card`, `Raised`, `Text`, `Text2`, `Text3`, `Accent`, `OnAccent`, `OnScene`, `OnScene2`), `Dark`, `Changed` event, `Apply`, `Toggle`, `ApplyWordmark`, `StartupDark`, `WindowsUsesLightTheme`, animation durations (`CameraSeconds`, `IrisSeconds`, `PinSeconds`, `LibrarySeconds`, `FogDelaySeconds`, `FogSeconds`, `LayerStepSeconds`, `UndoSeconds`), `HeadlineSize`, `LoadFonts` (Inter body/display with Segoe UI and Segoe UI Symbol fallbacks, Consolas mono), `FontReport`, `ApplyDisplay`, `ApplyBody`, `ApplyMono`.
 - `ShortcutGuard.Allows(focused)` (`ShortcutGuard.cs`); `FullScreenToggle.IsFullScreen / Next` (`FullScreenToggle.cs`).
-- `PinLogo` (`PinLogo.cs`) and `GearIcon` (`PinLogo.cs`): procedural `painter2D` icons.
+- `PinLogo` (`PinLogo.cs`): training point marker drawn with `painter2D` in `StudioTheme.Accent`.
+- `StudioIconKind`, `StudioIcon` and `ThresholdMark` (`StudioIcons.cs`): 19 vector icons on a 24×24 grid and the 48×48 brand mark, drawn with `painter2D` in `resolvedStyle.color`.
+- `StudioButtons` (`StudioButtons.cs`): shared button factory: `Make` (`primary`, `secondary`, `tertiary`, `danger`, with an optional `StudioIconKind`), `Icon` (icon-only `btn--icon` button) and `Lock` (disables a button and swaps a painted primary icon to `StudioIconKind.Lock`).
 - `WindowsFileDrop` (`WindowsFileDrop.cs`): `Dropped`, `Enabled`, `Poll`, `Enable`, `Disable`.
 
 Home screen, scenes library, and transitions
-- `HomeScreen` (`HomeScreen.cs`): `Visible`, `FogGone`, `FogParting`, `Tour`, `Library`, `Show`, `ApplyMotion`, `Hide`, `Refresh`, `ShowFog`, `ShowStill`, `Picture`, `ClearFog`, `StopTour`, `RemoveFog`, `Dispose`, `NewSceneText`.
+- `HomeScreen` (`HomeScreen.cs`): `Visible`, `FogGone`, `FogParting`, `Tour`, `Library`, `Show`, `ApplyMotion`, `Hide`, `Refresh`, `ShowFog`, `ShowStill`, `Picture`, `ClearFog`, `StopTour`, `RemoveFog`, `Dispose`, `NewSceneText` (the idle primary `btn--home` button `"Create scene"`).
 - `HomeTour` (`HomeTour.cs`): `MaxPoints = 6`, `PointX = 0.58f`, `PointY = 0.46f`, `Running`, `Paused`, `CardShown`, `Start`, `Stop`, `Pause`.
 - `ScenesLibrary` (`ScenesLibrary.cs`): `StripLength = 8`, `Sheet`, `Strip`, `Shade`, `IsOpen`, `Items`, `Busy`, events `Toggled`/`Deleted`/`BusyEnded`/`Resized`, `Refresh`, `UpdateActions`, `Toggle`, `Open`, `Close`, `Leave`, `Place`.
 - `FilmstripItem : VisualElement` (`FilmstripItem.cs`): `Entry`, `Frame`, `HasLayers`, `StripHeight`, `SetActions`, `EditTitle`, `EndEditTitle`, `PlayLayers`, `ResetLayers`, `StageText`, `Meta`.
 - `Curtain : Image` (`Curtain.cs`, `Release` `:24`); `FogLayer : VisualElement` (`FogLayer.cs`, `Gone`, `Parting`, `Age`, `Part`, `Release` `:88`); `PinTransition` (`PinTransition.cs`, `Play` `:34`, `Stop` `:64`).
 
 Iris modal windows
-- `IrisWindow : VisualElement` (`IrisWindow.cs`): `OpenClass = "iris--open"`, `IsOpen`, `Moving`, `Open(origin)`, `Close(immediately)`.
-- `CreateWindow : IrisWindow` (`CreateWindow.cs`): `NoEngine`, `NoPhoto`, `AtelierNotReady`, `Photo`, `UsePhoto`, `ClearPhoto`, `Dispose`.
-- `ReviseWindow : IrisWindow` (`ReviseWindow.cs`): `Placeholder`, `NeedsSomething`, `Scene`, `NextTitle`, `AddPhoto`, `Dispose`.
-- `SettingsWindow : IrisWindow` (`SettingsWindow.cs`): `About`, `KeySaved`, `KeyFromEnvironment`, `NoKey`.
+- `IrisWindow : VisualElement` (`IrisWindow.cs`): `OpenClass = "iris--open"`, `IsOpen`, `Moving`, `Open(origin)`, `Close(immediately)`, `AddHeaderButton` (the close button is a `StudioButtons.Icon`; `Segments` builds a segmented control).
+- `CreateWindow : IrisWindow` (`CreateWindow.cs`): `NoEngine`, `NoPhoto`, `AtelierNotReady`, `Photo`, `UsePhoto`, `ClearPhoto`, `Dispose` (`"Choose photo…"` secondary, `"Open Settings"` tertiary, `"Create scene"` primary and locked until the request is complete).
+- `ReviseWindow : IrisWindow` (`ReviseWindow.cs`): `Placeholder`, `NeedsSomething`, `Scene`, `NextTitle`, `AddPhoto`, `Dispose` (primary `"Start"`, locked until the request is complete).
+- `SettingsWindow : IrisWindow` (`SettingsWindow.cs`): `About`, `KeySaved`, `KeyFromEnvironment`, `NoKey`; a header theme button toggles `StudioTheme` and saves `theme`; `"Save key"` is locked while the field is empty; `"Remove key"` shows an `Undo` toast.
 
 Scene-screen HUD and imaging
 - `SceneHap` (`SceneHap.cs`): `Bounds`, `AddButton`, `SetOn`, `SetShown`, `Update`.
@@ -49,8 +51,9 @@ Scene-screen HUD and imaging
 - `PointCardFrame` uses a monotonic `showing` counter so pending reveal/hide callbacks cannot affect a newer card (`PointCardFrame.cs`).
 - `SceneSnapshot` short-circuits in batch mode and permanently sets `Off = true` if a capture+blur pass exceeds 1 ms (`SceneSnapshot.cs`).
 - `ThumbnailCapture.Capture` and `Still` render with a temporary `HideAndDontSave` camera so the live camera is never mutated (`ThumbnailCapture.cs`); `Capture` writes via temp file + `Replace`/`Move`.
-- `Curtain` and `FogLayer` allocate shared `HideAndDontSave` textures that the host must release on shutdown via `Curtain.Release()` and `FogLayer.Release()` (`Curtain.cs`; `FogLayer.cs`).
-- `StudioTheme.LoadFonts` verifies glyphs via `TryAddCharacters`, checks `Font.GetOSInstalledFontNames()` before creating OS dynamic fonts, and avoids circular bold fallback (`StudioTheme.cs`).
+- `Curtain` and `FogLayer` allocate shared `HideAndDontSave` textures from the theme colours (`Page` for the curtain; `Page` and `Text3` for the fog), rebuild them when `StudioTheme.Changed` fires while attached, and the host must release them on shutdown via `Curtain.Release()` and `FogLayer.Release()` (`Curtain.cs`; `FogLayer.cs`).
+- Panels over the 3D scene (`.scene-drawer`, `.scene-hap`, point cards, `.training-card`, `.cockpit-card` and the like) stay dark glass in both themes: `Studio.uss` redeclares the dark token values on them. A new over-scene panel must be added to that selector list.
+- `StudioTheme.LoadFonts` verifies glyphs via `TryAddCharacters`, loads the bundled static `Inter` (Regular), `Inter-Medium` (drawn wherever USS says bold) and `Inter-SemiBold` (the "Dryrun" wordmark only) with `Segoe UI` / `Segoe UI Symbol` fallbacks, checks `Font.GetOSInstalledFontNames()` before creating OS dynamic fonts, and avoids circular bold fallback (`StudioTheme.cs`).
 - `WindowsFileDrop` hooks `WndProc` only under `UNITY_STANDALONE_WIN && !UNITY_EDITOR`, queues dropped paths on `ConcurrentQueue<string[]>` for main-thread delivery in `Poll()`, calls `DragFinish` in `finally`, and restores `GWLP_WNDPROC` in `Disable()` (`WindowsFileDrop.cs`).
 
 ## Side Effects
@@ -71,11 +74,11 @@ File-system writes:
 Other side effects:
 - Delegated host writes: `SettingsWindow.cs` call `host.SaveSettings()` (`../DesktopStudioHost.cs`); `CreateWindow.cs`, `ReviseWindow.cs`, `ScenesLibrary.cs`, and `SettingsWindow.cs` delegate engine/photo jobs and engine path persistence through `IStudioHost` (documented in `../README.md`).
 - VRAM-only screen capture (no disk write): `SceneSnapshot.cs` calls `ScreenCapture.CaptureScreenshotIntoRenderTexture(screen)`.
-- File/font reads: `StudioTheme.cs` reads `Environment.SpecialFolder.Fonts`, `<Fonts>\segoeuib.ttf`, installed OS fonts, and `Resources/Fonts/BarlowSemiCondensed-Bold`; `SceneImages.cs` and `ThumbnailCapture.cs` read image files and `Resources/StudioThumbnails/<environmentId>`; `CreateWindow.cs` and `ReviseWindow.cs` load preview/source photos.
+- File/font reads: `StudioTheme.cs` reads `Resources/Fonts/Inter`, `Inter-Medium` and `Inter-SemiBold`, installed OS fonts (`Segoe UI`, `Segoe UI Symbol`, `Consolas`), and `Environment.SpecialFolder.Fonts` (`segoeuib.ttf` fallback); `SceneImages.cs` and `ThumbnailCapture.cs` read image files and `Resources/StudioThumbnails/<environmentId>`; `CreateWindow.cs` and `ReviseWindow.cs` load preview/source photos.
 - Process launches: none directly in `Studio/` (delegated via `IStudioHost`).
 - Network calls: none in `Studio/`.
 - Win32 P/Invoke (`UNITY_STANDALONE_WIN && !UNITY_EDITOR`): `WindowsFileDrop.cs` (`user32.dll` `SetWindowLongPtrW`, `CallWindowProcW`, `EnumWindows`, `GetWindowThreadProcessId`, `IsWindowVisible`, `GetClassNameW`; `shell32.dll` `DragAcceptFiles`, `DragQueryFileW`, `DragFinish`).
-- No `PlayerPrefs` or Windows Registry access.
+- Windows Registry (read-only, `UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN`): `StudioTheme.WindowsUsesLightTheme` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` via `advapi32.dll` `RegGetValueW`; `StartupDark` also reads the `--theme light|dark` flag. No `PlayerPrefs` access.
 
 ## Verification
 - Syntax check (C# 9): `powershell -File desktop-tools/Test-Core.ps1`

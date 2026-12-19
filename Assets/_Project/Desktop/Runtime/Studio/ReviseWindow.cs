@@ -76,8 +76,8 @@ namespace WorkplaceStudio.Desktop
             content.Add(Text("Another angle or a close-up of the same place. Up to 3.", "create-hint"));
 
             var foot = Box("create-foot"); content.Add(foot);
-            start = new Button(Start) { text = "Start", name = "revise-start" };
-            start.AddToClassList("create-start"); foot.Add(start);
+            start = StudioButtons.Make("Start", "primary", Start, StudioIconKind.Create, "revise-start");
+            foot.Add(start);
             result = Text("", "revise-result"); foot.Add(result);
             reason = Text("", "create-reason"); reason.AddToClassList("revise-reason"); content.Add(reason);
 
@@ -146,7 +146,7 @@ namespace WorkplaceStudio.Desktop
             var action = SceneActions.For(scene, host.Engine).First(s => s.Action == SceneAction.Revise);
             bool something = SceneEngine.CanRevise(request.value, photos.Count);
             string why = !action.Enabled ? (action.Reason ?? SceneActions.NeedsEngine) : !something ? NeedsSomething : null;
-            start.SetEnabled(why == null);
+            StudioButtons.Lock(start, why != null);
             result.text = "Creates " + NextTitle + ". The current version stays.";
             reason.text = why ?? "";
             reason.style.display = why != null ? DisplayStyle.Flex : DisplayStyle.None;

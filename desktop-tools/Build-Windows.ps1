@@ -16,6 +16,6 @@ $logFile = Join-Path $logDirectory 'desktop-build.log'
 $buildArguments = @('-batchmode', '-quit', '-projectPath', ('"' + $repoRoot + '"'), '-buildTarget', 'Win64', '-executeMethod', 'WorkplaceStudio.Desktop.Editor.DesktopBuild.BuildWindows', '-workplaceOutputFolder', $OutputFolder, '-logFile', ('"' + $logFile + '"'))
 $buildProcess = Start-Process -FilePath $UnityEditor -ArgumentList $buildArguments -WindowStyle Hidden -Wait -PassThru
 if ($buildProcess.ExitCode -ne 0) { throw 'Unity derlemesi başarısız. Logs/desktop-build.log dosyasını inceleyin.' }
-$executable = Join-Path (Join-Path (Join-Path $repoRoot 'Builds') $OutputFolder) 'WorkplaceStudio.exe'
+$executable = Join-Path (Join-Path (Join-Path $repoRoot 'Builds') $OutputFolder) 'Dryrun.exe'
 if (-not (Test-Path -LiteralPath $executable)) { throw 'Unity başarılı bir Windows executable üretmedi.' }
 Write-Output "Uygulama: $executable"

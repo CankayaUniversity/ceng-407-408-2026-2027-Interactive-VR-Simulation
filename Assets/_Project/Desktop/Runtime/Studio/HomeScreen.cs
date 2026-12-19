@@ -64,8 +64,8 @@ namespace WorkplaceStudio.Desktop
             lines = new[] { Headline("Out of the frame,", firstMask), Headline("into the scene.", secondMask) };
             hero.Add(Text("Photograph any workplace. Walk into it. Train in it.", "home-motto"));
             var actions = Box("home-actions"); hero.Add(actions);
-            newScene = new Button(() => { if (Visible) host.ShowCreate(newScene); }) { name = "home-new", text = "New scene from photo" };
-            newScene.AddToClassList("home-new"); actions.Add(newScene);
+            newScene = StudioButtons.Make("Create scene", "primary", () => { if (Visible) host.ShowCreate(newScene); }, StudioIconKind.Create, "home-new");
+            newScene.AddToClassList("btn--home"); actions.Add(newScene);
             continueButton = new Button(Continue) { name = "home-continue" };
             continueButton.AddToClassList("home-continue"); actions.Add(continueButton);
             continueThumb = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
@@ -247,7 +247,7 @@ namespace WorkplaceStudio.Desktop
         // "Building · III Material" while an Atelier job runs, "Building · 40%" for a Fast job.
         public static string NewSceneText(SceneJob job)
         {
-            if (job == null || job.Finished) return "New scene from photo";
+            if (job == null || job.Finished) return "Create scene";
             if (job.Mode == "fast") return "Building · " + Mathf.RoundToInt((float)job.Progress * 100) + "%";
             int stage = job.LatestStage;
             return stage >= 1 && stage <= Roman.Length ? "Building · " + Roman[stage - 1] + " " + SceneEngine.StageNames[stage - 1] : "Building · reading the photo";

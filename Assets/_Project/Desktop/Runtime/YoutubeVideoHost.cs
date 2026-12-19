@@ -21,7 +21,7 @@ namespace WorkplaceStudio.Desktop
         {
             parent = GetActiveWindow();
             if (parent == IntPtr.Zero) parent = Process.GetCurrentProcess().MainWindowHandle;
-            if (parent == IntPtr.Zero) throw new InvalidOperationException("The Workplace Studio window was not found.");
+            if (parent == IntPtr.Zero) throw new InvalidOperationException("The Dryrun window was not found.");
             var player = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "HotspotVideoHost", "HotspotVideoHost.exe"));
             if (!File.Exists(player)) throw new FileNotFoundException("The YouTube player is missing. Open the complete Windows build folder.");
             var start = new ProcessStartInfo(player, parent.ToInt64().ToString(CultureInfo.InvariantCulture) + " " + id + " " + Application.identifier)

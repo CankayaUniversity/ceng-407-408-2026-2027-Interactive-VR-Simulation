@@ -20,7 +20,7 @@ namespace WorkplaceStudio.Desktop
     internal sealed class CockpitDialPainter
     {
         const int Size = 1024;
-        const string FontPath = "Fonts/BarlowSemiCondensed-Bold";
+        const string FontPath = "Fonts/Inter-Medium";
         // Glyphs are rasterized this big and shrunk to the dial, so even the small labels keep their shape.
         const int GlyphPoints = 96;
         static readonly string[] TextureProperties = { "baseColorTexture", "_BaseMap", "_MainTex" };

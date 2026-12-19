@@ -1,31 +1,97 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Workplace Studio's look in one place: the colours of the spec, the timings every screen shares and the fonts.
-    // Titles use Barlow Semi Condensed Bold, which ships with the app under the SIL Open Font License
-    // (Resources/Fonts/OFL.txt). Running text and labels use Windows' Segoe UI and Consolas, loaded at run time.
+    // Dryrun's look in one place: light and dark theme colours, the timings every screen shares and the fonts.
+    // Body and display text use Inter (SIL Open Font License, Resources/Fonts/OFL.txt): Regular 400 for running text,
+    // Medium 500 wherever USS says bold, SemiBold 600 for the wordmark only. Windows' Segoe UI and Segoe UI Symbol
+    // are the fallbacks; labels use Consolas.
     public static class StudioTheme
     {
-        // Ground, the windows and the curtain.
-        public static readonly Color Ground = Rgb(0x0d, 0x0c, 0x0a);
-        // Text on plain ground.
-        public static readonly Color Ink = Rgb(0xec, 0xe7, 0xdc);
-        public static readonly Color Headline = Rgb(0xf6, 0xf1, 0xe8);
-        // Secondary and tertiary text over the 3D scene (never grey there).
-        public static readonly Color OnScene = new Color(246 / 255f, 241 / 255f, 232 / 255f, .88f);
-        public static readonly Color OnScene2 = new Color(246 / 255f, 241 / 255f, 232 / 255f, .72f);
-        // Only on plain ground.
-        public static readonly Color Muted = Rgb(0x9b, 0x95, 0x8a);
-        public static readonly Color Dim = Rgb(0x85, 0x80, 0x75);
-        // The one accent: main button, selection, lines, the logo.
-        public static readonly Color Amber = Rgb(0xf2, 0xa9, 0x3b);
-        public static readonly Color OnAmber = Rgb(0x17, 0x13, 0x0c);
+        static readonly Color DarkDeepest = Rgb(0x07, 0x08, 0x0d), LightDeepest = Rgb(0xec, 0xef, 0xf4);
+        static readonly Color DarkPage = Rgb(0x0b, 0x0d, 0x14), LightPage = Rgb(0xf5, 0xf7, 0xfa);
+        static readonly Color DarkCard = Rgb(0x11, 0x14, 0x1c), LightCard = Rgb(0xff, 0xff, 0xff);
+        static readonly Color DarkRaised = Rgb(0x1a, 0x1e, 0x28), LightRaised = Rgb(0xec, 0xef, 0xf4);
+        static readonly Color DarkText = Rgb(0xee, 0xf0, 0xf5), LightText = Rgb(0x11, 0x18, 0x27);
+        static readonly Color DarkText2 = Rgb(0xa3, 0xa9, 0xb8), LightText2 = Rgb(0x4b, 0x55, 0x65);
+        static readonly Color DarkText3 = Rgb(0x7a, 0x82, 0x96), LightText3 = Rgb(0x63, 0x6c, 0x80);
+        static readonly Color DarkAccent = Rgb(0x2f, 0xb5, 0xa3), LightAccent = Rgb(0x0f, 0x76, 0x6e);
+        static readonly Color DarkOnAccent = Rgb(0x0f, 0x0f, 0x10), LightOnAccent = Rgb(0xff, 0xff, 0xff);
+
+        public static Color Deepest => Dark ? DarkDeepest : LightDeepest;
+        public static Color Page => Dark ? DarkPage : LightPage;
+        public static Color Card => Dark ? DarkCard : LightCard;
+        public static Color Raised => Dark ? DarkRaised : LightRaised;
+        public static Color Text => Dark ? DarkText : LightText;
+        public static Color Text2 => Dark ? DarkText2 : LightText2;
+        public static Color Text3 => Dark ? DarkText3 : LightText3;
+        public static Color Accent => Dark ? DarkAccent : LightAccent;
+        public static Color OnAccent => Dark ? DarkOnAccent : LightOnAccent;
+        // White-ish text over the 3D scene; a scrim exception that stays the same in both themes.
+        public static readonly Color OnScene = new Color(238 / 255f, 240 / 255f, 245 / 255f, .88f);
+        public static readonly Color OnScene2 = new Color(238 / 255f, 240 / 255f, 245 / 255f, .72f);
+
+        public static bool Dark { get; private set; } = true;
+        public static event Action Changed;
+        static VisualElement themedRoot;
+        static bool applied;
+
+        public static void Apply(VisualElement root, bool dark)
+        {
+            if (root != null)
+            {
+                themedRoot = root;
+                root.EnableInClassList("theme-dark", dark);
+                root.EnableInClassList("theme-light", !dark);
+            }
+            bool changed = !applied || Dark != dark;
+            Dark = dark;
+            applied = true;
+            if (changed) Changed?.Invoke();
+        }
+
+        public static void Toggle() => Apply(themedRoot, !Dark);
+
+        public static bool StartupDark(StudioSettings settings)
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                if (args[i] != "--theme") continue;
+                if (string.Equals(args[i + 1], "light", StringComparison.OrdinalIgnoreCase)) return false;
+                if (string.Equals(args[i + 1], "dark", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return (settings ?? new StudioSettings()).IsDark(WindowsUsesLightTheme());
+        }
+
+        public static bool WindowsUsesLightTheme()
+        {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            try
+            {
+                uint size = sizeof(uint);
+                int status = RegGetValue(new IntPtr(unchecked((int)0x80000001)),
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme",
+                    0x00000010u, out _, out uint value, ref size);
+                return status == 0 && value == 1;
+            }
+            catch (Exception) { return false; }
+#else
+            return false;
+#endif
+        }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegGetValueW", ExactSpelling = true)]
+        static extern int RegGetValue(IntPtr key, string subKey, string value, uint flags, out uint type, out uint data, ref uint size);
+#endif
 
         // Seconds. Nothing in the interface changes instantly; other transitions take 0.2-0.8 s.
         public const float CameraSeconds = 2.6f;
@@ -43,13 +109,11 @@ namespace WorkplaceStudio.Desktop
         // The home headline: 7.4% of the window width, 56-118 px.
         public static float HeadlineSize(float windowWidth) => Mathf.Clamp(windowWidth * .074f, 56f, 118f);
 
-        // Unity's text system cannot draw a named instance of a variable font (Bahnschrift Bold SemiCondensed stays
-        // invisible), so the narrow bold title face ships with the app.
-        const string DisplayFont = "Fonts/BarlowSemiCondensed-Bold";
+        const string BodyFont = "Fonts/Inter";
         // A font asset is used only when it can draw these glyphs.
-        const string Probe = "Workplace Studio";
+        const string Probe = "Dryrun";
 
-        static FontAsset displayAsset, bodyAsset, monoAsset;
+        static FontAsset displayAsset, bodyAsset, monoAsset, wordmarkAsset;
         static bool fontsLoaded, displaySyntheticBold;
         static string[] osFonts;
 
@@ -61,34 +125,59 @@ namespace WorkplaceStudio.Desktop
             if (fontsLoaded && displayAsset != null && bodyAsset != null) return;
             fontsLoaded = true;
             try { osFonts = Font.GetOSInstalledFontNames() ?? new string[0]; } catch (Exception) { osFonts = new string[0]; }
-            string folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
 
             var symbols = Keep(Verified(FromOs("Segoe UI Symbol"), "\u25B2\u25BE\u2713"));
-            bodyAsset = Keep(Verified(FromOs("Segoe UI"), Probe));
+            var segoe = Keep(Verified(FromOs("Segoe UI"), Probe));
             monoAsset = Keep(Verified(FromOs("Consolas"), Probe));
-            var bold = SystemFace(string.IsNullOrEmpty(folder) ? "segoeuib.ttf" : Path.Combine(folder, "segoeuib.ttf"), "Bold");
-            bool bodyBold = UseForBold(bodyAsset, bold);
-            // A bold face must not fall back to the font it is the bold of: Unity drops it as a circular reference
-            // and bold text turns regular.
-            AddFallback(bodyAsset, symbols); AddFallback(bold, symbols);
+
+            var inter = Keep(Verified(Bundled(BodyFont), Probe));
+            var medium = Keep(Verified(Bundled(BodyFont + "-Medium"), Probe));
+            wordmarkAsset = Keep(Verified(Bundled(BodyFont + "-SemiBold"), Probe));
+            string display, body;
+            displaySyntheticBold = false;
+            if (inter != null)
+            {
+                bodyAsset = displayAsset = inter;
+                // The Medium face is what bold text uses; it must not fall back to Regular (a circular reference).
+                body = "Inter" + (UseForBold(inter, medium) ? " + Medium" : "") + (wordmarkAsset != null ? " + SemiBold" : "");
+                display = "Inter";
+                AddFallback(inter, segoe); AddFallback(inter, symbols);
+                AddFallback(medium, segoe); AddFallback(medium, symbols);
+                AddFallback(wordmarkAsset, segoe); AddFallback(wordmarkAsset, symbols);
+            }
+            else
+            {
+                string folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                var bold = SystemFace(string.IsNullOrEmpty(folder) ? "segoeuib.ttf" : Path.Combine(folder, "segoeuib.ttf"), "Bold");
+                bodyAsset = segoe;
+                bool bodyBold = UseForBold(bodyAsset, bold);
+                body = bodyAsset != null ? "Segoe UI" + (bodyBold ? " + Bold" : "") : "theme default";
+                // A bold face must not fall back to the font it is the bold of: Unity drops it as a circular reference
+                // and bold text turns regular.
+                AddFallback(bodyAsset, symbols); AddFallback(bold, symbols);
+                if ((displayAsset = bold) != null) display = "Segoe UI Bold";
+                else if ((displayAsset = segoe) != null) { display = "Segoe UI (drawn bold)"; displaySyntheticBold = true; }
+                else { display = "theme default (bold)"; displaySyntheticBold = true; }
+                if (displayAsset != bold) AddFallback(displayAsset, bodyAsset);
+                AddFallback(displayAsset, symbols);
+            }
             AddFallback(monoAsset, bodyAsset); AddFallback(monoAsset, symbols);
 
-            // Titles: Barlow Semi Condensed Bold, else Bahnschrift with a drawn bold, else Segoe UI Bold.
-            string display;
-            displaySyntheticBold = false;
-            if ((displayAsset = Keep(Verified(Bundled(DisplayFont), Probe))) != null) display = "Barlow Semi Condensed Bold";
-            else if ((displayAsset = Keep(Verified(FromOs("Bahnschrift"), Probe))) != null) { display = "Bahnschrift (drawn bold)"; displaySyntheticBold = true; }
-            else if ((displayAsset = bold) != null) display = "Segoe UI Bold";
-            else { display = "theme default (bold)"; displaySyntheticBold = true; }
-            if (displayAsset != bold) AddFallback(displayAsset, bodyAsset);
-            AddFallback(displayAsset, symbols);
-
-            FontReport = "display " + display + " · body " + (bodyAsset != null ? "Segoe UI" + (bodyBold ? " + Bold" : "") : "theme default") +
+            FontReport = "display " + display + " · body " + body +
                 " · mono " + (monoAsset != null ? "Consolas" : "theme default") + " · symbols " + (symbols != null ? "Segoe UI Symbol" : "none");
             Debug.Log("Studio fonts: " + FontReport);
         }
 
-        // Big titles: bold and narrow.
+        // The "Dryrun" wordmark: Inter SemiBold (the one 600 in the design), else the display face.
+        public static void ApplyWordmark(VisualElement element)
+        {
+            if (element == null) return;
+            if (wordmarkAsset == null) { ApplyDisplay(element); return; }
+            element.style.unityFontDefinition = FontDefinition.FromSDFFont(wordmarkAsset);
+            element.style.unityFontStyleAndWeight = FontStyle.Normal;
+        }
+
+        // Display titles: Inter (bold text draws Medium), or Segoe UI Bold when Inter is missing.
         public static void ApplyDisplay(VisualElement element)
         {
             if (element == null) return;

@@ -16,7 +16,7 @@ Project and test sources
   - Piko & scene-engine tests: `PikoLearningState` quiz unlock, `PikoGeminiPayload` request/response/goto parsing, `SceneEngine.Quote`/`Arguments`/`Locate`, `SceneJob` event stream parsing.
   - Roslyn C# 9 syntax gate: parses every `Assets/_Project/Desktop/**/*.cs` file with `LanguageVersion.CSharp9` and symbols `UNITY_EDITOR`, `UNITY_EDITOR_WIN`, `UNITY_STANDALONE_WIN`, `UNITY_6000_0_OR_NEWER`.
 - `StudioCoreTests.cs` (`StudioCoreTests`):
-  - Settings, recents, atomic writes, and `StudioPaths` env-var overrides.
+  - Settings (including the `theme` value and `StudioSettings.IsDark`), recents, atomic writes, and `StudioPaths` env-var overrides.
   - `SceneSourceTests`: `SceneSource.SaveFromJob`/`Read` and `SourceLocator.Find`/`Backfill` for Atelier and Fast engine outputs.
   - `SceneLibraryTests`: `SceneLibrary.Build`, broken-project repair reporting, `HomeBackdrop.Choose`, relative time & detail formatting.
   - `VersionAndActionTests`: `SceneVersions` naming & 100-char truncation, `EngineState.Describe`, `SceneActions.For`.

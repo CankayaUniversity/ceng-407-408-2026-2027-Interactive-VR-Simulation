@@ -199,18 +199,17 @@ namespace WorkplaceStudio.Desktop
         {
             const long blinkInterval = 500;
             var selection = field.textSelection;
-            Color visibleColor = new Color32(234, 239, 248, 255);
             selection.selectAllOnFocus = false;
             selection.selectAllOnMouseUp = false;
 
             var blink = field.schedule.Execute(() =>
-                selection.cursorColor = selection.cursorColor.a > 0f ? Color.clear : visibleColor)
+                selection.cursorColor = selection.cursorColor.a > 0f ? Color.clear : StudioTheme.Text)
                 .Every(blinkInterval);
             blink.Pause();
 
             void RestartBlink()
             {
-                selection.cursorColor = visibleColor;
+                selection.cursorColor = StudioTheme.Text;
                 blink.ExecuteLater(blinkInterval);
             }
 

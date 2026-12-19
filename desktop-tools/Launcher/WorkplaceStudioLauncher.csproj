@@ -7,7 +7,7 @@
     <LangVersion>9.0</LangVersion>
     <AssemblyName>WorkplaceStudio_EnSonSurum</AssemblyName>
     <RootNamespace>WorkplaceStudio.Launcher</RootNamespace>
-    <Product>Workplace Studio Launcher</Product>
+    <Product>Dryrun Launcher</Product>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

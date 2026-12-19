@@ -49,8 +49,9 @@ namespace WorkplaceStudio.Desktop
             var cameraObject = new GameObject("Desktop camera"); cameraObject.transform.SetParent(transform, false);
             cameraObject.transform.localPosition = Vector3.up * EyeHeight;
             View = cameraObject.AddComponent<Camera>(); View.tag = "MainCamera"; View.nearClipPlane = .02f; View.farClipPlane = 200;
-            View.backgroundColor = StudioTheme.Ground; View.clearFlags = CameraClearFlags.SolidColor;
+            View.backgroundColor = StudioTheme.Page; View.clearFlags = CameraClearFlags.SolidColor;
             View.cullingMask = ~(1 << 30);
+            StudioTheme.Changed += OnThemeChanged;
         }
         public void ConfigureForEnvironment(string environmentId, float? packSpeed = null)
         {
@@ -301,5 +302,7 @@ namespace WorkplaceStudio.Desktop
         }
         void OnApplicationFocus(bool focused) { if (!focused) { CancelMove(); ReleasePointer(); } }
         void OnDisable() { CancelMove(); ReleasePointer(); }
+        void OnThemeChanged() { if (View != null) View.backgroundColor = StudioTheme.Page; }
+        void OnDestroy() => StudioTheme.Changed -= OnThemeChanged;
     }
 }

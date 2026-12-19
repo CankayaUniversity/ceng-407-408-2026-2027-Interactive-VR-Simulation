@@ -1,8 +1,10 @@
 ﻿# Runs the HUD tour of the built app on clean data and lists the screenshots.
 #   .\desktop-tools\Run-HudTour.ps1 -Name t09
 #   .\desktop-tools\Run-HudTour.ps1 -Name home -Only studio -Width 1280 -Height 720
+#   .\desktop-tools\Run-HudTour.ps1 -Name home-light -Only studio -Theme light
 #   .\desktop-tools\Run-HudTour.ps1 -Name scene-1440 -Only scene
 #   .\desktop-tools\Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit
+# -Theme passes --theme light|dark to force the startup theme instead of following Windows.
 # Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
 # so the tour never touches the user's own data. Three of the user's generated scenes are copied in as samples.
 # Every run logs its frame times (--fps-log); the lines are printed at the end.
@@ -10,6 +12,7 @@
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
     [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library', 'device-thumbnails', 'panels')][string]$Only = '',
+    [ValidateSet('', 'light', 'dark')][string]$Theme = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',
@@ -20,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 # The cockpit tour flies the training (about 3 minutes) and the exam after it.
 if (($Only -eq 'cockpit' -or $Only -eq 'library') -and -not $PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = 720 }
 $repoRoot = Split-Path -Parent $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe' }
+if (-not $Exe) { $Exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\Dryrun.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Uygulama bulunamadı: $Exe. Önce desktop-tools\Build-Windows.ps1 çalıştırın." }
 
 $data = Join-Path $repoRoot 'Builds\HudTourData'
@@ -48,6 +51,7 @@ New-Item -ItemType Directory -Path $output -Force | Out-Null
 $log = Join-Path $output 'player.log'
 $arguments = @('--hud-tour', ('"' + $output + '"'), '--fps-log')
 if ($Only) { $arguments += @('--hud-tour-only', $Only) }
+if ($Theme) { $arguments += @('--theme', $Theme) }
 $arguments += @('-screen-width', $Width, '-screen-height', $Height, '-screen-fullscreen', '0', '-logFile', ('"' + $log + '"'))
 
 $saved = @{}

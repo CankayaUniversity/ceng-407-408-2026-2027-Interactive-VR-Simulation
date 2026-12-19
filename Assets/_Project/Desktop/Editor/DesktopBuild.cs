@@ -18,8 +18,16 @@ namespace WorkplaceStudio.Desktop.Editor
     {
         const string ScenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
         const string DefaultOutputFolder = "WorkplaceStudio-Windows";
+        static readonly string[] IconPaths =
+        {
+            "Assets/_Project/Desktop/Editor/Icons/dryrun-256.png",
+            "Assets/_Project/Desktop/Editor/Icons/dryrun-48.png",
+            "Assets/_Project/Desktop/Editor/Icons/dryrun-32.png",
+            "Assets/_Project/Desktop/Editor/Icons/dryrun-24.png",
+            "Assets/_Project/Desktop/Editor/Icons/dryrun-16.png",
+        };
 
-        [MenuItem("Workplace Studio/Open Desktop Application Scene")]
+        [MenuItem("Dryrun/Open Desktop Application Scene")]
         public static void OpenScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -29,7 +37,7 @@ namespace WorkplaceStudio.Desktop.Editor
             catch (Exception error) { Debug.LogWarning("Could not prepare Piko's practice voice: " + error.Message); }
 #endif
             EditorSceneManager.OpenScene(ScenePath);
-            Debug.Log("Desktop scene ready. Enter Play mode to open Workplace Studio.");
+            Debug.Log("Desktop scene ready. Enter Play mode to open Dryrun.");
         }
 
         public static void PrepareContent()
@@ -60,7 +68,7 @@ namespace WorkplaceStudio.Desktop.Editor
             else File.Copy(source, target);
         }
 
-        [MenuItem("Workplace Studio/Build Windows Application")]
+        [MenuItem("Dryrun/Build Windows Application")]
         public static void BuildWindows()
         {
             PrepareContent();
@@ -76,7 +84,7 @@ namespace WorkplaceStudio.Desktop.Editor
             if (string.IsNullOrWhiteSpace(outputFolder) || !System.Text.RegularExpressions.Regex.IsMatch(outputFolder, @"\A[A-Za-z0-9_-]+\z"))
                 throw new ArgumentException("Use a single Windows build folder name containing letters, numbers, hyphens or underscores.");
             string outputDirectory = Path.Combine(root, "Builds", outputFolder);
-            string outputPath = Path.Combine(outputDirectory, "WorkplaceStudio.exe");
+            string outputPath = Path.Combine(outputDirectory, "Dryrun.exe");
             Directory.CreateDirectory(outputDirectory);
             string videoHost = BuildHost(root, "HotspotVideoHost");
             string voiceHost = BuildHost(root, "PikoVoiceHost");
@@ -84,6 +92,7 @@ namespace WorkplaceStudio.Desktop.Editor
             var oldQualityPipeline = QualitySettings.renderPipeline;
             var oldProduct = PlayerSettings.productName;
             var oldCompany = PlayerSettings.companyName;
+            var oldIcons = PlayerSettings.GetIcons(NamedBuildTarget.Standalone, IconKind.Application);
             var oldWindowMode = PlayerSettings.fullScreenMode;
             var oldResizable = PlayerSettings.resizableWindow;
             var oldNativeResolution = PlayerSettings.defaultIsNativeResolution;
@@ -95,7 +104,8 @@ namespace WorkplaceStudio.Desktop.Editor
             {
                 GraphicsSettings.defaultRenderPipeline = Resources.Load<RenderPipelineAsset>("DesktopPipeline");
                 QualitySettings.renderPipeline = GraphicsSettings.defaultRenderPipeline;
-                PlayerSettings.productName = "Workplace Studio"; PlayerSettings.companyName = "Cengaverler";
+                PlayerSettings.productName = "Dryrun"; PlayerSettings.companyName = "Cengaverler";
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, LoadBuildIcons(), IconKind.Application);
                 PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.resizableWindow = true;
                 PlayerSettings.defaultIsNativeResolution = false; PlayerSettings.defaultScreenWidth = 1440; PlayerSettings.defaultScreenHeight = 900;
                 // Keep glTF runtime shader variants in the standalone player. Editor play alone cannot verify stripping.
@@ -150,13 +160,14 @@ namespace WorkplaceStudio.Desktop.Editor
                     File.Copy(Path.Combine(voiceHost, fileName), Path.Combine(outputDirectory, fileName), true);
                 CopyPikoVoice(root, Path.Combine(outputDirectory, "PikoVoice"));
                 File.WriteAllText(Path.Combine(outputDirectory, "README.txt"),
-                    "Workplace Studio - Windows desktop\r\nRun WorkplaceStudio.exe. Keep the complete folder together.\r\nModels and runtime content are bundled; no Node.js or web server is required.\r\nRight mouse: capture, WASD: move, Esc: release.\r\nSpectator: Shift up, Ctrl down. Walking: Shift faster.\r\n");
+                    "Dryrun - Windows desktop\r\nRun Dryrun.exe. Keep the complete folder together.\r\nModels and runtime content are bundled; no Node.js or web server is required.\r\nRight mouse: capture, WASD: move, Esc: release.\r\nSpectator: Shift up, Ctrl down. Walking: Shift faster.\r\n");
                 Debug.Log("Windows application built: " + outputPath);
             }
             finally
             {
                 GraphicsSettings.defaultRenderPipeline = oldPipeline; QualitySettings.renderPipeline = oldQualityPipeline;
                 PlayerSettings.productName = oldProduct; PlayerSettings.companyName = oldCompany;
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, oldIcons, IconKind.Application);
                 PlayerSettings.fullScreenMode = oldWindowMode; PlayerSettings.resizableWindow = oldResizable;
                 PlayerSettings.defaultIsNativeResolution = oldNativeResolution;
                 PlayerSettings.defaultScreenWidth = oldWidth; PlayerSettings.defaultScreenHeight = oldHeight;
@@ -164,6 +175,25 @@ namespace WorkplaceStudio.Desktop.Editor
                 for (int i = 0; i < previousShaders.Length; i++) shaders.GetArrayElementAtIndex(i).objectReferenceValue = previousShaders[i];
                 graphics.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssets();
             }
+        }
+
+        static Texture2D[] LoadBuildIcons()
+        {
+            var icons = new Texture2D[IconPaths.Length];
+            for (int i = 0; i < IconPaths.Length; i++)
+            {
+                var path = IconPaths[i];
+                if (AssetImporter.GetAtPath(path) is TextureImporter importer &&
+                    (!importer.isReadable || importer.textureCompression != TextureImporterCompression.Uncompressed))
+                {
+                    importer.isReadable = true;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
+                icons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(path)
+                    ?? throw new InvalidOperationException("Application icon is missing: " + path);
+            }
+            return icons;
         }
 
         // Piko's natural voice (Kokoro "af_heart" run by sherpa-onnx, Apache 2.0) ships in a PikoVoice folder.

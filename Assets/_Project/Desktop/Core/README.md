@@ -1,7 +1,7 @@
 # WorkplaceStudio.Core
 
 ## Overview
-Engine-free domain core of the Workplace Studio desktop app. It holds the training data model
+Engine-free domain core of the Dryrun desktop app. It holds the training data model
 (`TrainingProject`, areas, hotspots, equipment), its validation and JSON round-trip, the on-disk
 project store, scene library/trash/source bookkeeping, the equipment simulation and practice-task
 guides, camera/layout math for the scene screen, and the Piko (Gemini) prompt/payload builders.
@@ -16,7 +16,7 @@ Paths and storage
 - `AtomicFile.WriteAllText(path, text)` (`AtomicFile.cs`).
 - `LibraryIndex` (`LibraryIndex.cs`): `Load`, `Add`, `Remove` (also deletes unreferenced `<sha256>.png`), `FileOf` (`FormatVersion = 1`, `MaximumItems = 200`, `MaximumIndexBytes = 256 KB`).
 - `ProjectStore.Open(directory)`, `ProjectStore.Save(directory, project, sourceModel, pendingVideos = null)`, `ProjectStore.Rename(directory, title)`, `ProjectStore.DeviceModel(sceneModel, sha256)` (`ProjectStore.cs`).
-- `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints` (`StudioSettings.cs`).
+- `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints`, `theme` (`""` = follow Windows, else `light` or `dark`; `IsDark(windowsUsesLightTheme)` resolves it) (`StudioSettings.cs`).
 - `RecentScenes` (`Touch`, `Forget`, `Load`, `Save`, `Keys`, `Last`, `Opened`, `Max = 50`) and `SceneKeys` (`Team`, `Folder`, `Same`) (`RecentScenes.cs`); the nested class `RecentScenes.Entry` is one list row.
 - `SceneTrash.Move / Restore / Purge`, `FolderName = ".trash"` (`SceneTrash.cs`).
 - `SceneSource` (`Read`, `Write`, `Photo`, `Photos`, `Stages`, `ScenePy`, `SaveFromJob`, `Folder = "source"`, `StageCount = 7`), `SceneBuildRecord`, `SceneStageRecord`, `SceneJobSources` (`SceneSource.cs`).
@@ -63,7 +63,7 @@ Scene screen / Studio UI logic
 - `ScreenPoint`, `ScreenSize`, `ScreenRect`, `CardKind`, `CardSlot`, `CardPlacement.Place / Dock`, `CurtainShade.Alpha` (`StudioLayout.cs`).
 
 Piko assistant
-- `PikoAiConfig` (`Load`, `StoreKey`, `HasStoredKey`, `KeyFromEnvironment`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
+- `PikoAiConfig` (`Load`, `StoreKey`, `StoredKey`, `HasStoredKey`, `KeyFromEnvironment`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
 - `PikoText.Get / Format / Parse / Code`, `PikoLanguage` (`PikoText.cs`).
 
 ## Invariants

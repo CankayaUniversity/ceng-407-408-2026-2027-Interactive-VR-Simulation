@@ -20,6 +20,17 @@ static partial class Program
             new StudioSettings { defaultMode = "fast", pikoLanguage = "tr", tourHome = false }.Save(file);
             s = StudioSettings.Load(file); Check(s.defaultMode == "fast" && s.pikoLanguage == "tr" && !s.tourHome && s.playBuild);
         });
+        Test("studio settings keep the theme only when it is light or dark", () =>
+        {
+            var file = Path.Combine(temporary, "theme.json");
+            Check(StudioSettings.Load(file).theme == "");
+            new StudioSettings { theme = "light" }.Save(file); Check(StudioSettings.Load(file).theme == "light");
+            File.WriteAllText(file, "{\"theme\":\"dark\"}"); Check(StudioSettings.Load(file).theme == "dark");
+            File.WriteAllText(file, "{\"theme\":\"sepia\"}"); Check(StudioSettings.Load(file).theme == "");
+            File.WriteAllText(file, "{\"theme\":3}"); Check(StudioSettings.Load(file).theme == "");
+            Check(new StudioSettings().IsDark(false) && !new StudioSettings().IsDark(true));
+            Check(!new StudioSettings { theme = "light" }.IsDark(false) && new StudioSettings { theme = "dark" }.IsDark(true));
+        });
         Test("recent scenes keep the newest first without duplicates, capped at 50", () =>
         {
             var t = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc); var recent = new RecentScenes();
@@ -516,6 +527,21 @@ static partial class Program
                 Check(File.ReadAllText(file).Contains(PikoAiConfig.DefaultModel) && !File.ReadAllText(file).Contains("env-key-123"));
                 File.WriteAllText(file, "{\"apiKey\":\"k\",\"model\":\"gemini-3.5-flash-lite\"}");
                 PikoAiConfig.StoreKey(file, "new"); Check(PikoAiConfig.Load(file).model == PikoAiConfig.FallbackModel);
+            }
+            finally { Environment.SetEnvironmentVariable("GEMINI_API_KEY", previous); }
+        });
+        Test("stored key returns the file key only", () =>
+        {
+            var file = Path.Combine(temporary, "piko", "stored-key.json");
+            var previous = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            Environment.SetEnvironmentVariable("GEMINI_API_KEY", "env-key-123");
+            try
+            {
+                Check(PikoAiConfig.StoredKey(file) == "");
+                PikoAiConfig.StoreKey(file, " saved-key ");
+                Check(PikoAiConfig.StoredKey(file) == "saved-key");
+                PikoAiConfig.StoreKey(file, "");
+                Check(PikoAiConfig.StoredKey(file) == "");
             }
             finally { Environment.SetEnvironmentVariable("GEMINI_API_KEY", previous); }
         });

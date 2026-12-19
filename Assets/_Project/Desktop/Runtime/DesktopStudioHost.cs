@@ -71,6 +71,7 @@ namespace WorkplaceStudio.Desktop
             piko?.SetLanguage(PikoText.Parse(settings.pikoLanguage));
             piko?.ReloadKey();
             home?.ApplyMotion();
+            root?.EnableInClassList("reduce-motion", settings.reduceMotion);
         }
         public SceneEntry Backdrop => backdrop;
         public TrainingProject BackdropProject => project == null && environment != null && !LoadRunning ? loadedProject : null;
@@ -339,7 +340,7 @@ namespace WorkplaceStudio.Desktop
         {
             home.Hide(false);
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
-            root.style.backgroundColor = StudioTheme.Ground;
+            root.style.backgroundColor = StudioTheme.Page;
             titleLabel.text = title; Status("Loading environment…");
             navigation.ReleasePointer();
         }

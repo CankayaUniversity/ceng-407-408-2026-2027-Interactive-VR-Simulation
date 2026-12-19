@@ -19,6 +19,7 @@ namespace WorkplaceStudio.Desktop
 
         readonly IStudioHost host;
         readonly VisualElement surface, content;
+        readonly Button close;
         readonly ScrollView scroll;
         readonly Func<bool> escape;
         readonly IVisualElementScheduledItem tick;
@@ -37,7 +38,7 @@ namespace WorkplaceStudio.Desktop
             AddToClassList("iris"); AddToClassList(className);
             style.display = DisplayStyle.None;
             surface = new VisualElement(); surface.AddToClassList("iris-surface"); Add(surface);
-            var close = new Button(Close) { name = className + "-close", text = "✕", tooltip = "Close" };
+            close = StudioButtons.Icon(StudioIconKind.Close, "Close", Close, className + "-close");
             close.AddToClassList("iris-close");
             scroll = new ScrollView(ScrollViewMode.Vertical); scroll.AddToClassList("iris-scroll"); surface.Add(scroll);
             content = new VisualElement(); content.AddToClassList("iris-content"); scroll.Add(content);
@@ -188,6 +189,8 @@ namespace WorkplaceStudio.Desktop
         }
 
         // The pieces both windows are made of.
+        protected void AddHeaderButton(VisualElement button) => surface.Insert(surface.IndexOf(close), button);
+
         protected static Label Kicker(string text)
         {
             var label = Text(text.ToUpperInvariant(), "iris-kicker");
@@ -202,7 +205,7 @@ namespace WorkplaceStudio.Desktop
             return button;
         }
 
-        // Two or more choices side by side; the chosen one is amber (iris-segment--on).
+        // Two or more choices side by side; the chosen one is highlighted (iris-segment--on).
         protected static Button[] Segments(VisualElement parent, Action<int> chosen, params string[] choices)
         {
             var row = Box("iris-segments"); parent.Add(row);
