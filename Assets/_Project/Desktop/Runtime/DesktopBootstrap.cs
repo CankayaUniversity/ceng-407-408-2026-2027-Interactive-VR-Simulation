@@ -596,7 +596,7 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = null; Changed();
             }, "primary"));
             inspector.Add(Button("Cancel", RenderInspector));
-            if (!fresh) inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title, () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
+            if (!fresh) inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title + StepsDropped(spot.id), () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
         }
         void Changed()
         {

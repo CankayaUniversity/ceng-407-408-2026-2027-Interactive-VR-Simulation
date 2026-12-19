@@ -226,6 +226,46 @@ namespace WorkplaceStudio.Tests
             Assert.That(saved.trainings.Single(t => t.id == "pump-drill").steps.Single().id, Is.EqualTo("b1"));
         }
 
+        // A formatVersion 1 project keeps its bed lessons in memory after the upgrade. Removing a library bed that such a
+        // lesson names must drop the lesson too, or validation refuses every later change and the save.
+        [UnityTest] public IEnumerator RemovingALibraryBedDropsItsLegacyLessonsAndSaves()
+        {
+            yield return new EnterPlayMode();
+            yield return RemovingALibraryBedDropsItsLegacyLessonsAndSavesInPlayMode();
+        }
+
+        IEnumerator RemovingALibraryBedDropsItsLegacyLessonsAndSavesInPlayMode()
+        {
+            string bedId = null;
+            yield return OpenScene(copy =>
+            {
+                var item = DeviceLibrary.All.First(i => i.Kind == "bed");
+                var bed = DeviceLibrary.Create(item, copy.equipment, new DevicePlacement { position = new[] { -1.2f, 0f, .5f }, yawDegrees = 90, mount = DevicePlacement.Floor });
+                bedId = bed.id;
+                copy.equipment.Add(bed);
+            });
+            var bootstrap = (DesktopBootstrap)host;
+            var project = bootstrap.Project;
+            // As a formatVersion 1 file leaves them: a lesson and an exam on the library bed, beside one on the room bed.
+            project.bedTrainings.Add(new BedTraining { title = "Library bed lesson", patientRequest = "Sit me up.", equipmentId = bedId, targetDegrees = 30 });
+            project.bedExams.Add(new BedTraining { title = "Library bed exam", patientRequest = "Sit me up.", equipmentId = bedId, targetDegrees = 45 });
+            project.bedTrainings.Add(new BedTraining { title = "Room bed lesson", patientRequest = "Sit me up.", equipmentId = "bed-01", targetDegrees = 30 });
+            TrainingValidation.Project(project);
+            typeof(DesktopBootstrap).GetMethod("RemoveLibraryDevice", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(host, new object[] { project.equipment.Single(e => e.id == bedId) });
+            yield return Settle();
+            Press(ui.Q(className: "modal-card").Query<Button>().ToList().Single(b => b.text == "Continue"));
+            yield return Settle();
+            Assert.That(project.equipment.Any(e => e.id == bedId), Is.False);
+            Assert.That(project.bedTrainings.Concat(project.bedExams).Any(l => l.equipmentId == bedId), Is.False, "A legacy lesson still names the removed bed.");
+            Assert.That(project.bedTrainings.Any(l => l.equipmentId == "bed-01"), Is.True, "The room bed's lesson went too.");
+            Assert.DoesNotThrow(() => TrainingValidation.Project(project));
+            typeof(DesktopBootstrap).GetMethod("SaveProject", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(host, null);
+            yield return Settle();
+            var saved = ProjectStore.Open(Path.Combine(StudioPaths.Projects, "scene-copy"));
+            Assert.That(saved.equipment.Any(e => e.id == bedId), Is.False, "The save did not go through.");
+        }
+
         // The cockpit's default training clicked through in both modes, to the result card (port of the takeoff lesson test).
         [UnityTest] public IEnumerator CockpitTakeoffStillPasses()
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
 
@@ -39,6 +40,13 @@ namespace WorkplaceStudio.Desktop
         // Outside a run every point is open; during one only the current visit step's point, whose arrival completes it.
         bool PointOpen(string id) => !Running || (id != null && id == trainingRunner.CurrentVisit);
         void ReachedPoint(string id) { if (Running) trainingRunner.Arrived(id); }
+
+        // For a delete confirmation: how many training steps point at the target and go with it.
+        string StepsDropped(string targetId)
+        {
+            int steps = TrainingTargets.Using(project, targetId).Sum(t => t.steps.Count(s => s?.target == targetId));
+            return steps == 0 ? "" : "\n" + steps + " training step" + (steps == 1 ? "" : "s") + " that use" + (steps == 1 ? "s" : "") + " it will be removed.";
+        }
 
         // The scene's trainings; choosing one shows its start card (in Preview).
         void ShowTrainingMenu(VisualElement anchor)

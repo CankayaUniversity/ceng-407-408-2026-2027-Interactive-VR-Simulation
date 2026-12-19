@@ -391,6 +391,9 @@ namespace WorkplaceStudio.Desktop
                 foreach (var spot in spots) project.editor.hotspots.Remove(spot);
                 foreach (var area in areas) { AreaHierarchy.Remove(project.editor, area.id); if (activeArea == area.id) activeArea = area.parentZoneId; }
                 foreach (var id in targets) TrainingTargets.Remove(project, id);
+                // Legacy lessons still held in memory from a formatVersion 1 file must not point at the removed bed.
+                project.bedTrainings.RemoveAll(l => l.equipmentId == d.id);
+                project.bedExams.RemoveAll(l => l.equipmentId == d.id);
                 project.equipment.Remove(d);
                 environment.Equipment?.Remove(d.id);
                 if (environment.Nodes.TryGetValue(d.nodeName, out var node))
