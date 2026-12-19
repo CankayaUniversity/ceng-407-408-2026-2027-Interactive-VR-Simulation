@@ -9,7 +9,7 @@
 # The app opens a window for 1-3 minutes (the full tour takes longer).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
-    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library')][string]$Only = '',
+    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library', 'device-thumbnails', 'panels')][string]$Only = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',

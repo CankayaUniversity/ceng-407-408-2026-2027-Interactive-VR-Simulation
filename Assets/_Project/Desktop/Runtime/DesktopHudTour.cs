@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
@@ -21,6 +22,8 @@ namespace WorkplaceStudio.Desktop
     // (desktop-tools/Run-HudTour.ps1 -Only cockpit).
     // "--hud-tour-only library" exports the cockpit and the nursing-room bed to the shared library
     // (desktop-tools/Run-HudTour.ps1 -Only library).
+    // "--hud-tour-only device-thumbnails" renders the eight built-in devices to <folder>/<kind>.png
+    // (desktop-tools/Run-HudTour.ps1 -Only device-thumbnails).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -328,6 +331,128 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
+        IEnumerator DeviceThumbnailTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
+        {
+            yield return wait(120f, () => !LoadRunning && (environment != null || home.FogGone));
+            var holder = new GameObject("Device thumbnail tour");
+            holder.SetActive(false);
+            try
+            {
+                var template = environment != null ? DetailMaterials.FindTemplate(environment.Root.transform) : null;
+                foreach (var item in DeviceLibrary.All)
+                {
+                    var build = LibraryDevices.Build(item.Kind, holder.transform, template, false, System.Threading.CancellationToken.None);
+                    yield return wait(60f, () => build.IsCompleted);
+                    if (build.IsFaulted)
+                    {
+                        Debug.LogError("HUD tour: device thumbnail failed for " + item.Kind + ": " + build.Exception?.GetBaseException().Message);
+                        continue;
+                    }
+                    var render = DeviceThumbnail.Render(build.Result);
+                    yield return wait(30f, () => render.IsCompleted);
+                    if (render.IsFaulted)
+                    {
+                        Debug.LogError("HUD tour: device thumbnail render failed for " + item.Kind + ": " + render.Exception?.GetBaseException().Message);
+                    }
+                    else if (render.Result != null)
+                    {
+                        File.WriteAllBytes(Path.Combine(folder, item.Kind + ".png"), render.Result.EncodeToPNG());
+                        Destroy(render.Result);
+                    }
+                    if (build.Result != null) Destroy(build.Result.gameObject);
+                }
+            }
+            finally { Destroy(holder); }
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
+        // The picker (Add to scene, Add a step) and the training editor over the nursing room in the Editor.
+        IEnumerator PanelsTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot)
+        {
+            yield return wait(120f, () => home.FogGone && !LoadRunning);
+            var nursing = scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room");
+            if (nursing == null) { Debug.LogError("HUD tour: no nursing room"); yield break; }
+            var opening = EnterScene(nursing, EnterMode.Open);
+            yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy);
+            SetMode(true);
+            yield return wait(1f, null);
+            ShowAddToScenePicker();
+            yield return shot("20a-picker-devices");
+            var pump = root.Q<Button>("library-pump");
+            if (pump != null)
+            {
+                using (var submit = NavigationSubmitEvent.GetPooled()) { pump.Focus(); pump.SendEvent(submit); }
+                yield return wait(20f, () => Placer.Active && Placer.Ready);
+                yield return shot("20b-placing");
+                // The real key through the Input System (the same path as the keyboard): the placement ends, the picker stays; the next one closes it.
+                var keyboard = UnityEngine.InputSystem.Keyboard.current;
+                Debug.Log("HUD tour: keyboard " + (keyboard != null) + " focus " + Application.isFocused);
+                yield return PressKey(keyboard, UnityEngine.InputSystem.Key.Escape);
+                Debug.Log("HUD tour: escape 1 placing " + Placer.Active + " picker " + itemPicker.IsOpen);
+                yield return wait(.5f, null);
+                yield return PressKey(keyboard, UnityEngine.InputSystem.Key.Escape);
+                Debug.Log("HUD tour: escape 2 placing " + Placer.Active + " picker " + itemPicker.IsOpen);
+            }
+            yield return wait(.3f, null);
+            ToggleTrainingEditor();
+            yield return wait(.5f, null);
+            yield return shot("21a-editor-list");
+            var toggles = root.Query<Button>(className: "training-editor-step-toggle").ToList();
+            if (toggles.Count > 0)
+            {
+                using (var submit = NavigationSubmitEvent.GetPooled()) { toggles[0].Focus(); toggles[0].SendEvent(submit); }
+                yield return wait(.5f, null);
+            }
+            else Debug.LogError("HUD tour: the editor shows no step to open");
+            yield return shot("21b-editor-open-step");
+            var add = root.Query<Button>(className: "training-editor-add-step-btn").First();
+            if (add != null)
+            {
+                using (var submit = NavigationSubmitEvent.GetPooled()) { add.Focus(); add.SendEvent(submit); }
+                yield return wait(.5f, null);
+                yield return shot("21c-add-a-step");
+                itemPicker.Close();
+                yield return wait(.3f, null);
+            }
+            // Now | Draft from a canned reply (never the real API).
+            var bedId = project.equipment.FirstOrDefault(e => e != null && e.kind == "bed")?.id ?? "bed";
+            var pointId = PointOrder.For(project.editor).FirstOrDefault()?.id ?? "point";
+            var canned = "{\"title\":\"Sit the patient up\",\"ordered\":true,\"steps\":[" +
+                "{\"kind\":\"say\",\"text\":\"Good morning. I will help you sit up.\"}," +
+                "{\"kind\":\"visit\",\"target\":\"" + pointId + "\"}," +
+                "{\"kind\":\"device\",\"target\":\"" + bedId + "\",\"action\":\"backrest\",\"value\":45,\"exam\":true}," +
+                "{\"kind\":\"question\",\"text\":\"Check\",\"question\":{\"prompt\":\"When do you clean your hands?\",\"choices\":[\"Before touching the patient\",\"Only at the end\",\"Never\"],\"answer\":0},\"exam\":true}," +
+                "{\"kind\":\"device\",\"target\":\"ventilator-01\",\"action\":\"power\",\"value\":1}]}";
+            TrainingGenerateOverride = (_, __) => Task.FromResult(canned);
+            var request = root.Q<TextField>(className: "training-editor-request-input");
+            var draftButton = root.Q<Button>("training-draft-btn");
+            if (request != null && draftButton != null)
+            {
+                request.value = "Put the patient to bed, raise the backrest to 45 degrees, then ask about hand hygiene.";
+                using (var submit = NavigationSubmitEvent.GetPooled()) { draftButton.Focus(); draftButton.SendEvent(submit); }
+                yield return wait(10f, () => root.Q(className: "training-editor--draft") != null);
+                yield return wait(.5f, null);
+                yield return shot("21d-editor-draft");
+            }
+            else Debug.LogError("HUD tour: no draft controls");
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
+        IEnumerator PressKey(UnityEngine.InputSystem.Keyboard keyboard, UnityEngine.InputSystem.Key key)
+        {
+            if (keyboard == null) { Debug.LogError("HUD tour: no keyboard device"); yield break; }
+            // The tour window may not have the focus; without this the Input System drops the queued key.
+            UnityEngine.InputSystem.InputSystem.settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            UnityEngine.InputSystem.InputSystem.EnableDevice(keyboard);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(key));
+            yield return null;
+            Debug.Log("HUD tour: key down " + keyboard.escapeKey.isPressed + " device enabled " + keyboard.enabled + " captured " + navigation.Captured +
+                " last " + capturedLastFrame + " placing " + placing + " modal " + (modal != null) + " windowOpen " + shell.WindowOpen + " placer " + Placer.Active);
+            yield return null;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+            yield return null; yield return null;
+        }
+
         // What a click at the control's centre would pick, for the tour's log.
         string PickedAt(string control)
         {
@@ -389,6 +514,16 @@ namespace WorkplaceStudio.Desktop
             if (HudTourOnly() == "library")
             {
                 yield return LibraryTour(folder, Wait);
+                yield break;
+            }
+            if (HudTourOnly() == "panels")
+            {
+                yield return PanelsTour(folder, Wait, Shot);
+                yield break;
+            }
+            if (HudTourOnly() == "device-thumbnails")
+            {
+                yield return DeviceThumbnailTour(folder, Wait);
                 yield break;
             }
             // The camera coming down onto the overview while the fog parts (about halfway).
@@ -728,7 +863,7 @@ namespace WorkplaceStudio.Desktop
                 IEnumerator Pick(string kind)
                 {
                     navigation.Apply(project.overview);
-                    if (!Press("Add device")) yield break;
+                    if (!Press("Add to scene")) yield break;
                     yield return Wait(.6f);
                     var tile = root.Q<Button>("library-" + kind);
                     if (tile == null) { Debug.LogWarning("HUD tour: no library card " + kind); yield break; }
@@ -737,16 +872,17 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(20f, () => !Placer.Active || Placer.Ready);
                 }
                 navigation.Apply(project.overview);
-                Press("Add device");
+                Press("Add to scene");
                 yield return Wait(.6f);
                 yield return Shot("11a-library");
-                Press("Cancel");
+                shell.HandleEscape();
                 yield return Pick("pump");
                 if (Placer.Active && Aim(() => Placer.Mount == DevicePlacement.Floor))
                 {
                     yield return Wait(.2f);
                     yield return Shot("11b-pump-preview");
                     Placer.Commit();
+                    itemPicker?.Close();
                     yield return Wait(1f);
                     yield return Shot("11c-pump-placed");
                     Press("Turn right 15°"); Press("Turn right 15°"); Press("Turn right 15°");
@@ -768,6 +904,7 @@ namespace WorkplaceStudio.Desktop
                     yield return Shot("11f-bed-not-on-wall");
                 }
                 Placer.Cancel(null);
+                itemPicker?.Close();
                 SaveProject();
                 Debug.Log("HUD tour: library saved " + projectDirectory + " devices " + string.Join(",", project.equipment.Select(e => e.id)));
                 if (Press("Preview") && PressPoint("Infusion pump 2"))

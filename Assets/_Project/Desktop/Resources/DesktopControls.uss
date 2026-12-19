@@ -61,6 +61,8 @@ Button.danger:hover { background-color: rgb(58, 30, 34); }
 
 /* Panels */
 .workspace-body { flex-direction: row; flex-grow: 1; min-height: 0; }
+/* The inspector is the column an open side panel covers: it shrinks away so the stage and Piko end at the panel. */
+.workspace-body.has-side-panel > .inspector { width: 0; min-width: 0; padding: 0; border-left-width: 0; overflow: hidden; }
 .sidebar { width: 240px; min-width: 190px; flex-shrink: 0; padding: 14px 10px 10px 10px; background-color: rgb(17, 16, 13); border-right-width: 1px; border-right-color: rgb(36, 33, 29); }
 .panel-title { font-size: 17px; -unity-font-style: bold; margin: 2px 6px 12px 6px; }
 .sidebar > .panel-title { font-size: 12px; color: rgb(155, 149, 138); letter-spacing: 1px; margin-bottom: 4px; }
@@ -254,7 +256,7 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .exam-card { border-color: rgba(245, 186, 97, 0.35); }
 .lesson-menu-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .lesson-menu { position: absolute; padding: 4px; background-color: rgb(23, 21, 18); border-width: 1px; border-color: rgb(58, 55, 48); border-radius: 10px; }
-.lesson-menu Button { margin: 0; border-width: 1px; border-color: transparent; background-color: rgba(0, 0, 0, 0); -unity-text-align: middle-left; white-space: normal; border-radius: 6px; }
+.lesson-menu Button { margin: 0; border-width: 1px; border-color: transparent; background-color: transparent; -unity-text-align: middle-left; white-space: normal; border-radius: 6px; }
 .lesson-menu Button:hover, .lesson-menu Button:focus { background-color: rgba(242, 169, 59, 0.16); border-color: rgba(242, 169, 59, 0.4); }
 .lesson-menu .add-default { padding-right: 24px; color: rgb(248, 208, 148); }
 .submenu-arrow { position: absolute; right: 8px; top: 5px; }
@@ -317,16 +319,7 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .task-editor-footer { flex-direction: row; align-items: center; padding: 14px 20px 18px 20px; border-top-width: 1px; border-top-color: rgb(42, 39, 34); flex-shrink: 0; }
 .task-editor-footer Button { margin: 0 0 0 8px; min-height: 36px; padding: 6px 18px; }
 .task-editor-footer Button.quiet { margin-left: 0; padding: 6px 10px; }
-/* Device library: cards to pick a device to place in the room. */
-.modal-card.library-card { width: 760px; max-width: 92%; }
-.library-grid { flex-direction: row; flex-wrap: wrap; margin: 4px -5px 8px -5px; }
-.library-item { width: 172px; min-height: 150px; margin: 5px; padding: 12px; flex-direction: column; align-items: flex-start; justify-content: flex-start; white-space: normal; border-radius: 12px; background-color: rgb(25, 23, 20); border-color: rgb(53, 50, 44); }
-.library-item:hover { border-color: rgb(242, 169, 59); background-color: rgb(32, 30, 26); }
-.library-badge { font-size: 11px; -unity-font-style: bold; letter-spacing: 1px; color: rgb(247, 200, 130); background-color: rgba(242, 169, 59, 0.14); border-radius: 6px; padding: 3px 7px; margin-bottom: 8px; }
-.library-title { font-size: 14px; -unity-font-style: bold; white-space: normal; color: rgb(238, 232, 218); margin-bottom: 4px; }
-.library-mount { font-size: 11px; color: rgb(215, 169, 100); margin-bottom: 6px; white-space: normal; }
-.library-description { font-size: 12px; color: rgb(171, 164, 150); white-space: normal; flex-grow: 1; }
-.library-count { font-size: 11px; color: rgb(120, 200, 150); margin-top: 6px; }
+/* Device library turn buttons in the inspector. */
 .library-turn { flex-direction: row; }
 .library-turn Button { flex-grow: 1; flex-basis: 0; }
 
@@ -389,3 +382,109 @@ TextField:focus .unity-base-text-field__input { border-color: rgb(242, 169, 59);
 .cockpit-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.55); opacity: 0; transition-property: opacity; transition-duration: 0.8s; }
 .cockpit-dim--shown { opacity: 1; }
 .cockpit-result { top: 28%; right: auto; left: 50%; width: 340px; translate: -50% 0; }
+
+/* Training editor (layout A side panel) */
+.training-editor { position: relative; flex-shrink: 0; width: 480px; max-width: 92%; background-color: var(--page); border-left-width: 1px; border-left-color: var(--hairline); color: var(--text); flex-direction: column; }
+.training-editor--draft { width: 900px; }
+.training-editor-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.training-editor-body { padding: 16px; }
+.training-editor-draft-body { padding: 20px 24px; }
+.training-editor-title-row { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.training-editor-title-btn { flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 36px; height: 36px; margin: 0; padding: 0 8px 0 0; border-width: 0; border-radius: 8px; background-color: transparent; color: var(--text); }
+.training-editor-title-btn:hover { background-color: var(--raised); border-width: 0; }
+.training-editor-title-text { font-size: 20px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.training-editor-chevron { margin-left: 8px; font-size: 13px; color: var(--text-2); flex-shrink: 0; }
+.training-editor-icon-btn { width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--raised); color: var(--text-2); font-size: 15px; -unity-text-align: middle-center; flex-shrink: 0; }
+.training-editor-icon-btn:hover { color: var(--text); background-color: var(--card); border-color: var(--hairline); }
+.training-editor-rename-input { flex-grow: 1; flex-shrink: 1; margin: 0 8px 0 0; }
+.training-editor-meta-row { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; min-height: 32px; margin-bottom: 12px; }
+.training-editor-meta-left { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.training-editor-meta-label { font-size: 13px; color: var(--text-2); margin: 0; padding: 0; }
+.training-editor-switch-wrap { flex-direction: row; align-items: center; min-height: 0; margin: 0 12px 0 0; padding: 2px 0; border-width: 0; border-radius: 8px; background-color: transparent; }
+.training-editor-switch-wrap:hover { background-color: transparent; border-width: 0; }
+.training-editor-step-head .training-editor-switch-wrap { margin: 0 0 0 8px; flex-shrink: 0; }
+.training-editor-step-head .training-editor-meta-label { margin-right: 8px; }
+.training-editor-switch-wrap .training-editor-switch { margin-right: 8px; }
+.training-editor-step-head .training-editor-switch { margin-right: 0; }
+.training-editor-switch { width: 36px; height: 20px; border-radius: 10px; border-width: 1px; border-color: var(--hairline); background-color: var(--raised); padding: 2px; flex-direction: row; align-items: center; flex-shrink: 0; }
+.training-editor-switch.is-on { background-color: var(--accent); border-color: transparent; justify-content: flex-end; }
+.training-editor-switch-knob { width: 14px; height: 14px; border-radius: 7px; background-color: var(--text-3); }
+.training-editor-switch.is-on .training-editor-switch-knob { width: 16px; height: 16px; border-radius: 8px; background-color: var(--on-accent); }
+.training-editor-stepper-wrap { flex-direction: row; align-items: center; }
+.training-editor-stepper-wrap .training-editor-meta-label { margin-right: 8px; }
+.training-editor-stepper { flex-direction: row; align-items: center; height: 32px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); overflow: hidden; }
+.training-editor-stepper-btn { width: 28px; height: 32px; min-height: 32px; margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: transparent; color: var(--text-2); font-size: 15px; -unity-text-align: middle-center; }
+.training-editor-stepper-btn:hover { background-color: var(--raised); color: var(--text); border-width: 0; }
+.training-editor-stepper-val { min-width: 24px; padding: 0 4px; -unity-text-align: middle-center; font-size: 14px; color: var(--text); border-left-width: 1px; border-right-width: 1px; border-left-color: var(--hairline); border-right-color: var(--hairline); }
+.training-editor-btn { height: 36px; min-height: 36px; margin: 0; padding: 0 16px; border-radius: 8px; border-width: 1px; border-color: transparent; font-size: 15px; -unity-text-align: middle-center; }
+.training-editor-btn-primary { background-color: var(--accent); color: var(--on-accent); border-color: transparent; }
+.training-editor-btn-primary:hover { opacity: 0.92; background-color: var(--accent); color: var(--on-accent); border-color: transparent; }
+.training-editor-btn-secondary { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
+.training-editor-btn-secondary:hover { background-color: var(--card); border-color: var(--hairline); color: var(--text); }
+.training-editor-btn-text { background-color: transparent; border-color: transparent; color: var(--text); padding: 0 12px; }
+.training-editor-btn-text:hover { background-color: var(--raised); border-color: transparent; color: var(--text); }
+.training-editor-btn-sm { height: 32px; min-height: 32px; padding: 0 12px; font-size: 14px; }
+.training-editor-btn-md { margin-right: 8px; }
+.training-editor-request-box { background-color: var(--card); border-width: 1px; border-color: var(--hairline); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.training-editor-request-label { font-size: 14px; color: var(--text); margin-bottom: 8px; }
+.training-editor-request-input { margin: 0 0 8px 0; }
+.training-editor-request-input .unity-base-text-field__input { min-height: 52px; padding: 6px 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--page); color: var(--text); font-size: 14px; -unity-text-align: upper-left; white-space: normal; }
+.training-editor-request-foot { flex-direction: row; align-items: center; justify-content: space-between; }
+.training-editor-request-hint { flex-grow: 1; flex-shrink: 1; margin-right: 12px; font-size: 13px; color: var(--text-3); white-space: normal; }
+.training-editor-request-actions { flex-direction: row; align-items: center; flex-shrink: 0; }
+.training-editor-request-actions .training-editor-btn-text { margin-right: 6px; }
+.training-editor-steps { flex-direction: column; }
+.training-editor-step { background-color: var(--card); border-width: 1px; border-color: var(--hairline); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.training-editor-step--dragging { opacity: 0.45; }
+.training-editor-step--drop-before { border-top-width: 2px; border-top-color: var(--accent); }
+.training-editor-step--drop-after { border-bottom-width: 2px; border-bottom-color: var(--accent); }
+.training-editor-step-head { flex-direction: row; align-items: center; }
+.training-editor-grip { width: 14px; height: 18px; flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; margin-right: 4px; flex-shrink: 0; }
+.training-editor-grip-dot { width: 3px; height: 3px; margin: 1px; border-radius: 2px; background-color: var(--text-3); }
+.training-editor-move-btn { width: 26px; height: 28px; min-height: 28px; margin: 0 2px 0 0; padding: 0; border-width: 0; border-radius: 6px; background-color: transparent; color: var(--text-2); font-size: 16px; -unity-text-align: middle-center; flex-shrink: 0; }
+.training-editor-move-btn:hover, .training-editor-move-btn:focus { background-color: var(--raised); border-width: 0; color: var(--text); }
+.training-editor-step-num { width: 22px; margin: 0 4px 0 2px; font-size: 14px; color: var(--text-3); flex-shrink: 0; }
+.training-editor-step-main { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.training-editor-step-toggle { align-items: flex-start; min-height: 0; margin: 0; padding: 2px 4px; border-width: 0; border-radius: 6px; background-color: transparent; -unity-text-align: middle-left; }
+.training-editor-step-toggle:hover { background-color: var(--raised); border-width: 0; }
+.training-editor-step-title { font-size: 15px; color: var(--text); white-space: normal; }
+.training-editor-step-sub { font-size: 13px; color: var(--text-3); white-space: normal; }
+.training-editor-step-body { padding-left: 36px; margin-top: 8px; }
+.training-editor-dropdowns { flex-direction: row; margin: 0 -8px 8px 0; }
+.training-editor-dropdowns .training-editor-select-btn { flex-grow: 1; flex-basis: 0; margin-right: 8px; margin-bottom: 0; }
+.training-editor-select-btn { height: 32px; min-height: 32px; margin: 0 0 8px 0; padding: 0 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--page); color: var(--text); flex-direction: row; align-items: center; justify-content: space-between; }
+.training-editor-select-btn:hover { background-color: var(--raised); border-color: var(--hairline); }
+.training-editor-select-text { flex-grow: 1; flex-shrink: 1; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-left; }
+.training-editor-chips { flex-direction: row; flex-wrap: wrap; margin-bottom: 4px; }
+.training-editor-chip { height: 32px; min-height: 32px; margin: 0 8px 6px 0; padding: 0 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--raised); color: var(--text-2); font-size: 14px; flex-direction: row; align-items: center; }
+.training-editor-chip:hover { background-color: var(--card); border-color: var(--hairline); color: var(--text); }
+.training-editor-chip--selected { color: var(--text); }
+.training-editor-iris-dot { width: 6px; height: 6px; border-radius: 3px; background-color: var(--accent); margin-right: 6px; flex-shrink: 0; }
+.training-editor-field-group { margin-bottom: 8px; }
+.training-editor-field-label { font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
+.training-editor-input { margin: 0; }
+.training-editor-input .unity-base-text-field__input { min-height: 32px; padding: 4px 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--page); color: var(--text); font-size: 14px; }
+.training-editor-input:focus .unity-base-text-field__input { border-color: var(--accent); }
+.training-editor-choice-row { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.training-editor-radio { width: 20px; height: 20px; min-height: 20px; margin: 0 8px 0 0; padding: 0; border-radius: 10px; border-width: 1px; border-color: var(--hairline); background-color: var(--page); align-items: center; justify-content: center; flex-shrink: 0; }
+.training-editor-radio:hover { background-color: var(--raised); border-color: var(--hairline); }
+.training-editor-radio--selected { background-color: var(--raised); }
+.training-editor-radio .training-editor-iris-dot { margin-right: 0; }
+.training-editor-choice-input { flex-grow: 1; flex-shrink: 1; margin-right: 4px; }
+.training-editor-add-choice { align-self: flex-start; margin-bottom: 8px; }
+.training-editor-step-actions { flex-direction: row; justify-content: flex-end; margin-top: 4px; }
+.training-editor-step-actions .training-editor-btn { margin-left: 4px; }
+.training-editor-add-step-btn { width: 100%; margin-top: 4px; }
+.training-editor-error { font-size: 13px; color: var(--negative); margin: 4px 0; white-space: normal; }
+.training-editor-draft-columns { flex-direction: row; align-items: flex-start; margin: 8px -10px 0 -10px; }
+.training-editor-draft-col { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0 10px; }
+.training-editor-draft-head { flex-direction: row; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.training-editor-draft-title { font-size: 15px; color: var(--text); }
+.training-editor-draft-count { font-size: 13px; color: var(--text-3); }
+.training-editor-draft-note { flex-direction: row; align-items: center; margin-top: 8px; }
+.training-editor-draft-note-icon { width: 16px; height: 16px; border-radius: 8px; border-width: 1px; border-color: var(--text-3); color: var(--text-3); font-size: 11px; -unity-text-align: middle-center; margin-right: 8px; flex-shrink: 0; }
+.training-editor-draft-note-text { font-size: 13px; color: var(--text-3); flex-shrink: 1; white-space: normal; }
+.training-editor-footer { flex-shrink: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 24px; border-top-width: 1px; border-top-color: var(--hairline); background-color: var(--page); }
+.training-editor-footer-note { font-size: 13px; color: var(--text-3); }
+.training-editor-footer-actions { flex-direction: row; align-items: center; flex-shrink: 0; }
+.training-editor-footer-actions .training-editor-btn-secondary { margin-right: 8px; }

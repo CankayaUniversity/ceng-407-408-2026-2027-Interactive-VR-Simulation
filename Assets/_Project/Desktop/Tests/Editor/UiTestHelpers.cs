@@ -24,12 +24,20 @@ namespace WorkplaceStudio.Tests
             return true;
         }
 
-        // Picks a row of the open GenericDropdownMenu with the keyboard, as a person would: focus the menu, arrow
-        // down, Submit. The arrow keys skip disabled rows (group headings), so only enabled rows are counted.
-        // `after` names a heading: the row is the first one called `text` below it (a training and an exam may
-        // share a title; the menu tells such rows apart with trailing no-break spaces, which Trim removes).
+        // Picks a row of the open ItemPicker or GenericDropdownMenu with the keyboard, as a person would.
         public static IEnumerator ChooseMenuRow(VisualElement ui, string text, string after = null)
         {
+            var picker = ui.Q(className: "item-picker");
+            if (picker != null)
+            {
+                var row = picker.Query<Button>().ToList().FirstOrDefault(b => b.text.Trim() == text && IsShown(b));
+                Assert.That(row, Is.Not.Null, "The open picker has no row " + text + ": " +
+                    string.Join(", ", picker.Query<Button>().ToList().Select(b => b.text)));
+                row.Focus();
+                using (var submit = NavigationSubmitEvent.GetPooled()) row.SendEvent(submit);
+                yield return null;
+                yield break;
+            }
             var labels = ui.panel.visualTree.Query<Label>(className: GenericDropdownMenu.labelUssClassName).ToList();
             int start = 0;
             if (after != null)

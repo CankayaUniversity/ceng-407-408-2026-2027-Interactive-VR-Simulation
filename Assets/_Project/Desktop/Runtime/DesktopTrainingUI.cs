@@ -51,23 +51,18 @@ namespace WorkplaceStudio.Desktop
             return steps == 0 ? "" : "\n" + steps + " training step" + (steps == 1 ? "" : "s") + " that use" + (steps == 1 ? "s" : "") + " it will be removed.";
         }
 
-        // The scene's trainings; choosing one shows its start card (in Preview).
-        void ShowTrainingMenu(VisualElement anchor)
+        // The scene's trainings; choosing one shows its start card (in Preview) and closes the picker.
+        void ShowTrainingPicker()
         {
-            if (project == null || busy || Running || anchor == null || !HasTrainings) return;
-            var menu = new GenericDropdownMenu();
-            var names = new HashSet<string>();
-            var offered = OfferedTraining;
-            foreach (var training in trainingRunner.Trainings.Where(CanRun))
+            if (project == null || busy || Running || itemPicker == null || !HasTrainings) return;
+            CloseDrawer(); CloseClusterList();
+            navigation.ReleasePointer();
+            itemPicker.Open(workspaceBody, "Trainings", new[] { PickerSection.Trainings }, choice =>
             {
-                var name = training.title?.In(TrainingLanguage);
-                if (string.IsNullOrEmpty(name)) name = "Untitled";
-                // The menu keeps only the first of rows that share a name: a repeated name gets trailing no-break spaces.
-                while (!names.Add(name)) name += "\u00a0";
-                var id = training.id;
-                menu.AddItem(name, offered?.id == id, () => OfferTraining(id));
-            }
-            DropDown(menu, anchor);
+                OfferTraining(choice.TrainingId);
+                itemPicker?.Close();
+            });
+            shell?.PushEscape(EscapePicker);
         }
 
         void OfferTraining(string id)

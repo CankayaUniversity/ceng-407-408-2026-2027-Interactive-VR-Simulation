@@ -109,13 +109,18 @@ namespace WorkplaceStudio.Desktop
         // The point the current step asks the trainee to reach, or null; that point stays reachable during the run.
         public string CurrentVisit => Run?.Current is TrainingStep step && step.kind == StepKinds.Visit ? step.target : null;
 
-        // The step's own text, else its question, the point's title or the action's catalogue title.
+        // A question: its prompt, with the step text above it when both are set. Else the step text, the point's title or the action's catalogue title.
         public string Describe(TrainingStep step, PikoLanguage language)
         {
             if (step == null) return "";
             var text = step.text?.In(language);
+            if (step.kind == StepKinds.Question)
+            {
+                var prompt = step.question?.prompt?.In(language);
+                if (string.IsNullOrEmpty(prompt)) return text ?? "";
+                return string.IsNullOrEmpty(text) ? prompt : text + "\n" + prompt;
+            }
             if (!string.IsNullOrEmpty(text)) return text;
-            if (step.kind == StepKinds.Question) return step.question?.prompt?.In(language) ?? "";
             if (step.kind == StepKinds.Visit) return context?.Project?.editor?.hotspots?.FirstOrDefault(s => s?.id == step.target)?.title ?? "";
             return ActionTitle(step, language);
         }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,10 +15,7 @@ namespace WorkplaceStudio.Desktop
     public sealed partial class PikoPortrait : MonoBehaviour
     {
         const string ExpectedHash = "fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac";
-        static readonly HttpClient GeminiClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(90)
-        };
+        GeminiClient gemini;
         VisualElement container, portrait, chatPanel, practiceHelp;
         Image practicePortrait;
         PikoPracticeVoice practiceVoice;
@@ -52,6 +48,7 @@ namespace WorkplaceStudio.Desktop
             releasePointer = onReleasePointer;
             navigateHotspot = onNavigateHotspot;
             config = PikoAiConfig.Load();
+            gemini = new GeminiClient(() => config, () => language, text => statusMessage?.Invoke(text));
 
             container = new VisualElement(); container.AddToClassList("piko");
             container.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
@@ -415,7 +412,7 @@ namespace WorkplaceStudio.Desktop
             try
             {
                 string payloadJson = PikoGeminiPayload.BuildRequestJson(learningState, history, language);
-                string rawReply = await SendGeminiWithFallbackAsync(payloadJson, token);
+                string rawReply = await gemini.Generate(payloadJson, token);
                 if (token.IsCancellationRequested) return;
                 string cleanReply = PikoGeminiPayload.ExtractGotoHotspot(rawReply, out string gotoTarget);
                 if (string.IsNullOrWhiteSpace(cleanReply)) cleanReply = T("taking");
@@ -468,80 +465,6 @@ namespace WorkplaceStudio.Desktop
             var unvisited = learningState.UnvisitedHotspots().Take(3).Select(h => "'" + h.title + "'").ToList();
             string suggestions = unvisited.Count > 0 ? T("lockedSuggest", string.Join(", ", unvisited)) : "";
             return T("locked", visited, required, remaining, suggestions);
-        }
-
-        async Task<string> SendGeminiWithFallbackAsync(string payloadJson, CancellationToken token)
-        {
-            string primaryModel = string.IsNullOrWhiteSpace(config.model) ? PikoAiConfig.DefaultModel : config.model;
-            try
-            {
-                return await PostGeminiWithRetryAsync(primaryModel, payloadJson, token);
-            }
-            catch (GeminiHttpException primaryError) when (
-                primaryModel != PikoAiConfig.FallbackModel &&
-                IsTransientOrQuotaError(primaryError.StatusCode))
-            {
-                statusMessage?.Invoke(T("fallbackModel", primaryModel, primaryError.StatusCode, PikoAiConfig.FallbackModel));
-                await Task.Delay(1200, token);
-                return await PostGeminiWithRetryAsync(PikoAiConfig.FallbackModel, payloadJson, token);
-            }
-        }
-
-        static bool IsTransientOrQuotaError(long statusCode) =>
-            statusCode == 429 || statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504 || statusCode == 404;
-
-        async Task<string> PostGeminiWithRetryAsync(string modelName, string payloadJson, CancellationToken token)
-        {
-            try
-            {
-                return await PostGeminiRequestAsync(modelName, payloadJson, token);
-            }
-            catch (GeminiHttpException firstError) when (
-                firstError.StatusCode == 503 || firstError.StatusCode == 429 || firstError.StatusCode == 500)
-            {
-                statusMessage?.Invoke(T("retrying", firstError.StatusCode));
-                await Task.Delay(1300, token);
-                return await PostGeminiRequestAsync(modelName, payloadJson, token);
-            }
-        }
-
-        async Task<string> PostGeminiRequestAsync(string modelName, string payloadJson, CancellationToken token)
-        {
-            string url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent";
-            using (var request = new HttpRequestMessage(HttpMethod.Post, url))
-            {
-                request.Content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
-                request.Headers.Add("x-goog-api-key", config.apiKey.Trim());
-                try
-                {
-                    using (var response = await GeminiClient.SendAsync(request, token))
-                    {
-                        var body = await response.Content.ReadAsStringAsync();
-                        token.ThrowIfCancellationRequested();
-                        if (!response.IsSuccessStatusCode)
-                        {
-                            var status = (int)response.StatusCode;
-                            var detail = PikoGeminiPayload.ReadErrorMessage(body) ?? response.ReasonPhrase;
-                            throw new GeminiHttpException(status, $"Gemini HTTP {status}: {detail}");
-                        }
-                        return PikoGeminiPayload.ParseResponseText(body);
-                    }
-                }
-                catch (OperationCanceledException) when (!token.IsCancellationRequested)
-                {
-                    throw new TimeoutException(T("timeout"));
-                }
-                catch (HttpRequestException error)
-                {
-                    throw new IOException(T("noConnection", error.GetBaseException().Message), error);
-                }
-            }
-        }
-
-        sealed class GeminiHttpException : Exception
-        {
-            public long StatusCode { get; }
-            public GeminiHttpException(long statusCode, string message) : base(message) => StatusCode = statusCode;
         }
 
         public void Attach(VisualElement anchor)

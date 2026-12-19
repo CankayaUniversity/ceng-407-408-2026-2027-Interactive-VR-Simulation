@@ -352,6 +352,38 @@ namespace WorkplaceStudio.Tests
                 yield return Until(() => LessonOf() == null && !Runner.Active, 5f, () => "Finish did not end the " + mode);
             }
         }
+
+        // One Escape cancels a running placement and leaves the picker; the next one closes the picker. The key event
+        // and the per-frame check both call the shell's Escape entry, so two calls in one frame count once.
+        [UnityTest] public IEnumerator EscapeCancelsPlacementThenClosesPicker()
+        {
+            yield return new EnterPlayMode();
+            yield return EscapeCancelsPlacementThenClosesPickerInPlayMode();
+        }
+
+        IEnumerator EscapeCancelsPlacementThenClosesPickerInPlayMode()
+        {
+            yield return OpenScene();
+            var bootstrap = (DesktopBootstrap)host;
+            Press(ui.Q<Button>("hap-editor"));
+            yield return Settle();
+            bootstrap.ShowAddToScenePicker();
+            Assert.That(bootstrap.Picker.IsOpen, Is.True);
+
+            for (int round = 0; round < 2; round++)
+            {
+                Press(ui.Q<Button>("library-pump"));
+                yield return Until(() => bootstrap.Placer.Active, 10f, () => "The placement did not start.");
+                int f = Time.frameCount; bool r1 = host.Shell.HandleEscape(), r2 = host.Shell.HandleEscape();
+                Assert.That(bootstrap.Placer.Active, Is.False, "Escape did not cancel the placement: round " + round + ", frame " + f + ", results " + r1 + "/" + r2 + ", picker " + bootstrap.Picker.IsOpen + ", ready " + bootstrap.Placer.Ready);
+                Assert.That(bootstrap.Picker.IsOpen, Is.True, "The same Escape also closed the picker.");
+                yield return Settle();
+            }
+
+            // A second Escape, in a later frame, closes the picker.
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            Assert.That(bootstrap.Picker.IsOpen, Is.False);
+        }
     }
 }
 #endif

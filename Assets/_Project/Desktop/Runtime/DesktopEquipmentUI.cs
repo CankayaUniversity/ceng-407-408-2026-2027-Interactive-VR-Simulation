@@ -31,22 +31,44 @@ namespace WorkplaceStudio.Desktop
         void OpenSession(TrainingProject loadedProject)
         {
             CloseSession();
+            trainingRunner = NewTrainingRunner();
+            itemPicker = new ItemPicker(
+                trainingRunner,
+                () => TrainingLanguage,
+                () => StudioPaths.Library,
+                () => libraryPlacer?.LimitProblem(),
+                Confirm,
+                Message,
+                () => modal == null && videoOverlay == null && shell?.WindowOpen != true && !placing && !navigation.Captured && !capturedLastFrame,
+                EscapePicker);
+            itemPicker.Closed += OnPickerClosed;
             session = SceneSession.Open(new SceneContext
             {
                 Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,
             }, new ISceneComponent[]
             {
-                trainingRunner = NewTrainingRunner(),
+                trainingRunner,
                 new PikoGuide(trainingRunner, () => TrainingLanguage, text => piko?.Speak(text), text => piko?.PrepareToSpeak(text)),
                 libraryExport = new LibraryExport(() => StudioPaths.Library),
                 libraryPlacer = new LibraryPlacer(this),
+                itemPicker,
+                trainingEditor = NewTrainingEditor(),
             });
         }
         // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
-        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; libraryExport = null; libraryPlacer = null; offeredTraining = null; startCardClosed = false; }
+        void CloseSession()
+        {
+            if (trainingEditor != null) trainingEditor.Toggled -= UpdateTrainingButtonState;
+            session?.Dispose(); session = null;
+            if (itemPicker != null) itemPicker.Closed -= OnPickerClosed;
+            itemPicker = null;
+            trainingRunner = null; libraryExport = null; libraryPlacer = null; trainingEditor = null; offeredTraining = null; startCardClosed = false;
+            UpdatePlacerHint(); UpdateTrainingButtonState();
+        }
         void ClearEquipmentUI()
         {
             libraryPlacer?.Cancel(null);
+            UpdatePlacerHint();
             StopTraining();
             if (boundEquipment != null) boundEquipment.Session.Performed -= OnEquipmentPerformed;
             boundEquipment = null; handsetBounds = null; selectedEquipment = null; practiceHistory.Clear();

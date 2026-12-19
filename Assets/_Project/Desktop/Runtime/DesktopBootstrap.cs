@@ -18,7 +18,7 @@ namespace WorkplaceStudio.Desktop
         const float PreviewHotspotDistance = 2f;
         const float HotspotPinDiameter = 44f;
 
-        VisualElement root, stage, tree, markerLayer, modal, workspace, dashboard, sidebar;
+        VisualElement root, stage, tree, markerLayer, modal, workspace, workspaceBody, dashboard, sidebar;
         ScrollView inspector;
         Label status, contextLabel, titleLabel, modeLabel, movementHelp;
         Button previewButton, editorButton, explorerToggle, inspectorToggle, focusToggle;
@@ -141,10 +141,10 @@ namespace WorkplaceStudio.Desktop
             focusToggle = Button("Focus view", ToggleFocusView); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
             toolbar.Add(Box("toolbar-spacer"));
             var lessons = Group("toolbar-actions");
-            trainingButton = Button("Training", () => ShowTrainingMenu(trainingButton), "lesson-button"); lessons.Add(trainingButton);
+            trainingButton = Button("Training", () => { if (editing) ToggleTrainingEditor(); else ShowTrainingPicker(); }, "lesson-button"); lessons.Add(trainingButton);
             lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
-            var body = Box("workspace-body"); workspace.Add(body);
+            var body = workspaceBody = Box("workspace-body"); workspace.Add(body);
             sidebar = Box("sidebar"); sidebar.Add(Label("Scene Explorer", "panel-title"));
             // The search and the tree; in Preview they move to the list over the scene (DesktopScenePreview).
             explorerContent = Box("explorer-content"); sidebar.Add(explorerContent);
@@ -247,8 +247,10 @@ namespace WorkplaceStudio.Desktop
             if (project == null || busy || equipmentPractice != null) return;
             CloseDrawer();
             CloseClusterList();
+            itemPicker?.Close();
             StopTraining();
             libraryPlacer?.Cancel(null);
+            if (!edit) trainingEditor?.Close();
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
             if (edit) previewFocus = null;
             selectedArea = selectedHotspot = null; previewButton.EnableInClassList("selected", !edit); editorButton.EnableInClassList("selected", edit);
@@ -264,7 +266,7 @@ namespace WorkplaceStudio.Desktop
             {
                 tree.Add(Button("Save an area", () => AreaForm(null, null), "tree-action"));
                 tree.Add(Button("Add information point", StartPlacing, "tree-action"));
-                tree.Add(Button("Add device", ShowDeviceLibrary, "tree-action"));
+                tree.Add(Button("Add to scene", ShowAddToScenePicker, "tree-action"));
             }
             tree.Add(Button("Environment overview", ReturnToOverview, "tree-item"));
             var visible = new HashSet<string>(); string term = query.Trim();
@@ -445,7 +447,8 @@ namespace WorkplaceStudio.Desktop
         void UpdateContext()
         {
             if (project == null) return;
-            trainingButton.style.display = HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
+            trainingButton.style.display = editing || HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
+            UpdateTrainingButtonState();
             hap?.SetShown("hap-training", HasTrainings);
             hap?.SetOn("hap-points", settings.showPoints);
             titleLabel.text = project.title + (dirty ? "  •" : "");
@@ -490,7 +493,7 @@ namespace WorkplaceStudio.Desktop
             {
                 inspector.Add(Label(editing ? "Create training content" : "Explore the training", "panel-title"));
                 inspector.Add(Label(editing ? "Frame the equipment, save a view, then add a hotspot to its surface." : "Choose a saved view or hotspot in Scene Explorer.", "description"));
-                if (editing) { inspector.Add(Button("Save a viewpoint", () => AreaForm(null, activeArea))); inspector.Add(Button("Add a hotspot", StartPlacing)); inspector.Add(Button("Add a device from the library", ShowDeviceLibrary)); }
+                if (editing) { inspector.Add(Button("Save a viewpoint", () => AreaForm(null, activeArea))); inspector.Add(Button("Add a hotspot", StartPlacing)); inspector.Add(Button("Add a device from the library", ShowAddToScenePicker)); }
                 var siblings = AreaHierarchy.Children(project.editor, project.editor.zones.Find(a => a.id == activeArea)?.parentZoneId);
                 int index = siblings.FindIndex(a => a.id == activeArea);
                 if (!editing && activeArea != null)
@@ -539,6 +542,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedEquipment = null;
             if (!editing || busy || project.editor.hotspots.Count >= 100) return;
+            itemPicker?.Close();
             libraryPlacer?.Cancel(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); placing = true;
             Message("Click a model surface to place a hotspot. Press Esc to cancel.");
@@ -691,13 +695,14 @@ namespace WorkplaceStudio.Desktop
             // The navigation lets go of the mouse before this runs: the press that ended a capture closes nothing.
             bool wasCaptured = capturedLastFrame;
             capturedLastFrame = navigation != null && navigation.Captured;
-            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && libraryPlacer?.Active != true)
+            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && (libraryPlacer?.Active != true || itemPicker?.IsOpen == true))
                 shell.HandleEscape();
             UpdateScenePreview();
             UpdateTrainingCards();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             libraryPlacer?.Update();
+            UpdatePlacerHint();
             string hint = MovementHint();
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();

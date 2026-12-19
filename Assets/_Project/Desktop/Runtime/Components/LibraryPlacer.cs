@@ -64,6 +64,7 @@ namespace WorkplaceStudio.Desktop
         internal bool GhostVisible => placing?.Ghost != null && placing.Ghost.gameObject.activeSelf;
         internal string Mount => placing?.Mount;
         internal string Problem => placing?.Problem;
+        internal string HintText => placing?.ShownHint;
 
         public void Attach(SceneContext context) => this.context = context;
 
@@ -122,7 +123,7 @@ namespace WorkplaceStudio.Desktop
             var room = environment.Root.transform;
             var template = DetailMaterials.FindTemplate(room);
             var shownTitle = !string.IsNullOrWhiteSpace(title) ? title : item.Title;
-            host.Message("Loading the " + shownTitle.ToLowerInvariant() + "…");
+            Hint(p, "Loading the " + shownTitle.ToLowerInvariant() + "…");
             Transform ghost;
             try { ghost = await LibraryDevices.Build(item.Kind, room, template, false, p.Cancel.Token, sha256, environment.ModelFile); }
             catch (OperationCanceledException) { return; }
@@ -160,7 +161,7 @@ namespace WorkplaceStudio.Desktop
                 p.Yaw = Mathf.Round(Mathf.Atan2(toViewer.x, toViewer.z) * Mathf.Rad2Deg / 90f) * 90f;
             }
             p.Ready = true;
-            host.Message("Move over the " + (item.Mount == DeviceMount.Wall ? "wall" : item.Mount == DeviceMount.Floor ? "floor" : "floor, a table or a wall") +
+            Hint(p, "Move over the " + (item.Mount == DeviceMount.Wall ? "wall" : item.Mount == DeviceMount.Floor ? "floor" : "floor, a table or a wall") +
                 " and click to place · Q/E or mouse wheel: turn · Esc: cancel");
         }
 

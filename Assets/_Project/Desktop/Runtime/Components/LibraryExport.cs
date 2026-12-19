@@ -114,13 +114,15 @@ namespace WorkplaceStudio.Desktop
                 bool ok = await write(targets, tempGlb);
                 cancellation.ThrowIfCancellationRequested();
                 if (!ok || !File.Exists(tempGlb)) throw new InvalidDataException("Could not export the device to GLB.");
-                return LibraryIndex.Add(libraryFolder, tempGlb, new LibraryItem
+                var added = LibraryIndex.Add(libraryFolder, tempGlb, new LibraryItem
                 {
                     equipmentKind = kind,
                     title = title,
                     sourceScene = project?.title,
                     mount = mount,
                 });
+                await SaveThumbnail(libraryFolder, added.sha256, targets, cancellation);
+                return added;
             }
             catch (OperationCanceledException error)
             {
@@ -188,7 +190,39 @@ namespace WorkplaceStudio.Desktop
             return clones;
         }
 
-        static void Discard(GameObject thing)
+        static async Task SaveThumbnail(string libraryFolder, string sha256, IReadOnlyList<GameObject> targets, CancellationToken cancellation)
+        {
+            if (targets == null || targets.Count == 0 || cancellation.IsCancellationRequested) return;
+            var pngPath = Path.ChangeExtension(LibraryIndex.FileOf(libraryFolder, sha256), ".png");
+            if (File.Exists(pngPath)) return;
+            GameObject subject = null;
+            Texture2D texture = null;
+            try
+            {
+                Transform root;
+                if (targets.Count == 1) root = targets[0].transform;
+                else
+                {
+                    subject = new GameObject("Thumbnail subject");
+                    subject.SetActive(false);
+                    CloneNodes(targets, subject.transform);
+                    root = subject.transform;
+                }
+                texture = await DeviceThumbnail.Render(root, cancellation);
+                if (texture != null) File.WriteAllBytes(pngPath, texture.EncodeToPNG());
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("Could not render library thumbnail: " + error.Message);
+            }
+            finally
+            {
+                if (texture != null) Discard(texture);
+                Discard(subject);
+            }
+        }
+
+        static void Discard(UnityEngine.Object thing)
         {
             if (thing == null) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(thing); else UnityEngine.Object.DestroyImmediate(thing);

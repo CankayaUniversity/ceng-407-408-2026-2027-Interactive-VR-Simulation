@@ -33,7 +33,9 @@ static partial class Program
             Check(added.sha256 == sha && added.file == sha + ".glb" && added.sourceScene == "Pist 27");
             Check(added.title.en == "Cockpit" && added.title.tr == "Kokpit" && added.mount == DeviceMount.Floor);
             var file = LibraryIndex.FileOf(folder, sha);
-            Check(File.Exists(file) && GlbFiles.Sha256(file) == sha);
+            var png = Path.ChangeExtension(file, ".png");
+            File.WriteAllBytes(png, new byte[] { 137, 80, 78, 71 });
+            Check(File.Exists(file) && GlbFiles.Sha256(file) == sha && File.Exists(png));
 
             var loaded = LibraryIndex.Load(folder);
             Check(loaded.Count == 1 && loaded[0].id == added.id && loaded[0].sha256 == sha && loaded[0].file == added.file);
@@ -49,9 +51,9 @@ static partial class Program
             Check(duplicate.id == added.id && LibraryIndex.Load(folder).Count == 1);
 
             LibraryIndex.Remove(folder, "unknown-id");
-            Check(LibraryIndex.Load(folder).Count == 1 && File.Exists(file));
+            Check(LibraryIndex.Load(folder).Count == 1 && File.Exists(file) && File.Exists(png));
             LibraryIndex.Remove(folder, added.id);
-            Check(LibraryIndex.Load(folder).Count == 0 && !File.Exists(file));
+            Check(LibraryIndex.Load(folder).Count == 0 && !File.Exists(file) && !File.Exists(png));
         });
 
         Test("IndexRejectsOversizedJson", () =>

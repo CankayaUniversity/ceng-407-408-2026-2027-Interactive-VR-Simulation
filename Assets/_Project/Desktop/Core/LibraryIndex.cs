@@ -98,6 +98,8 @@ namespace WorkplaceStudio.Core
             {
                 var file = FileOf(folder, sha256);
                 if (File.Exists(file)) File.Delete(file);
+                var png = Path.ChangeExtension(file, ".png");
+                if (File.Exists(png)) File.Delete(png);
             }
         }
 
