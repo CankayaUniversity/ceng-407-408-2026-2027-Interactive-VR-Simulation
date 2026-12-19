@@ -162,7 +162,7 @@ da çalışır. Kokpit `project.json`'da yer almaz; cihaz yalnız bellekte durur
 Core (`Assets/_Project/Desktop/Core`, UnityEngine yok, `desktop-tests` içinde test edilir):
 - `CockpitChecklist`: 12 adım, 10 kumanda, adım sayısına göre poz. Sağ lövye yarısı sol lövyedir. Bir kumandaya tıklamak sıradaki kullanımını, hepsi geçmişse son kullanımını anlatır.
 - `EquipmentSession`: kokpit eylemleri ve durum alanları. Sıra kuralı burada: yanlış kumanda, "zaten yapıldı" ve "erken" ret nedenleridir. `EquipmentAction`'a değerler yalnız sona eklenir.
-- `CockpitPracticeGuide`, `CockpitText`: hataları sayar, ipucunu ve geri bildirimi verir; Türkçe ve İngilizce metinler (dil yalnız Settings'te seçilir).
+- `CockpitTraining` (`Core/Packs/CockpitActions.cs`): kalkış, 12 cihaz adımlı sıralı bir eğitimdir (`Default`); `CockpitRules` geç çekişi hata sayar; `Feedback` ve `Nudge` kartın geri bildirimini verir. Hataları ve puanı `TrainingRun` sayar. `CockpitText`: Türkçe ve İngilizce metinler (dil yalnız Settings'te seçilir).
 - `TakeoffRoute`: koşu ve rota, zamanın saf fonksiyonu (fizik yok). 5,5 kt/s hızlanma, 55 kt'ta çekiş, 2 s kalkış dönüşü, 700 fpm tırmanış, 20. saniyeden sonra 25 s'lik 15° bankla sola dönüş, 60 s uçuş.
 - `CockpitDials`: adıma ve örneğe göre ibre açıları.
 - `CockpitRecognition`: kokpiti yalnız düğüm adlarından tanır.
@@ -171,9 +171,9 @@ Runtime (`Assets/_Project/Desktop/Runtime`):
 - `CockpitRig`: sahnedeki düğümleri bağlar, tıklamayı (`Pick`, ilk ışın isabeti) kumandaya çevirir, göz yerini verir.
 - `CockpitControls`: kumanda hareketleri (eylem başına adım tablosu, hareket sürerken ikinci tıklama yok sayılır). `CockpitGauges`: ibreler, kartlar, panel ışıkları.
 - `CockpitFlight`: uçak düğümü (kabinin kökleri bu düğümün çocuğu olur), rota, geniş düz zemin, sis, far 15 000 m. `End` her şeyi eski haline getirir.
-- `CockpitLesson`: bir dersi yürütür (Checklist, Rolling, Flying, Result). `CockpitEngine`: sentezlenmiş motor sesi ve dönen pervane diski.
-- `DesktopCockpitLesson.cs` (`DesktopBootstrap`'in kısmi dosyası): başlangıç kartı, ders kartı, kumanda çevresindeki halka, uçuş ve sonuç kartları, tıklama. `DesktopNavigation` oturma modunu sağlar.
-- Sahneden çıkmadan önce `EndCockpitLesson` oturağı bırakır ve kamerayı, sisi, düğümleri eski haline getirir.
+- `CockpitLesson`: `TrainingRunner` kokpit eğitimini yürütürken uçuşu taşır (Checklist, Rolling, Flying, Result); adımı oturumun `CockpitStep`'inden okur. `CockpitEngine`: sentezlenmiş motor sesi ve dönen pervane diski.
+- Başlangıç, adım ve sonuç kartları her sahnenin ortak eğitim kartlarıdır (`Components/TrainingCards.cs`, aynı USS sınıfları); ekranı `DesktopTrainingUI.cs` kurar. `DesktopCockpitLesson.cs` (`DesktopBootstrap`'in kısmi dosyası) yalnız kokpitin eklerini verir: kumanda çevresindeki halka, kameranın dönüşü, göstergesiz kokpitte hız satırı, uçuş kartı, sonuç kartındaki süre ve tıklama. `DesktopNavigation` oturma modunu sağlar.
+- Eğitim biter ya da sahne kapanırken `TrainingRunner` durur; `EndCockpitLesson` oturağı bırakır ve kamerayı, sisi, düğümleri eski haline getirir.
 
 Tanıma: `LocalSceneLoader` sahneyi yüklerken `CockpitRecognition` ile kokpiti arar; bulursa `CockpitRig` kurulur ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve `Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir (eski pişirme tanınmaz).
 

@@ -123,6 +123,18 @@ static partial class Program
             run.Arrived("p");
             Check(run.Finished);
         });
+        Test("OrderedAdjustingTowardTheValueIsNoMistake", () =>
+        {
+            var training = new Training { id = "t", ordered = true, steps = new List<TrainingStep> { DeviceStep("bed", "backrest", 60) } };
+            var run = NewRun(training);
+            Act(run, "bed", "backrest", 30);
+            Act(run, "bed", "backrest", 45);
+            Check(run.Mistakes == 0 && !run.Finished);
+            Act(run, "bed", "backrest", 30);
+            Check(run.Mistakes == 1, "Moving away from the value is a mistake.");
+            Act(run, "bed", "backrest", 60);
+            Check(run.Finished && run.Mistakes == 1);
+        });
         Test("RefusedJudgesOrderedRunsOnly", () =>
         {
             var training = new Training { id = "t", ordered = true, steps = new List<TrainingStep> { DeviceStep("a", "one"), DeviceStep("a", "two") } };

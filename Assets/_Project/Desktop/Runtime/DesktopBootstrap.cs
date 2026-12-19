@@ -315,7 +315,8 @@ namespace WorkplaceStudio.Desktop
         void GoTo(Pose pose, string area, Action after = null, bool keepSelection = false)
         {
             CloseClusterList();
-            if (Running || equipmentPractice != null) return;
+            // During a run only the glide to the current visit step's point goes (GoToPoint lets only that one through).
+            if ((Running && trainingRunner.CurrentVisit == null) || equipmentPractice != null) return;
             var (roomView, roomArea) = CaptureTrainingReturn();
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(pose, result =>
@@ -377,7 +378,7 @@ namespace WorkplaceStudio.Desktop
         void ActivateHotspot(string id, bool moveToArea)
         {
             CloseClusterList();
-            if (project == null || busy || Running || equipmentPractice != null) return;
+            if (project == null || busy || !PointOpen(id) || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             Action show = () =>
@@ -385,6 +386,7 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = id;
                 selectedArea = selectedEquipment = null;
                 piko?.NotifyHotspotVisited(id);
+                ReachedPoint(id);
                 RenderInspector();
             };
             var area = !editing && moveToArea ? project.editor.zones.Find(a => a.id == spot.zoneId) : null;
@@ -393,7 +395,7 @@ namespace WorkplaceStudio.Desktop
         }
         void FocusHotspot(string id)
         {
-            if (project == null || busy || Running || equipmentPractice != null) return;
+            if (project == null || busy || !PointOpen(id) || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             piko?.NotifyHotspotVisited(id);
@@ -434,6 +436,7 @@ namespace WorkplaceStudio.Desktop
                 bool closed = selectedHotspot != id;
                 activeArea = area?.id; selectedArea = selectedEquipment = null; if (!closed) selectedHotspot = id;
                 piko?.SetActiveArea(activeArea);
+                ReachedPoint(id);
                 RenderInspector(); RenderMarkers(); UpdateContext();
                 Status("Focused hotspot: " + spot.title);
             }, ignoreObstacles: true);
@@ -593,7 +596,7 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = null; Changed();
             }, "primary"));
             inspector.Add(Button("Cancel", RenderInspector));
-            if (!fresh) inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title, () => { project.editor.hotspots.Remove(spot); selectedHotspot = null; Changed(); }), "danger"));
+            if (!fresh) inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title, () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
         }
         void Changed()
         {

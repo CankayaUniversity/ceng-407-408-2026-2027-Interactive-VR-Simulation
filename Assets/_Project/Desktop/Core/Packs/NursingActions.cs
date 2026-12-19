@@ -17,16 +17,24 @@ namespace WorkplaceStudio.Core
             .ToList();
     }
 
-    // Hand hygiene before patient contact. Stateful per run: Reset forgets that the hands were cleaned.
+    // Hand hygiene before patient contact. Stateful per run: Reset forgets that the hands were cleaned. A missed hand
+    // cleaning is one mistake, however many presses follow, until the hands are cleaned again.
     public sealed class NursingRules : IStepRules
     {
         public const string HygieneCode = "hygiene";
         static readonly string[] PatientKinds = { "bed", "monitor", "pump", "oxygen", "bp" };
+        bool reported;
 
         public bool HandsClean { get; set; }
 
-        public string Check(TrainingStep current, string equipmentKind, string action, int value, IReadOnlyDictionary<string, double> signals) =>
-            Touch(PatientKinds.Contains(equipmentKind), action);
+        public string Check(TrainingStep current, string equipmentKind, string action, int value, IReadOnlyDictionary<string, double> signals)
+        {
+            var code = Touch(PatientKinds.Contains(equipmentKind), action);
+            if (HandsClean) reported = false;
+            if (code == null || reported) return null;
+            reported = true;
+            return code;
+        }
 
         // Using the hand-rub stand cleans the hands; touching a patient device with dirty hands is a mistake.
         internal string Touch(bool patientContact, string action)
@@ -35,6 +43,6 @@ namespace WorkplaceStudio.Core
             return patientContact && !HandsClean ? HygieneCode : null;
         }
 
-        public void Reset() => HandsClean = false;
+        public void Reset() { HandsClean = false; reported = false; }
     }
 }

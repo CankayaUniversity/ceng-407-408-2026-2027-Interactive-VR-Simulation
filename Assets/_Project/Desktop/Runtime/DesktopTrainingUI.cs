@@ -20,6 +20,7 @@ namespace WorkplaceStudio.Desktop
         bool Running => trainingRunner?.Active == true;
         bool RunningExam => Running && trainingRunner.Mode == TrainingMode.Exam;
         internal TrainingRunner Runner => trainingRunner;
+        internal TrainingProject Project => project;
         PikoLanguage TrainingLanguage => PikoText.Parse(settings.pikoLanguage);
         Training OfferedTraining => trainingRunner == null ? null : offeredTraining != null ? trainingRunner.Find(offeredTraining) : trainingRunner.Default;
         bool HasTrainings => trainingRunner != null && trainingRunner.Trainings.Count > 0;
@@ -34,6 +35,10 @@ namespace WorkplaceStudio.Desktop
         }
 
         void StopTraining() => trainingRunner?.Stop();
+
+        // Outside a run every point is open; during one only the current visit step's point, whose arrival completes it.
+        bool PointOpen(string id) => !Running || (id != null && id == trainingRunner.CurrentVisit);
+        void ReachedPoint(string id) { if (Running) trainingRunner.Arrived(id); }
 
         // The scene's trainings; choosing one shows its start card (in Preview).
         void ShowTrainingMenu(VisualElement anchor)

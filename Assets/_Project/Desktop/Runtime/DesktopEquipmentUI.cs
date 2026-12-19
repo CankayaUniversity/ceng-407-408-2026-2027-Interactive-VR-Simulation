@@ -98,7 +98,7 @@ namespace WorkplaceStudio.Desktop
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
             ? environment.Equipment.FindEquipment(node) : null;
 
-        bool CanControlRoomDevice(string id) => trainingRunner?.Uses(id) == true;
+        bool CanControlRoomDevice(string id) => trainingRunner?.CanUse(id) == true;
 
         Hotspot HotspotForEquipment(string id, Vector3? inspectedPoint)
         {

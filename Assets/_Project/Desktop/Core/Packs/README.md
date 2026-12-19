@@ -16,7 +16,7 @@ The generic catalogue and `CompositeRules` live in `../StepCatalogue.cs`.
 ## Invariants
 - Rules never throw on a missing signal or unknown kind; they return null.
 - Rule logic lives here only; the cockpit guide is gone; the equipment guides remain for the practice room.
-- `NursingRules` is stateful per run; the runner calls `Reset()` at `TrainingRun.Start`.
+- `NursingRules` is stateful per run; the runner calls `Reset()` at `TrainingRun.Start`. `Check` reports one `hygiene` mistake per missed hand cleaning, then stays silent until the hands are cleaned (`Touch` itself, used by the practice guides, is unchanged).
 
 ## Side Effects
 None. No IO, no engine references.

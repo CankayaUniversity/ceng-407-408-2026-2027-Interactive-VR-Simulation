@@ -30,6 +30,15 @@ namespace WorkplaceStudio.Core
         // True when the device's state already is what the step asks for (state-checked steps only).
         public bool Satisfied(string kind, string action, int value, EquipmentState state) =>
             state != null && actions.Any(a => a.Kind == kind && a.Action == action && a.Satisfied != null && a.Satisfied(state, value));
+
+        // The setting the device is at for an action with settings (the backrest's angle), or null.
+        public int? ValueOf(string kind, string action, EquipmentState state)
+        {
+            var known = actions.FirstOrDefault(a => a.Kind == kind && a.Action == action && a.Satisfied != null && a.Values != null && a.Values.Count > 0);
+            if (known == null || state == null) return null;
+            foreach (var value in known.Values) if (known.Satisfied(state, value)) return value;
+            return null;
+        }
     }
 
     // Asks each set of rules in turn; the first mistake code wins. Every set sees every action so stateful rules stay current.

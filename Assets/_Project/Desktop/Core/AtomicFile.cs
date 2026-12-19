@@ -21,10 +21,21 @@ namespace WorkplaceStudio.Core
                     var bytes = new UTF8Encoding(false).GetBytes(text ?? "");
                     stream.Write(bytes, 0, bytes.Length); stream.Flush(true);
                 }
-                if (File.Exists(full)) File.Replace(temporary, full, null);
+                if (File.Exists(full)) Replace(temporary, full);
                 else File.Move(temporary, full);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+
+        // A virus scanner or the search indexer may hold the old file for a moment right after it was written; Windows then
+        // refuses the swap ("unable to remove the file to be replaced"). Try again briefly before giving up.
+        static void Replace(string temporary, string full)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { File.Replace(temporary, full, null); return; }
+                catch (IOException) when (attempt < 20 && File.Exists(temporary)) { System.Threading.Thread.Sleep(100); }
+            }
         }
     }
 }

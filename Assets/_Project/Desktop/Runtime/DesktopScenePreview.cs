@@ -47,7 +47,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement details => PreviewLayout && sceneCard != null ? sceneCard.Details : inspector;
         bool DetailsOpen => PreviewLayout ? sceneCard != null && sceneCard.Shown && !sceneCard.AsLabel : inspectorOpen;
         // Preview's dots: not while Watch build plays or an exam runs, nor with Points off.
-        bool DotsShown => PreviewLayout && forge == null && !Running && settings.showPoints;
+        bool DotsShown => PreviewLayout && forge == null && (!Running || trainingRunner.CurrentVisit != null) && settings.showPoints;
 
         // Over the stage, above the marker layer and below what scenes add later (Piko, training cards, the build).
         void BuildScenePreview()
@@ -163,7 +163,7 @@ namespace WorkplaceStudio.Desktop
             var eye = navigation.View.transform.position;
             foreach (var spot in project.editor.hotspots)
             {
-                if (spot.id == selectedHotspot) continue;
+                if (spot.id == selectedHotspot || !PointOpen(spot.id)) continue;
                 var world = HotspotWorldPosition(spot);
                 if (spot.zoneId != activeArea && (world - eye).sqrMagnitude > PreviewHotspotDistance * PreviewHotspotDistance) continue;
                 if (selectedEquipment != null && EquipmentForHotspot(spot) == selectedEquipment) continue;
@@ -333,7 +333,7 @@ namespace WorkplaceStudio.Desktop
         // it (navigationRevision), so quick presses end on the last point.
         void GoToPoint(Hotspot spot)
         {
-            if (spot == null || project == null || busy || Running || equipmentPractice != null || navigation?.View == null) return;
+            if (spot == null || project == null || busy || !PointOpen(spot.id) || equipmentPractice != null || navigation?.View == null) return;
             CloseClusterList();
             var area = project.editor.zones.Find(a => a.id == spot.zoneId);
             var size = stage.contentRect.size;
@@ -362,6 +362,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedHotspot = id; selectedArea = selectedEquipment = null;
             piko?.NotifyHotspotVisited(id);
+            ReachedPoint(id);
             RenderInspector();
         }
 

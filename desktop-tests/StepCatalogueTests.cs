@@ -66,6 +66,7 @@ static partial class Program
         {
             var rules = new NursingRules();
             Check(rules.Check(null, "bed", BedTask.LockBrake, 0, noSignals) != null);
+            Check(rules.Check(null, "bed", BedTask.Backrest, 30, noSignals) == null, "One missed hand cleaning is one mistake.");
             Check(rules.Check(null, "hygiene", PracticeTasks.CleanHands, 0, noSignals) == null);
             Check(rules.Check(null, "bed", BedTask.LockBrake, 0, noSignals) == null);
             rules.Reset();
@@ -96,6 +97,8 @@ static partial class Program
             Check(catalogue.Satisfied("pump", PracticeTasks.PowerOn, 0, new EquipmentState { Powered = true }));
             Check(!catalogue.Satisfied("cockpit", EquipmentAction.MasterOn.ToString(), 0, new EquipmentState()));
             Check(!catalogue.Satisfied("bed", BedTask.Backrest, 30, null));
+            Check(catalogue.ValueOf("bed", BedTask.Backrest, new EquipmentState { BackrestDegrees = 45 }) == 45);
+            Check(catalogue.ValueOf("bed", BedTask.LockBrake, new EquipmentState()) == null);
             var session = new EquipmentSession(new[] { new EquipmentDefinition { id = "b", kind = "bed", title = "Bed", nodeName = "b" } });
             Check(session.KindOf("b") == "bed" && session.KindOf("x") == null);
         });

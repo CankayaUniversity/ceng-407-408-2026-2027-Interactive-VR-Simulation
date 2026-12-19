@@ -101,6 +101,11 @@ namespace WorkplaceStudio.Desktop
         public bool IsDone(TrainingStep step) => step != null && done.Contains(step);
         // Whether the running training has a device step on this equipment.
         public bool Uses(string equipmentId) => Active && equipmentId != null && Training.steps.Any(s => s?.kind == StepKinds.Device && s.target == equipmentId);
+        // Whether the trainee may operate this room device now: the training's devices, and a hand-rub device, because
+        // the hand-hygiene rule asks for clean hands before any patient device.
+        public bool CanUse(string equipmentId) => Uses(equipmentId) || (Active && KindOf(equipmentId) == "hygiene");
+        // The point the current step asks the trainee to reach, or null; that point stays reachable during the run.
+        public string CurrentVisit => Run?.Current is TrainingStep step && step.kind == StepKinds.Visit ? step.target : null;
 
         // The step's own text, else its question, else the action's catalogue title.
         public string Describe(TrainingStep step, PikoLanguage language)
@@ -141,6 +146,11 @@ namespace WorkplaceStudio.Desktop
                 .FirstOrDefault(s => s != null && s.kind == StepKinds.Device && s.target == e.EquipmentId && !done.Contains(s)
                     && context.Catalogue != null && context.Catalogue.Satisfied(kind, s.action, s.value, e.After));
             lastAction = e.Action.ToString();
+            // Not there yet: a press that changes the current step's setting reports that setting (the backrest at 30°
+            // of a 45° step), so an ordered run sees an adjustment, not a stray control.
+            if (reached == null && current?.kind == StepKinds.Device && current.target == e.EquipmentId && context.Catalogue != null
+                && context.Catalogue.ValueOf(kind, current.action, e.After) is int setting && setting != context.Catalogue.ValueOf(kind, current.action, e.Before))
+                reached = new TrainingStep { action = current.action, value = setting };
             var session = sessions.FirstOrDefault(s => s.Read(e.EquipmentId) != null);
             // The airspeed before the action is the signal the cockpit's late-pull rule reads.
             var signals = new Dictionary<string, double> { [CockpitRules.AirspeedSignal] = e.Before.AirspeedKnots };

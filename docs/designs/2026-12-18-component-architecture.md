@@ -202,6 +202,8 @@ Components (each in its own folder under `Desktop/Runtime/Components/`, each wit
 out of it into the components. Components talk through `SceneContext` and runner events, not through
 each other's fields.
 
+Known exception: the isolated equipment practice room stays a per-device drill on EquipmentPracticeGuide; scene trainings use TrainingRunner.
+
 ### 6.4 Content packs
 
 ```

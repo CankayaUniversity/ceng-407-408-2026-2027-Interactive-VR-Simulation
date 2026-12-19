@@ -168,7 +168,9 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Runner.Mode, Is.EqualTo(TrainingMode.Exam));
             RaiseBackrestToTarget();
             yield return null;
-            Assert.That(ResultTitle(), Does.StartWith("Exam · "));
+            // The room has no hand-rub device: the uncleaned hands are one mistake for the whole exam, within the two allowed.
+            Assert.That(host.Runner.Run.Mistakes, Is.EqualTo(1));
+            Assert.That(ResultTitle(), Is.EqualTo("Exam · Passed"));
             Submit(FindButton("Finish"));
             var savedLesson = Path.Combine(Path.GetTempPath(), "WorkplaceStudioTrainingTest-" + System.Guid.NewGuid().ToString("N"));
             System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", savedLesson);

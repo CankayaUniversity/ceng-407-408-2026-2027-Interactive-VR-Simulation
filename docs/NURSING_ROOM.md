@@ -174,11 +174,11 @@ values, not clinical thresholds or medication programming.
 
 ## Editing practice tasks (instructors)
 
-The training room's **Edit task** editor has been removed while trainings move to
-one scene-wide model (component architecture, Task 6). Each device runs its
-standard guide (`EquipmentPracticeGuide`). Older projects' saved device tasks
-are converted into scene trainings when the project opens (`TrainingMigration`).
-The new training editor replaces this editor in a later task.
+The training room is a per-device drill on `EquipmentPracticeGuide`, separate
+from the scene's trainings. A device's saved task (`equipment[].task`, a list of
+`{ action, value }`) is still read, saved and followed by the drill; without one
+the device runs its standard guide. The **Edit task** editor is removed for now
+(component architecture, Task 6); the new training editor comes in a later task.
 
 ## Device library (instructors)
 
@@ -242,9 +242,10 @@ when the training has exam steps. Starting resets the bed to its parked state
 step asks for. The step card names the action in Training mode; the exam shows
 no hints and no mistake count. The result card shows the score (exam: pass or
 fail against the allowed mistakes), **Again** and **Finish**. The nursing room's
-hand-hygiene rule applies: touching the patient's bed with uncleaned hands
-counts as a mistake. Points and the point glide are not available while a
-training runs. Editing trainings comes back with the new training editor.
+hand-hygiene rule applies: touching a patient device with uncleaned hands is one
+mistake until the hands are cleaned, and a hand-rub device in the room can be
+used during any training. While a training runs only the point the current
+visit step asks for can be reached; reaching it completes the step. Editing trainings comes back with the new training editor.
 
 ## Equipment and lesson data
 

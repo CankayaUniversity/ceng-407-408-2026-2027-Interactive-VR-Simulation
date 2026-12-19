@@ -377,17 +377,20 @@ namespace WorkplaceStudio.Desktop
         {
             var spots = project.editor.hotspots.Where(s => s.targetNode == d.nodeName).ToList();
             var areas = DeviceAreas(d, spots);
-            var lessons = project.bedTrainings.Count(l => l.equipmentId == d.id) + project.bedExams.Count(l => l.equipmentId == d.id);
+            // The trainings with steps on the device or on its hotspots lose those steps (a training left empty goes).
+            var targets = spots.Select(s => s.id).Append(d.id).ToList();
+            var trainings = targets.SelectMany(id => TrainingTargets.Using(project, id)).Distinct()
+                .Select(t => t.title?.In(PikoText.Parse(settings.pikoLanguage))).ToList();
             string text = d.title + " is taken out of the room with its " + (spots.Count == 1 ? "hotspot" : spots.Count + " hotspots") +
-                (areas.Count > 0 ? " and saved view" : "") + (lessons > 0 ? ", and " + lessons + " training or exam lesson" + (lessons == 1 ? "" : "s") + " that use it" : "") +
+                (areas.Count > 0 ? " and saved view" : "") +
+                (trainings.Count > 0 ? ". Their steps are removed from " + (trainings.Count == 1 ? "the training " : "these trainings: ") + string.Join(", ", trainings.Select(t => "\u201c" + t + "\u201d")) : "") +
                 ". Its edited practice task goes with it. Nothing is written to disk until you save.";
             Confirm("Remove " + d.title + "?", text, () =>
             {
                 CancelDevicePlacing(null);
                 foreach (var spot in spots) project.editor.hotspots.Remove(spot);
                 foreach (var area in areas) { AreaHierarchy.Remove(project.editor, area.id); if (activeArea == area.id) activeArea = area.parentZoneId; }
-                project.bedTrainings.RemoveAll(l => l.equipmentId == d.id);
-                project.bedExams.RemoveAll(l => l.equipmentId == d.id);
+                foreach (var id in targets) TrainingTargets.Remove(project, id);
                 project.equipment.Remove(d);
                 environment.Equipment?.Remove(d.id);
                 if (environment.Nodes.TryGetValue(d.nodeName, out var node))

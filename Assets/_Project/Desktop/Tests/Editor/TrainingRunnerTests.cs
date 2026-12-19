@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -43,9 +44,11 @@ namespace WorkplaceStudio.Tests
         {
             var root = new GameObject("Runner test root"); made.Add(root);
             new GameObject("Bed").transform.SetParent(root.transform);
-            var scene = new LoadedScene(root, new Bounds());
             var project = new TrainingProject { trainings = trainings.ToList() };
             project.equipment.Add(new EquipmentDefinition { id = "bed-01", kind = "bed", title = "Bed", nodeName = "Bed" });
+            new GameObject("Rub").transform.SetParent(root.transform);
+            project.equipment.Add(new EquipmentDefinition { id = "rub-01", kind = "hygiene", title = "Hand rub", nodeName = "Rub" });
+            var scene = new LoadedScene(root, new Bounds());
             scene.Equipment = EquipmentRig.Create(root, project.equipment, scene.Nodes);
             var runner = new TrainingRunner();
             sessions.Add(SceneSession.Open(new SceneContext { Scene = scene, Project = project }, new ISceneComponent[] { runner }));
@@ -68,6 +71,40 @@ namespace WorkplaceStudio.Tests
             Assert.That(runner.Active, Is.True, "The runner stays active on the result.");
             runner.Stop();
             Assert.That(runner.Active || ended != 1, Is.False);
+        }
+
+        // The nursing pack's hand-hygiene rule (the session brings every pack's rules): a 60° bed exam from the parked 15°
+        // takes three presses; without cleaning the hands that is one mistake, not three, and with the hand rub none.
+        [Test] public void HygieneCountsOnceAndTheHandRubIsUsable()
+        {
+            var training = BedTraining();
+            training.steps[0].value = 60;
+            var (runner, equipment) = Open(training);
+            runner.Start("sit-up", TrainingMode.Exam);
+            for (int press = 0; press < 3; press++) equipment.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
+            Assert.That(runner.Run.Finished, Is.True);
+            Assert.That(runner.Run.Mistakes, Is.EqualTo(1), "Uncleaned hands are one mistake.");
+            Assert.That(runner.LastMistake?.Code ?? NursingRules.HygieneCode, Is.EqualTo(NursingRules.HygieneCode));
+            Assert.That(runner.Run.Passed, Is.True);
+            runner.Start("sit-up", TrainingMode.Exam);
+            Assert.That(runner.CanUse("rub-01") && !runner.Uses("rub-01"), Is.True, "The hand rub is usable during a run.");
+            Assert.That(equipment.Execute("rub-01", EquipmentAction.DispenseHandRub, out var refusal), Is.True, refusal);
+            for (int press = 0; press < 3; press++) equipment.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
+            Assert.That(runner.Run.Finished && runner.Run.Mistakes == 0 && runner.Run.Passed, Is.True, runner.Run.Mistakes + " mistakes with clean hands.");
+            Assert.That(TrainingCards.Result(runner, PikoLanguage.English, () => { }, () => { }).Q<Label>(className: "cockpit-title").text, Is.EqualTo("Exam · Passed"));
+        }
+
+        // An ordered run: the presses on the way to the step's angle are adjustments, not stray controls.
+        [Test] public void OrderedPressesTowardTheAngleAreNoMistake()
+        {
+            var training = BedTraining();
+            training.ordered = true;
+            training.steps[0].value = 60;
+            var (runner, equipment) = Open(training);
+            runner.Start("sit-up", TrainingMode.Training);
+            equipment.Execute("rub-01", EquipmentAction.DispenseHandRub, out _);
+            for (int press = 0; press < 3; press++) equipment.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
+            Assert.That(runner.Run.Finished && runner.Run.Mistakes == 0, Is.True, runner.Run.Mistakes + " mistakes.");
         }
 
         [Test] public void ExamHidesHints()
@@ -96,35 +133,97 @@ namespace WorkplaceStudio.Tests
     {
         TrainingRunner Runner => ((DesktopBootstrap)host).Runner;
 
-        // While a training runs the preview's dots and the point glide are blocked (they were blocked by the old exam).
-        [UnityTest] public IEnumerator RunnerBlocksPoints()
+        // During a run the points are blocked, except the one the current visit step asks for: its glide works, and
+        // reaching it completes the step.
+        [UnityTest] public IEnumerator VisitStepPointStaysReachable()
         {
             yield return new EnterPlayMode();
-            yield return RunnerBlocksPointsInPlayMode();
+            yield return VisitStepPointStaysReachableInPlayMode();
         }
 
-        IEnumerator RunnerBlocksPointsInPlayMode()
+        IEnumerator VisitStepPointStaysReachableInPlayMode()
         {
-            yield return OpenScene();
-            var training = Runner.Trainings.First(t => t.steps.Any(s => s.target == "bed-01"));
+            string first = null, second = null, other = null;
+            yield return OpenScene(copy =>
+            {
+                var ids = copy.editor.hotspots.Select(h => h.id).ToList();
+                first = ids[0]; second = ids[1]; other = ids[2];
+                copy.trainings.Add(new Training
+                {
+                    id = "tour", title = new LocalText { en = "Point tour" }, ordered = true,
+                    steps = new List<TrainingStep>
+                    {
+                        new TrainingStep { id = "v1", kind = StepKinds.Visit, target = first, text = new LocalText { en = "Go to the first point." } },
+                        new TrainingStep { id = "v2", kind = StepKinds.Visit, target = second, text = new LocalText { en = "Go to the second point." } }
+                    }
+                });
+            });
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow(training.title.en);
-            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card for the chosen training.");
+            yield return ChooseMenuRow("Point tour");
             Press(Visible("Let's begin"));
-            yield return Until(() => Runner.Active && UiTestHelpers.IsShown(ui.Q(className: "cockpit-lesson-card")), 5f, () => "The training did not start.");
-            yield return Settle();
-            Assert.That(ui.Query(className: "scene-dot").ToList().Any(UiTestHelpers.IsShown), Is.False, "Dots show during the training.");
-            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.False, "The control bar shows during the training.");
+            yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
+            Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
+            var goToPoint = typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var spots = ((DesktopBootstrap)host).Project.editor.hotspots;
             var eye = host.Navigation.View.transform.position;
-            var spot = NursingRoom().editor.hotspots.First(s => s.id == "nursing-monitor-point");
-            typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(host, new object[] { spot });
-            yield return Settle(.5f);
-            Assert.That(host.Navigation.Moving, Is.False, "GoToPoint moved the camera during the training.");
-            Assert.That(Vector3.Distance(host.Navigation.View.transform.position, eye), Is.LessThan(.001f));
-            Press(Visible("Leave training"));
-            yield return Until(() => !Runner.Active && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 5f, () => "The control bar did not come back.");
+            goToPoint.Invoke(host, new object[] { spots.First(h => h.id == other) });
+            yield return Settle(.3f);
+            Assert.That(host.Navigation.Moving || Vector3.Distance(host.Navigation.View.transform.position, eye) > .001f, Is.False, "A point outside the step moved the camera.");
+            Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
+            foreach (var dot in ui.Query<Button>(className: "scene-dot").ToList().Where(UiTestHelpers.IsShown))
+                Assert.That(dot.name, Is.EqualTo("dot-" + first), "Only the step's point shows a dot.");
+            goToPoint.Invoke(host, new object[] { spots.First(h => h.id == first) });
+            yield return Until(() => Runner.CurrentVisit == second, 10f, () => "Reaching the first point did not complete its step.");
+            Assert.That(Runner.IsDone(Runner.Training.steps[0]), Is.True);
+            goToPoint.Invoke(host, new object[] { spots.First(h => h.id == second) });
+            yield return Until(() => Runner.Run.Finished, 10f, () => "Reaching the second point did not finish the tour.");
+            Press(Visible("Finish"));
+            yield return Until(() => !Runner.Active, 5f);
+        }
+
+        // Removing a library device lists the trainings that use it, drops their steps and leaves a project that saves.
+        [UnityTest] public IEnumerator RemovingADeviceDropsItsTrainingStepsAndSaves()
+        {
+            yield return new EnterPlayMode();
+            yield return RemovingADeviceDropsItsTrainingStepsAndSavesInPlayMode();
+        }
+
+        IEnumerator RemovingADeviceDropsItsTrainingStepsAndSavesInPlayMode()
+        {
+            string pumpId = null;
+            yield return OpenScene(copy =>
+            {
+                var item = DeviceLibrary.All.First(i => i.Kind == "pump");
+                var pump = DeviceLibrary.Create(item, copy.equipment, new DevicePlacement { position = new[] { 0f, 1.4f, .5f }, yawDegrees = 90, mount = DevicePlacement.Wall });
+                pumpId = pump.id;
+                copy.equipment.Add(pump);
+                copy.trainings.Add(new Training
+                {
+                    id = "pump-drill", title = new LocalText { en = "Pump and bed" },
+                    steps = new List<TrainingStep>
+                    {
+                        new TrainingStep { id = "p1", kind = StepKinds.Device, target = pump.id, action = PracticeTasks.PowerOn },
+                        new TrainingStep { id = "b1", kind = StepKinds.Device, target = "bed-01", action = BedTask.Backrest, value = 30 }
+                    }
+                });
+            });
+            var bootstrap = (DesktopBootstrap)host;
+            var device = bootstrap.Project.equipment.Single(e => e.id == pumpId);
+            typeof(DesktopBootstrap).GetMethod("RemoveLibraryDevice", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(host, new object[] { device });
+            yield return Settle();
+            var dialog = ui.Q(className: "modal-card");
+            Assert.That(dialog.Q<Label>(className: "description").text, Does.Contain("Pump and bed"), "The confirmation does not list the training.");
+            Press(dialog.Query<Button>().ToList().Single(b => b.text == "Continue"));
+            yield return Settle();
+            var training = bootstrap.Project.trainings.Single(t => t.id == "pump-drill");
+            Assert.That(training.steps.Select(s => s.id), Is.EqualTo(new[] { "b1" }));
+            typeof(DesktopBootstrap).GetMethod("SaveProject", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(host, null);
+            yield return Settle();
+            var saved = ProjectStore.Open(Path.Combine(StudioPaths.Projects, "scene-copy"));
+            Assert.That(saved.equipment.Any(e => e.id == pumpId), Is.False);
+            Assert.That(saved.trainings.Single(t => t.id == "pump-drill").steps.Single().id, Is.EqualTo("b1"));
         }
 
         // The cockpit's default training clicked through in both modes, to the result card (port of the takeoff lesson test).

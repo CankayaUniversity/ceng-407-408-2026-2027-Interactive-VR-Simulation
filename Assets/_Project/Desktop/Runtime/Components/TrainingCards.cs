@@ -35,6 +35,7 @@ namespace WorkplaceStudio.Desktop
             ["mistake-early"] = ("Too early.", "Henüz erken."),
             ["mistake-done"] = ("Already done.", "Bu zaten yapıldı."),
             ["mistake-answer"] = ("Not the right answer.", "Doğru cevap değil."),
+            ["mistake-hygiene"] = ("Clean your hands before touching the patient.", "Hastaya dokunmadan önce ellerini temizle."),
             ["mistake"] = ("That counts as a mistake.", "Bu bir hata sayılır."),
         };
 

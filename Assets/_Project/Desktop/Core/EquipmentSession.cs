@@ -7,10 +7,8 @@ namespace WorkplaceStudio.Core
     [Serializable] public sealed class EquipmentDefinition
     {
         public string id, title, kind, nodeName, screenNode, motionNode, auxiliaryNode;
-        // An instructor's own arrangement of the practice task. Missing: the standard task.
+        // An instructor's own arrangement of the practice room's drill (EquipmentPracticeGuide). Missing: the standard task.
         public List<PracticeTaskStep> task;
-        // Read from formatVersion 1 files and migrated by TrainingMigration; never written again.
-        public bool ShouldSerializetask() => false;
         // A device added from the device library (its kind) and where it stands. Missing: part of the room model.
         public string library;
         public DevicePlacement placement;

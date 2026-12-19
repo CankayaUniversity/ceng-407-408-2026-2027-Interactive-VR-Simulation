@@ -4,7 +4,8 @@ using System.Linq;
 
 namespace WorkplaceStudio.Core
 {
-    // Converts the formatVersion 1 bed lessons, bed exams and equipment tasks into scene-wide trainings.
+    // Converts the formatVersion 1 bed lessons and bed exams into scene-wide trainings. Equipment tasks stay on their
+    // device: they are the practice room's drill data, not scene trainings.
     // The old lists stay in memory (Runtime still reads them until it moves to trainings); they are no longer saved.
     public static class TrainingMigration
     {
@@ -26,15 +27,6 @@ namespace WorkplaceStudio.Core
                 var twin = lessons.FirstOrDefault(l => !l.Training.steps[0].exam && Same(l.Lesson, exam)).Training;
                 if (twin != null) twin.steps[0].exam = true;
                 else project.trainings.Add(FromLesson(exam, true));
-            }
-            foreach (var device in project.equipment ?? new List<EquipmentDefinition>())
-            {
-                if (device?.task == null) continue;
-                project.trainings.Add(new Training
-                {
-                    id = NewId(), title = new LocalText { en = device.title }, ordered = false,
-                    steps = device.task.Where(step => step != null).Select(step => Step(device.id, step.action, step.value, null, false)).ToList()
-                });
             }
             project.formatVersion = 2;
             return true;

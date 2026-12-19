@@ -39,13 +39,25 @@ static partial class Program
         });
         Test("MigratesDeviceTask", () =>
         {
+            // A device task is the practice room's drill: it stays on the device and makes no training.
             var project = ReadV1(V1Fixture()); TrainingMigration.Upgrade(project);
-            var pump = project.trainings.Single(t => t.steps[0].target == "pump-01");
-            Check(pump.title.en == "Infusion pump" && !pump.ordered && pump.steps.Count == 3);
-            Check(pump.steps.All(s => s.kind == StepKinds.Device && s.target == "pump-01" && !s.exam));
-            Check(pump.steps.Select(s => s.action + s.value).SequenceEqual(new[] { "powerOn0", "openDoor0", "setRate100" }));
-            Check(pump.steps.Select(s => s.id).Distinct().Count() == 3);
-            Check(project.equipment.Single(e => e.id == "pump-01").task.Count == 3 && project.bedTrainings.Count == 2);
+            Check(project.trainings.All(t => t.steps.All(s => s.target != "pump-01")));
+            var task = project.equipment.Single(e => e.id == "pump-01").task;
+            Check(task.Select(s => s.action + s.value).SequenceEqual(new[] { "powerOn0", "openDoor0", "setRate100" }) && project.bedTrainings.Count == 2);
+            var raw = JObject.Parse(TrainingJson.Write(project));
+            Check(((JArray)raw["equipment"].Single(e => (string)e["id"] == "pump-01")["task"]).Count == 3, "The drill is saved with the device.");
+        });
+        Test("MigratedTrainingsCanFinish", () =>
+        {
+            // Every migrated step is one the runner completes from device state.
+            var project = ReadV1(V1Fixture()); TrainingMigration.Upgrade(project);
+            var catalogue = FullCatalogue();
+            Check(project.trainings.Count > 0);
+            foreach (var step in project.trainings.SelectMany(t => t.steps))
+            {
+                var kind = project.equipment.Single(e => e.id == step.target).kind;
+                Check(step.kind == StepKinds.Device && catalogue.Satisfied(kind, step.action, step.value, new EquipmentState { BackrestDegrees = step.value }), step.action);
+            }
         });
         Test("MigrationIsIdempotent", () =>
         {
@@ -63,10 +75,10 @@ static partial class Program
             ProjectStore.Save(folder, project, model);
             var raw = JObject.Parse(File.ReadAllText(Path.Combine(folder, "project.json")));
             Check((int)raw["formatVersion"] == 2 && raw["bedTrainings"] == null && raw["bedExams"] == null);
-            Check(!raw["equipment"].Any(e => e["task"] != null) && ((JArray)raw["trainings"]).Count == 3);
+            Check(raw["equipment"].Count(e => e["task"] != null) == 1 && ((JArray)raw["trainings"]).Count == 2);
             Check(File.ReadAllText(Path.Combine(folder, "project.previous.json")) == v1Text);
             Check(project.formatVersion == 1 && project.trainings.Count == 0);
-            var reopened = ProjectStore.Open(folder); Check(reopened.trainings.Count == 3);
+            var reopened = ProjectStore.Open(folder); Check(reopened.trainings.Count == 2 && reopened.equipment.Single(e => e.id == "pump-01").task.Count == 3);
             Check(reopened.bedTrainings != null && reopened.bedExams != null && TrainingJson.Clone(reopened).bedTrainings != null && TrainingJson.Clone(reopened).bedExams != null);
             Check(TrainingJson.Write(ProjectStore.Open(folder)) == TrainingJson.Write(reopened));
         });
@@ -77,7 +89,7 @@ static partial class Program
             Directory.CreateDirectory(Path.Combine(folder, "assets")); File.Copy(model, Path.Combine(folder, json["modelFile"].ToString()));
             File.WriteAllText(Path.Combine(folder, "project.json"), json.ToString());
             var project = ProjectStore.Open(folder);
-            Check(project.formatVersion == 2 && project.trainings.Count == 3 && project.bedTrainings.Count == 2 && project.bedExams.Count == 1);
+            Check(project.formatVersion == 2 && project.trainings.Count == 2 && project.bedTrainings.Count == 2 && project.bedExams.Count == 1);
             var clone = TrainingJson.Clone(project);
             Check(clone.bedTrainings.Count == 2 && clone.equipment.Single(e => e.id == "pump-01").task.Count == 3);
         });

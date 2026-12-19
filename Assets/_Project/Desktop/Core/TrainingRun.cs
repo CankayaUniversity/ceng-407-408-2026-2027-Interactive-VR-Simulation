@@ -23,6 +23,8 @@ namespace WorkplaceStudio.Core
         readonly IStepRules rules;
         bool[] closed, right;
         bool started;
+        // The latest value reported for a device and action, to tell an adjustment toward a step's value from a mistake.
+        readonly Dictionary<string, int> lastValues = new Dictionary<string, int>();
 
         public TrainingRun(Training training, TrainingMode mode, Func<string, string> kindOf, IStepRules rules)
         {
@@ -51,6 +53,7 @@ namespace WorkplaceStudio.Core
         {
             if (mode == TrainingMode.Exam && !HasExamSteps(training)) throw new InvalidOperationException("This training has no exam steps.");
             closed = new bool[training.steps.Count]; right = new bool[training.steps.Count];
+            lastValues.Clear();
             Mistakes = 0; started = true;
             rules?.Reset();
             StepStarted?.Invoke(Current);
@@ -65,9 +68,15 @@ namespace WorkplaceStudio.Core
             var code = rules?.Check(current, kindOf?.Invoke(equipmentId), action, value, signals);
             if (code != null) AddMistake(current, code);
             var steps = training.steps;
+            var key = equipmentId + "\n" + action;
+            int? last = lastValues.TryGetValue(key, out var previous) ? previous : (int?)null;
+            lastValues[key] = value;
             if (training.ordered)
             {
                 if (Matches(current)) { Close(current, true); return; }
+                // On the way to the step's value (15° to 30° of a 45° backrest): adjusting, not a mistake.
+                if (current.kind == StepKinds.Device && current.target == equipmentId && current.action == action && current.value != 0
+                    && (last == null || Math.Abs(value - current.value) < Math.Abs(last.Value - current.value))) return;
                 var currentIndex = steps.IndexOf(current);
                 if (steps.Where((s, i) => i > currentIndex && Matches(s)).Any()) AddMistake(current, "early");
                 else if (steps.Where((s, i) => i < currentIndex && Matches(s)).Any()) AddMistake(current, "done");
