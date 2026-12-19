@@ -258,15 +258,17 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
             yield return WaitUntil(() => window.Query<Button>().ToList().Any(b => b.canGrabFocus), 2f);
 
-            // Language is the first section, with its note; the old "Piko language" label is gone.
+            // Language is the first section, with its lead; the old "Piko language" label is gone.
             Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("Language"));
-            Assert.That(window.Query<Label>(className: "settings-note").ToList().Any(l => l.text == "Piko and trainings use this language."), Is.True,
+            Assert.That(window.Query<Label>(className: "pane-lead").ToList().Any(l => l.text == "Piko and trainings use this language."), Is.True,
                 "No language note.");
             Assert.That(window.Query<Label>().ToList().Any(l => l.text == "Piko language"), Is.False, "The old Piko language label is still there.");
 
             // Reduce motion on and Turkish for Piko take effect at once and are saved; Esc closes the window.
-            Press(window.Query<Button>(className: "settings-toggle").ToList().First(b => b.Q<Label>().text == "Reduce motion"));
             Press(window.Query<Button>().ToList().First(b => b.text == "Türkçe"));
+            Press(window.Query<Button>(className: "settings-menu-item").ToList().First(b => b.Q<Label>().text == "Motion"));
+            yield return null;
+            Press(window.Query<Button>(className: "settings-toggle").ToList().First(b => b.Q<Label>().text == "Reduce motion"));
             Assert.That(window.Q<TextField>(className: "settings-key").isPasswordField, Is.True);
             var texts = window.Query<TextElement>().ToList().Select(t => t.text).Where(t => t != null).ToList();
             Assert.That(texts.Any(t => t.Contains("Cloud")), Is.False);
@@ -299,6 +301,9 @@ namespace WorkplaceStudio.Tests
             var themeButton = window.Q<Button>("settings-theme");
             Assert.That(themeButton, Is.Not.Null);
             yield return WaitUntil(() => themeButton.canGrabFocus, 2f);
+
+            Press(window.Query<Button>(className: "settings-menu-item").ToList().First(b => b.Q<Label>().text == "Piko"));
+            yield return null;
 
             var keyField = window.Q<TextField>(className: "settings-key");
             var saveKey = window.Query<Button>().ToList().First(b => b.text == "Save key");

@@ -728,12 +728,17 @@ namespace WorkplaceStudio.Tests
             Assert.That(window, Is.Not.Null, "No Settings window.");
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
             yield return Settle();
-            var gaps = window.Query<Label>(className: "iris-kicker").ToList().Select(heading =>
+            var items = window.Query<Button>(className: "settings-menu-item").ToList();
+            Assert.That(items.Count, Is.EqualTo(5), "Settings has fewer sections than expected.");
+            var gaps = new System.Collections.Generic.List<(string name, float gap)>();
+            foreach (var item in items)
             {
+                Press(item);
+                yield return Settle();
+                var heading = window.Query<Label>(className: "iris-kicker").ToList().Single(UiTestHelpers.IsShown);
                 var row = heading.parent[heading.parent.IndexOf(heading) + 1];
-                return (name: heading.text, gap: row.worldBound.yMin - heading.worldBound.yMax);
-            }).ToList();
-            Assert.That(gaps.Count, Is.GreaterThanOrEqualTo(3), "Settings has fewer sections than expected.");
+                gaps.Add((heading.text, row.worldBound.yMin - heading.worldBound.yMax));
+            }
             foreach (var (name, gap) in gaps)
                 Assert.That(gap, Is.EqualTo(gaps[0].gap).Within(1f),
                     $"The row under {name} starts {gap} px under it, the row under {gaps[0].name} {gaps[0].gap} px.");

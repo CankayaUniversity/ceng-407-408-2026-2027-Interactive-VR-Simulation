@@ -106,25 +106,11 @@ namespace WorkplaceStudio.Desktop
             UpdateStart();
         }
 
-        internal static VisualElement EngineMissingBanner(IStudioHost host, Action openSettings = null)
-        {
-            var banner = Box("engine-banner");
-            var main = Box("engine-banner-main"); banner.Add(main);
-            var icon = new StudioIcon(StudioIconKind.Alert, 18); icon.AddToClassList("engine-banner-icon"); main.Add(icon);
-            main.Add(Text("The scene engine was not found.", "engine-banner-text"));
-            var actions = Box("engine-banner-actions"); banner.Add(actions);
-            actions.Add(StudioButtons.Make("How to install", "tertiary", () =>
-                host.Notice("Install the scene engine",
-                    "Put the scene engine folder (ai3d) on this computer, then choose it in Settings under Engine folder: Change… . Detailed mode also needs Claude Code signed in and Blender installed.")));
-            if (openSettings != null) actions.Add(StudioButtons.Make("Open Settings", "tertiary", openSettings));
-            return banner;
-        }
-
         protected override void Build(VisualElement content)
         {
             form = Box("create-form"); content.Add(form);
             Button openSettings = null;
-            engineMissing = EngineMissingBanner(host, () => { Close(true); host.ShowSettings(openSettings); });
+            engineMissing = EngineBanner.Build(host, () => { Close(true); host.ShowSettings(openSettings); });
             openSettings = engineMissing.Query<Button>().ToList().FirstOrDefault(b => b.text == "Open Settings");
             form.Add(engineMissing);
 
@@ -436,7 +422,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (start == null) return;
             var engine = host.Engine ?? new EngineState();
-            engineMissing.style.display = engine.Found ? DisplayStyle.None : DisplayStyle.Flex;
+            EngineBanner.Show(engineMissing, engine);
             string why = null;
             if (!engine.Found) why = SceneActions.NeedsEngine + ".";
             else if (engine.JobRunning) why = SceneActions.JobRunning;
