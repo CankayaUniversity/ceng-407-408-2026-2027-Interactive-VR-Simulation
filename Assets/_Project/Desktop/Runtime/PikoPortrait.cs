@@ -137,6 +137,10 @@ namespace WorkplaceStudio.Desktop
             UpdatePortraitPlayback();
         }
 
+        // A training step in the scene: Piko arrives and says it. No bubble (it shows only in the practice room): the
+        // step card has the words. Null stops the speech.
+        public void Speak(string text) => ShowPracticeHint(text);
+
         bool PortraitActive => !minimized || practiceHelp.ClassListContains("visible");
 
         void UpdatePortraitPlayback()

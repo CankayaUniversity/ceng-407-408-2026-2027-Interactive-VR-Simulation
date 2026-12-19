@@ -91,6 +91,9 @@ explains where the item belongs and why, and highlights the correct bin. In
 other training rooms, Piko shows a hint after two consecutive mistakes. Piko
 reads each hint aloud once. Dismissing it or leaving training stops the speech.
 
+In a scene training (the **Training** entry, in every scene) Piko says each step
+and its hint as the step starts. In an exam Piko says nothing.
+
 Piko's voice is the natural Kokoro voice "af_heart", run offline by
 sherpa-onnx (both Apache 2.0) from the `PikoVoice` folder of the Windows build.
 - A new sentence takes a moment the first time. Each spoken sentence is then

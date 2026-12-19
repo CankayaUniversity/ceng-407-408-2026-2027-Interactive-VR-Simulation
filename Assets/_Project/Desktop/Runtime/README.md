@@ -35,7 +35,7 @@ Equipment, practice props, and procedural geometry
 - `EquipmentAudio : MonoBehaviour` (`EquipmentAudio.cs:11`): `Create` (`:23`), `PlayHandRub` (`:52`); `EquipmentDisplay : MonoBehaviour` (`EquipmentDisplay.cs:9`): `Create` (`:32`), `SetState` (`:43`).
 
 Piko assistant and Windows native adapters
-- `PikoPortrait : MonoBehaviour` (`PikoPortrait.cs:16`, `PikoPracticePresentation.cs:6`): `Initialize`, `PreparePracticeHint`, `WarmPracticeVoice`, `ShowPracticeHint`, `ReloadKey`, `SetLanguage`, `SetProject`, `SetActiveArea`, `NotifyHotspotVisited`, `AskAbout`, `Attach`, event `PracticeHintDismissed`.
+- `PikoPortrait : MonoBehaviour` (`PikoPortrait.cs:16`, `PikoPracticePresentation.cs:6`): `Initialize`, `PreparePracticeHint`, `WarmPracticeVoice`, `ShowPracticeHint`, `Speak` (a training step in the scene: voice and entrance, no bubble), `ReloadKey`, `SetLanguage`, `SetProject`, `SetActiveArea`, `NotifyHotspotVisited`, `AskAbout`, `Attach`, event `PracticeHintDismissed`.
 - `PikoPracticeVoice : MonoBehaviour` (`PikoPracticeVoice.cs:14`): `SetHint`, `Prepare`, `Warm`, `Resample`.
 - `WindowsFileDialog` (`WindowsFileDialog.cs:7`): `Open`, `OpenPhoto`, `OpenSceneEngine`, `OpenVideo`.
 - `YoutubeVideoHost : IDisposable` (`YoutubeVideoHost.cs:13`): `TryRead`, `Update`, `Dispose`.

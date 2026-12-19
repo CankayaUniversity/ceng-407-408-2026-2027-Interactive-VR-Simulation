@@ -22,6 +22,7 @@ Test files in `Assets/_Project/Desktop/Tests/Editor/`
 - `TrainingRunnerTests.cs`:
   - `TrainingRunnerTests`: 5 EditMode `[Test]`s (`RunnerFeedsEquipmentEvents`, `HygieneCountsOnceAndTheHandRubIsUsable` (60° bed exam: one hygiene mistake without the hand rub, none with it), `OrderedPressesTowardTheAngleAreNoMistake`, `ExamHidesHints`, `ExamEntryHiddenWithoutExamSteps`).
   - `partial class StudioShellTests`: 4 PlayMode-entering `[UnityTest]`s (`RemovingALibraryBedDropsItsLegacyLessonsAndSaves`: a library bed named by in-memory formatVersion 1 lessons is removed with them and the project saves; `VisitStepPointStaysReachable`: only the current visit step's point is reachable and reaching it completes the step; `RemovingADeviceDropsItsTrainingStepsAndSaves`: the confirmation lists the training, its step on the device goes, the project saves; `CockpitTakeoffStillPasses`).
+- `PikoGuideTests.cs` (`PikoGuideTests`): 6 EditMode `[Test]`s with a stub voice: every step and the next one's preparation in `Training` mode, the Piko language with its fallback, silence in `Exam` mode, stopping with the run and the scene, no repeated step in an unordered run, and the cockpit checklist's words.
 - `UiTestHelpers.cs` (`UiTestHelpers`, `:11-51`): shared `IsShown(VisualElement)` and `ChooseMenuRow(VisualElement, string, string)` dropdown-navigation helper.
 
 How tests are run

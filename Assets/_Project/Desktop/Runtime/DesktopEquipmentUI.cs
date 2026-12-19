@@ -33,9 +33,13 @@ namespace WorkplaceStudio.Desktop
             session = SceneSession.Open(new SceneContext
             {
                 Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,
-            }, new ISceneComponent[] { trainingRunner = NewTrainingRunner() });
+            }, new ISceneComponent[]
+            {
+                trainingRunner = NewTrainingRunner(),
+                new PikoGuide(trainingRunner, () => TrainingLanguage, text => piko?.Speak(text), text => piko?.PreparePracticeHint(text)),
+            });
         }
-        // Disposing detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
+        // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
         void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; offeredTraining = null; }
         void ClearEquipmentUI()
         {

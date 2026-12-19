@@ -285,6 +285,11 @@ namespace WorkplaceStudio.Tests
                 var lesson = LessonOf();
                 Assert.That(lesson, Is.Not.Null, "No flight in " + mode);
                 Assert.That(Runner.Mode, Is.EqualTo(mode));
+                // Piko says the steps in training and nothing in the exam (the bubble itself shows only in the practice room).
+                var pikoHelp = ui.Q(className: "piko-practice-help");
+                Assert.That(pikoHelp.ClassListContains("visible"), Is.EqualTo(mode == TrainingMode.Training), "Piko in " + mode);
+                if (mode == TrainingMode.Training)
+                    Assert.That(ui.Q<Label>(className: "piko-practice-message").text, Does.StartWith("Set the parking brake. Pull the T-handle"));
                 Time.timeScale = 8f;
                 try
                 {
@@ -299,6 +304,7 @@ namespace WorkplaceStudio.Tests
                 }
                 finally { Time.timeScale = 1f; }
                 Assert.That(Runner.Run.Finished && Runner.Run.Mistakes == 0, Is.True, mode + ": " + Runner.Run.Mistakes + " mistakes.");
+                Assert.That(pikoHelp.ClassListContains("visible"), Is.False, "Piko still talks on the result card.");
                 var result = ui.Q(className: "cockpit-result");
                 yield return Until(() => UiTestHelpers.IsShown(result = ui.Q(className: "cockpit-result")), 5f, () => "No result card in " + mode);
                 Assert.That(HasText(result, mode == TrainingMode.Exam ? "Exam · Passed" : "Training complete"), Is.True);
