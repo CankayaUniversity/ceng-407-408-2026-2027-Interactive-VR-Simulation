@@ -1,20 +1,20 @@
 # desktop-tests (DesktopCoreTests)
 
 ## Overview
-Standalone .NET console test harness (`DesktopCoreTests.csproj`) that compiles `../Assets/_Project/Desktop/Core/**/*.cs` directly without Unity (`<TargetFramework>net10.0</TargetFramework>`, `<LangVersion>9.0</LangVersion>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<OutputType>Exe</OutputType>`, `DesktopCoreTests.csproj:3-8,11`) and exercises all engine-free domain, storage, simulation, practice-guide, studio-shell, scene-screen, and Piko logic. It also uses Roslyn (`Microsoft.CodeAnalysis.CSharp`, `DesktopCoreTests.csproj:13-14`) to syntax-check every Unity C# source file under `Assets/_Project/Desktop/` against C# 9 (`Program.cs:953-961`).
+Standalone .NET console test harness (`DesktopCoreTests.csproj`) that compiles `../Assets/_Project/Desktop/Core/**/*.cs` directly without Unity (`<TargetFramework>net10.0</TargetFramework>`, `<LangVersion>9.0</LangVersion>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<OutputType>Exe</OutputType>`, `DesktopCoreTests.csproj:3-8,11`) and exercises all engine-free domain, storage, simulation, practice-guide, studio-shell, scene-screen, and Piko logic. It also uses Roslyn (`Microsoft.CodeAnalysis.CSharp`, `DesktopCoreTests.csproj:13-14`) to syntax-check every Unity C# source file under `Assets/_Project/Desktop/` against C# 9 (`Program.cs:959-967`).
 
 ## Interface
 Project and test sources
 - `DesktopCoreTests.csproj` (`:1-16`): executable console project referencing `Newtonsoft.Json` 13.0.3 and MSBuild's Roslyn assemblies; compiles Core sources as linked `Core/*.cs`. Because `<OutputType>Exe</OutputType>` has no `Microsoft.NET.Test.Sdk` or xUnit/NUnit adapter, it is run with `dotnet run`, not `dotnet test`:
   - `dotnet run --project desktop-tests/DesktopCoreTests.csproj -- <repoRoot>` (or `powershell -File desktop-tools/Test-Core.ps1`).
-  - Returns exit code `0` when `failed == 0`, else `1` (`Program.cs:963`), printing `PASS <title>` / `FAIL <title>: <message>` and a summary line (`Program.cs:18-19,962`).
-- `Program.cs` (`static partial class Program`, `:10-965`):
+  - Returns exit code `0` when `failed == 0`, else `1` (`Program.cs:969`), printing `PASS <title>` / `FAIL <title>: <message>` and a summary line (`Program.cs:18-19,968`).
+- `Program.cs` (`static partial class Program`, `:10-970`):
   - Harness helpers: `Check`, `Reject`, `Test`, `Sample`, `WriteGlb`, `Main(string[] args)` (`:14-43`).
   - GLB & storage tests (`:46-218`): GLB 2.0 header/digest, LFS pointer/truncation/external-URI rejection, JSON round-trip & validation, area hierarchy move/reparent/remove, `LocalPaths.Resolve` traversal guards, `ProjectStore.Save`/`Open` backups and corruption detection, `HotspotVideo` local staging & YouTube URL validation, `DesktopCatalogue.json` & nursing-room equipment/bed-exam migration tests.
   - Equipment & practice-guide tests (`:219-874`): `EquipmentSession` guards for pump, monitor, bed, call, oxygen, hygiene, waste, and BP; standard & custom `EquipmentPracticeGuide` / `PracticeTasks` / `BedTask` workflows; `DeviceLibrary` floor/wall placement; Piko immediate waste hints, 2-mistake hints, bed step hints, and streak reset.
   - Bundled GLB asset validation (`:875-880`): validates local GLBs under `web-editor/public/...` and `desktop-content/...` when present, printing `SKIP` if absent.
   - Piko & scene-engine tests (`:881-950`): `PikoLearningState` quiz unlock, `PikoGeminiPayload` request/response/goto parsing, `SceneEngine.Quote`/`Arguments`/`Locate`, `SceneJob` event stream parsing.
-  - Roslyn C# 9 syntax gate (`:953-961`): parses every `Assets/_Project/Desktop/**/*.cs` file with `LanguageVersion.CSharp9` and symbols `UNITY_EDITOR`, `UNITY_EDITOR_WIN`, `UNITY_STANDALONE_WIN`, `UNITY_6000_0_OR_NEWER`.
+  - Roslyn C# 9 syntax gate (`:959-967`): parses every `Assets/_Project/Desktop/**/*.cs` file with `LanguageVersion.CSharp9` and symbols `UNITY_EDITOR`, `UNITY_EDITOR_WIN`, `UNITY_STANDALONE_WIN`, `UNITY_6000_0_OR_NEWER`.
 - `StudioCoreTests.cs` (`StudioCoreTests`, `:10-522`):
   - Settings, recents, atomic writes, and `StudioPaths` env-var overrides (`:12-69`).
   - `SceneSourceTests` (`:127-195`): `SceneSource.SaveFromJob`/`Read` and `SourceLocator.Find`/`Backfill` for Atelier and Fast engine outputs.
@@ -24,7 +24,9 @@ Project and test sources
   - `CameraAndLayoutTests` (`:397-445`): `Easing`, `CloseUpPose.For`/`Framed`/`Project`, `CardPlacement.Place`, `CurtainShade.Alpha`.
   - `ReviseCommandTests` (`:447-466`): `SceneEngine.ReviseArguments`/`CanRevise` and `SceneJob` revision results.
   - `PikoLanguageTests` (`:468-522`): `PikoText` EN/TR parity, regex audit of `Assets/_Project/Desktop/Runtime/PikoPortrait.cs` (`:480-488`), language-aware Gemini prompts, and `PikoAiConfig` env-key non-persistence.
-- `StepCatalogueTests.cs` (`StepCatalogueTests`): `StepCatalogue.Accepts`, `CockpitTraining.Default` validity, `CockpitRules` late rotation, `NursingRules` hygiene, `CompositeRules`.
+- `CockpitCoreTests.cs` (`CockpitCoreTests`, `:11-342`; helper `TakeoffRun`/`Takeoff` `:344-373`): cockpit checklist steps, order/already-done/airspeed guards, reset, pose, EN/TR `CockpitText`, route/dials/recognition/dial-faces, and guide tests driving `TrainingRun` with `CockpitRules` and `CockpitTraining.Feedback`/`Nudge`.
+- `TrainingRunTests.cs` (`TrainingRunTests`, `:27-142`): `TrainingRun` ordered/unordered matching, exam scoring/requirements, questions, `IStepRules`, pass/fail thresholds, `Say`/`Visit` steps, and `RefusedJudgesOrderedRunsOnly` (`:125-141`).
+- `StepCatalogueTests.cs` (`StepCatalogueTests`, `:28-102`): `StepCatalogue.Accepts`, `CockpitTraining.Default` validity, `CockpitRules` late rotation, `NursingRules` hygiene, `CompositeRules`, and `CatalogueSatisfiedByState` (`:88-101`, `StepCatalogue.Satisfied` and `EquipmentSession.KindOf`).
 - `TrainingMigrationTests.cs` (`TrainingMigrationTests`): formatVersion 1 to 2 conversion of bed lessons, exams and device tasks (fixture `fixtures/v1-bed-and-task.json`), idempotence, no duplicate exam copies, and `ProjectStore.Save` writing v2 while `project.previous.json` keeps the v1 text.
 - `SceneScreenCoreTests.cs` (`SceneScreenCoreTests`, `:10-98`): `showPoints` setting persistence, `PointClusters.Group`, `PointOrder.For`, `CloseUpPose.InFrame`, `PointMove.Choose`, `ClusterApproach.For`, and `CardPlacement.Dock`.
 

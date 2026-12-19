@@ -174,49 +174,11 @@ values, not clinical thresholds or medication programming.
 
 ## Editing practice tasks (instructors)
 
-In any training room, select **Edit task** at the top of the practice task
-card. The editor works the same way for every device; the steps and settings
-on offer depend on the device:
-
-| Device | Steps on offer (settings in brackets) |
-| --- | --- |
-| Bed | Clean hands, lock/release brake, close/open curtain, bed height (Lowest, Level 1, Level 2, Highest), backrest (0–90° in 15° steps), lower/raise side rail |
-| Infusion pump | Switch on/off, open/close door, load/remove set, set the rate (25–500 mL/h), start, pause |
-| Patient monitor | Clean hands, check it is on, start alarm demo, name the alarm value, silence, reset, switch off |
-| Nurse call | Wait for the call, answer the call (time limit 5, 10, 15, 20 or 30 s) |
-| Oxygen flowmeter | Plug in, connect cannula, set the flow (1–15 L/min), read the flow, flow off, disconnect cannula, remove flowmeter |
-| Hand rub | Take a dose, moment question (one of the five moments, each a different question) |
-| Waste containers | Sort items (a random round of 6–7 items, or a fixed count from 1 to 7) |
-| Blood pressure | Clean hands, wrap the cuff, take a reading, name the range, remove the cuff |
-
-Without a saved task each device keeps its standard guide. A saved task is
-followed by `CustomPracticeGuide` (bed: `BedPracticeGuide`): steps are ticked
-off in order once the device is in the state they ask for, when their action
-happens (starting the alarm, reading the flow, answering the call), when their
-question is answered, or at the hand-rub stand. The device's rules still apply
-with the task's own settings: starting the pump at another rate than the task
-set, reading another flow, opening the flow before the cannula (when the task
-connects one) or answering a call after its time limit count as mistakes. Adding
-a hand-hygiene step to a room without a stand puts the stand in the room.
-
-The editor lists the steps the learner follows:
-
-- Drag a step by its dotted handle, or use ▲ ▼, to change the order. × removes a step.
-- Change what a step does with its drop-down. **+ Add a step** appends one (up to 12).
-- Steps with a setting show it as chips (an angle, a rate, a flow, a time limit,
-  a question or a number of items); one click chooses it.
-- Each step shows the sentence the learner will read. Amber notes point out
-  steps that are already done when they are reached, a bed moved before the
-  brake is locked, or a task without hand hygiene; they do not block saving.
-- **Save task** writes the project (`equipment[].task`, a list of
-  `{ action, value }`) and restarts the task. **Restore standard task** brings
-  back the original steps, which are saved as "no custom task".
-
-For the bed, opening the curtain or releasing the brake while a completed step still
-needs it closed/locked (and the current step does not ask to undo it) counts as
-a mistake, as does using the bed while a hand-hygiene step is current. The
-**Custom** chip on the card shows that an instructor changed the task. The bed's
-backrest now reaches 90° everywhere (scenarios and exams included).
+The training room's **Edit task** editor has been removed while trainings move to
+one scene-wide model (component architecture, Task 6). Each device runs its
+standard guide (`EquipmentPracticeGuide`). Older projects' saved device tasks
+are converted into scene trainings when the project opens (`TrainingMigration`).
+The new training editor replaces this editor in a later task.
 
 ## Device library (instructors)
 
@@ -270,33 +232,19 @@ In the project file a library device is stored like this:
   monitor, pump and nurse call are loaded from the nursing room model that
   ships with the application.
 
-## Guided bed training
+## Bed training and exam
 
-In Preview, select **Training ▾ → Adjust the bed backrest**. The patient
-asks to sit up. Follow Piko's handset marker and use the arrows to reach
-the displayed target. Each attempt starts at 0°. A matching backrest
-action completes the lesson. Use **Finish training** to return to practice.
-To leave early while walking, press Esc and choose **Leave training**.
-
-In **Editor → Training**, hover over **Add default training** and choose
-**Adjust the bed backrest** from the side menu. This creates a copy and
-opens its settings. You can change the name, patient request, bed and
-target angle. Choose **Apply training** to apply edits and **Save** to
-keep the project. Select an existing training to edit it or choose
-**Delete training…** and confirm.
-
-## Bed exam
-
-In **Editor → Exam**, hover over **Add default exam** and choose a template.
-Choose **Apply exam** after editing the copy. To remove it, select the exam,
-choose **Delete exam…** and confirm. **Save** keeps your changes.
-
-In **Preview**, select **Exam ▾** next to **Training** and choose an exam.
-Each attempt starts at the overview with the selected bed at 0°. Read the
-patient's request and target, locate the handset, and adjust the bed.
-Press **Esc** to release the cursor and choose **Finish exam**. The result
-compares the submitted angle with the target. You can correct the adjustment
-as often as needed before submitting. Results are shown for the current attempt.
+The room's bed lesson is a scene training now (`project.trainings`). In
+Preview, choose **Training** on the control bar and pick the training. Its
+start card shows the title and the step count, **Let's begin**, and **Exam**
+when the training has exam steps. Starting resets the bed to its parked state
+(brake locked, backrest 15°). Use the handset to reach the backrest angle the
+step asks for. The step card names the action in Training mode; the exam shows
+no hints and no mistake count. The result card shows the score (exam: pass or
+fail against the allowed mistakes), **Again** and **Finish**. The nursing room's
+hand-hygiene rule applies: touching the patient's bed with uncleaned hands
+counts as a mistake. Points and the point glide are not available while a
+training runs. Editing trainings comes back with the new training editor.
 
 ## Equipment and lesson data
 
@@ -312,10 +260,10 @@ Old projects without it open with an empty list. Each definition contains:
 
 `EquipmentSession` in Core owns device state and validates commands. Its
 `Performed` event provides equipment ID, action, before/after snapshots and
-an ordered sequence number. The guided lesson evaluates these events against
-the selected bed and target angle from the project's `bedTrainings` list.
-Exams use the separate `bedExams` list. Opening an older project that used
-one list for both menus copies its trainings into independently editable exams.
+an ordered sequence number. The `TrainingRunner` component feeds these events
+into a `TrainingRun` of the selected training. Older projects' `bedTrainings`
+and `bedExams` lists are read once, converted into `trainings` and never
+written again.
 
 `EquipmentRig` binds model parts to that session and animates presentation.
 `DesktopEquipmentUI` handles desktop selection and controls. Displays draw
@@ -328,7 +276,7 @@ capture both positions; missing/ambiguous node names fall back to root space.
 Required equipment nodes fail loading clearly if renamed or missing.
 
 **Saving** preserves room geometry, views, hotspots, equipment bindings and
-lesson definitions. Practice state and learner progress last for the session.
+trainings. Practice state and learner progress last for the session.
 
 ## Extend
 
@@ -337,8 +285,8 @@ lesson definitions. Practice state and learner progress last for the session.
    a new stable ID and its node names. Update the source template/catalogue.
 3. For a new kind/action, add its validation and state rules in Core, then
    add its presentation binding and controls in Runtime.
-4. Attach lesson sequencing to `EquipmentSession.Performed`, keeping scoring
-   and lesson content separate from physical device state.
+4. Add the new actions to the pack's step catalogue (`NursingActions`) so
+   trainings can use them; scoring stays in `TrainingRun` and the pack rules.
 
 Source geometry and licences: [SOURCES.md](../desktop-content/nursing-room/SOURCES.md).
 

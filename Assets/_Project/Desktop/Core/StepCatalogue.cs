@@ -10,6 +10,8 @@ namespace WorkplaceStudio.Core
         public string Kind, Action;
         public LocalText Title;
         public IReadOnlyList<int> Values;
+        // Whether a device state completes this action with a value; null when only the event itself completes it.
+        public Func<EquipmentState, int, bool> Satisfied;
     }
 
     // The device actions packs offer, by equipment kind. TrainingValidation asks it whether a step is legal.
@@ -24,6 +26,10 @@ namespace WorkplaceStudio.Core
         // Without Values the only legal value is 0.
         public bool Accepts(string kind, string action, int value) =>
             actions.Any(a => a.Kind == kind && a.Action == action && (a.Values == null || a.Values.Count == 0 ? value == 0 : a.Values.Contains(value)));
+
+        // True when the device's state already is what the step asks for (state-checked steps only).
+        public bool Satisfied(string kind, string action, int value, EquipmentState state) =>
+            state != null && actions.Any(a => a.Kind == kind && a.Action == action && a.Satisfied != null && a.Satisfied(state, value));
     }
 
     // Asks each set of rules in turn; the first mistake code wins. Every set sees every action so stateful rules stay current.

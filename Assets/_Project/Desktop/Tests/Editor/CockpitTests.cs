@@ -291,7 +291,7 @@ namespace WorkplaceStudio.Tests
             var stage = ui.Q(className: "stage");
             var card = ui.Q(className: "cockpit-start");
             Assert.That(UiTestHelpers.IsShown(card), Is.True, "No start card.");
-            foreach (var text in new[] { "Takeoff training", "12 steps · about 4 minutes", "Let's begin", "Exam" })
+            foreach (var text in new[] { "Takeoff training", "12 steps", "Let's begin", "Exam" })
                 Assert.That(HasText(card, text), Is.True, text);
             Assert.That(card.worldBound.center.x, Is.GreaterThan(stage.worldBound.center.x), "The card is not on the right half.");
             AssertClearOfPiko(card);
@@ -304,17 +304,21 @@ namespace WorkplaceStudio.Tests
             Press(ui.Query<Button>().ToList().First(b => b.text == "Preview" && UiTestHelpers.IsShown(b)));
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The card did not come back in Preview.");
 
-            // The Training menu lists both lessons under their headings; the exam starts and ends.
+            // The Training menu lists the takeoff; choosing it offers its start card, and the exam starts and ends.
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff exam", "Exam");
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
+            Press(Visible("Exam"));
             yield return Until(() => LessonOf() != null, 5f, () => "The exam did not start.");
             Assert.That(LessonOf().Exam, Is.True);
             Press(Visible("Leave exam"));
             yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training", "Training");
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
+            Press(Visible("Let's begin"));
             yield return Until(() => LessonOf() != null && !LessonOf().Exam, 5f, () => "The training did not start from the menu.");
             Press(Visible("Leave training"));
             yield return Until(() => LessonOf() == null, 5f);
@@ -450,7 +454,7 @@ namespace WorkplaceStudio.Tests
                 for (int step = 0; step < 11; step++)
                 {
                     yield return UseControl(lesson, lesson.Next);
-                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                    yield return Until(() => lesson.Step == step + 1, 5f);
                 }
                 yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
             }
@@ -519,7 +523,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(ui.Query(className: "piko").ToList().Any(UiTestHelpers.IsShown), Is.False, "Piko shows during the exam.");
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-ring")), Is.False, "A ring in the exam.");
             var card = LessonCard();
-            Assert.That(HasText(card, "Takeoff exam"), Is.True);
+            Assert.That(HasText(card, "Takeoff training") && card.Query<Label>().ToList().Any(l => l.text == "Exam"), Is.True, "The card does not say it is the exam.");
             Assert.That(card.Q(className: "cockpit-hint"), Is.Null, "A hint in the exam.");
             Assert.That(card.Query<TextElement>().ToList().Any(t => t.text.StartsWith("Mistakes")), Is.False, "A mistake count in the exam.");
 
@@ -596,7 +600,7 @@ namespace WorkplaceStudio.Tests
                 yield return null;
                 yield return ClickNode("Mixture");
                 yield return Until(() => HasText(LessonCard(), "Already done. Next: the yoke."), 5f, () => "No 'Already done.' on the run.");
-                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(0));
+                Assert.That(Runner.Run.Mistakes, Is.EqualTo(0));
 
                 // The yoke at 40 knots is early, at 70 late.
                 host.Navigation.LookAt(PanelLook("Yoke_Left"), new Vector2(.4f, .45f), 0);
@@ -604,12 +608,12 @@ namespace WorkplaceStudio.Tests
                 yield return ClickNode("Yoke_Left");
                 yield return Until(() => HasText(LessonCard(), "Too early: wait for 55 knots."), 5f, () => "No early-pull feedback.");
                 Assert.That(lesson.Phase, Is.EqualTo(CockpitPhase.Rolling));
-                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(1));
+                Assert.That(Runner.Run.Mistakes, Is.EqualTo(1));
                 yield return Until(() => lesson.Flight.Sample.Knots >= 70, 30f, () => "The run stops below 70 knots.");
                 yield return Until(() => HasText(LessonCard(), "Pull now!"), 5f, () => "No 'Pull now!'.");
                 yield return ClickNode("Yoke_Left");
                 yield return Until(() => lesson.Phase == CockpitPhase.Flying, 30f, () => "The aircraft did not lift off.");
-                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(2));
+                Assert.That(Runner.Run.Mistakes, Is.EqualTo(2));
                 Assert.That(lesson.LiftOffSeconds.HasValue, Is.True);
 
                 var flightCard = ui.Q(className: "cockpit-flight-card");
@@ -624,7 +628,7 @@ namespace WorkplaceStudio.Tests
                 host.Navigation.LookAt(PanelLook("Mixture"), new Vector2(.4f, .45f), 0);
                 yield return null;
                 yield return ClickNode("Mixture");
-                Assert.That(lesson.Guide.Mistakes, Is.EqualTo(2));
+                Assert.That(Runner.Run.Mistakes, Is.EqualTo(2));
                 Assert.That(lesson.Use("Mixture"), Is.False);
 
                 yield return Until(() => lesson.Phase == CockpitPhase.Result, 90f, () => "The flight did not finish.");
@@ -633,7 +637,7 @@ namespace WorkplaceStudio.Tests
 
             var result = ui.Q(className: "cockpit-result");
             yield return Until(() => UiTestHelpers.IsShown(result = ui.Q(className: "cockpit-result")), 5f, () => "No result card.");
-            foreach (var text in new[] { "Takeoff complete", "Mistakes: 2", "Step 12 · At 55 knots, pull the yoke" })
+            foreach (var text in new[] { "Training complete", "Mistakes: 2", "Step 12 · At 55 knots, pull the yoke" })
                 Assert.That(HasText(result, text), Is.True, text + " | " + string.Join(" | ", result.Query<TextElement>().ToList().Select(t => t.text)));
             Assert.That(result.Query<TextElement>().ToList().Any(t => t.text.StartsWith("Time ")), Is.True, "No time line.");
             Assert.That(result.Query<Button>().ToList().Select(b => b.text), Is.EquivalentTo(new[] { "Again", "Finish" }));
@@ -669,7 +673,7 @@ namespace WorkplaceStudio.Tests
             {
                 yield return ClickNode("CarbHeat");
                 int count = i + 1;
-                yield return Until(() => lesson.Guide.Mistakes == count, 5f, () => "Wrong control " + count + " did not count.");
+                yield return Until(() => Runner.Run.Mistakes == count, 5f, () => "Wrong control " + count + " did not count.");
             }
 
             Time.timeScale = 8f;
@@ -679,7 +683,7 @@ namespace WorkplaceStudio.Tests
                 {
                     string next = lesson.Next;
                     yield return UseControl(lesson, next);
-                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                    yield return Until(() => lesson.Step == step + 1, 5f);
                 }
                 yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
                 yield return UseControl(lesson, "Yoke_Left");
@@ -751,7 +755,7 @@ namespace WorkplaceStudio.Tests
                 {
                     string next = lesson.Next;
                     yield return UseControl(lesson, next);
-                    yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                    yield return Until(() => lesson.Step == step + 1, 5f);
                 }
                 yield return Until(() => lesson.Flight.Sample.Knots >= 58, 30f, () => "The run does not speed up.");
                 yield return UseControl(lesson, "Yoke_Left");
@@ -823,7 +827,7 @@ namespace WorkplaceStudio.Tests
             for (int step = 0; step < 5; step++)
             {
                 yield return UseControl(lesson, lesson.Next);
-                yield return Until(() => lesson.Guide.CurrentStep == step + 1, 5f);
+                yield return Until(() => lesson.Step == step + 1, 5f);
                 Assert.That(engine.EngineSource.isPlaying, Is.False, "The engine runs before the start.");
                 Assert.That(engine.PropDisc.gameObject.activeInHierarchy, Is.False, "The disc shows before the start.");
             }
@@ -837,10 +841,10 @@ namespace WorkplaceStudio.Tests
 
             for (int step = 6; step < 10; step++)
             {
-                yield return Until(() => lesson.Guide.CurrentStep == step, 5f);
+                yield return Until(() => lesson.Step == step, 5f);
                 yield return UseControl(lesson, lesson.Next);
             }
-            yield return Until(() => lesson.Guide.CurrentStep == 10, 5f);
+            yield return Until(() => lesson.Step == 10, 5f);
             yield return Settle(2f);
             Assert.That(engine.EngineSource.pitch, Is.EqualTo(2.3f).Within(.05f), "The full throttle pitch.");
 

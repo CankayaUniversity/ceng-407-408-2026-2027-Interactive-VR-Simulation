@@ -6,8 +6,9 @@ namespace WorkplaceStudio.Desktop
 {
     public enum CockpitPhase { Checklist, Rolling, Flying, Result }
 
-    // One run of the takeoff lesson on a cockpit rig: the learner clicks the controls, the session and the guide judge
-    // them, the flight rolls and climbs once the brake is off. It lives on the rig's GameObject while the lesson runs.
+    // The takeoff's flight on a cockpit rig while the training runner runs the takeoff: the learner clicks the controls,
+    // the session takes them (the runner judges them), and the flight rolls and climbs once the brake is off. It lives on
+    // the rig's GameObject while the training runs.
     // The caller leaves the seat (DesktopNavigation.Unseat) before End: End destroys the aircraft node the camera rides.
     public sealed class CockpitLesson : MonoBehaviour
     {
@@ -19,13 +20,13 @@ namespace WorkplaceStudio.Desktop
         bool ended, straining;
 
         public CockpitRig Rig { get; private set; }
-        public CockpitPracticeGuide Guide { get; private set; }
         public bool Exam { get; private set; }
         public CockpitPhase Phase { get; private set; }
         public CockpitFlight Flight { get; private set; }
         public CockpitEngine Engine { get; private set; }
-        // The control of the current step; null after the pull.
-        public string Next => Guide.Completed || Guide.CurrentStep >= CockpitChecklist.StepCount ? null : CockpitChecklist.Steps[Guide.CurrentStep].Control;
+        // The checklist steps done so far (the session counts them), and the control of the next one; null after the pull.
+        public int Step => Rig.Session.Read(Id).CockpitStep;
+        public string Next => Step >= CockpitChecklist.StepCount ? null : CockpitChecklist.Steps[Step].Control;
         // Since Begin.
         public double Seconds => Time.time - startedAt;
         public double? LiftOffSeconds => liftOff;
@@ -33,15 +34,12 @@ namespace WorkplaceStudio.Desktop
         public event Action Finished;
 
         // Cold start, then the camera glides to the pilot's eye in the aircraft node.
-        public static CockpitLesson Begin(CockpitRig rig, DesktopNavigation navigation, PikoLanguage language, bool exam)
+        public static CockpitLesson Begin(CockpitRig rig, DesktopNavigation navigation, bool exam)
         {
             var lesson = rig.gameObject.AddComponent<CockpitLesson>();
             lesson.Rig = rig; lesson.Exam = exam; lesson.navigation = navigation; lesson.startedAt = Time.time;
             rig.ColdStart();
-            lesson.Guide = new CockpitPracticeGuide(Id, language, exam);
-            lesson.Guide.Start(rig.Session.Read(Id));
             rig.Session.Performed += lesson.OnPerformed;
-            rig.Session.Rejected += lesson.OnRejected;
             lesson.Flight = new CockpitFlight(rig, navigation.View);
             lesson.Flight.Begin();
             lesson.Engine = CockpitEngine.Attach(rig, lesson.Flight.Aircraft);
@@ -59,16 +57,14 @@ namespace WorkplaceStudio.Desktop
             return true;
         }
 
-        // Starts over in the same mode: the session, the guide, the aircraft and the controls go back, and the camera is
+        // Starts over in the same mode: the session, the aircraft and the controls go back, and the camera is
         // at the pilot's eye again without a glide.
         public void Restart()
         {
             if (ended) return;
             Unsubscribe();
             Rig.ColdStart();
-            Guide.Start(Rig.Session.Read(Id));
             Rig.Session.Performed += OnPerformed;
-            Rig.Session.Rejected += OnRejected;
             Flight.Shake = 0; straining = false;
             Flight.ResetToStart();
             Phase = CockpitPhase.Checklist; liftOff = null; startedAt = Time.time;
@@ -93,19 +89,11 @@ namespace WorkplaceStudio.Desktop
         void OnPerformed(EquipmentEvent e)
         {
             if (e.EquipmentId != Id) return;
-            Guide.Observe(e, Seconds);
             // Full throttle against the brake: from step 10 on, until the brake comes off.
             straining = e.Action == EquipmentAction.FullThrottle;
             if (e.Action == EquipmentAction.ReleaseParkingBrake) { Flight.Release(); Phase = CockpitPhase.Rolling; }
             else if (e.Action == EquipmentAction.PullYoke) Flight.Pull();
             ShowReadings();
-            Changed?.Invoke();
-        }
-
-        void OnRejected(EquipmentRejection rejection)
-        {
-            if (rejection.EquipmentId != Id) return;
-            Guide.Reject(rejection);
             Changed?.Invoke();
         }
 
@@ -139,7 +127,6 @@ namespace WorkplaceStudio.Desktop
         {
             if (Rig == null || Rig.Session == null) return;
             Rig.Session.Performed -= OnPerformed;
-            Rig.Session.Rejected -= OnRejected;
         }
 
         void OnDestroy() => Unsubscribe();

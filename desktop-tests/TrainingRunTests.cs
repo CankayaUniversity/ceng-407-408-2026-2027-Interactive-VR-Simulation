@@ -123,5 +123,21 @@ static partial class Program
             run.Arrived("p");
             Check(run.Finished);
         });
+        Test("RefusedJudgesOrderedRunsOnly", () =>
+        {
+            var training = new Training { id = "t", ordered = true, steps = new List<TrainingStep> { DeviceStep("a", "one"), DeviceStep("a", "two") } };
+            var run = NewRun(training);
+            var codes = new List<string>();
+            run.Mistake += (step, code) => codes.Add(code);
+            run.Refused("a", "two");
+            run.Refused("a", "one");
+            Check(codes.SequenceEqual(new[] { "wrong", "early" }) && run.Mistakes == 2 && run.Current == training.steps[0]);
+            Act(run, "a", "one");
+            run.Refused("a", "one");
+            Check(codes.Last() == "done" && run.Mistakes == 2 && run.Current == training.steps[1]);
+            var loose = NewRun(new Training { id = "u", steps = new List<TrainingStep> { DeviceStep("a", "one") } });
+            loose.Refused("a", "two");
+            Check(loose.Mistakes == 0);
+        });
     }
 }

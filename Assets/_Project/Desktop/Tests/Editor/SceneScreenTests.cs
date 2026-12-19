@@ -143,7 +143,7 @@ namespace WorkplaceStudio.Tests
             yield return OpenScene(p =>
             {
                 p.editor.hotspots.Clear(); p.editor.zones.Clear();
-                p.bedTrainings.Clear(); p.bedExams.Clear(); p.equipment.Clear();
+                p.bedTrainings.Clear(); p.bedExams.Clear(); p.trainings.Clear(); p.equipment.Clear();
             });
             Press(ui.Q<Button>("hap-list"));
             yield return Settle();
@@ -251,7 +251,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenScene(copy =>
             {
-                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear(); copy.trainings.Clear();
                 var eye = Coordinates.ToUnity(copy.overview.position);
                 pairCentre = Coordinates.ToUnity(copy.overview.target);
                 var across = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(pairCentre - eye, Vector3.up)).normalized;
@@ -545,7 +545,7 @@ namespace WorkplaceStudio.Tests
             Hotspot farC = null;
             yield return OpenScene(copy =>
             {
-                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear(); copy.trainings.Clear();
                 var eye = Coordinates.ToUnity(copy.overview.position);
                 var centre = Coordinates.ToUnity(copy.overview.target);
                 var forward = (centre - eye).normalized;
@@ -820,7 +820,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenScene(copy =>
             {
-                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear();
+                copy.editor.hotspots.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear(); copy.trainings.Clear();
                 var eye = Coordinates.ToUnity(copy.overview.position);
                 var centre = Coordinates.ToUnity(copy.overview.target);
                 var forward = (centre - eye).normalized;
@@ -935,9 +935,12 @@ namespace WorkplaceStudio.Tests
             var room = NursingRoom();
             var hap = ui.Q(className: "scene-hap");
 
+            var lesson = room.trainings.First(TrainingRun.HasExamSteps);
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow(room.bedTrainings[0].title, after: "Training");
+            yield return ChooseMenuRow(lesson.title.en);
+            yield return Until(() => Visible("Let's begin") != null, 5f, () => "No start card for the training.");
+            Press(Visible("Let's begin"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the training.");
             yield return Until(() => Visible("Leave training") != null, 5f, () => "The training did not start.");
             Press(Visible("Leave training"));
@@ -945,13 +948,13 @@ namespace WorkplaceStudio.Tests
 
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow(room.bedExams[0].title, after: "Exam");
+            yield return ChooseMenuRow(lesson.title.en);
+            yield return Until(() => Visible("Exam") != null, 5f, () => "No exam on the start card.");
+            Press(Visible("Exam"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the exam.");
-            yield return Until(() => Visible("Finish exam") != null, 5f, () => "The exam did not start.");
-            Press(Visible("Finish exam"));
+            yield return Until(() => Visible("Leave exam") != null, 5f, () => "The exam did not start.");
+            Press(Visible("Leave exam"));
             yield return Settle();
-            var ok = Visible("OK");
-            if (ok != null) Press(ok);
             yield return Until(() => UiTestHelpers.IsShown(hap), 5f, () => "The hap did not come back after the exam.");
         }
 
@@ -1041,8 +1044,14 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
         }
 
-        static TrainingProject NursingRoom() => TrainingJson.Clone(TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text)
-            .environments.First(e => e.environmentId == "nursing-skills-room"));
+        // The shipped room as the app holds it: its formatVersion 1 bed lessons converted into trainings.
+        static TrainingProject NursingRoom()
+        {
+            var room = TrainingJson.Clone(TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text)
+                .environments.First(e => e.environmentId == "nursing-skills-room"));
+            TrainingMigration.Upgrade(room);
+            return room;
+        }
 
         // The first shown button with this text.
         Button Visible(string text) => ui.Query<Button>().ToList().FirstOrDefault(b => b.text == text && UiTestHelpers.IsShown(b));

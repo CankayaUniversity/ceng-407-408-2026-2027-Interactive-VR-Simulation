@@ -2,13 +2,15 @@
 
 ## Overview
 The scene session and the component contract. Every opened scene gets one `SceneSession`; scene-independent
-components (runner, Piko, library, picker, editor; added by later tasks) attach to it, and content packs
+components (`TrainingRunner` now; Piko, library, picker, editor in later tasks) attach to it, and content packs
 (`../Packs`) contribute the scene-specific parts.
 
 ## Interface
-- `ISceneComponent` (`ISceneComponent.cs`): `Attach(SceneContext)`, `Detach()`.
-- `SceneContext` (`SceneContext.cs`): `Scene`, `Project`, `Navigation`, `Root`, `KeyLight`, `Catalogue`, `Rules`, `ActivePacks`, event `Changed` (`RaiseChanged()`), `Own(IDisposable)`.
-- `SceneSession` (`SceneSession.cs`): `Open(context, components)` fills `Catalogue`, `Rules`, `ActivePacks`, runs `Build` of the applying packs, attaches the components; `Dispose()` detaches them in reverse order and disposes what packs handed to `Own`.
+- `ISceneComponent` (`ISceneComponent.cs:5`): `Attach(SceneContext)`, `Detach()`.
+- `SceneContext` (`SceneContext.cs:8`): `Scene`, `Project`, `Navigation`, `Root`, `KeyLight`, `Catalogue`, `Rules`, `ActivePacks`, event `Changed` (`RaiseChanged()`), `Own(IDisposable)`.
+- `SceneSession` (`SceneSession.cs:10`): `Open(context, components)` fills `Catalogue`, `Rules`, `ActivePacks`, runs `Build` of the applying packs, attaches the components; `Dispose()` detaches them in reverse order and disposes what packs handed to `Own`.
+- `TrainingRunner : ISceneComponent` (`TrainingRunner.cs:12`): `Active` (`:21`), `Run` (`:22`), `Training` (`:23`), `Mode` (`:24`), `LastMistake` (`:26`), `MistakeSteps` (`:28`), `Trainings` (project `trainings` then active packs' `DefaultTraining` not overridden by `id`, `:37-46`), `Default` (project `defaultTrainingId` else first pack default, `:49-58`), `Find` (`:60`), `Start(trainingId, mode)` (`:64-88`), `Stop` (`:90-96`), `Next` (`:98`), `Answer` (`:99`), `Arrived` (`:100`), `IsDone` (`:101`), `Uses(equipmentId)` (`:103`), `Describe` (`:106-113`), `ActionTitle` (`:116-121`); events `Started`, `Ended` (`:29`), `Changed` (`:31`).
+- `TrainingCards` (`TrainingCards.cs:12`): static `Start(training, language, begin, close)` (`:54-64`, `Exam` button only when `TrainingRun.HasExamSteps`), `Step(runner, language, feedback, leave)` (`:68-107`, rows, current step, hint and mistake count in `Training` mode only, `Next` for `say` steps, choices for `question` steps), `Result(runner, language, again, finish)` (`:110-126`), `MistakeText` (`:47-51`), `Get` (`:41-42`) backed by bilingual `Texts` (`:14-39`); uses `cockpit-card`, `cockpit-start`, `cockpit-lesson-card`, `cockpit-result`, `cockpit-hint`, `cockpit-feedback` USS classes.
 
 ## Invariants
 - Catalogue and rules come from all packs; `Build` and `ActivePacks` only from packs whose `AppliesTo(scene)` is true.
@@ -16,6 +18,8 @@ components (runner, Piko, library, picker, editor; added by later tasks) attach 
 - A pack whose `Build` throws is logged and skipped; the scene still opens (`SceneSession.cs`).
 - `Dispose` is idempotent; each component gets exactly one `Detach`.
 - The host opens the session when a scene finishes loading and closes it when the scene unloads, so a scene behind the home screen keeps its session.
+- `TrainingRunner.Start` throws in `Exam` mode without exam steps (`TrainingRunner.cs:68`), resets the room devices the training uses with `EquipmentAction.Reset` (`:73-75`), and replaces a running run (used by `Again`) without raising `Ended` (`:71,86`); `Stop` and `Detach` stop a run and raise `Ended` (`:34,90-96`).
+- `TrainingRunner` subscribes to the room `EquipmentRig` and cockpit rig sessions only while running (`TrainingRunner.cs:79-84,126-132`): `Performed` reports the step whose state `StepCatalogue.Satisfied` says the device reached, else the action name, passing pre-action airspeed as `CockpitRules.AirspeedSignal` (`:134-147`); `Reset` events are ignored (`:137`); `Rejected` events go to `TrainingRun.Refused` (`:149-154`).
 
 ## Side Effects
 None of its own. Packs' `Build` may change lights and scene objects (see `../Packs/README.md`).

@@ -43,7 +43,7 @@ namespace WorkplaceStudio.Tests
             Directory.CreateDirectory(dataFolder);
             System.Environment.SetEnvironmentVariable(StudioPaths.DataVariable, dataFolder);
         }
-        [UnityTest] public IEnumerator BedLessonCanBeEditedPractisedAndSubmittedAsAnExam()
+        [UnityTest] public IEnumerator BedTrainingRunsAsTrainingAndExamAndStaysATraining()
         {
             yield return new EnterPlayMode();
             yield return ExerciseBedTraining();
@@ -132,122 +132,63 @@ namespace WorkplaceStudio.Tests
             Assert.That(ui.Q(className: "pin-layer"), Is.Null, "The pin fades once the room shows");
             Assert.That(ui.Q(className: "workspace").style.display.value, Is.EqualTo(DisplayStyle.Flex), "The nursing room in the scene strip");
             yield return null;
-            const string backrest = "Adjust the bed backrest";
-            IEnumerator SelectLesson(string title = backrest, string menuButton = "Training ▾")
-            {
-                // In Preview the control bar's Training opens one menu with the trainings, then the exams. The bar
-                // comes back a frame after a training card closes, so the layout decides, not the bar.
-                var hapTraining = ui.Q<Button>("hap-training");
-                if (ui.ClassListContains("scene--immersive"))
-                {
-                    float until = Time.realtimeSinceStartup + 5f;
-                    while (!hapTraining.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
-                    Submit(hapTraining);
-                    yield return null;
-                    yield return UiTestHelpers.ChooseMenuRow(ui, title, menuButton == "Exam ▾" ? "Exam" : "Training");
-                    yield break;
-                }
-                Submit(FindButton(menuButton));
-                yield return null;
-                var editorMenu = ui.Q(className: "lesson-menu-layer");
-                if (editorMenu != null)
-                {
-                    var rows = editorMenu.Q<ScrollView>().contentContainer.Query<Button>().ToList();
-                    Submit(rows.Single(b => b.text == title));
-                    yield return null;
-                    yield break;
-                }
-                var menu = ui.panel.visualTree.Query<Label>().ToList()
-                    .Where(l => l.text == title).Select(l => l.GetFirstAncestorOfType<ScrollView>())
-                    .First(scroll => scroll != null).contentContainer;
-                menu.Focus();
-                int moves = menu.Query<Label>(className: GenericDropdownMenu.labelUssClassName).ToList()
-                    .FindIndex(l => l.text == title) + 1;
-                Assert.That(moves, Is.Positive);
-                for (int i = 0; i < moves; i++)
-                    using (var evt = NavigationMoveEvent.GetPooled(Vector2.down)) menu.SendEvent(evt);
-                Submit(menu);
-                yield return null;
-            }
-            IEnumerator AddFromTemplate(bool exam)
-            {
-                var opener = FindButton(exam ? "Exam ▾" : "Training ▾");
-                testWindow.SendEvent(new Event { type = EventType.MouseMove, mousePosition = opener.worldBound.center });
-                Submit(opener);
-                yield return null;
-                var menus = ui.Q(className: "lesson-menu-layer").Query<ScrollView>().ToList();
-                var add = menus[0].contentContainer.Q<Button>(className: "add-default");
-                Assert.That(add.text, Is.EqualTo(exam ? "Add default exam" : "Add default training"));
-                Assert.That(menus[1].style.display.value, Is.EqualTo(DisplayStyle.None));
-                testWindow.Repaint();
-                float layoutTime = Time.realtimeSinceStartup + .2f;
-                while (Time.realtimeSinceStartup < layoutTime) yield return null;
-                Assert.That(add.worldBound.height, Is.GreaterThan(0));
-                testWindow.SendEvent(new Event { type = EventType.MouseMove, mousePosition = add.worldBound.center });
-                testWindow.Repaint();
-                float until = Time.realtimeSinceStartup + .25f;
-                while (Time.realtimeSinceStartup < until) yield return null;
-                Assert.That(menus[1].resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-                Assert.That(menus[1].worldBound.width, Is.GreaterThan(0));
-                Assert.That(menus[1].worldBound.Overlaps(menus[0].worldBound), Is.False);
-                var choice = menus[1].contentContainer.Query<Button>().ToList().Single(b => b.text == backrest);
-                Assert.That(choice.worldBound.height, Is.GreaterThan(0));
-                Assert.That(testWindow.rootVisualElement.panel.Pick(choice.worldBound.center), Is.EqualTo(choice));
-                foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
-                    testWindow.SendEvent(new Event { type = type, mousePosition = choice.worldBound.center, button = 0 });
-                yield return null;
-            }
-            yield return SelectLesson();
-            Assert.That(ui.Q(className: "training-card"), Is.Not.Null);
+            // The room's bed lesson is a training now: it runs in Training mode, then as an exam, and the saved project
+            // keeps it as a training (the old bed lesson lists are never written).
+            var host = player.GetComponent<DesktopBootstrap>();
+            var bedTraining = host.Runner.Trainings.First(t => TrainingRun.HasExamSteps(t) && t.steps.Any(s => s.target == "bed-01" && s.action == BedTask.Backrest));
+            int targetAngle = bedTraining.steps.First(s => s.action == BedTask.Backrest).value;
             var session = Object.FindAnyObjectByType<EquipmentRig>().Session;
-            Assert.That(session.Read("bed-01").BackrestDegrees, Is.Zero);
-            session.Execute("monitor-01", EquipmentAction.TogglePower, out _);
-            session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
-            Assert.That(ui.Q(className: "training-marker"), Is.Not.Null);
-            session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
-            Assert.That(ui.Q<Label>(className: "training-guidance").text, Does.Contain("Training complete"));
-            Assert.That(ui.Q(className: "training-marker"), Is.Null);
-            Submit(FindButton("Finish training"));
-            Assert.That(ui.Q(className: "training-card"), Is.Null);
-            yield return SelectLesson();
-            Assert.That(session.Read("bed-01").BackrestDegrees, Is.Zero);
-            yield return SwitchTo("Editor");
-            Assert.That(ui.Q(className: "training-card"), Is.Null);
-            yield return SelectLesson();
-            var target = ui.Query<DropdownField>().ToList().First(field => field.label == "Target backrest angle");
-            target.index = 2;
-            Submit(FindButton("Apply training"));
-            yield return SwitchTo("Preview");
-            yield return SelectLesson();
-            Assert.That(ui.Q<Label>(className: "training-angle").text, Does.Contain("Target  45°"));
-            yield return SwitchTo("Editor");
-            yield return AddFromTemplate(false);
-            Assert.That(ui.Query<TextField>().ToList().First(f => f.label == "Training name").value, Is.EqualTo(backrest + " (2)"));
-            ui.Query<TextField>().ToList().First(f => f.label == "Training name").value = "Practice attempt";
-            ui.Query<TextField>().ToList().First(f => f.label == "Patient request").value = "Help me sit up.";
-            Submit(FindButton("Apply training"));
-            yield return SelectLesson("Practice attempt");
-            Submit(FindButton("Delete training…"));
-            var dialog = ui.Q(className: "modal-card");
-            Submit(dialog.Query<Button>().ToList().First(b => b.text == "Cancel"));
-            Submit(FindButton("Delete training…"));
-            Submit(FindButton("Delete"));
-            yield return SwitchTo("Preview");
-            yield return SelectLesson();
-            Assert.That(ui.Q<Label>(className: "training-angle").text, Does.Contain("Target  45°"));
-            yield return SwitchTo("Editor");
-            Submit(FindButton("Training ▾"));
+            IEnumerator StartBedTraining(string button)
+            {
+                var hapTraining = ui.Q<Button>("hap-training");
+                float until = Time.realtimeSinceStartup + 5f;
+                while (!hapTraining.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
+                Submit(hapTraining);
+                yield return null;
+                yield return UiTestHelpers.ChooseMenuRow(ui, bedTraining.title.en);
+                Submit(FindButton(button));
+                yield return null;
+                Assert.That(ui.Q(className: "cockpit-lesson-card"), Is.Not.Null, button + " did not start the bed training.");
+                Assert.That(session.Read("bed-01").BackrestDegrees, Is.EqualTo(15), "The training starts with the bed parked (reset).");
+            }
+            string ResultTitle() => ui.Q(className: "cockpit-result")?.Q<Label>(className: "cockpit-title")?.text;
+            void RaiseBackrestToTarget()
+            {
+                for (int angle = 30; angle <= targetAngle; angle += 15) session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
+            }
+            yield return StartBedTraining("Let's begin");
+            Assert.That(host.Runner.Mode, Is.EqualTo(TrainingMode.Training));
+            RaiseBackrestToTarget();
             yield return null;
-            var editorMenu = ui.Q(className: "lesson-menu-layer");
-            Assert.That(editorMenu.Query<Button>().ToList().Any(b => b.text == "Practice attempt"), Is.False);
-            using (var cancel = NavigationCancelEvent.GetPooled()) editorMenu.SendEvent(cancel);
-
-            yield return SelectLesson(menuButton: "Exam ▾");
-            Assert.That(ui.Query<DropdownField>().ToList().Single(f => f.label == "Target backrest angle").value, Is.EqualTo("30°"));
-            yield return AddFromTemplate(true);
-            ui.Query<TextField>().ToList().Single(f => f.label == "Exam name").value = "Independent exam";
-            ui.Query<DropdownField>().ToList().Single(f => f.label == "Target backrest angle").index = 2;
-            Submit(FindButton("Apply exam"));
+            Assert.That(ResultTitle(), Is.EqualTo("Training complete"));
+            Submit(FindButton("Finish"));
+            Assert.That(host.Runner.Active, Is.False);
+            Assert.That(ui.Q(className: "cockpit-result"), Is.Null);
+            yield return StartBedTraining("Exam");
+            Assert.That(host.Runner.Mode, Is.EqualTo(TrainingMode.Exam));
+            RaiseBackrestToTarget();
+            yield return null;
+            Assert.That(ResultTitle(), Does.StartWith("Exam · "));
+            Submit(FindButton("Finish"));
+            var savedLesson = Path.Combine(Path.GetTempPath(), "WorkplaceStudioTrainingTest-" + System.Guid.NewGuid().ToString("N"));
+            System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", savedLesson);
+            try
+            {
+                yield return SwitchTo("Editor");
+                Submit(FindButton("Save"));
+                yield return null;
+                var savedFile = Directory.GetFiles(savedLesson, "project.json", SearchOption.AllDirectories).Single();
+                Assert.That(File.ReadAllText(savedFile), Does.Not.Contain("bedTrainings").And.Not.Contain("bedExams"));
+                var reopened = ProjectStore.Open(Path.GetDirectoryName(savedFile));
+                var kept = reopened.trainings.SingleOrDefault(t => t.id == bedTraining.id);
+                Assert.That(kept, Is.Not.Null, "The saved project lost the bed training.");
+                Assert.That(kept.steps.Any(s => s.target == "bed-01" && s.action == BedTask.Backrest && s.value == targetAngle && s.exam), Is.True);
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", null);
+                if (Directory.Exists(savedLesson)) Directory.Delete(savedLesson, true);
+            }
 
             var catalogue = TrainingJson.Read<Catalogue>(Resources.Load<TextAsset>("DesktopCatalogue").text);
             var room = catalogue.environments.First(p => p.environmentId == "nursing-skills-room");
@@ -741,66 +682,6 @@ namespace WorkplaceStudio.Tests
             nav.Apply(views[1]);
             viewBeforeHotspot = nav.Capture();
             yield return EnterEquipmentTraining("bed-01");
-            // An instructor rearranges the bed task in the training room and saves it with the project.
-            var savedProjects = Path.Combine(Path.GetTempPath(), "WorkplaceStudioTaskTest-" + System.Guid.NewGuid().ToString("N"));
-            System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", savedProjects);
-            try
-            {
-                Assert.That(inspector.Q(className: "practice-custom-chip"), Is.Null);
-                Submit(FindButton("Edit task"));
-                yield return null;
-                var editor = ui.Q(className: "task-editor");
-                Assert.That(editor, Is.Not.Null);
-                List<VisualElement> Rows() => ui.Q(className: "task-editor").Query(className: "task-step").ToList();
-                Button RowButton(int row, string text) => Rows()[row].Query<Button>().ToList().First(b => b.text == text);
-                Assert.That(Rows().Count, Is.EqualTo(7));
-                Assert.That(ui.Q(className: "task-editor").Query(className: "task-warning").ToList(), Is.Empty);
-                // Remove both curtain steps, set the backrest to 60°, then move it before the brake.
-                Submit(RowButton(6, "×"));
-                Submit(RowButton(2, "×"));
-                Assert.That(Rows().Count, Is.EqualTo(5));
-                Submit(RowButton(3, "60°"));
-                Submit(RowButton(3, "▲"));
-                Submit(RowButton(2, "▲"));
-                Assert.That(Rows()[1].Q<DropdownField>().value, Is.EqualTo("Set the backrest"));
-                Assert.That(Rows()[1].Query<Label>(className: "task-warning-text").ToList().Any(l => l.text.Contains("brake")), Is.True,
-                    "Moving the bed before the brake is locked is pointed out.");
-                Submit(RowButton(1, "▼"));
-                Assert.That(Rows()[2].Q<Label>(className: "task-step-preview").text, Does.Contain("60°"));
-                Submit(FindButton("+  Add a step"));
-                Submit(FindButton("Lower the side rail"));
-                Assert.That(Rows().Count, Is.EqualTo(6));
-                Submit(FindButton("Save task"));
-                yield return null;
-                Assert.That(ui.Q(className: "task-editor"), Is.Null);
-                Assert.That(inspector.Q(className: "practice-custom-chip"), Is.Not.Null);
-                var customSteps = inspector.Query<Label>(className: "practice-step").ToList();
-                Assert.That(customSteps.Count, Is.EqualTo(6));
-                Assert.That(customSteps[2].text, Does.Contain("60°"));
-                Assert.That(customSteps[5].text, Does.Contain("side rail"));
-                Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 0"));
-                var savedFile = Directory.GetFiles(savedProjects, "project.json", SearchOption.AllDirectories).Single();
-                var savedBed = ProjectStore.Open(Path.GetDirectoryName(savedFile)).equipment.Single(e => e.id == "bed-01");
-                Assert.That(savedBed.task.Select(s => s.action), Is.EqualTo(new[] { BedTask.CleanHands, BedTask.LockBrake, BedTask.Backrest,
-                    BedTask.BedHeight, BedTask.BedHeight, BedTask.LowerRail }));
-                Assert.That(savedBed.task[2].value, Is.EqualTo(60));
-
-                // Restore the standard task again.
-                Submit(FindButton("Edit task"));
-                yield return null;
-                Submit(FindButton("Restore standard task"));
-                Assert.That(Rows().Count, Is.EqualTo(7));
-                Submit(FindButton("Save task"));
-                yield return null;
-                Assert.That(inspector.Q(className: "practice-custom-chip"), Is.Null);
-                Assert.That(inspector.Query<Label>(className: "practice-step").ToList().Count, Is.EqualTo(7));
-                Assert.That(ProjectStore.Open(Path.GetDirectoryName(savedFile)).equipment.Single(e => e.id == "bed-01").task, Is.Null);
-            }
-            finally
-            {
-                // The folder is removed after the nurse call task below, which saves the same project again.
-                System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", null);
-            }
             ReturnFromEquipmentTraining();
 
             yield return SelectEquipmentHotspot("Infusion pump");
@@ -830,6 +711,8 @@ namespace WorkplaceStudio.Tests
             void Mouse(EventType type, Vector2 position) => testWindow.SendEvent(new Event { type = type, mousePosition = position, button = 0 });
             IEnumerator ClickPart(Transform part)
             {
+                // The room's point card fades out (0.3 s) on the panel's own frames after the practice room opens.
+                for (float until = Time.realtimeSinceStartup + 1f; sceneCard.parent.resolvedStyle.display != DisplayStyle.None && Time.realtimeSinceStartup < until;) { testWindow.Repaint(); yield return null; }
                 testWindow.Repaint();
                 yield return null;
                 var renderers = part.GetComponentsInChildren<Renderer>();
@@ -993,44 +876,6 @@ namespace WorkplaceStudio.Tests
             Submit(FindButton("Acknowledge call"));
             Assert.That(callRig.Session.Read("call-01").CallActive, Is.False);
             Assert.That(inspector.Q<Label>(className: "practice-feedback")?.text, Does.StartWith("Call answered in"));
-            // Set a 5 s limit in the call task. The step picker only offers call actions.
-            // The project was saved once already, so it is written to the same folder as the bed task.
-            var callProjects = savedProjects;
-            try
-            {
-                Assert.That(callRig.GetComponentInChildren<HandRubStand>(), Is.Null);
-                Submit(FindButton("Edit task"));
-                yield return null;
-                var callRows = ui.Q(className: "task-editor").Query(className: "task-step").ToList();
-                Assert.That(callRows.Count, Is.EqualTo(2));
-                Submit(callRows[1].Query<Button>().ToList().First(b => b.text == "5 s"));
-                Submit(FindButton("+  Add a step"));
-                Assert.That(ui.Query<Button>().ToList().Any(b => b.text == "Clean hands (hand-rub stand)"), Is.False);
-                Submit(FindButton("Save task"));
-                yield return null;
-                Assert.That(inspector.Q(className: "practice-custom-chip"), Is.Not.Null);
-                var callSteps = inspector.Query<Label>(className: "practice-step").ToList();
-                Assert.That(callSteps.Count, Is.EqualTo(2));
-                Assert.That(callSteps[1].text, Does.Contain("within 5 s"));
-                Assert.That(callRig.GetComponentInChildren<HandRubStand>(), Is.Null);
-                Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Use the hand-rub stand"), Is.False);
-                Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Start practice call"), Is.True);
-                var savedCall = ProjectStore.Open(Path.GetDirectoryName(Directory.GetFiles(callProjects, "project.json", SearchOption.AllDirectories).Single()))
-                    .equipment.Single(e => e.id == "call-01");
-                Assert.That(savedCall.task.Select(s => s.action), Is.EqualTo(new[] { PracticeTasks.WaitForCall, PracticeTasks.AnswerCall }));
-                Submit(FindButton("Edit task"));
-                yield return null;
-                Submit(FindButton("Restore standard task"));
-                Submit(FindButton("Save task"));
-                yield return null;
-                Assert.That(inspector.Q(className: "practice-custom-chip"), Is.Null);
-                Assert.That(inspector.Query<Label>(className: "practice-step").ToList().Count, Is.EqualTo(2));
-            }
-            finally
-            {
-                System.Environment.SetEnvironmentVariable("WORKPLACE_STUDIO_PROJECTS", null);
-                if (Directory.Exists(callProjects)) Directory.Delete(callProjects, true);
-            }
             ReturnFromEquipmentTraining();
 
             string Mistakes() => inspector.Q<Label>(className: "practice-mistakes").text;
@@ -1193,63 +1038,6 @@ namespace WorkplaceStudio.Tests
             Assert.That(Mistakes(), Is.EqualTo("Mistakes: 2"));
             ReturnFromEquipmentTraining();
 
-            yield return SelectLesson();
-            var label = ui.Q<Label>(className: "training-marker");
-            Assert.That(label.text, Is.EqualTo("Bed handset"));
-            Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
-            foreach (var view in views) yield return VerifyMarkerClear(label, view);
-            yield return ClickRaiseKey(hospitalRig);
-            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(15));
-
-            // Use the independently authored exam and grade only the submitted angle.
-            nav.Spectator = true;
-            yield return SelectLesson("Independent exam", "Exam ▾");
-            var exam = ui.Q(className: "exam-card");
-            Assert.That(exam, Is.Not.Null);
-            Assert.That(nav.Spectator, Is.False);
-            Assert.That(exam.Q<Label>(className: "training-angle").text, Does.Contain("45°"));
-            Assert.That(session.Read("bed-01").BackrestDegrees, Is.Zero);
-            Assert.That(ui.Q(className: "training-marker"), Is.Null);
-            Assert.That(ui.Q(className: "training-guidance"), Is.Null);
-            Assert.That(ui.Q(className: "equipment-item"), Is.Null);
-            Assert.That(ui.Q(className: "pin"), Is.Null);
-            Assert.That(ui.Q(className: "sidebar").style.display.value, Is.EqualTo(DisplayStyle.None));
-            for (int press = 0; press < 3; press++) session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
-            Assert.That(ui.Q(className: "modal-card"), Is.Null);
-            session.Execute("bed-01", EquipmentAction.LowerBackrest, out _);
-            Submit(FindButton("Finish exam"));
-            Assert.That(ui.Q(className: "modal-card").Q<Label>(className: "panel-title").text, Is.EqualTo("Exam not passed"));
-            Assert.That(ui.Q(className: "modal-card").Q<Label>(className: "description").text, Does.Contain("Submitted backrest angle: 30°"));
-            Submit(FindButton("OK"));
-            Assert.That(ui.Q(className: "equipment-item"), Is.Not.Null);
-            yield return SelectLesson("Independent exam", "Exam ▾");
-            Assert.That(session.Read("bed-01").BackrestDegrees, Is.Zero);
-            for (int press = 0; press < 4; press++) session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
-            session.Execute("bed-01", EquipmentAction.LowerBackrest, out _);
-            Submit(FindButton("Finish exam"));
-            Assert.That(ui.Q(className: "modal-card").Q<Label>(className: "panel-title").text, Is.EqualTo("Exam passed"));
-            Submit(FindButton("OK"));
-            yield return SwitchTo("Editor");
-            yield return SelectLesson();
-            Submit(FindButton("Delete training…"));
-            Submit(FindButton("Delete"));
-            yield return SelectLesson("Independent exam", "Exam ▾");
-            Submit(FindButton("Delete exam…"));
-            Submit(ui.Q(className: "modal-card").Query<Button>().ToList().Single(b => b.text == "Cancel"));
-            Submit(FindButton("Delete exam…"));
-            Submit(FindButton("Delete"));
-            yield return SwitchTo("Preview");
-            Assert.That(FindButton("Training ▾").style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(FindButton("Exam ▾").style.display.value, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-training")), Is.True, "The control bar lost Training while an exam is left.");
-            yield return SwitchTo("Editor");
-            yield return SelectLesson(menuButton: "Exam ▾");
-            Submit(FindButton("Delete exam…"));
-            Submit(FindButton("Delete"));
-            yield return AddFromTemplate(true);
-            Assert.That(ui.Query<TextField>().ToList().Single(f => f.label == "Exam name").value, Is.EqualTo(backrest));
-            yield return AddFromTemplate(false);
-            Assert.That(ui.Query<TextField>().ToList().Single(f => f.label == "Training name").value, Is.EqualTo(backrest));
         }
         [UnityTest] public IEnumerator LibraryDevicesStandAtTheirPlaceWorkOnTheirOwnAndOpenTrainingRooms()
         {

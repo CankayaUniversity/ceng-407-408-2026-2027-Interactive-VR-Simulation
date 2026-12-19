@@ -109,6 +109,15 @@ namespace WorkplaceStudio.Core
                 steps.Zip(normal, (a, b) => a?.action == b.action && a.value == b.value).All(same => same));
         }
 
+        // Whether the device is in the state a step of this type asks for; false for steps an event or a question completes.
+        public bool Satisfied(string action, int value, EquipmentState state)
+        {
+            if (state == null) return false;
+            if (Kind == BedTask.Catalogue.Kind) return BedTask.Satisfied(new PracticeTaskStep(action, value), state);
+            var type = Type(action);
+            return type?.State != null && type.State(state, value, new SimulationContext(Array.Empty<PracticeTaskStep>()));
+        }
+
         public string Instruction(PracticeTaskStep step) => Type(step?.action)?.Instruction(step.value) ?? "Unknown step.";
         public string ValueLabel(string action, int value) => Type(action)?.ValueLabel(value) ?? "";
 

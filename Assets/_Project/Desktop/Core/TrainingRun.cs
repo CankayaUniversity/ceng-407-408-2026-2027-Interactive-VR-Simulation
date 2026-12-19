@@ -80,6 +80,19 @@ namespace WorkplaceStudio.Core
             }
         }
 
+        // The device refused the action (out of turn, too early, already used); nothing changed, so no step closes.
+        // Only ordered runs judge it: "early" when it is the current step's action, "wrong" for another control, and
+        // "done" (reported, not scored) for a step already closed, as the cockpit always did.
+        public void Refused(string equipmentId, string action)
+        {
+            var current = Current;
+            if (current == null || !training.ordered) return;
+            bool Is(TrainingStep s) => s.kind == StepKinds.Device && s.target == equipmentId && s.action == action;
+            var index = training.steps.IndexOf(current);
+            if (training.steps.Where((s, i) => i < index && Is(s)).Any()) Mistake?.Invoke(current, "done");
+            else AddMistake(current, Is(current) ? "early" : "wrong");
+        }
+
         public void Arrived(string hotspotId)
         {
             var step = training.ordered ? Current : training.steps.Where((s, i) => !closed[i] && s.kind == StepKinds.Visit && s.target == hotspotId).FirstOrDefault();

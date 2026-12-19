@@ -149,14 +149,14 @@ namespace WorkplaceStudio.Desktop
             // One step: the click, then the wait for the step to count (and for the control to stop moving).
             IEnumerator Do(int step)
             {
-                var guide = cockpitLesson.Guide;
+                var lesson = cockpitLesson;
                 var control = CockpitChecklist.Steps[step].Control;
                 // A person reads the card and the camera turns to the control (1 s) before the click.
                 yield return wait(1.3f, null);
                 yield return wait(6f, () => !cockpitLesson.Rig.IsMoving(control));
                 if (!UseCockpitControl(control)) Debug.LogWarning("HUD tour: step " + (step + 1) + " " + control + " was not used (picked " + PickedAt(control) + ")");
-                yield return wait(3f, () => guide.CurrentStep > step || guide.Completed);
-                if (guide.CurrentStep > step || guide.Completed) yield break;
+                yield return wait(3f, () => lesson.Step > step);
+                if (lesson.Step > step) yield break;
                 // A click that does not advance is a defect, not something to step around: the tour fails loudly (no
                 // done.txt, an error in the log) and the app quits, so a hidden control cannot pass for a working one.
                 failed = true;
@@ -166,10 +166,10 @@ namespace WorkplaceStudio.Desktop
                 touring = false;
                 Application.Quit();
             }
-            Func<string> finish = () => CockpitText.Get(CockpitLanguage, "finish");
+            Func<string> finish = () => TrainingCards.Get(TrainingLanguage, "finish");
 
             // Training.
-            if (!press(CockpitText.Get(CockpitLanguage, "begin"), cockpitStartCard)) { Debug.LogWarning("HUD tour: no start button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no start"); yield break; }
+            if (!press(TrainingCards.Get(TrainingLanguage, "begin"), trainingStartCard)) { Debug.LogWarning("HUD tour: no start button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no start"); yield break; }
             yield return wait(3f, () => cockpitLesson != null);
             yield return wait(2f, null);
             // The dark panel before the master switch, then the first two steps.
@@ -251,13 +251,13 @@ namespace WorkplaceStudio.Desktop
             yield return wait(2f, null);
             yield return shot("cockpit-06-result");
             if (cockpitLesson.Phase != CockpitPhase.Result) Debug.LogWarning("HUD tour: the training did not reach the result");
-            press(finish(), cockpitResultCard);
+            press(finish(), trainingResultCard);
             yield return wait(3f, () => cockpitLesson == null);
-            if (cockpitLesson != null) EndCockpitLesson();
+            if (cockpitLesson != null) StopTraining();
             yield return wait(2f, null);
 
             // Exam: one wrong control, two steps, then the rest quickly.
-            if (!press(CockpitText.Get(CockpitLanguage, "exam"), cockpitStartCard)) { Debug.LogWarning("HUD tour: no exam button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no exam"); yield break; }
+            if (!press(TrainingCards.Get(TrainingLanguage, "exam"), trainingStartCard)) { Debug.LogWarning("HUD tour: no exam button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no exam"); yield break; }
             yield return wait(3f, () => cockpitLesson != null);
             yield return wait(2f, null);
             UseCockpitControl("Throttle");
@@ -284,9 +284,9 @@ namespace WorkplaceStudio.Desktop
             Time.timeScale = 1;
             yield return wait(2f, null);
             yield return shot("cockpit-08-exam-result");
-            press(finish(), cockpitResultCard);
+            press(finish(), trainingResultCard);
             yield return wait(3f, () => cockpitLesson == null);
-            if (cockpitLesson != null) EndCockpitLesson();
+            if (cockpitLesson != null) StopTraining();
             Time.timeScale = 1;
             touring = false;
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
@@ -575,13 +575,6 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
                     yield return Shot("04-training");
-                    if (Press("Edit task"))
-                    {
-                        yield return Wait(.8f);
-                        yield return Shot("04d-pump-editor");
-                        Press("Cancel");
-                        yield return Wait(.3f);
-                    }
                     // Close-ups of the pump itself: door open with the set loaded, then closed and running.
                     var rig = equipmentPractice.Rig;
                     var pumpId = rig.Definitions[0].id;
@@ -639,50 +632,6 @@ namespace WorkplaceStudio.Desktop
                         yield return Wait(3.5f);
                         yield return Shot("06c-curtain-closed");
                     }
-                    // The instructor's task editor: the backrest to 60°, moved up, with the side rail added.
-                    if (Press("Edit task"))
-                    {
-                        yield return Wait(.8f);
-                        yield return Shot("06d-task-editor");
-                        // Drag step 1 down over step 3: the faded step and the sliding rows, then the drop.
-                        void Pointer(EventType type, Vector2 position)
-                        {
-                            var system = new Event { type = type, mousePosition = position, button = 0, clickCount = 1 };
-                            EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(system)
-                                : type == EventType.MouseUp ? PointerUpEvent.GetPooled(system) : (EventBase)PointerMoveEvent.GetPooled(system);
-                            using (evt) root.panel.visualTree.SendEvent(evt);
-                        }
-                        var handles = taskEditorList.Query(className: "task-step-handle").ToList();
-                        Vector2 grab = handles[0].worldBound.center;
-                        float target = handles[2].worldBound.center.y + 12;
-                        Pointer(EventType.MouseDown, grab);
-                        for (int i = 1; i <= 8; i++)
-                        {
-                            Pointer(EventType.MouseDrag, new Vector2(grab.x, Mathf.Lerp(grab.y, target, i / 8f)));
-                            yield return null;
-                        }
-                        yield return Wait(.5f);
-                        yield return Shot("06d2-task-dragging");
-                        Pointer(EventType.MouseUp, new Vector2(grab.x, target));
-                        yield return Wait(.5f);
-                        yield return Shot("06d3-task-dropped");
-                        taskDraft = taskCatalogue.Default();
-                        RenderTaskEditor(0);
-                        yield return Wait(.3f);
-                        taskDraft[4].value = 60;
-                        var backrest = taskDraft[4]; taskDraft.RemoveAt(4); taskDraft.Insert(2, backrest);
-                        taskDraft.Add(new PracticeTaskStep(BedTask.LowerRail));
-                        RenderTaskEditor();
-                        yield return Wait(.8f);
-                        yield return Shot("06e-task-editor-changed");
-                        Press("Save task");
-                        yield return Wait(1f);
-                        yield return Shot("06f-custom-task");
-                                                rig.Session.Execute(bedId, EquipmentAction.ToggleBrake, out _);
-                        for (int i = 0; i < 6; i++) rig.Session.Execute(bedId, EquipmentAction.RaiseBackrest, out _);
-                        yield return Wait(4f);
-                        yield return Shot("06g-backrest-90");
-                    }
                     Press("←  Back to environment");
                     yield return Wait(1f);
                 }
@@ -700,14 +649,6 @@ namespace WorkplaceStudio.Desktop
                 yield return Wait(15f, () => equipmentPractice != null && !busy);
                 yield return Wait(1.5f);
                 yield return Shot(prefix + "-training");
-                // Each device's task editor, closed again without saving.
-                if (Press("Edit task"))
-                {
-                    yield return Wait(.8f);
-                    yield return Shot(prefix + "c-editor");
-                    Press("Cancel");
-                    yield return Wait(.3f);
-                }
                 var rig = equipmentPractice.Rig;
                 use(rig, rig.Definitions[0].id);
                 yield return Wait(settle);

@@ -83,7 +83,6 @@ namespace WorkplaceStudio.Core
                 case "hygiene": return new HygienePracticeGuide(device.id);
                 case "waste": return new WastePracticeGuide(device.id);
                 case "bp": return new BloodPressurePracticeGuide(device.id);
-                case "cockpit": return new CockpitPracticeGuide(device.id, PikoLanguage.English, exam: false);
                 default: return null;
             }
         }

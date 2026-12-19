@@ -33,16 +33,14 @@ namespace WorkplaceStudio.Desktop
             session = SceneSession.Open(new SceneContext
             {
                 Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,
-            }, new ISceneComponent[0]);
+            }, new ISceneComponent[] { trainingRunner = NewTrainingRunner() });
         }
-        void CloseSession() { session?.Dispose(); session = null; }
+        // Disposing detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
+        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; offeredTraining = null; }
         void ClearEquipmentUI()
         {
             CancelDevicePlacing(null);
-            CloseLessonMenu();
-            CloseExam();
-            EndCockpitLesson();
-            CloseTraining();
+            StopTraining();
             if (boundEquipment != null) boundEquipment.Session.Performed -= OnEquipmentPerformed;
             boundEquipment = null; handsetBounds = null; selectedEquipment = null; practiceHistory.Clear();
             equipmentBadge?.RemoveFromHierarchy(); crosshair?.RemoveFromHierarchy(); equipmentBadge = null; crosshair = null;
@@ -81,7 +79,7 @@ namespace WorkplaceStudio.Desktop
             if (environment?.Equipment?.Session.Read(id) == null || busy || equipmentPractice != null) return;
             void Show()
             {
-                if (!editing && activeExam == null && !CanControlRoomDevice(id))
+                if (!editing && !RunningExam && !CanControlRoomDevice(id))
                 {
                     var spot = HotspotForEquipment(id, inspectedPoint);
                     if (spot != null) { ActivateHotspot(spot.id, moveToArea: false); return; }
@@ -100,8 +98,7 @@ namespace WorkplaceStudio.Desktop
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
             ? environment.Equipment.FindEquipment(node) : null;
 
-        bool CanControlRoomDevice(string id) => id != null &&
-            (activeExam?.equipmentId == id || activeTraining?.equipmentId == id);
+        bool CanControlRoomDevice(string id) => trainingRunner?.Uses(id) == true;
 
         Hotspot HotspotForEquipment(string id, Vector3? inspectedPoint)
         {
@@ -113,7 +110,7 @@ namespace WorkplaceStudio.Desktop
 
         Hotspot VideoAtSurface(RaycastHit hit)
         {
-            if (activeExam != null || !hit.transform.IsChildOf(environment.Root.transform)) return null;
+            if (RunningExam || !hit.transform.IsChildOf(environment.Root.transform)) return null;
             bool Matches(Hotspot spot)
             {
                 if (spot.video == null) return false;
@@ -137,7 +134,7 @@ namespace WorkplaceStudio.Desktop
                 if (id != null)
                 {
                     // Equipped beds reveal their panel at the physical handset during an exam.
-                    if (activeExam != null && id == activeExam.equipmentId)
+                    if (RunningExam && trainingRunner.Uses(id))
                     {
                         var bed = hit.transform.GetComponentInParent<EquipmentTarget>().transform;
                         var handset = bed.Find("NR_Bed_Controls");
@@ -148,7 +145,7 @@ namespace WorkplaceStudio.Desktop
                 var video = VideoAtSurface(hit);
                 if (video != null) { ActivateHotspot(video.id, moveToArea: false); return; }
             }
-            if (activeExam == null) Status("Aim at equipment or select a numbered hotspot to inspect it.");
+            if (!RunningExam) Status("Aim at equipment or select a numbered hotspot to inspect it.");
         }
 
         bool UseHandsetKey(EquipmentRig rig, RaycastHit hit, string id)
@@ -166,7 +163,7 @@ namespace WorkplaceStudio.Desktop
             if (crosshair != null) crosshair.style.display = navigation.Captured ? DisplayStyle.Flex : DisplayStyle.None;
             if (equipmentBadge != null)
             {
-                string hint = activeTraining != null ? "Left-click to use the handset  ·  E to inspect" : "Left-click or E to inspect equipment";
+                string hint = Running ? "Left-click to use the handset  ·  E to inspect" : "Left-click or E to inspect equipment";
                 if (equipmentBadge.text != hint) equipmentBadge.text = hint;
             }
             if (editing || busy || modal != null || videoOverlay != null || !navigation.Captured) return;
@@ -229,12 +226,12 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 RevealInspector();
-                if (activeExam == null) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
+                if (!RunningExam) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
                 inspector.Add(Label(d.title, "panel-title"));
             }
             if (interactive) AddEquipmentControls(d);
             else if (editing) AddDeviceEditing(d);
-            else if (!editing && activeExam == null)
+            else if (!editing && !RunningExam)
             {
                 var spot = HotspotForEquipment(d.id, null);
                 if (spot != null) AddEquipmentPracticeButton(spot);
@@ -253,7 +250,7 @@ namespace WorkplaceStudio.Desktop
         {
             var session = (practiceRig ?? environment.Equipment).Session;
             var s = session.Read(d.id);
-            if (activeExam == null) details.Add(Label("Generic equipment · introductory practice", "muted"));
+            if (!RunningExam) details.Add(Label("Generic equipment · introductory practice", "muted"));
             void Control(string label, EquipmentAction action, bool enabled = true)
             {
                 var button = Button(label, () =>
@@ -280,7 +277,7 @@ namespace WorkplaceStudio.Desktop
                 details.Add(Label(s.Alarm == null ? "ALARM  /  NONE" : s.AlarmSilenced ? "ALARM  /  SILENCED" : "ALARM  /  ACTIVE", "equipment-state"));
                 Control("Start alarm demo", EquipmentAction.StartAlarmDemo, practice || (s.Powered && s.Alarm == null));
                 Control("Silence alarm", EquipmentAction.SilenceAlarm, practice || (s.Alarm != null && !s.AlarmSilenced));
-                if (activeExam == null) details.Add(Label("The display shows illustrative values. Start the alarm demo to see a value change and flash red. These are practice values, not clinical thresholds.", "description"));
+                if (!RunningExam) details.Add(Label("The display shows illustrative values. Start the alarm demo to see a value change and flash red. These are practice values, not clinical thresholds.", "description"));
             }
             if (d.kind == "pump")
             {
@@ -376,7 +373,7 @@ namespace WorkplaceStudio.Desktop
                 }
                 details.Add(Label("Illustrative values only, not clinical decision limits.", "description"));
             }
-            if (activeExam != null) return;
+            if (RunningExam) return;
             Control("Reset equipment", EquipmentAction.Reset);
             if (practiceRig == null && practiceHistory.Count > 0)
             {
@@ -386,7 +383,6 @@ namespace WorkplaceStudio.Desktop
         }
         void OnEquipmentPerformed(EquipmentEvent evt)
         {
-            TrackTrainingAction(evt);
             var d = environment.Equipment.Definitions.First(e => e.id == evt.EquipmentId);
             practiceHistory.Insert(0, d.title + " · " + ActionDescription(evt.Action, evt.After));
             if (practiceHistory.Count > 12) practiceHistory.RemoveAt(practiceHistory.Count - 1);

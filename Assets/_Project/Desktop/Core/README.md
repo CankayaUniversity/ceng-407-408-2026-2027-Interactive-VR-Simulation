@@ -27,18 +27,18 @@ Paths and storage
 Data model
 - `Pose`, `ModelTransform`, `Area`, `Hotspot`, `EditorDocument`, `Attribution`, `BedTraining`, `TrainingProject`, `Catalogue`, `ITrainingActions` (`TrainingData.cs`).
 - Scene-wide training model (`Training.cs`): `LocalText` (`In(PikoLanguage)` falls back to the other language), `StepKinds`, `StepQuestion`, `TrainingStep`, `Training`, `TrainingLimits`, `IStepCatalogue`, `TrainingTargets.Using / Remove`; `TrainingProject.trainings` / `defaultTrainingId` (`TrainingData.cs`); `TrainingValidation.Training(training, project, catalogue)` (`TrainingValidation.cs`).
-- Step catalogue (`StepCatalogue.cs`): `StepAction`, `StepCatalogue` (`Add`, `For(kind)`, `Accepts`; a step without settings accepts only value 0), `CompositeRules` (first non-null mistake code, every set sees every action). Pack content and rules are in `Packs/` (see `Packs/README.md`).
+- Step catalogue (`StepCatalogue.cs`): `StepAction` (with `Satisfied` delegate, `:14`), `StepCatalogue` (`Add`, `For(kind)`, `Accepts`, `Satisfied(kind, action, value, state)` `:31`; a step without settings accepts only value 0), `CompositeRules` (first non-null mistake code, every set sees every action). Pack content and rules are in `Packs/` (see `Packs/README.md`).
 - `TrainingMigration.Upgrade(project)` (`TrainingMigration.cs`): converts formatVersion 1 `bedTrainings`, `bedExams` and `EquipmentDefinition.task` into `trainings`, sets `formatVersion = 2`, returns true only when it converted; `ProjectStore.Open`, `Save` and `Rename` call it. A bed exam equal to a lesson (title, bed, degrees, request) marks that lesson's step `exam = true` instead of adding a training. Text goes into `en`.
-- `TrainingRun` (`TrainingRun.cs`): engine-free run of one `Training` in `TrainingMode.Training` or `Exam`; `IStepRules.Check / Reset` lets a pack judge device actions. Ordered runs report `early`, `done`, `wrong`; wrong answers report `answer`; pack codes pass through. Exam mode scores only `exam = true` steps and `Start()` throws without them. The end event is `RunFinished` (the bool property is `Finished`).
+- `TrainingRun` (`TrainingRun.cs`): engine-free run of one `Training` in `TrainingMode.Training` or `Exam`; `IStepRules.Check / Reset` lets a pack judge device actions. Ordered runs report `early`, `done`, `wrong`; `Refused(equipmentId, action)` (`:85`) judges refused device actions in ordered runs only (early/wrong scored, done reported via `Mistake` without scoring); wrong answers report `answer`; pack codes pass through. Exam mode scores only `exam = true` steps and `Start()` throws without them. The end event is `RunFinished` (the bool property is `Finished`).
 - `LibraryItem` (`LibraryItem.cs`): serializable index entry of a shared library part (`id`, `kind`, `equipmentKind`, `file`, `sha256`, `sourceScene`, `title`, `mount`); content packs return these.
 - `AreaHierarchy.Children / Path / Move / Reorder / Remove` (`AreaHierarchy.cs`).
-- `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
+- `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `KindOf(id)` `:257`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
 - `DeviceLibrary` (`All`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice`, `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
 
 Practice tasks
 - `EquipmentPracticeGuide.For(device)` and subclasses `PumpPracticeGuide`, `BedPracticeGuide`, `MonitorPracticeGuide`, `CallPracticeGuide`, `OxygenPracticeGuide`, `HygienePracticeGuide`, `WastePracticeGuide`, `BloodPressurePracticeGuide`; `PracticeChoice`, `PracticeHint`, `HandHygiene`, `PracticeHintSubject` (`EquipmentPracticeGuide.cs`).
 - `CustomPracticeGuide` (`CustomPracticeGuide.cs`); `BedTask`, `PracticeTaskStep` (`BedTask.cs`).
-- `PracticeTasks.For(kind)`, `PracticeTaskCatalogue`, `PracticeStepType`, `HandHygieneMoments`, `PracticeTasks.CleanHands`, `PracticeTasks.MaximumSteps = 12` (`PracticeTasks.cs`).
+- `PracticeTasks.For(kind)`, `PracticeTaskCatalogue` (with `Satisfied(action, value, state)` `:116`), `PracticeStepType`, `HandHygieneMoments`, `PracticeTasks.CleanHands`, `PracticeTasks.MaximumSteps = 12` (`PracticeTasks.cs`). (`CockpitPracticeGuide.cs` is deleted.)
 
 Scene screen / Studio UI logic
 - `SceneEngine` (`Locate`, `IsEngine`, `Python`, `Arguments`, `ReviseArguments`, `CanRevise`, `Quote`, `Variable = "WORKPLACE_SCENE_ENGINE"`), `SceneJob` (`Apply`, `Exited`), `SceneStage` (`SceneEngine.cs`).
@@ -69,7 +69,7 @@ Piko assistant
 - `EquipmentAction` values are append-only so saved/compared values keep their meaning (`EquipmentSession.cs:16`).
 - `RecentScenes` keeps at most 50 entries, keys compare case-insensitively (`RecentScenes.cs:12`, `:78`).
 - A scene has at most 32 trainings with unique ids; a training has 1..64 steps with unique ids, text at most 2000 chars per language, 2..4 choices per question with an in-range answer; `visit` steps target a hotspot id, `device` steps an equipment id (`TrainingValidation.cs` `Training`, `ValidateTrainings`). `TrainingValidation.Project` passes no catalogue, so action/value rules are skipped there. Old `bedTrainings`/`bedExams` are untouched.
-- Practice tasks have 1..12 steps and only step types/values from the device catalogue (`PracticeTasks.cs:115-127`, `BedTask.cs:125-137`).
+- Practice tasks have 1..12 steps and only step types/values from the device catalogue (`PracticeTasks.cs:124-136`, `BedTask.cs:125-137`).
 - (Documentation incomplete: per-device step rules read at declaration level only: `EquipmentPracticeGuide.cs:260-775`, `PracticeTasks.cs:131-235`, `PracticeTasks.cs:261-612`. These ranges contain no file, process or network calls.)
 
 ## Side Effects

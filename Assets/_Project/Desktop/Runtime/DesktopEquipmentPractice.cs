@@ -73,7 +73,7 @@ namespace WorkplaceStudio.Desktop
 
         async Task OpenEquipmentPractice(Hotspot spot, EquipmentDefinition device)
         {
-            if (busy || editing || activeExam != null || equipmentPractice != null) return;
+            if (busy || editing || Running || equipmentPractice != null) return;
             var areaView = project.editor.zones.Find(area => area.id == spot.zoneId)?.camera;
             var (returnView, returnArea) = CaptureTrainingReturn();
 
@@ -300,16 +300,6 @@ namespace WorkplaceStudio.Desktop
             var card = Box("practice-guide");
             var heading = Box("practice-guide-header");
             heading.Add(Label("PRACTICE TASK", "eyebrow"));
-            if (PracticeTasks.For(device.kind) != null)
-            {
-                // Instructors arrange this task themselves: order, steps and settings.
-                if ((guide is BedPracticeGuide bedGuide && bedGuide.Custom) || guide is CustomPracticeGuide)
-                    heading.Add(Label("Custom", "practice-custom-chip"));
-                heading.Add(Box("toolbar-spacer"));
-                var edit = Button("Edit task", OpenTaskEditor, "practice-edit-button");
-                edit.tooltip = "Change the order, the steps and their settings (for example an angle, a rate or a flow)";
-                heading.Add(edit);
-            }
             card.Add(heading);
             card.Add(Label(guide.Title, "training-heading"));
             card.Add(Label(guide.Goal, "practice-goal"));

@@ -11,7 +11,8 @@ namespace WorkplaceStudio.Core
             .Where(catalogue => catalogue != null)
             .SelectMany(catalogue => catalogue.Types.Select(type => new StepAction
             {
-                Kind = catalogue.Kind, Action = type.Id, Title = new LocalText { en = type.Title }, Values = type.Values
+                Kind = catalogue.Kind, Action = type.Id, Title = new LocalText { en = type.Title }, Values = type.Values,
+                Satisfied = (state, value) => catalogue.Satisfied(type.Id, value, state)
             }))
             .ToList();
     }

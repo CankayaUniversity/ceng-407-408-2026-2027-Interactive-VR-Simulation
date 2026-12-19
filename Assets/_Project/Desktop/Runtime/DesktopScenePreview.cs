@@ -47,7 +47,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement details => PreviewLayout && sceneCard != null ? sceneCard.Details : inspector;
         bool DetailsOpen => PreviewLayout ? sceneCard != null && sceneCard.Shown && !sceneCard.AsLabel : inspectorOpen;
         // Preview's dots: not while Watch build plays or an exam runs, nor with Points off.
-        bool DotsShown => PreviewLayout && forge == null && activeExam == null && cockpitLesson == null && settings.showPoints;
+        bool DotsShown => PreviewLayout && forge == null && !Running && settings.showPoints;
 
         // Over the stage, above the marker layer and below what scenes add later (Piko, training cards, the build).
         void BuildScenePreview()
@@ -71,7 +71,7 @@ namespace WorkplaceStudio.Desktop
             listButton = hap.AddButton("hap-list", "List", ToggleDrawer, "Areas and points");
             hap.AddButton("hap-overview", "Overview", ReturnToOverview);
             Button training = null, more = null;
-            training = hap.AddButton("hap-training", "Training", () => ShowPreviewLessonMenu(training));
+            training = hap.AddButton("hap-training", "Training", () => ShowTrainingMenu(training));
             hap.AddButton("hap-editor", "Editor", () => SetMode(true));
             more = hap.AddButton("hap-more", "⋯", () => ShowMoreMenu(more));
             hap.AddButton("hap-home", "Home", () => GoHome(false));
@@ -115,7 +115,7 @@ namespace WorkplaceStudio.Desktop
             if (!preview || building) { sceneTitle.Hide(); sceneHelp.Hide(); }
             else if (forgeWasRunning) { sceneTitle.Show(project.title); ShowControls(); }
             forgeWasRunning = building;
-            bool visible = preview && !building && activeExam == null && trainingCard == null && cockpitLesson == null;
+            bool visible = preview && !building && !Running;
             if (!visible) { CloseDrawer(); CloseClusterList(); }
             if (!DotsShown) dots.Clear();
             // The card grows to at most 60 % of the scene's height.
@@ -197,7 +197,7 @@ namespace WorkplaceStudio.Desktop
         void TogglePoints()
         {
             // Not while an exam or Watch build hides the points: the change would only show later.
-            if (forge != null || activeExam != null || cockpitLesson != null) return;
+            if (forge != null || Running) return;
             settings.showPoints = !settings.showPoints;
             hap.SetOn("hap-points", settings.showPoints);
             if (!settings.showPoints) { dots.Clear(); CloseClusterList(); }
@@ -209,7 +209,7 @@ namespace WorkplaceStudio.Desktop
         // nearer than 0.35 m (ClusterApproach). If they still do not part there, a small list of them opens beside it.
         void GlideToCluster(IReadOnlyList<string> ids)
         {
-            if (project == null || busy || navigation?.View == null || activeExam != null || equipmentPractice != null) return;
+            if (project == null || busy || navigation?.View == null || Running || equipmentPractice != null) return;
             var spots = new List<Hotspot>();
             var members = new List<float[]>();
             foreach (var id in ids)
@@ -277,7 +277,7 @@ namespace WorkplaceStudio.Desktop
             int index = 0;
             for (int i = 0; i < order.Count; i++) if (order[i].id == spot.id) { index = i; break; }
             OpenSceneCard(index, order.Count, spot.title, spot.description, HotspotWorldPosition(spot), spot.targetNode == "NR_Bed_Controls");
-            if (activeExam == null) AddEquipmentPracticeButton(spot);
+            if (!Running) AddEquipmentPracticeButton(spot);
             AddHotspotVideoPreview(spot);
             AddHotspotEquipment(spot);
         }
@@ -333,7 +333,7 @@ namespace WorkplaceStudio.Desktop
         // it (navigationRevision), so quick presses end on the last point.
         void GoToPoint(Hotspot spot)
         {
-            if (spot == null || project == null || busy || activeExam != null || equipmentPractice != null || navigation?.View == null) return;
+            if (spot == null || project == null || busy || Running || equipmentPractice != null || navigation?.View == null) return;
             CloseClusterList();
             var area = project.editor.zones.Find(a => a.id == spot.zoneId);
             var size = stage.contentRect.size;
@@ -411,10 +411,8 @@ namespace WorkplaceStudio.Desktop
                 foreach (var element in root.Query(className: part).ToList()) yield return ShownBounds(element);
             if (drawer != null) yield return drawer.Bounds;
             if (dots != null) yield return dots.ListBounds;
-            yield return ShownBounds(trainingCard);
-            yield return ShownBounds(examCard);
-            yield return ShownBounds(cockpitStartCard);
-            yield return ShownBounds(cockpitLessonCard);
+            yield return ShownBounds(trainingStartCard);
+            yield return ShownBounds(trainingStepCard);
             yield return ShownBounds(cockpitFlightCard);
         }
 

@@ -124,95 +124,52 @@ static partial class Program
         });
         Test("training names the clicked control and the next one", () =>
         {
-            var (session, guide) = Guided(PikoLanguage.Turkish, false, 2);
-            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
-            Check(guide.Feedback == "Bu karbüratör ısıtma. Sıradaki: yakıt seçici.", guide.Feedback);
-            Check(guide.Mistakes == 1);
-            Check(guide.MistakeSteps.SequenceEqual(new[] { 2 }));
+            var takeoff = Takeoff(PikoLanguage.Turkish, false, 2);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.CarbHeatCold, out _));
+            Check(takeoff.Feedback() == "Bu karbüratör ısıtma. Sıradaki: yakıt seçici.", takeoff.Feedback());
+            Check(takeoff.Run.Mistakes == 1);
         });
-        Test("exam says only wrong control and hides help", () =>
+        Test("exam says only wrong control", () =>
         {
-            var (session, guide) = Guided(PikoLanguage.Turkish, true, 2);
-            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
-            Check(guide.Feedback == "Yanlış kumanda.", guide.Feedback);
-            Check(guide.Hint == null);
-            var late = Guided(PikoLanguage.Turkish, true, 11);
-            late.session.SetAirspeed(id, CockpitChecklist.LateKnots);
-            Check(late.guide.Nudge(late.session.Read(id)) == null);
-            var training = Guided(PikoLanguage.Turkish, false, 2);
-            Check(training.guide.Hint == CockpitText.Hint(PikoLanguage.Turkish, 2));
+            var takeoff = Takeoff(PikoLanguage.Turkish, true, 2);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.CarbHeatCold, out _));
+            Check(takeoff.Feedback() == "Yanlış kumanda.", takeoff.Feedback());
+            Check(!takeoff.Run.HintsShown);
+            Check(CockpitTraining.Nudge(PikoLanguage.Turkish, true, CockpitTraining.Default().steps[11], CockpitChecklist.LateKnots) == null);
         });
         Test("an already used control is not a mistake", () =>
         {
-            var (session, guide) = Guided(PikoLanguage.Turkish, false, 3);
-            Check(!session.Execute(id, EquipmentAction.MasterOn, out _));
-            Check(guide.Mistakes == 0 && guide.MistakeSteps.Count == 0);
-            Check(guide.Feedback == "Bu zaten yapıldı. Sıradaki: karışım.", guide.Feedback);
-            var exam = Guided(PikoLanguage.Turkish, true, 3);
-            Check(!exam.session.Execute(id, EquipmentAction.MasterOn, out _));
-            Check(exam.guide.Mistakes == 0 && exam.guide.Feedback == "");
+            var takeoff = Takeoff(PikoLanguage.Turkish, false, 3);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.MasterOn, out _));
+            Check(takeoff.Run.Mistakes == 0 && takeoff.Codes.SequenceEqual(new[] { "done" }));
+            Check(takeoff.Feedback() == "Bu zaten yapıldı. Sıradaki: karışım.", takeoff.Feedback());
+            var exam = Takeoff(PikoLanguage.Turkish, true, 3);
+            Check(!exam.Session.Execute(id, EquipmentAction.MasterOn, out _));
+            Check(exam.Run.Mistakes == 0 && exam.Feedback() == "");
         });
         Test("early and late pulls count", () =>
         {
-            var (session, guide) = Guided(PikoLanguage.English, false, 11);
-            session.SetAirspeed(id, 40);
-            Check(!session.Execute(id, EquipmentAction.PullYoke, out _));
-            Check(guide.Feedback == "Too early: wait for 55 knots.", guide.Feedback);
-            Check(guide.Mistakes == 1);
-            Check(guide.Nudge(session.Read(id)) == null);
-            session.SetAirspeed(id, 70);
-            Check(guide.Nudge(session.Read(id)) == "Pull now!");
-            Check(session.Execute(id, EquipmentAction.PullYoke, out _));
-            Check(guide.Mistakes == 2 && guide.Completed);
-            Check(guide.MistakeSteps.SequenceEqual(new[] { 11, 11 }));
-            Check(guide.Hint == null);
+            var takeoff = Takeoff(PikoLanguage.English, false, 11);
+            takeoff.Session.SetAirspeed(id, 40);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.PullYoke, out _));
+            Check(takeoff.Feedback() == "Too early: wait for 55 knots.", takeoff.Feedback());
+            Check(takeoff.Run.Mistakes == 1 && !takeoff.Run.Finished);
+            Check(CockpitTraining.Nudge(PikoLanguage.English, false, takeoff.Run.Current, 40) == null);
+            takeoff.Session.SetAirspeed(id, 70);
+            Check(CockpitTraining.Nudge(PikoLanguage.English, false, takeoff.Run.Current, 70) == "Pull now!");
+            Check(takeoff.Session.Execute(id, EquipmentAction.PullYoke, out _));
+            Check(takeoff.Run.Mistakes == 2 && takeoff.Run.Finished);
+            Check(takeoff.Codes.SequenceEqual(new[] { "early", CockpitRules.LateCode }));
         });
         Test("exam passes with two mistakes and fails with three", () =>
         {
-            var (session, guide) = Guided(PikoLanguage.English, true, 0);
-            Check(guide.Passed);
-            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-            Check(guide.Mistakes == 2 && guide.Passed);
-            Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-            Check(guide.Mistakes == 3 && !guide.Passed);
-        });
-        Test("restart clears mistakes", () =>
-        {
-            var (session, guide) = Guided(PikoLanguage.English, false, 3);
-            Check(!session.Execute(id, EquipmentAction.CarbHeatCold, out _));
-            Check(guide.Mistakes == 1 && guide.MistakeSteps.Count == 1);
-            Check(session.Execute(id, EquipmentAction.Reset, out _));
-            guide.Start(session.Read(id));
-            Check(guide.Mistakes == 0 && guide.MistakeSteps.Count == 0 && guide.CurrentStep == 0);
-        });
-        Test("the cockpit guide never sends hints to Piko", () =>
-        {
-            foreach (var exam in new[] { false, true })
-            {
-                var (session, guide) = Guided(PikoLanguage.English, exam, 0);
-                int raised = 0;
-                guide.PikoHintChanged += _ => raised++;
-                guide.PikoHintLikely += _ => raised++;
-                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-                Check(!session.Execute(id, EquipmentAction.MixtureRich, out _));
-                Check(guide.Mistakes == 3);
-                var late = Guided(PikoLanguage.English, exam, 11);
-                late.guide.PikoHintChanged += _ => raised++;
-                late.guide.PikoHintLikely += _ => raised++;
-                late.session.SetAirspeed(id, 40);
-                Check(!late.session.Execute(id, EquipmentAction.PullYoke, out _));
-                Check(!late.session.Execute(id, EquipmentAction.PullYoke, out _));
-                Check(late.guide.Mistakes == 2);
-                Check(raised == 0, "exam=" + exam);
-            }
-        });
-        Test("the guide titles are text in the chosen language", () =>
-        {
-            Check(new CockpitPracticeGuide(id, PikoLanguage.English, false).Title == "Takeoff training");
-            Check(new CockpitPracticeGuide(id, PikoLanguage.Turkish, true).Title == "Kalkış sınavı");
-            Check(new CockpitPracticeGuide(id, PikoLanguage.English, false).Goal == "12 steps · about 4 minutes");
+            var takeoff = Takeoff(PikoLanguage.English, true, 0);
+            Check(takeoff.Run.Passed);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(!takeoff.Session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(takeoff.Run.Mistakes == 2 && takeoff.Run.Passed);
+            Check(!takeoff.Session.Execute(id, EquipmentAction.MixtureRich, out _));
+            Check(takeoff.Run.Mistakes == 3 && !takeoff.Run.Passed);
         });
         Test("durations read as minutes and seconds", () =>
         {
@@ -381,14 +338,37 @@ static partial class Program
         });
     }
 
-    static (EquipmentSession session, CockpitPracticeGuide guide) Guided(PikoLanguage language, bool exam, int steps)
+    sealed class TakeoffRun
     {
+        public EquipmentSession Session;
+        public TrainingRun Run;
+        public PikoLanguage Language;
+        public bool Exam;
+        public readonly List<string> Codes = new List<string>();
+        public string LastCode, LastAction;
+        public string Feedback() => CockpitTraining.Feedback(Language, Exam, LastCode, LastAction, Run.Current);
+    }
+
+    // The takeoff as the Studio's runner drives it: performed actions go to DeviceActed (with the airspeed before the
+    // action as the signal), refused ones to Refused.
+    static TakeoffRun Takeoff(PikoLanguage language, bool exam, int steps)
+    {
+        const string id = CockpitChecklist.EquipmentId;
         var session = Cockpit();
-        var guide = new CockpitPracticeGuide(CockpitChecklist.EquipmentId, language, exam);
-        foreach (var step in CockpitChecklist.Steps.Take(steps)) session.Execute(CockpitChecklist.EquipmentId, step.Action, out _);
-        session.Performed += e => guide.Observe(e, 0);
-        session.Rejected += guide.Reject;
-        guide.Start(session.Read(CockpitChecklist.EquipmentId));
-        return (session, guide);
+        var run = new TrainingRun(CockpitTraining.Default(), exam ? TrainingMode.Exam : TrainingMode.Training, _ => CockpitChecklist.Kind, new CockpitRules());
+        var takeoff = new TakeoffRun { Session = session, Run = run, Language = language, Exam = exam };
+        run.Start();
+        foreach (var step in CockpitChecklist.Steps.Take(steps))
+            run.DeviceActed(id, step.Action.ToString(), 0, _ => null, new Dictionary<string, double>());
+        foreach (var step in CockpitChecklist.Steps.Take(steps)) session.Execute(id, step.Action, out _);
+        string action = null;
+        run.Mistake += (_, code) => { takeoff.Codes.Add(code); takeoff.LastCode = code; takeoff.LastAction = action; };
+        session.Performed += e =>
+        {
+            action = e.Action.ToString();
+            run.DeviceActed(e.EquipmentId, action, 0, _ => null, new Dictionary<string, double> { [CockpitRules.AirspeedSignal] = e.Before.AirspeedKnots });
+        };
+        session.Rejected += r => { action = r.Action.ToString(); run.Refused(r.EquipmentId, action); };
+        return takeoff;
     }
 }

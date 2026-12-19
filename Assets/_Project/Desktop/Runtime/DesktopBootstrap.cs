@@ -76,7 +76,8 @@ namespace WorkplaceStudio.Desktop
                 if (content == null) throw new InvalidDataException("Desktop content catalogue was not found.");
                 catalogue = TrainingJson.Read<Catalogue>(content.text);
                 if (catalogue.formatVersion != 1) throw new InvalidDataException("Unsupported content catalogue version.");
-                foreach (var item in catalogue.environments) TrainingValidation.Project(item);
+                // The shipped rooms are formatVersion 1: their bed lessons become trainings here, as an opened project's do.
+                foreach (var item in catalogue.environments) { TrainingMigration.Upgrade(item); TrainingValidation.Project(item); }
                 NursingPack.ConfigureLibrary(catalogue, Application.streamingAssetsPath);
                 settings = StudioSettings.Load(StudioPaths.SettingsFile);
                 recent = RecentScenes.Load(StudioPaths.RecentFile);
@@ -140,8 +141,7 @@ namespace WorkplaceStudio.Desktop
             focusToggle = Button("Focus view", ToggleFocusView); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
             toolbar.Add(Box("toolbar-spacer"));
             var lessons = Group("toolbar-actions");
-            trainingButton = Button("Training ▾", () => ShowLessonMenu(false), "lesson-button"); lessons.Add(trainingButton);
-            examButton = Button("Exam ▾", () => ShowLessonMenu(true), "lesson-button"); lessons.Add(examButton);
+            trainingButton = Button("Training", () => ShowTrainingMenu(trainingButton), "lesson-button"); lessons.Add(trainingButton);
             lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
             var body = Box("workspace-body"); workspace.Add(body);
@@ -169,7 +169,7 @@ namespace WorkplaceStudio.Desktop
         }
         void UpdatePanels()
         {
-            sidebar.style.display = explorerOpen && activeExam == null && equipmentPractice == null ? DisplayStyle.Flex : DisplayStyle.None;
+            sidebar.style.display = explorerOpen && !RunningExam && equipmentPractice == null ? DisplayStyle.Flex : DisplayStyle.None;
             inspector.style.display = inspectorOpen || equipmentPractice != null ? DisplayStyle.Flex : DisplayStyle.None;
             explorerToggle.EnableInClassList("selected", explorerOpen);
             inspectorToggle.EnableInClassList("selected", inspectorOpen);
@@ -202,8 +202,8 @@ namespace WorkplaceStudio.Desktop
         // the overview. The previous scene is hidden meanwhile; it is disposed on success and shown again on failure.
         async Task<bool> LoadEnvironment(TrainingProject next, string model, string directory, bool fit, CancellationToken token)
         {
-            // The lesson ends before the old scene goes: its cabin lives under the aircraft node, outside the scene root.
-            EndCockpitLesson();
+            // The run ends before the old scene goes: the cockpit's cabin lives under the aircraft node, outside the scene root.
+            StopTraining();
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); navigation.Ready = false; busy = true;
             StopForge(); ResetHotspotVideo();
             if (environment != null) environment.Root.SetActive(false);
@@ -247,9 +247,7 @@ namespace WorkplaceStudio.Desktop
             if (project == null || busy || equipmentPractice != null) return;
             CloseDrawer();
             CloseClusterList();
-            CloseLessonMenu();
-            EndCockpitLesson();
-            CloseTraining();
+            StopTraining();
             CancelDevicePlacing(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
             if (edit) previewFocus = null;
@@ -260,7 +258,7 @@ namespace WorkplaceStudio.Desktop
         }
         void RenderTree(string query = "")
         {
-            tree.Clear(); if (project == null || activeExam != null) return;
+            tree.Clear(); if (project == null || Running) return;
             AddEquipmentTree();
             if (editing)
             {
@@ -317,7 +315,7 @@ namespace WorkplaceStudio.Desktop
         void GoTo(Pose pose, string area, Action after = null, bool keepSelection = false)
         {
             CloseClusterList();
-            if (activeExam != null || equipmentPractice != null || cockpitLesson != null) return;
+            if (Running || equipmentPractice != null) return;
             var (roomView, roomArea) = CaptureTrainingReturn();
             int request = ++navigationRevision; var origin = navigation.Capture();
             navigation.MoveTo(pose, result =>
@@ -379,7 +377,7 @@ namespace WorkplaceStudio.Desktop
         void ActivateHotspot(string id, bool moveToArea)
         {
             CloseClusterList();
-            if (project == null || busy || activeExam != null || equipmentPractice != null) return;
+            if (project == null || busy || Running || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             Action show = () =>
@@ -395,7 +393,7 @@ namespace WorkplaceStudio.Desktop
         }
         void FocusHotspot(string id)
         {
-            if (project == null || busy || activeExam != null || equipmentPractice != null) return;
+            if (project == null || busy || Running || equipmentPractice != null) return;
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             piko?.NotifyHotspotVisited(id);
@@ -444,19 +442,17 @@ namespace WorkplaceStudio.Desktop
         void UpdateContext()
         {
             if (project == null) return;
-            bool canAddBedLesson = editing && project.equipment.Any(d => d.kind == "bed");
-            trainingButton.style.display = canAddBedLesson || project.bedTrainings.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            examButton.style.display = canAddBedLesson || project.bedExams.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            hap?.SetShown("hap-training", project.bedTrainings.Count + project.bedExams.Count > 0 || environment?.Cockpit != null);
+            trainingButton.style.display = HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
+            hap?.SetShown("hap-training", HasTrainings);
             hap?.SetOn("hap-points", settings.showPoints);
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));
-            modeLabel.text = activeExam != null ? "Exam" : (editing ? "Editor" : "Preview") + " · " + (navigation.Spectator ? "Spectator · WASD · Shift/Ctrl: up/down" : "Walking · WASD") + " · " + project.editor.zones.Count + " areas / " + project.editor.hotspots.Count + " points";
+            modeLabel.text = RunningExam ? "Exam" : (editing ? "Editor" : "Preview") + " · " + (navigation.Spectator ? "Spectator · WASD · Shift/Ctrl: up/down" : "Walking · WASD") + " · " + project.editor.zones.Count + " areas / " + project.editor.hotspots.Count + " points";
         }
         void RenderInspector()
         {
             if (equipmentPractice != null) { RenderEquipmentPractice(); return; }
-            if (editing || selectedHotspot != videoHotspot?.id || activeExam != null) ResetHotspotVideo();
+            if (editing || selectedHotspot != videoHotspot?.id || Running) ResetHotspotVideo();
             inspector.Clear(); if (project == null) { HideSceneCard(); return; }
             if (PreviewLayout) { RenderSceneCard(); return; }
             HideSceneCard();
@@ -470,7 +466,7 @@ namespace WorkplaceStudio.Desktop
                 inspector.Add(Label(editing ? "Edit hotspot" : "Training information", "eyebrow"));
                 if (editing) { HotspotForm(spot, false); return; }
                 inspector.Add(Label(spot.title, "panel-title")); inspector.Add(Label(spot.description, "description"));
-                if (activeExam == null) AddEquipmentPracticeButton(spot);
+                if (!Running) AddEquipmentPracticeButton(spot);
                 AddHotspotVideoPreview(spot);
                 AddHotspotEquipment(spot);
                 inspector.Add(Button("Close", () => { selectedHotspot = null; RenderInspector(); }));
@@ -606,7 +602,7 @@ namespace WorkplaceStudio.Desktop
         }
         void RenderMarkers()
         {
-            markerLayer.Clear(); pins.Clear(); if (project == null || activeExam != null) return;
+            markerLayer.Clear(); pins.Clear(); if (project == null || Running) return;
             for (int i = 0; i < project.editor.hotspots.Count; i++)
             {
                 var spot = project.editor.hotspots[i];
@@ -663,14 +659,13 @@ namespace WorkplaceStudio.Desktop
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && devicePlacing == null)
                 shell.HandleEscape();
             UpdateScenePreview();
-            UpdateCockpitLesson();
+            UpdateTrainingCards();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             UpdateDevicePlacing();
             string hint = MovementHint();
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();
-            UpdateTrainingGuide();
             UpdateHotspotVideo();
             foreach (var pair in pins)
             {

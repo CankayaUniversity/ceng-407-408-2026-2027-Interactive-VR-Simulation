@@ -269,6 +269,7 @@ namespace WorkplaceStudio.Core
             states[id].AirspeedKnots = Math.Max(0, Math.Min(200, knots));
         }
         public EquipmentState Read(string id) =>states.TryGetValue(id, out var state) ? state.Snapshot() : null;
+        public string KindOf(string id) => definitions.TryGetValue(id, out var definition) ? definition.kind : null;
         public void StartBedTraining(string id)
         {
             if (!definitions.TryGetValue(id, out var bed) || bed.kind != "bed")

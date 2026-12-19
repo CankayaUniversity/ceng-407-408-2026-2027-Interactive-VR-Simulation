@@ -88,5 +88,16 @@ static partial class Program
             Check(composite.Check(null, "cockpit", EquipmentAction.MasterOn.ToString(), 0, noSignals) == null);
             composite.Reset();
         });
+        Test("CatalogueSatisfiedByState", () =>
+        {
+            var catalogue = FullCatalogue();
+            Check(catalogue.Satisfied("bed", BedTask.Backrest, 30, new EquipmentState { BackrestDegrees = 30 }));
+            Check(!catalogue.Satisfied("bed", BedTask.Backrest, 45, new EquipmentState { BackrestDegrees = 30 }));
+            Check(catalogue.Satisfied("pump", PracticeTasks.PowerOn, 0, new EquipmentState { Powered = true }));
+            Check(!catalogue.Satisfied("cockpit", EquipmentAction.MasterOn.ToString(), 0, new EquipmentState()));
+            Check(!catalogue.Satisfied("bed", BedTask.Backrest, 30, null));
+            var session = new EquipmentSession(new[] { new EquipmentDefinition { id = "b", kind = "bed", title = "Bed", nodeName = "b" } });
+            Check(session.KindOf("b") == "bed" && session.KindOf("x") == null);
+        });
     }
 }

@@ -247,7 +247,7 @@ namespace WorkplaceStudio.Desktop
         void ShowHome(bool openLibrary = false)
         {
             // Before the scene is unloaded: the lesson's cabin lives under the aircraft node, outside the scene root.
-            EndCockpitLesson();
+            StopTraining();
             bool fromScene = project != null;
             entering?.Stop(); entering = null;
             sceneOpen = false; StopForge();
@@ -380,7 +380,7 @@ namespace WorkplaceStudio.Desktop
 
         void UnloadEnvironment()
         {
-            EndCockpitLesson();
+            StopTraining();
             CloseSession();
             environment?.Dispose(); environment = null;
             loadedProject = null; loadedKey = null; backdrop = null;

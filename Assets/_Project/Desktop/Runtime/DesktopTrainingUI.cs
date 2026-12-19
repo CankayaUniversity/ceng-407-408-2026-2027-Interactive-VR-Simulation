@@ -1,343 +1,177 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
+    // The training screen of every scene: the Training entry (toolbar and control bar), the start card of the offered
+    // training, and the step and result cards of the run the TrainingRunner component drives. The cockpit's flight,
+    // ring and look are added in DesktopCockpitLesson.cs.
     public sealed partial class DesktopBootstrap
     {
-        Button trainingButton, examButton, endTrainingButton;
-        BedTraining activeExam;
-        VisualElement examCard;
-        VisualElement trainingCard;
-        Label trainingHint, trainingAngle, trainingMarker;
-        BedTraining activeTraining;
-        Transform trainingTarget;
-        bool foundTrainingBed;
-        VisualElement lessonMenu;
-        Button lessonMenuButton;
+        TrainingRunner trainingRunner;
+        Button trainingButton;
+        VisualElement trainingStartCard, trainingStepCard, trainingResultCard, trainingDim;
+        // The training whose start card shows; null offers the scene's default.
+        string offeredTraining, startCardFor;
+        PikoLanguage startCardLanguage;
 
-        List<BedTraining> Lessons(bool exam) => exam ? project.bedExams : project.bedTrainings;
+        bool Running => trainingRunner?.Active == true;
+        bool RunningExam => Running && trainingRunner.Mode == TrainingMode.Exam;
+        internal TrainingRunner Runner => trainingRunner;
+        PikoLanguage TrainingLanguage => PikoText.Parse(settings.pikoLanguage);
+        Training OfferedTraining => trainingRunner == null ? null : offeredTraining != null ? trainingRunner.Find(offeredTraining) : trainingRunner.Default;
+        bool HasTrainings => trainingRunner != null && trainingRunner.Trainings.Count > 0;
 
-        void ShowLessonMenu(bool exam)
+        TrainingRunner NewTrainingRunner()
         {
-            if (project == null || busy || activeExam != null) return;
-            var button = exam ? examButton : trainingButton;
-            if (editing)
-            {
-                bool alreadyOpen = button == lessonMenuButton;
-                CloseLessonMenu();
-                if (!alreadyOpen) ShowAuthoringMenu(button, exam);
-                return;
-            }
-            var menu = new GenericDropdownMenu();
-            foreach (var lesson in Lessons(exam))
-                menu.AddItem(lesson.title, !exam && lesson == activeTraining, () =>
-                {
-                    if (exam) BeginBedExam(lesson);
-                    else BeginBedTraining(lesson);
-                });
-            DropDown(menu, button);
+            var runner = new TrainingRunner();
+            runner.Started += OnTrainingStarted;
+            runner.Ended += OnTrainingEnded;
+            runner.Changed += RenderTrainingCards;
+            return runner;
         }
 
-        // Preview's Training (the control bar): one menu with the trainings, then the exams, each group under its
-        // heading. An empty group is left out. The menu keeps only the first of rows that share a name (a training
-        // and an exam often do), so a repeated name gets trailing no-break spaces: it looks the same.
-        void ShowPreviewLessonMenu(VisualElement anchor)
+        void StopTraining() => trainingRunner?.Stop();
+
+        // The scene's trainings; choosing one shows its start card (in Preview).
+        void ShowTrainingMenu(VisualElement anchor)
         {
-            if (project == null || busy || activeExam != null || anchor == null) return;
+            if (project == null || busy || Running || anchor == null || !HasTrainings) return;
             var menu = new GenericDropdownMenu();
             var names = new HashSet<string>();
-            string Unique(string text)
+            var offered = OfferedTraining;
+            foreach (var training in trainingRunner.Trainings)
             {
-                var name = string.IsNullOrEmpty(text) ? "Untitled" : text;
+                var name = training.title?.In(TrainingLanguage);
+                if (string.IsNullOrEmpty(name)) name = "Untitled";
+                // The menu keeps only the first of rows that share a name: a repeated name gets trailing no-break spaces.
                 while (!names.Add(name)) name += "\u00a0";
-                return name;
+                var id = training.id;
+                menu.AddItem(name, offered?.id == id, () => OfferTraining(id));
             }
-            bool any = false, cockpit = environment?.Cockpit != null;
-            foreach (var (exam, heading) in new[] { (false, "Training"), (true, "Exam") })
+            DropDown(menu, anchor);
+        }
+
+        void OfferTraining(string id)
+        {
+            if (editing) SetMode(false);
+            offeredTraining = id; startCardFor = null;
+            UpdateTrainingCards();
+        }
+
+        // Every frame: the start card comes and goes with Preview; the cockpit's extras follow the run.
+        void UpdateTrainingCards()
+        {
+            var offered = OfferedTraining;
+            bool offer = offered != null && !Running && project != null && PreviewLayout && !busy && forge == null;
+            if (!offer) { trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null; }
+            else if (trainingStartCard == null || startCardFor != offered.id || startCardLanguage != TrainingLanguage)
             {
-                var lessons = Lessons(exam);
-                if (lessons.Count == 0 && !cockpit) continue;
-                if (any) menu.AddSeparator("");
-                menu.AddDisabledItem(Unique(heading), false);
-                foreach (var lesson in lessons)
-                    menu.AddItem(Unique(lesson.title), !exam && lesson == activeTraining, () =>
-                    {
-                        if (exam) BeginBedExam(lesson);
-                        else BeginBedTraining(lesson);
-                    });
-                if (cockpit) menu.AddItem(Unique(CockpitText.Get(CockpitLanguage, exam ? "menuExam" : "menuTraining")), false, () => BeginCockpitLesson(exam));
-                any = true;
+                trainingStartCard?.RemoveFromHierarchy();
+                startCardFor = offered.id; startCardLanguage = TrainingLanguage;
+                var id = offered.id;
+                Action close = id == trainingRunner.Default?.id ? (Action)null : () => { offeredTraining = null; UpdateTrainingCards(); };
+                trainingStartCard = TrainingCards.Start(offered, startCardLanguage, mode => BeginTraining(id, mode), close);
+                stage.Add(trainingStartCard);
             }
-            if (any) DropDown(menu, anchor);
+            UpdateCockpitLesson();
         }
 
-        void CloseLessonMenu()
+        void BeginTraining(string id, TrainingMode mode)
         {
-            if (lessonMenu == null) return;
-            root.UnregisterCallback<PointerDownEvent>(DismissLessonMenu, TrickleDown.TrickleDown);
-            lessonMenu.RemoveFromHierarchy();
-            lessonMenu = null;
-            lessonMenuButton = null;
+            if (trainingRunner == null || project == null || busy || Running) return;
+            CloseDrawer(); CloseClusterList(); CloseCard();
+            navigationRevision++; navigation.ReleasePointer();
+            trainingRunner.Start(id, mode);
         }
 
-        void DismissLessonMenu(PointerDownEvent evt)
+        // Also for Again: the runner starts the same training over and the cards follow.
+        void OnTrainingStarted(TrainingRun run)
         {
-            var target = evt.target as VisualElement;
-            if (target != null && !lessonMenu.Contains(target) && target != lessonMenuButton && !lessonMenuButton.Contains(target))
-                CloseLessonMenu();
+            workspace.AddToClassList("cockpit-lesson");
+            workspace.EnableInClassList("cockpit-exam", RunningExam);
+            trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null;
+            trainingDim?.RemoveFromClassList("cockpit-dim--shown");
+            RemoveTrainingCards();
+            selectedHotspot = selectedEquipment = null;
+            StartCockpitFlight();
+            RenderTrainingCards();
+            RenderInspector(); RenderMarkers(); UpdateContext(); UpdatePanels();
+            UpdateScenePreview();
         }
 
-        void ShowAuthoringMenu(Button opener, bool exam)
+        void OnTrainingEnded(TrainingRun run)
         {
-            lessonMenuButton = opener;
-            lessonMenu = Box("lesson-menu-layer");
-            lessonMenu.pickingMode = PickingMode.Ignore;
-            root.Add(lessonMenu);
-            root.RegisterCallback<PointerDownEvent>(DismissLessonMenu, TrickleDown.TrickleDown);
+            EndCockpitLesson();
+            workspace?.RemoveFromClassList("cockpit-lesson"); workspace?.RemoveFromClassList("cockpit-exam");
+            RemoveTrainingCards();
+            trainingDim?.RemoveFromHierarchy(); trainingDim = null;
+            if (destroyed || hap == null) return;
+            if (project != null) { RenderInspector(); RenderMarkers(); UpdateContext(); UpdatePanels(); }
+            UpdateScenePreview(); UpdateTrainingCards();
+        }
 
-            var list = new ScrollView(); list.AddToClassList("lesson-menu"); lessonMenu.Add(list);
-            var templates = new ScrollView(); templates.AddToClassList("lesson-menu"); lessonMenu.Add(templates);
-            templates.style.display = DisplayStyle.None;
-            var size = root.contentRect.size;
-            float width = Mathf.Min(224f, size.x / 2);
-            var anchor = root.WorldToLocal(new Vector2(opener.worldBound.xMin, opener.worldBound.yMax));
-            float left = Mathf.Clamp(anchor.x, 0, size.x - width);
-            if (left + 2 * width > size.x) left = Mathf.Max(width, left);
-            list.style.left = left; list.style.top = anchor.y; list.style.width = width;
-            list.style.maxHeight = Mathf.Max(32, size.y - anchor.y);
+        void RemoveTrainingCards()
+        {
+            trainingStepCard?.RemoveFromHierarchy(); trainingStepCard = null;
+            trainingResultCard?.RemoveFromHierarchy(); trainingResultCard = null;
+            RemoveCockpitCards();
+        }
 
-            Button first = null;
-            foreach (var lesson in Lessons(exam))
+        // The card the run is at: the step card, the cockpit's flight card while it flies, the result card (under the dim)
+        // once the run is finished and the cockpit, if any, has landed its flight.
+        void RenderTrainingCards()
+        {
+            if (!Running || stage == null) return;
+            var language = TrainingLanguage;
+            var lesson = cockpitLesson;
+            if (lesson != null && lesson.Phase == CockpitPhase.Flying)
             {
-                var item = Button(lesson.title, () => { CloseLessonMenu(); EditBedLesson(lesson, exam); });
-                item.RegisterCallback<PointerEnterEvent>(_ => templates.style.display = DisplayStyle.None);
-                item.RegisterCallback<FocusInEvent>(_ => templates.style.display = DisplayStyle.None);
-                list.Add(item); first ??= item;
+                if (cockpitFlightCard == null) { RemoveTrainingCards(); BuildCockpitFlightCard(); }
+                return;
             }
-            Button add = null;
-            void OpenTemplates()
+            if (trainingRunner.Run.Finished && (lesson == null || lesson.Phase == CockpitPhase.Result))
             {
-                float top = Mathf.Clamp(root.WorldToLocal(add.worldBound.min).y, 0, Mathf.Max(0, size.y - 44));
-                bool openRight = left + 2 * width <= size.x;
-                templates.style.width = width;
-                templates.style.left = openRight ? left + width : Mathf.Max(0, left - width);
-                templates.style.top = top; templates.style.maxHeight = size.y - top;
-                templates.style.display = DisplayStyle.Flex;
+                if (trainingResultCard != null) return;
+                RemoveTrainingCards();
+                if (trainingDim == null) { trainingDim = Box("cockpit-dim"); trainingDim.pickingMode = PickingMode.Ignore; stage.Add(trainingDim); }
+                var dim = trainingDim;
+                // The class comes on the next tick, so the opacity transition has a start to run from.
+                dim.schedule.Execute(() => dim.AddToClassList("cockpit-dim--shown"));
+                trainingResultCard = TrainingCards.Result(trainingRunner, language, AgainTraining, StopTraining);
+                AddCockpitTime(trainingResultCard);
+                stage.Add(trainingResultCard);
+                return;
             }
-            void FocusTemplates() { OpenTemplates(); templates.contentContainer.Q<Button>()?.Focus(); }
-            add = Button(exam ? "Add default exam" : "Add default training", FocusTemplates, "add-default");
-            add.Add(Label("›", "submenu-arrow"));
-            add.RegisterCallback<PointerEnterEvent>(_ => OpenTemplates());
-            add.RegisterCallback<NavigationMoveEvent>(evt =>
-            {
-                if (evt.direction == NavigationMoveEvent.Direction.Right) { FocusTemplates(); evt.StopPropagation(); }
-            });
-            list.Add(add);
-            // The bundled definitions are the templates. The open project is an
-            // editable copy, so deleting its last scenario keeps the template available.
-            var defaults = catalogue.environments.SelectMany(room => exam ? room.bedExams : room.bedTrainings)
-                .GroupBy(lesson => lesson.title, StringComparer.OrdinalIgnoreCase);
-            foreach (var group in defaults)
-            {
-                var template = group.First();
-                templates.Add(Button(template.title, () => { CloseLessonMenu(); AddDefaultBedLesson(template, exam); }));
-            }
-            templates.RegisterCallback<NavigationMoveEvent>(evt =>
-            {
-                if (evt.direction == NavigationMoveEvent.Direction.Left)
-                { templates.style.display = DisplayStyle.None; add.Focus(); evt.StopPropagation(); }
-            });
-            lessonMenu.RegisterCallback<NavigationCancelEvent>(evt =>
-            { CloseLessonMenu(); opener.Focus(); evt.StopPropagation(); });
-            (first ?? add).Focus();
+            if (trainingResultCard != null || cockpitFlightCard != null) RemoveTrainingCards();
+            var card = TrainingCards.Step(trainingRunner, language, TrainingFeedback(), StopTraining);
+            AddCockpitReadout(card);
+            if (trainingStepCard?.parent == stage) { stage.Insert(stage.IndexOf(trainingStepCard), card); trainingStepCard.RemoveFromHierarchy(); }
+            else stage.Add(card);
+            trainingStepCard = card;
         }
 
-        void AddDefaultBedLesson(BedTraining template, bool exam)
+        void AgainTraining()
         {
-            var lessons = Lessons(exam);
-            var copy = template.Copy();
-            for (int number = 2; lessons.Any(item => string.Equals(item.title, copy.title, StringComparison.OrdinalIgnoreCase)); number++)
-            {
-                string suffix = $" ({number})";
-                copy.title = template.title.Substring(0, Math.Min(template.title.Length, 100 - suffix.Length)) + suffix;
-            }
-            var beds = project.equipment.Where(e => e.kind == "bed");
-            copy.equipmentId = (beds.FirstOrDefault(b => b.id == template.equipmentId) ?? beds.First()).id;
-            lessons.Add(copy);
-            Changed();
-            EditBedLesson(copy, exam);
+            if (Running) trainingRunner.Start(trainingRunner.Training.id, trainingRunner.Mode);
         }
 
-        void PrepareBedAttempt(BedTraining lesson)
+        // The cockpit's nudge first, then the latest mistake in the cockpit's words or the generic ones.
+        string TrainingFeedback()
         {
-            activeArea = null;
-            previousViews.Clear();
-            SetMode(false);
-            navigation.Apply(project.overview);
-            environment.Equipment.Session.StartBedTraining(lesson.equipmentId);
-            environment.Equipment.StepVisuals(1);
-        }
-
-        void BeginBedExam(BedTraining lesson)
-        {
-            activeExam = lesson;
-            workspace.AddToClassList("exam-running");
-            navigation.Spectator = project.navigationMode != "walking";
-            PrepareBedAttempt(lesson);
-            Message("");
-            examCard = Box("exam-card");
-            examCard.AddToClassList("training-card");
-            examCard.Add(Label(lesson.title, "training-heading"));
-            examCard.Add(Label("Patient · “" + lesson.patientRequest + "”", "training-request"));
-            examCard.Add(Label($"Set the backrest to {lesson.targetDegrees}°.", "training-angle"));
-            examCard.Add(Button("Finish exam", SubmitBedExam, "primary"));
-            stage.Add(examCard);
-        }
-
-        void SubmitBedExam()
-        {
-            if (activeExam == null) return;
-            var lesson = activeExam;
-            int submitted = environment.Equipment.Session.Read(lesson.equipmentId).BackrestDegrees;
-            bool passed = submitted == lesson.targetDegrees;
-            CloseExam();
-            SetMode(false);
-            Message("Exam submitted.");
-            ShowNotice(passed ? "Exam passed" : "Exam not passed",
-                $"{lesson.title}\nTarget: {lesson.targetDegrees}°\nSubmitted backrest angle: {submitted}°");
-        }
-
-        void CloseExam()
-        {
-            if (activeExam == null) return;
-            activeExam = null;
-            examCard?.RemoveFromHierarchy(); examCard = null;
-            workspace.RemoveFromClassList("exam-running");
-        }
-
-        void BeginBedTraining(BedTraining lesson)
-        {
-            PrepareBedAttempt(lesson);
-            var bed = environment.Equipment.Definitions.First(d => d.id == lesson.equipmentId);
-            var bedRoot = environment.Nodes[bed.nodeName];
-            trainingTarget = bedRoot.Find("NR_Bed_Controls");
-            activeTraining = lesson;
-            trainingCard = Box("training-card");
-            trainingCard.Add(Label(lesson.title, "training-heading"));
-            trainingCard.Add(Label("Patient · “" + lesson.patientRequest + "”", "training-request"));
-            trainingHint = Label("", "training-guidance"); trainingCard.Add(trainingHint);
-            trainingAngle = Label("", "training-angle"); trainingCard.Add(trainingAngle);
-            endTrainingButton = Button("Leave training", () => { CloseTraining(); RenderInspector(); }); trainingCard.Add(endTrainingButton);
-            stage.Add(trainingCard);
-            trainingMarker = Label(trainingTarget != null ? "Bed handset" : "Patient bed", "training-marker");
-            trainingMarker.style.visibility = Visibility.Hidden;
-            trainingMarker.pickingMode = PickingMode.Ignore; stage.Add(trainingMarker);
-            bool hasHandset = bedRoot.GetComponentInChildren<BedHandsetKey>() != null;
-            if (!hasHandset) trainingMarker.text = "Patient bed";
-            if (trainingTarget == null) trainingTarget = bedRoot;
-            trainingHint.text = hasHandset
-                ? "Piko · Walk to the foot of the bed and find the wired handset."
-                : "Piko · Approach the bed and open its controls.";
-            UpdateTrainingAngle(0);
-            trainingButton.EnableInClassList("selected", true);
-        }
-
-        void UpdateTrainingGuide()
-        {
-            if (trainingMarker == null || trainingTarget == null) return;
-            var view = navigation.View;
-            var point = view.WorldToViewportPoint(trainingTarget.position);
-            bool visible = point.z > view.nearClipPlane && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
-            if (visible)
-            {
-                var size = stage.contentRect.size;
-                var labelSize = trainingMarker.layout.size;
-                var anchor = new Vector2(point.x * size.x, (1 - point.y) * size.y);
-                var rect = new Rect(anchor - new Vector2(labelSize.x * .5f, labelSize.y + 8f), labelSize);
-                bool hasLayout = labelSize.x > 0 && labelSize.y > 0;
-                bool fits = hasLayout && (trainingTarget.name != "NR_Bed_Controls" || PlaceHandsetMarker(ref rect, size, preferSide: true));
-                if (fits)
-                {
-                    trainingMarker.style.left = rect.x;
-                    trainingMarker.style.top = rect.y;
-                }
-                trainingMarker.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
-            }
-            else trainingMarker.style.visibility = Visibility.Hidden;
-            if (!foundTrainingBed && visible && Vector3.Distance(view.transform.position, trainingTarget.position) < 1.8f)
-                ShowBedAdjustmentHint();
-        }
-
-        void ShowBedAdjustmentHint()
-        {
-            foundTrainingBed = true;
-            trainingHint.text = trainingTarget.GetComponentInChildren<BedHandsetKey>() != null
-                ? "Piko · Aim at ▲ and left-click. Each press raises the backrest by 15°. Use ▼ to lower it."
-                : "Piko · Use Raise backrest in the bed controls. Each press raises it by 15°.";
-        }
-
-        void UpdateTrainingAngle(int angle)
-        {
-            trainingAngle.text = $"Backrest  {angle}°   /   Target  {activeTraining.targetDegrees}°";
-        }
-
-        void TrackTrainingAction(EquipmentEvent evt)
-        {
-            if (activeTraining == null || evt.EquipmentId != activeTraining.equipmentId) return;
-            UpdateTrainingAngle(evt.After.BackrestDegrees);
-            if (evt.Action != EquipmentAction.RaiseBackrest && evt.Action != EquipmentAction.LowerBackrest) return;
-            if (evt.After.BackrestDegrees != activeTraining.targetDegrees) { ShowBedAdjustmentHint(); return; }
-            trainingHint.text = $"Piko · Training complete. You adjusted the backrest to {activeTraining.targetDegrees}°.";
-            trainingMarker.RemoveFromHierarchy(); trainingMarker = null;
-            activeTraining = null;
-            endTrainingButton.text = "Finish training";
-            navigation.ReleasePointer();
-            RenderInspector();
-        }
-
-        void CloseTraining()
-        {
-            trainingCard?.RemoveFromHierarchy(); trainingCard = null;
-            trainingMarker?.RemoveFromHierarchy(); trainingMarker = null;
-            trainingHint = trainingAngle = null; endTrainingButton = null;
-            activeTraining = null; trainingTarget = null; foundTrainingBed = false;
-            trainingButton?.EnableInClassList("selected", false);
-        }
-
-        void EditBedLesson(BedTraining lesson, bool exam)
-        {
-            selectedEquipment = null; placing = false;
-            navigation.ReleasePointer(); RevealInspector(); inspector.Clear();
-            string kind = exam ? "exam" : "training";
-            var lessons = Lessons(exam);
-            inspector.Add(Label("Edit " + kind, "panel-title"));
-            var title = new TextField(exam ? "Exam name" : "Training name") { value = lesson.title, maxLength = 100 };
-            var request = new TextField("Patient request") { value = lesson.patientRequest, maxLength = 300, multiline = true };
-            var beds = project.equipment.Where(e => e.kind == "bed").ToList();
-            var bed = new DropdownField("Patient bed", beds.Select(e => e.title).ToList(), beds.FindIndex(e => e.id == lesson.equipmentId));
-            var angle = new DropdownField("Target backrest angle", new List<string> { "15°", "30°", "45°", "60°", "75°", "90°" }, lesson.targetDegrees / 15 - 1);
-            inspector.Add(title); inspector.Add(request); inspector.Add(bed); inspector.Add(angle);
-            inspector.Add(Button("Apply " + kind, () =>
-            {
-                var name = title.value.Trim();
-                if (name.Length == 0 || string.IsNullOrWhiteSpace(request.value)) { Message($"Enter a {kind} name and a patient request."); return; }
-                if (lessons.Any(s => s != lesson && string.Equals(s.title, name, StringComparison.OrdinalIgnoreCase)))
-                { Message($"Choose a distinct {kind} name."); return; }
-                lesson.title = name; lesson.patientRequest = request.value.Trim(); lesson.targetDegrees = 15 * (angle.index + 1);
-                lesson.equipmentId = beds[bed.index].id;
-                Changed();
-            }, "primary"));
-            inspector.Add(Button("Cancel", RenderInspector));
-            inspector.Add(Button($"Delete {kind}…", () => ShowModal($"Delete {kind}?", lesson.title, "Delete", () =>
-            {
-                lessons.Remove(lesson);
-                Changed();
-            }, true), "danger"));
+            var language = TrainingLanguage;
+            bool exam = RunningExam;
+            var current = trainingRunner.Run.Current;
+            cockpitNudge = cockpitLesson == null ? null
+                : CockpitTraining.Nudge(language, exam, current, cockpitLesson.Rig.Session.Read(CockpitChecklist.EquipmentId).AirspeedKnots);
+            if (cockpitNudge != null) return cockpitNudge;
+            var mistake = trainingRunner.LastMistake;
+            if (mistake == null) return null;
+            var (code, action) = mistake.Value;
+            return (cockpitLesson != null ? CockpitTraining.Feedback(language, exam, code, action, current) : null)
+                ?? TrainingCards.MistakeText(language, exam, code);
         }
     }
 }
