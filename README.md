@@ -2,6 +2,10 @@
 
 **Dryrun** is a Çankaya University CENG 407/408 graduation project for 2026–2027. In the Windows desktop prototype, an instructor can teach a nursing task as a guided exercise, then assess the same skill in an exam that the learner completes independently.
 
+## Look
+
+The interface follows the redesign in `docs/superpowers/plans/2026-12-19-dryrun-redesign.md`: light and dark themes (the theme button is in Settings; the first launch follows Windows), one teal accent, Inter type. Screenshots from `desktop-tools/Run-HudTour.ps1 -Theme light|dark` are in `docs/assets/dryrun-*-light.png` and `dryrun-*-dark.png` (home, Create, Settings, scene, item picker, training editor).
+
 This release combines the nursing training and exam work with **Piko AI**. It includes a working bed handset and the first scenario, **Adjust the bed backrest**. A patient asks to sit up a little. The learner uses the handset at the foot of the bed to raise the backrest to **30°**.
 
 | Environment | What you can do |
