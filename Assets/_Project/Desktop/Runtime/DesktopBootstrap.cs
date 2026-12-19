@@ -248,7 +248,7 @@ namespace WorkplaceStudio.Desktop
             CloseDrawer();
             CloseClusterList();
             StopTraining();
-            CancelDevicePlacing(null);
+            libraryPlacer?.Cancel(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); editing = edit; placing = false;
             if (edit) previewFocus = null;
             selectedArea = selectedHotspot = null; previewButton.EnableInClassList("selected", !edit); editorButton.EnableInClassList("selected", edit);
@@ -539,7 +539,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedEquipment = null;
             if (!editing || busy || project.editor.hotspots.Count >= 100) return;
-            CancelDevicePlacing(null);
+            libraryPlacer?.Cancel(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); placing = true;
             Message("Click a model surface to place a hotspot. Press Esc to cancel.");
         }
@@ -557,7 +557,7 @@ namespace WorkplaceStudio.Desktop
             var point = stage.WorldToLocal(evt.position) - bounds.min;
             var ray = navigation.View.ViewportPointToRay(new Vector3(point.x / bounds.width, 1 - point.y / bounds.height));
             if (equipmentPractice != null) { UsePracticeSurface(ray, evt.pointerId); return; }
-            if (devicePlacing != null) { stagePointer = evt.position; UpdateDevicePlacing(); CommitDevicePlacing(); evt.StopPropagation(); return; }
+            if (libraryPlacer != null && libraryPlacer.Active) { stagePointer = evt.position; libraryPlacer.Update(); libraryPlacer.Commit(); evt.StopPropagation(); return; }
             if (!placing) { if (!editing) InspectEquipment(ray, pressHandsetKey: true); else SelectDeviceAt(ray); return; }
             if (!Physics.Raycast(ray, out var hit, 200, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) { Message("No model surface was selected."); return; }
             placing = false; inspector.Clear();
@@ -596,7 +596,39 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = null; Changed();
             }, "primary"));
             inspector.Add(Button("Cancel", RenderInspector));
-            if (!fresh) inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title + StepsDropped(spot.id), () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
+            if (!fresh)
+            {
+                if (libraryExport != null && libraryExport.CanAdd(spot, out _))
+                {
+                    inspector.Add(Label("Keeps the whole device (bed, pump, cockpit…) in your library, for every scene.", "muted"));
+                    Button addToLibrary = null;
+                    addToLibrary = Button("Add to library", () => AddHotspotToLibrary(spot, addToLibrary));
+                    inspector.Add(addToLibrary);
+                }
+                inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title + StepsDropped(spot.id), () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
+            }
+        }
+        async void AddHotspotToLibrary(Hotspot spot, Button button)
+        {
+            if (libraryExport == null) return;
+            button.SetEnabled(false);
+            Message("Adding to the library…");
+            try
+            {
+                var item = await libraryExport.Add(spot);
+                if (destroyed) return;
+                var title = item.title?.In(TrainingLanguage);
+                if (string.IsNullOrEmpty(title)) title = item.equipmentKind;
+                Message(title + " is in your library.");
+            }
+            catch (Exception error)
+            {
+                if (!destroyed) Message(error.Message);
+            }
+            finally
+            {
+                if (!destroyed && button.panel != null) button.SetEnabled(true);
+            }
         }
         void Changed()
         {
@@ -659,13 +691,13 @@ namespace WorkplaceStudio.Desktop
             // The navigation lets go of the mouse before this runs: the press that ended a capture closes nothing.
             bool wasCaptured = capturedLastFrame;
             capturedLastFrame = navigation != null && navigation.Captured;
-            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && devicePlacing == null)
+            if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && libraryPlacer?.Active != true)
                 shell.HandleEscape();
             UpdateScenePreview();
             UpdateTrainingCards();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
-            UpdateDevicePlacing();
+            libraryPlacer?.Update();
             string hint = MovementHint();
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();

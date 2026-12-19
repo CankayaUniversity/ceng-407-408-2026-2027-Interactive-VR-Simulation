@@ -22,17 +22,18 @@ namespace WorkplaceStudio.Desktop
         // A test hook: called first inside the binding, to make it fail.
         internal static Action BindFault;
         readonly List<Transform> aircraft = new List<Transform>();
+        Vector3 localForward, localUp, localRight, localEye;
 
         public EquipmentSession Session { get; private set; }
         public Transform Airframe { get; private set; }
         // The airframe and the roots lying wholly inside it: the cabin, the panel, the controls and their fixed parts,
         // not the airfield, the hangar or a runway mark that merely has its centre there.
         public IReadOnlyList<Transform> AircraftRoots => aircraft;
-        // World axes and the pilot's eye at creation: Forward toward the nose, Right of the pilot.
-        public Vector3 Forward { get; private set; }
-        public Vector3 Up { get; private set; }
-        public Vector3 Right { get; private set; }
-        public Vector3 Eye { get; private set; }
+        // World axes and the pilot's eye, kept in the rig's local space so they follow a moved or turned device.
+        public Vector3 Forward => transform.TransformDirection(localForward);
+        public Vector3 Up => transform.TransformDirection(localUp);
+        public Vector3 Right => transform.TransformDirection(localRight);
+        public Vector3 Eye => transform.TransformPoint(localEye);
         public bool HasNeedles => gauges.HasNeedles;
         public bool Animating => controls.Animating;
         // The face Studio drew for the gauge (null for a gauge it does not draw) and how long the drawing took.
@@ -44,7 +45,22 @@ namespace WorkplaceStudio.Desktop
         static bool Recognizes(LoadedScene scene, out Transform airframe, out List<Transform> roots)
         {
             airframe = null; roots = null;
-            if (scene == null || !scene.Nodes.TryGetValue("Airframe", out airframe) || airframe.parent == null) return false;
+            if (scene == null) return false;
+            if (scene.Nodes.TryGetValue("Airframe", out airframe) && airframe.parent != null && IsCockpit(airframe, out roots))
+                return true;
+            if (scene.Root != null)
+                foreach (var marker in scene.Root.GetComponentsInChildren<LibraryDeviceMarker>(true))
+                {
+                    if (marker.Item == null || !marker.Item.WholeModel) continue;
+                    var found = marker.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Airframe" && t.parent != null);
+                    if (found != null && IsCockpit(found, out roots)) { airframe = found; return true; }
+                }
+            airframe = null; roots = null;
+            return false;
+        }
+
+        static bool IsCockpit(Transform airframe, out List<Transform> roots)
+        {
             roots = airframe.parent.Cast<Transform>().ToList();
             var below = roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true).Where(t => t != r)).Select(t => t.name);
             return CockpitRecognition.Recognize(roots.Select(r => r.name), below);
@@ -81,14 +97,18 @@ namespace WorkplaceStudio.Desktop
         void Bind(Transform airframe, List<Transform> roots, IReadOnlyDictionary<string, Transform> nodes, Transform yoke)
         {
             Airframe = airframe;
-            Up = Vector3.up;
+            var up = Vector3.up;
             // The column reaches toward the pilot: from the middle of its box to its origin is forward.
             var toNose = yoke.position - BoxOf(yoke).center;
             toNose.y = 0;
-            if (toNose.sqrMagnitude < 1e-8f) toNose = Vector3.ProjectOnPlane(airframe.forward, Up);
-            Forward = toNose.sqrMagnitude < 1e-8f ? Vector3.forward : toNose.normalized;
-            Right = Vector3.Cross(Up, Forward);
-            Eye = yoke.position - Forward * .79f + Up * .43f;
+            if (toNose.sqrMagnitude < 1e-8f) toNose = Vector3.ProjectOnPlane(airframe.forward, up);
+            var forward = toNose.sqrMagnitude < 1e-8f ? Vector3.forward : toNose.normalized;
+            var right = Vector3.Cross(up, forward);
+            var eye = yoke.position - forward * .79f + up * .43f;
+            localForward = transform.InverseTransformDirection(forward);
+            localUp = transform.InverseTransformDirection(up);
+            localRight = transform.InverseTransformDirection(right);
+            localEye = transform.InverseTransformPoint(eye);
 
             aircraft.Add(airframe);
             var hull = BoxOf(airframe);
@@ -100,10 +120,10 @@ namespace WorkplaceStudio.Desktop
                 if (hull.Contains(box.min) && hull.Contains(box.max)) aircraft.Add(root);
             }
 
-            controls = new CockpitControls(airframe, nodes, Forward, Up, Right);
-            gauges = new CockpitGauges(airframe, transform, nodes, Eye, Up);
+            controls = new CockpitControls(airframe, nodes, forward, up, right);
+            gauges = new CockpitGauges(airframe, transform, nodes, eye, up);
             // The drawing is cosmetic: whatever it does, the cockpit binds (and the painter undoes its own work).
-            try { dials = new CockpitDialPainter(nodes, Eye, Up, DialFault); }
+            try { dials = new CockpitDialPainter(nodes, eye, up, DialFault); }
             catch (Exception problem) { Debug.LogError("Cockpit dial faces failed, the model's own faces stay: " + problem); dials = null; }
             if (dials != null && !dials.Failed) Debug.Log("Cockpit dial faces drawn in " + dials.Milliseconds.ToString("0") + " ms");
             Session = new EquipmentSession(new[] { CockpitChecklist.Definition() });

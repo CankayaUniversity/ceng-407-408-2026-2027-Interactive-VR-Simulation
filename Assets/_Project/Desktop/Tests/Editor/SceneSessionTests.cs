@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -9,11 +10,32 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using WorkplaceStudio.Core;
 using WorkplaceStudio.Desktop;
+using Object = UnityEngine.Object;
+using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Tests
 {
     public sealed class SceneSessionTests
     {
+        sealed class LibraryHostStub : ILibraryHost
+        {
+            public Func<Ray?> Ray;
+            public readonly List<string> Messages = new List<string>();
+            public int Begun, ChangedCount, BoundUI;
+            public string SelectedDevice;
+            public bool CanPlace => true;
+            public void BeginPlacing() => Begun++;
+            public Ray? PointerRay() => Ray();
+            public void Message(string text) => Messages.Add(text);
+            public void Confirm(string title, string text, Action accepted) => accepted();
+            public void Changed() => ChangedCount++;
+            public void SelectDevice(string id) => SelectedDevice = id;
+            public string ActiveArea { get; set; }
+            public void BindEquipmentUI() => BoundUI++;
+            public void ReopenSession() { }
+            public PikoLanguage Language => PikoLanguage.English;
+        }
+
         sealed class Stub : ISceneComponent
         {
             public int Attached, Detached;
@@ -92,6 +114,67 @@ namespace WorkplaceStudio.Tests
             Assert.That(new[] { one.Attached, two.Attached }, Is.EqualTo(new[] { 1, 1 }));
             session.Dispose(); session.Dispose();
             Assert.That(new[] { one.Detached, two.Detached }, Is.EqualTo(new[] { 1, 1 }));
+        }
+
+        [UnityTest] public IEnumerator LibraryPlacerPlacesTurnsAndDetachesCleanly()
+        {
+            yield return new EnterPlayMode();
+            yield return LibraryPlacerPlacesTurnsAndDetachesCleanlyInPlayMode();
+        }
+
+        IEnumerator LibraryPlacerPlacesTurnsAndDetachesCleanlyInPlayMode()
+        {
+            var origin = new Vector3(-5000f, 0f, 5000f);
+            var root = new GameObject("Placer test root"); made.Add(root);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetParent(root.transform);
+            floor.transform.position = origin + new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(10f, 1f, 10f);
+            var navGo = new GameObject("Placer test nav"); made.Add(navGo);
+            var nav = navGo.AddComponent<DesktopNavigation>(); nav.Initialize();
+            nav.Apply(new Pose { position = Coordinates.ToSource(origin + new Vector3(0f, 2f, 2f)), target = Coordinates.ToSource(origin) });
+            Physics.SyncTransforms();
+
+            var project = new TrainingProject { environmentId = "test-room" };
+            var scene = new LoadedScene(root, new Bounds(origin, new Vector3(10f, 1f, 10f)));
+            var host = new LibraryHostStub { Ray = () => nav.View.ViewportPointToRay(new Vector3(.5f, .5f)) };
+            var placer = new LibraryPlacer(host);
+            var session = SceneSession.Open(new SceneContext { Scene = scene, Project = project, Navigation = nav }, new ISceneComponent[] { placer });
+            try
+            {
+                placer.Start(new LibraryItem { equipmentKind = "waste" });
+                Assert.That(placer.Active, Is.True);
+                for (float until = Time.realtimeSinceStartup + 5f; !placer.Ready && Time.realtimeSinceStartup < until;) yield return null;
+                Assert.That(placer.Ready, Is.True);
+                placer.Update();
+                Assert.That(placer.GhostVisible, Is.True);
+                Assert.That(placer.Mount, Is.EqualTo(DevicePlacement.Floor));
+                placer.Turn(LibraryPlacer.TurnStep);
+                placer.Commit();
+
+                Assert.That(placer.Active, Is.False);
+                Assert.That(project.equipment.Select(e => e.id), Is.EqualTo(new[] { "waste-01" }));
+                Assert.That(project.editor.zones.Count, Is.EqualTo(1));
+                Assert.That(project.editor.hotspots.Count, Is.EqualTo(1));
+                Assert.That(host.BoundUI, Is.EqualTo(1));
+                Assert.That(host.ChangedCount, Is.EqualTo(1));
+                Assert.That(host.SelectedDevice, Is.EqualTo("waste-01"));
+                Assert.That(host.ActiveArea, Is.EqualTo(project.editor.zones[0].id));
+
+                float yawBefore = project.equipment[0].placement.yawDegrees;
+                placer.Turn(project.equipment[0], LibraryPlacer.TurnStep);
+                Assert.That(project.equipment[0].placement.yawDegrees, Is.Not.EqualTo(yawBefore));
+                Assert.That(host.ChangedCount, Is.EqualTo(2));
+
+                placer.Start(new LibraryItem { equipmentKind = "oxygen" });
+                for (float until = Time.realtimeSinceStartup + 5f; !placer.Ready && Time.realtimeSinceStartup < until;) yield return null;
+                Assert.That(placer.Active, Is.True);
+                host.Messages.Clear();
+                session.Dispose();
+                Assert.That(placer.Active, Is.False);
+                Assert.That(host.Messages, Is.Empty);
+            }
+            finally { session.Dispose(); scene.Dispose(); }
         }
 
         [Test] public void NoEnvironmentIdCompares()

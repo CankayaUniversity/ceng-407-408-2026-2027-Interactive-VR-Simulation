@@ -150,7 +150,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         internal static async Task<EquipmentPracticeScene> Create(Transform source, GltfImport importer,
-            EquipmentDefinition definition, CancellationToken cancellation)
+            EquipmentDefinition definition, CancellationToken cancellation, string sceneModel = null)
         {
             var staging = new GameObject("Practice import");
             staging.SetActive(false);
@@ -163,7 +163,7 @@ namespace WorkplaceStudio.Desktop
                 if (definition.library != null)
                 {
                     // A library device is built on its own, at its place in the room.
-                    await LibraryDevices.Create(definition, staging.transform, DetailMaterials.FindTemplate(source), practice: true, cancellation);
+                    await LibraryDevices.Create(definition, staging.transform, DetailMaterials.FindTemplate(source), practice: true, cancellation, sceneModel);
                 }
                 else
                 {

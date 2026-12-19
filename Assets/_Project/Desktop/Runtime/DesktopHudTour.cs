@@ -19,6 +19,8 @@ namespace WorkplaceStudio.Desktop
     // (desktop-tools/Run-HudTour.ps1 -Only scene).
     // "--hud-tour-only cockpit" flies the takeoff training and then the exam in Pist 27's cockpit (v2)
     // (desktop-tools/Run-HudTour.ps1 -Only cockpit).
+    // "--hud-tour-only library" exports the cockpit and the nursing-room bed to the shared library
+    // (desktop-tools/Run-HudTour.ps1 -Only library).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -292,6 +294,40 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
+        // Exports the cockpit (Pist 27 v2) and the shipped nursing-room bed into the shared library.
+        IEnumerator LibraryTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
+        {
+            yield return wait(120f, () => home.FogGone && !LoadRunning);
+            bool failed = false;
+            IEnumerator Export(SceneEntry entry, string label, Func<Hotspot, bool> match, Func<bool> ready = null)
+            {
+                void Fail(string message) { failed = true; Debug.LogError("HUD tour: library export failed: " + message); }
+                if (entry == null) { Fail("missing " + label); yield break; }
+                if (project != null) { GoHome(false); yield return wait(10f, () => home.Visible); }
+                var opening = EnterScene(entry, EnterMode.Open);
+                yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy && (ready == null || ready()));
+                if (project == null || libraryExport == null || (ready != null && !ready())) { Fail(label + " did not open"); yield break; }
+                var spot = project.editor.hotspots.FirstOrDefault(match);
+                if (spot == null) { Fail("no exportable hotspot in " + label); yield break; }
+                var task = libraryExport.Add(spot);
+                yield return wait(120f, () => task.IsCompleted);
+                if (!task.IsCompleted) { Fail("timed out on " + label); yield break; }
+                if (task.IsFaulted) { Fail(task.Exception?.GetBaseException().Message); yield break; }
+                var item = task.Result;
+                var bytes = new FileInfo(LibraryIndex.FileOf(StudioPaths.Library, item.sha256)).Length;
+                Debug.Log("HUD tour: library export " + item.equipmentKind + " " + item.sha256 + " " + bytes);
+            }
+            var cockpit = scenes.FirstOrDefault(s => s.IsUserScene && s.Folder != null
+                && Path.GetFileName(s.Folder).StartsWith("ai-pist-27", StringComparison.Ordinal)
+                && Path.GetFileName(s.Folder).EndsWith("-v2", StringComparison.Ordinal));
+            yield return Export(cockpit, "cockpit", s => libraryExport.CanAdd(s, out _), () => environment?.Cockpit != null);
+            if (failed) yield break;
+            var nursing = scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room");
+            yield return Export(nursing, "nursing room", s => libraryExport.CanAdd(s, out var kind) && kind == "bed");
+            if (failed) yield break;
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
         // What a click at the control's centre would pick, for the tour's log.
         string PickedAt(string control)
         {
@@ -348,6 +384,11 @@ namespace WorkplaceStudio.Desktop
             if (HudTourOnly() == "cockpit")
             {
                 yield return CockpitTour(folder, Wait, Shot, Press);
+                yield break;
+            }
+            if (HudTourOnly() == "library")
+            {
+                yield return LibraryTour(folder, Wait);
                 yield break;
             }
             // The camera coming down onto the overview while the fog parts (about halfway).
@@ -671,15 +712,15 @@ namespace WorkplaceStudio.Desktop
                 yield return Shot("05-editor");
 
                 // The device library: pick a device, aim the see-through copy, click to place it.
-                bool Aim(Func<DevicePlacing, bool> wanted)
+                bool Aim(Func<bool> wanted)
                 {
                     var area = stage.worldBound;
                     for (float y = .92f; y > .2f; y -= .04f)
                         for (float x = .15f; x < .86f; x += .05f)
                         {
                             stagePointer = new Vector2(area.x + area.width * x, area.y + area.height * y);
-                            UpdateDevicePlacing();
-                            if (devicePlacing != null && devicePlacing.Ghost != null && devicePlacing.Ghost.gameObject.activeSelf && wanted(devicePlacing)) return true;
+                            Placer.Update();
+                            if (Placer.Active && Placer.GhostVisible && wanted()) return true;
                         }
                     Debug.LogWarning("HUD tour: no spot for the device");
                     return false;
@@ -693,7 +734,7 @@ namespace WorkplaceStudio.Desktop
                     if (tile == null) { Debug.LogWarning("HUD tour: no library card " + kind); yield break; }
                     tile.Focus();
                     using (var evt = NavigationSubmitEvent.GetPooled()) tile.SendEvent(evt);
-                    yield return Wait(20f, () => devicePlacing == null || devicePlacing.Ready);
+                    yield return Wait(20f, () => !Placer.Active || Placer.Ready);
                 }
                 navigation.Apply(project.overview);
                 Press("Add device");
@@ -701,11 +742,11 @@ namespace WorkplaceStudio.Desktop
                 yield return Shot("11a-library");
                 Press("Cancel");
                 yield return Pick("pump");
-                if (devicePlacing != null && Aim(p => p.Mount == DevicePlacement.Floor))
+                if (Placer.Active && Aim(() => Placer.Mount == DevicePlacement.Floor))
                 {
                     yield return Wait(.2f);
                     yield return Shot("11b-pump-preview");
-                    CommitDevicePlacing();
+                    Placer.Commit();
                     yield return Wait(1f);
                     yield return Shot("11c-pump-placed");
                     Press("Turn right 15°"); Press("Turn right 15°"); Press("Turn right 15°");
@@ -713,20 +754,20 @@ namespace WorkplaceStudio.Desktop
                     yield return Shot("11d-pump-turned");
                 }
                 yield return Pick("oxygen");
-                if (devicePlacing != null && Aim(p => p.Mount == DevicePlacement.Wall))
+                if (Placer.Active && Aim(() => Placer.Mount == DevicePlacement.Wall))
                 {
                     yield return Wait(.2f);
                     yield return Shot("11e-oxygen-preview");
-                    CommitDevicePlacing();
+                    Placer.Commit();
                     yield return Wait(1f);
                 }
                 yield return Pick("bed");
-                if (devicePlacing != null && Aim(p => p.Mount == null && p.Problem != null && p.Problem.Contains("stands on the floor")))
+                if (Placer.Active && Aim(() => Placer.Mount == null && Placer.Problem != null && Placer.Problem.Contains("stands on the floor")))
                 {
                     yield return Wait(.2f);
                     yield return Shot("11f-bed-not-on-wall");
                 }
-                CancelDevicePlacing(null);
+                Placer.Cancel(null);
                 SaveProject();
                 Debug.Log("HUD tour: library saved " + projectDirectory + " devices " + string.Join(",", project.equipment.Select(e => e.id)));
                 if (Press("Preview") && PressPoint("Infusion pump 2"))

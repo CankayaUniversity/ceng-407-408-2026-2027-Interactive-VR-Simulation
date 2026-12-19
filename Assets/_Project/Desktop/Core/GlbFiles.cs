@@ -46,6 +46,7 @@ namespace WorkplaceStudio.Core
                 if (!binary) throw new InvalidDataException("The GLB binary data is missing.");
             }
         }
+        public static bool IsSha256(string value) => value != null && value.Length == 64 && value.All(Uri.IsHexDigit);
         public static string Sha256(string path)
         {
             using (var sha = SHA256.Create()) using (var stream = File.OpenRead(path))

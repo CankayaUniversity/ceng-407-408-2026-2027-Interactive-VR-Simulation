@@ -254,7 +254,8 @@ Library = pack items plus devices users added from their scenes:
   in any scene and used by `device` steps.
 - Limit: a device no pack recognizes (a new ultrasound machine, for example) cannot be added until a
   pack for it exists. Without behaviour there is nothing to train on.
-- No `Hotspot` schema change is needed: the part is found through the existing `targetNode`.
+- No `Hotspot` schema change is needed: the part is found through the existing `targetNode`. The points of a
+  generated scene name no node; for them it is the smallest part within 10 cm of the point.
 
 `ItemPicker` is one panel with sections: **Devices**, **Models**, **Steps** (the four step kinds) and
 **Trainings**. Every "add" entry point opens it, filtered to what fits there:

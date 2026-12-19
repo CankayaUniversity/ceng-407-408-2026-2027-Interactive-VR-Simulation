@@ -34,14 +34,14 @@ namespace WorkplaceStudio.Desktop
         public event Action Finished;
 
         // Cold start, then the camera glides to the pilot's eye in the aircraft node.
-        public static CockpitLesson Begin(CockpitRig rig, DesktopNavigation navigation, bool exam)
+        public static CockpitLesson Begin(CockpitRig rig, DesktopNavigation navigation, bool exam, bool hideOthers = false)
         {
             var lesson = rig.gameObject.AddComponent<CockpitLesson>();
             lesson.Rig = rig; lesson.Exam = exam; lesson.navigation = navigation; lesson.startedAt = Time.time;
             rig.ColdStart();
             rig.Session.Performed += lesson.OnPerformed;
             lesson.Flight = new CockpitFlight(rig, navigation.View);
-            lesson.Flight.Begin();
+            lesson.Flight.Begin(hideOthers);
             lesson.Engine = CockpitEngine.Attach(rig, lesson.Flight.Aircraft);
             navigation.Seat(lesson.Flight.Aircraft, lesson.Flight.Aircraft.InverseTransformPoint(rig.Eye), 0, -8, GlideSeconds);
             return lesson;

@@ -18,6 +18,7 @@ namespace WorkplaceStudio.Core
         public static string SettingsFile => Path.Combine(DataRoot, "studio-settings.json");
         public static string RecentFile => Path.Combine(DataRoot, "recent.json");
         public static string Thumbnails => Path.Combine(DataRoot, "Thumbnails");
+        public static string Library => Path.Combine(DataRoot, "Library");
 
         public static string TeamThumbnail(string environmentId)
         {

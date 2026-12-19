@@ -31,6 +31,7 @@ namespace WorkplaceStudio.Desktop
     {
         public GameObject Root { get; }
         public Bounds Bounds { get; }
+        public string ModelFile { get; internal set; }
         public IReadOnlyDictionary<string, Transform> Nodes => nodes;
         readonly Dictionary<string, Transform> nodes;
         public EquipmentRig Equipment { get; internal set; }
@@ -48,7 +49,29 @@ namespace WorkplaceStudio.Desktop
                 .GroupBy(t => t.name).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
         public Task<EquipmentPracticeScene> CreatePractice(EquipmentDefinition definition, CancellationToken cancellation) =>
-            EquipmentPracticeScene.Create(Root.transform, importer, definition, cancellation);
+            EquipmentPracticeScene.Create(Root.transform, importer, definition, cancellation, ModelFile);
+
+        // A fresh, inactive copy of the imported model, without repairs, rigs or drawn dial faces.
+        internal async Task<GameObject> Pristine(CancellationToken cancellation)
+        {
+            if (importer == null) return null;
+            cancellation.ThrowIfCancellationRequested();
+            var copy = new GameObject("Pristine - " + (Root != null ? Root.name : "model"));
+            copy.SetActive(false);
+            try
+            {
+                var instantiator = new GameObjectInstantiator(importer, copy.transform, settings: new InstantiationSettings { Mask = ComponentType.Mesh });
+                if (!await importer.InstantiateMainSceneAsync(instantiator, cancellation))
+                    throw new InvalidDataException("Could not instantiate the GLB scene.");
+                cancellation.ThrowIfCancellationRequested();
+                return copy;
+            }
+            catch
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(copy); else UnityEngine.Object.DestroyImmediate(copy);
+                throw;
+            }
+        }
 
         // A library device added or removed while the room is open.
         internal void AddNode(Transform device) => nodes[device.name] = device;
@@ -79,7 +102,7 @@ namespace WorkplaceStudio.Desktop
                 RoomRepairs.Apply(root.transform, NursingPack.IsRoom(root.transform));
                 var template = DetailMaterials.FindTemplate(root.transform);
                 foreach (var device in project.equipment.Where(d => d.library != null))
-                    await LibraryDevices.Create(device, root.transform, template, practice: false, cancellation);
+                    await LibraryDevices.Create(device, root.transform, template, practice: false, cancellation, path);
                 var transform = project.editor.modelTransform;
                 root.transform.position = Coordinates.ToUnity(transform.position);
                 root.transform.rotation = Coordinates.Rotation(transform.rotation);
@@ -99,7 +122,7 @@ namespace WorkplaceStudio.Desktop
                     if (++count % 32 == 0) await Task.Yield();
                 }
                 cancellation.ThrowIfCancellationRequested();
-                var loaded = new LoadedScene(root, importer, bounds);
+                var loaded = new LoadedScene(root, importer, bounds) { ModelFile = path };
                 if (project.equipment.Count > 0) loaded.Equipment = EquipmentRig.Create(root, project.equipment, loaded.Nodes);
                 return loaded;
             }

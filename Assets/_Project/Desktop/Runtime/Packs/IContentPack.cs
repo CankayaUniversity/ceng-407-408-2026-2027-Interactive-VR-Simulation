@@ -9,7 +9,7 @@ namespace WorkplaceStudio.Desktop
     {
         string Id { get; }
         bool AppliesTo(LoadedScene scene);
-        // Parts this pack offers the shared library (empty until the library lands).
+        // Parts this pack offers the shared library.
         IEnumerable<LibraryItem> Items { get; }
         IEnumerable<StepAction> Actions { get; }
         // A new rule set on every get: rules are stateful, so each session builds its own.

@@ -18,7 +18,10 @@ namespace WorkplaceStudio.Desktop
         public bool AppliesTo(LoadedScene scene) => scene != null && scene.Nodes.ContainsKey(RoomNode);
         // True when the model has the room's bed once; used before the LoadedScene exists (room repairs).
         internal static bool IsRoom(Transform modelRoot) => modelRoot.GetComponentsInChildren<Transform>(true).Count(t => t.name == RoomNode) == 1;
-        public IEnumerable<LibraryItem> Items => Enumerable.Empty<LibraryItem>();
+        public IEnumerable<LibraryItem> Items => DeviceLibrary.All.Select(d => new LibraryItem
+        {
+            id = d.Kind, kind = "builtin", equipmentKind = d.Kind, title = new LocalText { en = d.Title }, mount = d.Mount
+        });
         public IEnumerable<StepAction> Actions => NursingActions.All;
         public IStepRules Rules => new NursingRules();
 

@@ -1,11 +1,24 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace WorkplaceStudio.Core
 {
     public static class ProjectStore
     {
+        public static string DeviceModel(string sceneModel, string sha256)
+        {
+            var libraryFile = LibraryIndex.FileOf(StudioPaths.Library, sha256);
+            var folder = string.IsNullOrEmpty(sceneModel) ? null : Path.GetDirectoryName(sceneModel);
+            if (!string.IsNullOrEmpty(folder))
+            {
+                var local = Path.Combine(folder, sha256.ToLowerInvariant() + ".glb");
+                if (File.Exists(local)) return local;
+            }
+            if (File.Exists(libraryFile)) return libraryFile;
+            throw new FileNotFoundException("The model of a library device is missing.");
+        }
         public static TrainingProject Open(string directory)
         {
             var path = LocalPaths.Resolve(directory, "project.json");
@@ -24,19 +37,9 @@ namespace WorkplaceStudio.Core
             TrainingMigration.Upgrade(saved); TrainingValidation.Project(saved);
             saved.modelFile = "assets/" + saved.modelSha256.ToLowerInvariant() + ".glb";
             Directory.CreateDirectory(directory);
-            var destination = LocalPaths.Resolve(directory, saved.modelFile);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            if (File.Exists(destination)) GlbFiles.Verify(destination, saved.modelSha256);
-            else
-            {
-                var modelTemp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp.glb";
-                try
-                {
-                    File.Copy(sourceModel, modelTemp); GlbFiles.Verify(modelTemp, saved.modelSha256);
-                    File.Move(modelTemp, destination);
-                }
-                finally { if (File.Exists(modelTemp)) File.Delete(modelTemp); }
-            }
+            CopyGlb(sourceModel, LocalPaths.Resolve(directory, saved.modelFile), saved.modelSha256);
+            foreach (var sha in saved.equipment.Where(d => d?.librarySha256 != null).Select(d => d.librarySha256).Distinct(StringComparer.OrdinalIgnoreCase))
+                CopyGlb(DeviceModel(sourceModel, sha), LocalPaths.Resolve(directory, "assets/" + sha.ToLowerInvariant() + ".glb"), sha);
             foreach (var spot in saved.editor.hotspots)
             {
                 var video = spot.video;
@@ -77,6 +80,18 @@ namespace WorkplaceStudio.Core
                 }
                 if (File.Exists(manifest)) File.Replace(temporary, manifest, LocalPaths.Resolve(directory, "project.previous.json"));
                 else File.Move(temporary, manifest);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+        static void CopyGlb(string source, string destination, string sha256)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+            if (File.Exists(destination)) { GlbFiles.Verify(destination, sha256); return; }
+            var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp.glb";
+            try
+            {
+                File.Copy(source, temporary); GlbFiles.Verify(temporary, sha256);
+                File.Move(temporary, destination);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }

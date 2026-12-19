@@ -107,7 +107,8 @@ namespace WorkplaceStudio.Core
                 if (item == null) throw new InvalidDataException("Equipment definition is missing.");
                 Text(item.id, 100, "Equipment ID"); Text(item.title, 100, "Equipment title"); Text(item.nodeName, 200, "Equipment node");
                 foreach (var node in new[] { item.screenNode, item.motionNode, item.auxiliaryNode }) Text(node, 200, "Equipment part", false);
-                if (!equipmentIds.Add(item.id) || !equipmentNodes.Add(item.nodeName) || !EquipmentSession.Kinds.Contains(item.kind))
+                if (!equipmentIds.Add(item.id) || !equipmentNodes.Add(item.nodeName) ||
+                    !(EquipmentSession.Kinds.Contains(item.kind) || (item.kind == CockpitChecklist.Kind && item.library != null)))
                     throw new InvalidDataException("Equipment ID, node or kind is invalid.");
                 if (item.library != null) DeviceLibrary.Validate(item);
                 else if (item.placement != null || item.nodeName.StartsWith(DeviceLibrary.NodePrefix, StringComparison.Ordinal))
@@ -151,7 +152,9 @@ namespace WorkplaceStudio.Core
                         if (!hotspots.Contains(step.target ?? "")) throw new InvalidDataException("A visit step points at a missing hotspot.");
                         break;
                     case StepKinds.Device:
-                        var device = project.equipment?.FirstOrDefault(e => e?.id == step.target) ?? throw new InvalidDataException("A device step points at a missing device.");
+                        var device = project.equipment?.FirstOrDefault(e => e?.id == step.target)
+                            ?? (step.target == CockpitChecklist.EquipmentId ? CockpitChecklist.Definition() : null)
+                            ?? throw new InvalidDataException("A device step points at a missing device.");
                         Text(step.action, 100, "Step action");
                         if (catalogue != null && !catalogue.Accepts(device.kind, step.action, step.value)) throw new InvalidDataException("The device does not accept this action.");
                         break;

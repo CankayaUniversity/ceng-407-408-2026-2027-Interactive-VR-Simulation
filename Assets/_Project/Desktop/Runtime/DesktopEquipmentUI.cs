@@ -17,6 +17,7 @@ namespace WorkplaceStudio.Desktop
         EquipmentRig boundEquipment;
         Bounds? handsetBounds;
         SceneSession session;
+        LibraryExport libraryExport;
         // The default light; a pack that applies to the scene changes it in Build.
         void ConfigureEnvironmentLighting()
         {
@@ -36,14 +37,16 @@ namespace WorkplaceStudio.Desktop
             }, new ISceneComponent[]
             {
                 trainingRunner = NewTrainingRunner(),
-                new PikoGuide(trainingRunner, () => TrainingLanguage, text => piko?.Speak(text), text => piko?.PreparePracticeHint(text)),
+                new PikoGuide(trainingRunner, () => TrainingLanguage, text => piko?.Speak(text), text => piko?.PrepareToSpeak(text)),
+                libraryExport = new LibraryExport(() => StudioPaths.Library),
+                libraryPlacer = new LibraryPlacer(this),
             });
         }
         // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
-        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; offeredTraining = null; startCardClosed = false; }
+        void CloseSession() { session?.Dispose(); session = null; trainingRunner = null; libraryExport = null; libraryPlacer = null; offeredTraining = null; startCardClosed = false; }
         void ClearEquipmentUI()
         {
-            CancelDevicePlacing(null);
+            libraryPlacer?.Cancel(null);
             StopTraining();
             if (boundEquipment != null) boundEquipment.Session.Performed -= OnEquipmentPerformed;
             boundEquipment = null; handsetBounds = null; selectedEquipment = null; practiceHistory.Clear();
@@ -239,6 +242,8 @@ namespace WorkplaceStudio.Desktop
             {
                 var spot = HotspotForEquipment(d.id, null);
                 if (spot != null) AddEquipmentPracticeButton(spot);
+                else if (PracticeTasks.For(d.kind) == null && d.kind == CockpitChecklist.Kind)
+                    details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
             }
             if (!card) inspector.Add(Button("Close", () => { selectedEquipment = null; RenderInspector(); }));
             return true;
@@ -252,6 +257,12 @@ namespace WorkplaceStudio.Desktop
         }
         void AddEquipmentControls(EquipmentDefinition d, EquipmentRig practiceRig = null)
         {
+            if (PracticeTasks.For(d.kind) == null)
+            {
+                if (d.kind == CockpitChecklist.Kind && !RunningExam)
+                    details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
+                return;
+            }
             var session = (practiceRig ?? environment.Equipment).Session;
             var s = session.Read(d.id);
             if (!RunningExam) details.Add(Label("Generic equipment · introductory practice", "muted"));

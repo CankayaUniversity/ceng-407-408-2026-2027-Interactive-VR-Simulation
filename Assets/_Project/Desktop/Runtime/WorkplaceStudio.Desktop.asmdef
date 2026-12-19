@@ -1,6 +1,6 @@
 {
   "name": "WorkplaceStudio.Desktop",
   "rootNamespace": "WorkplaceStudio.Desktop",
-  "references": ["WorkplaceStudio.Core", "glTFast", "Unity.InputSystem"],
+  "references": ["WorkplaceStudio.Core", "glTFast", "glTFast.Export", "Unity.InputSystem"],
   "includePlatforms": ["Editor", "WindowsStandalone64", "WindowsStandalone32"]
 }

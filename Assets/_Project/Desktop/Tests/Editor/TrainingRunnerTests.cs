@@ -222,8 +222,7 @@ namespace WorkplaceStudio.Tests
             });
             var bootstrap = (DesktopBootstrap)host;
             var device = bootstrap.Project.equipment.Single(e => e.id == pumpId);
-            typeof(DesktopBootstrap).GetMethod("RemoveLibraryDevice", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(host, new object[] { device });
+            bootstrap.Placer.Remove(device);
             yield return Settle();
             var dialog = ui.Q(className: "modal-card");
             Assert.That(dialog.Q<Label>(className: "description").text, Does.Contain("Pump and bed"), "The confirmation does not list the training.");
@@ -263,8 +262,7 @@ namespace WorkplaceStudio.Tests
             project.bedExams.Add(new BedTraining { title = "Library bed exam", patientRequest = "Sit me up.", equipmentId = bedId, targetDegrees = 45 });
             project.bedTrainings.Add(new BedTraining { title = "Room bed lesson", patientRequest = "Sit me up.", equipmentId = "bed-01", targetDegrees = 30 });
             TrainingValidation.Project(project);
-            typeof(DesktopBootstrap).GetMethod("RemoveLibraryDevice", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(host, new object[] { project.equipment.Single(e => e.id == bedId) });
+            bootstrap.Placer.Remove(project.equipment.Single(e => e.id == bedId));
             yield return Settle();
             Press(ui.Q(className: "modal-card").Query<Button>().ToList().Single(b => b.text == "Continue"));
             yield return Settle();

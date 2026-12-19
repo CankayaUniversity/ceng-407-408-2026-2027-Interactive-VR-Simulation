@@ -28,14 +28,16 @@ Project and test sources
 - `TrainingRunTests.cs` (`TrainingRunTests`, `:27-142`): `TrainingRun` ordered/unordered matching, adjustments toward a step's value not counted (`OrderedAdjustingTowardTheValueIsNoMistake`), exam scoring/requirements, questions, `IStepRules`, pass/fail thresholds, `Say`/`Visit` steps, and `RefusedJudgesOrderedRunsOnly` (`:125-141`).
 - `StepCatalogueTests.cs` (`StepCatalogueTests`, `:28-102`): `StepCatalogue.Accepts`, `CockpitTraining.Default` validity, `CockpitRules` late rotation, `NursingRules` hygiene, `CompositeRules`, and `CatalogueSatisfiedByState` (`:88-101`, `StepCatalogue.Satisfied` and `EquipmentSession.KindOf`).
 - `DefaultTrainingTests.cs` (`DefaultTrainingTests`): `DefaultTraining.Choose` order (saved default, pack default, tour, edited copies) and the tour's point order, 64-step cap and validity.
+- `LibraryDeviceTests.cs` (`LibraryDeviceTests`): `ACockpitDeviceValidates`, `CockpitStepsSaveWithoutAnEquipmentEntry`, `AProjectKeepsItsOwnCopyOfALibraryModel` (cockpit library entry validation, training steps targeting `cockpit`, and `ProjectStore` device GLB copying/fallback).
 - `TrainingMigrationTests.cs` (`TrainingMigrationTests`): formatVersion 1 to 2 conversion of bed lessons and exams, device tasks kept on their device (`MigratesDeviceTask`), every migrated step finishable from device state (`MigratedTrainingsCanFinish`) (fixture `fixtures/v1-bed-and-task.json`), idempotence, no duplicate exam copies, and `ProjectStore.Save` writing v2 while `project.previous.json` keeps the v1 text.
 - `SceneScreenCoreTests.cs` (`SceneScreenCoreTests`, `:10-98`): `showPoints` setting persistence, `PointClusters.Group`, `PointOrder.For`, `CloseUpPose.InFrame`, `PointMove.Choose`, `ClusterApproach.For`, and `CardPlacement.Dock`.
+- `LibraryIndexTests.cs` (`LibraryIndexTests`): `IndexRoundTrip`, `IndexRejectsOversizedJson`, and `IndexNeverOverwritesGlb` covering `StudioPaths.Library` and `LibraryIndex`.
 
 ## Invariants
 - Compiles all `WorkplaceStudio.Core` sources under C# 9 with `TreatWarningsAsErrors = true` and zero Unity references (`DesktopCoreTests.csproj:5-11`).
 - `Main` resolves `root = Path.GetFullPath(args.Length > 0 ? args[0] : Directory.GetCurrentDirectory())` (`Program.cs:43`), expecting `Assets/_Project/Desktop/Resources/DesktopCatalogue.json` (`:157`) and `Assets/_Project/Desktop/Runtime/PikoPortrait.cs` (`StudioCoreTests.cs:482`) under `root`.
 - `PikoLanguageTests` enforces that every `T("key")` call in `PikoPortrait.cs` exists in `PikoText.Keys` and no string literal in `PikoPortrait.cs` contains Turkish diacritics (`StudioCoreTests.cs:480-488`).
-- Environment variables mutated during tests (`WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` at `StudioCoreTests.cs:53-68`, and `GEMINI_API_KEY` at `StudioCoreTests.cs:503-520`) are restored in `finally` blocks.
+- Environment variables mutated during tests (`WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` at `StudioCoreTests.cs:53-68` and `LibraryDeviceTests.cs`, and `GEMINI_API_KEY` at `StudioCoreTests.cs:503-520`) are restored in `finally` blocks.
 - Temporary test workspaces created in `<repoRoot>\Builds\DesktopCoreTests\<guid>\` (`Program.cs:44`) and `%TEMP%\workplace-scene-engine-<guid>\` (`Program.cs:918-923`) are **not** deleted on exit.
 
 ## Side Effects
@@ -81,6 +83,8 @@ File-system writes:
 - WRITE: `StudioCoreTests.cs:513-514,517` | `File.WriteAllText` writes legacy model config + `PikoAiConfig.Load` migrates model name on disk | `<temp>\piko\piko-ai.json`
 - WRITE: `SceneScreenCoreTests.cs:16` | `StudioSettings.Save` writes `showPoints = false` | `<temp>\points-settings.json`
 - WRITE: `SceneScreenCoreTests.cs:18` | `File.WriteAllText` writes wrong-type `showPoints` JSON fixture | `<temp>\points-settings.json`
+- WRITE: `LibraryIndexTests.cs` | `WriteGlb`, `File.WriteAllText`/`WriteAllBytes`, and `LibraryIndex.Add`/`Remove` write GLB and index fixtures | `<temp>\library-part.glb`, `<temp>\library-overwrite.glb`, `<temp>\library-*\`
+- WRITE: `LibraryDeviceTests.cs` | `WriteGlb`, `LibraryIndex.Add`, `ProjectStore.Save`, and `Directory.Delete` write and clean library/project fixtures | `<temp>\library-cockpit-*.glb`, `<temp>\library-data-*\`, `<temp>\cockpit-steps-*\`, `<temp>\library-copy-*\`
 
 Other side effects:
 - Process launches: none.

@@ -33,11 +33,12 @@ namespace WorkplaceStudio.Desktop
     }
 
     // Builds library devices: the bed, monitor, pump and nurse call are taken from the nursing
-    // skills room model, the other four are built in code.
+    // skills room model, four are built in code, and scene-cut devices come from their own GLB.
     public static class LibraryDevices
     {
         static string sourcePath, sourceSha;
         static Task<GltfImport> source;
+        static readonly Dictionary<string, Task<GltfImport>> bySha = new Dictionary<string, Task<GltfImport>>(StringComparer.OrdinalIgnoreCase);
 
         // The model the bed, monitor, pump and nurse call come from.
         public static void Configure(string path, string sha256) { sourcePath = path; sourceSha = sha256; }
@@ -46,18 +47,31 @@ namespace WorkplaceStudio.Desktop
         internal static float UnityYaw(float storedYaw) => -storedYaw;
         internal static float StoredYaw(float unityYaw) => Mathf.Round(Mathf.Repeat(-unityYaw, 360f) * 10f) / 10f;
 
-        static Task<GltfImport> Source()
+        static Task<GltfImport> Source(string sha256 = null, string sceneModel = null)
         {
-            if (source == null || source.IsFaulted || source.IsCanceled) source = LoadSource();
-            return source;
+            if (sha256 == null)
+            {
+                if (source == null || source.IsFaulted || source.IsCanceled)
+                    source = LoadSource(sourcePath, sourceSha, "The device library model is missing. Open the complete application folder.");
+                return source;
+            }
+            if (!bySha.TryGetValue(sha256, out var task) || task.IsFaulted || task.IsCanceled)
+            {
+                task = LoadHash(sha256, sceneModel);
+                bySha[sha256] = task;
+            }
+            return task;
         }
 
-        static async Task<GltfImport> LoadSource()
+        static Task<GltfImport> LoadHash(string sha256, string sceneModel) =>
+            LoadSource(ProjectStore.DeviceModel(sceneModel, sha256), sha256, "The model of a library device is missing.");
+
+        static async Task<GltfImport> LoadSource(string path, string expectedSha, string missingMessage)
         {
-            if (sourcePath == null || !File.Exists(sourcePath)) throw new FileNotFoundException("The device library model is missing. Open the complete application folder.");
-            GlbFiles.Verify(sourcePath, sourceSha);
+            if (path == null || !File.Exists(path)) throw new FileNotFoundException(missingMessage);
+            GlbFiles.Verify(path, expectedSha);
             var importer = new GltfImport(downloadProvider: new NoExternalDownloads());
-            if (!await importer.LoadFile(sourcePath, importSettings: new ImportSettings { AnimationMethod = AnimationMethod.None }))
+            if (!await importer.LoadFile(path, importSettings: new ImportSettings { AnimationMethod = AnimationMethod.None }))
             {
                 importer.Dispose();
                 throw new InvalidDataException("The device library model could not be loaded.");
@@ -68,9 +82,10 @@ namespace WorkplaceStudio.Desktop
         // Builds the device of a library definition under parent (the room, or a training room's staging
         // root) at its placement. Practice devices start unprepared, like the room's own in training,
         // and face the room's +Z there like every training-room device.
-        internal static async Task<Transform> Create(EquipmentDefinition definition, Transform parent, Material template, bool practice, CancellationToken cancellation)
+        internal static async Task<Transform> Create(EquipmentDefinition definition, Transform parent, Material template, bool practice,
+            CancellationToken cancellation, string sceneModel = null)
         {
-            var device = await Build(definition.library, parent, template, practice, cancellation);
+            var device = await Build(definition.library, parent, template, practice, cancellation, definition.librarySha256, sceneModel);
             device.name = definition.nodeName;
             var marker = device.GetComponent<LibraryDeviceMarker>();
             marker.EquipmentId = definition.id;
@@ -79,40 +94,58 @@ namespace WorkplaceStudio.Desktop
             return device;
         }
 
-        // Frees the library model when the application closes; its devices must be gone by then.
+        // Frees the library models when the application closes; their devices must be gone by then.
         public static void Release()
         {
             if (source != null && source.Status == TaskStatus.RanToCompletion) source.Result.Dispose();
             source = null;
+            foreach (var task in bySha.Values)
+                if (task != null && task.Status == TaskStatus.RanToCompletion) task.Result.Dispose();
+            bySha.Clear();
         }
 
         // The device of a library entry under parent, facing +Z; place it with its LibraryDeviceMarker.
-        internal static async Task<Transform> Build(string kind, Transform parent, Material template, bool practice, CancellationToken cancellation)
+        internal static async Task<Transform> Build(string kind, Transform parent, Material template, bool practice, CancellationToken cancellation,
+            string sha256 = null, string sceneModel = null)
         {
             var item = DeviceLibrary.Find(kind) ?? throw new InvalidDataException("The device library has no \"" + kind + "\".");
+            if (item.WholeModel && string.IsNullOrEmpty(sha256))
+                throw new InvalidDataException("A library device from a scene needs a model hash.");
             var holder = new GameObject("Library device holder");
             holder.SetActive(false);
             try
             {
                 Transform device;
-                if (item.FromModel)
+                if (item.FromModel || sha256 != null)
                 {
-                    var importer = await Source();
+                    var importer = await Source(sha256, sceneModel);
                     cancellation.ThrowIfCancellationRequested();
-                    var staging = new GameObject("Library import");
-                    staging.SetActive(false);
-                    try
+                    if (item.WholeModel)
                     {
-                        var instantiator = new GameObjectInstantiator(importer, staging.transform, settings: new InstantiationSettings { Mask = ComponentType.Mesh });
+                        device = new GameObject(item.SourceNode).transform;
+                        device.SetParent(holder.transform, false);
+                        var instantiator = new GameObjectInstantiator(importer, device, settings: new InstantiationSettings { Mask = ComponentType.Mesh });
                         if (!await importer.InstantiateMainSceneAsync(instantiator, cancellation))
                             throw new InvalidDataException("The device library model could not be instantiated.");
                         cancellation.ThrowIfCancellationRequested();
-                        var matches = staging.GetComponentsInChildren<Transform>(true).Where(t => t.name == item.SourceNode).Take(2).ToArray();
-                        if (matches.Length != 1) throw new InvalidDataException("The device library model has no single " + item.SourceNode + ".");
-                        device = matches[0];
-                        device.SetParent(holder.transform, true);
                     }
-                    finally { Object.Destroy(staging); }
+                    else
+                    {
+                        var staging = new GameObject("Library import");
+                        staging.SetActive(false);
+                        try
+                        {
+                            var instantiator = new GameObjectInstantiator(importer, staging.transform, settings: new InstantiationSettings { Mask = ComponentType.Mesh });
+                            if (!await importer.InstantiateMainSceneAsync(instantiator, cancellation))
+                                throw new InvalidDataException("The device library model could not be instantiated.");
+                            cancellation.ThrowIfCancellationRequested();
+                            var matches = staging.GetComponentsInChildren<Transform>(true).Where(t => t.name == item.SourceNode).Take(2).ToArray();
+                            if (matches.Length != 1) throw new InvalidDataException("The device library model has no single " + item.SourceNode + ".");
+                            device = matches[0];
+                            device.SetParent(holder.transform, true);
+                        }
+                        finally { Object.Destroy(staging); }
+                    }
                 }
                 else
                 {

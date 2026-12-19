@@ -13,7 +13,7 @@ Unity Editor `6000.6.7f1` is expected at
 - `Build-Launcher.ps1 [-Dotnet <path>]`: builds `Launcher/` and copies the exe to the repo root. It uses the portable `../.tools/dotnet/dotnet.exe` (the folder above the repo) when that exists, otherwise `dotnet` (`Build-Launcher.ps1:1-15`).
 - `Prepare-DesktopContent.ps1 [-ProjectRoot <path>]`: copies SHA-256-verified GLBs listed in `Assets/_Project/Desktop/Resources/DesktopCatalogue.json`, plus `web-editor/public/guides/piko/piko.glb`, into `Assets/StreamingAssets/WorkplaceStudio/` (`Prepare-DesktopContent.ps1:1-32`).
 - `Get-PikoVoice.ps1`: downloads and unpacks sherpa-onnx v2.0.3 (win-x64) and the Kokoro multi-lang v1.0 model (about 365 MB). It needs `python` on PATH (`Get-PikoVoice.ps1:1-20`).
-- `Run-HudTour.ps1 -Name <id> [-Only studio|thumbnails|scene] [-Width 1440] [-Height 900] [-Exe <path>] [-SceneEngine E:\Ders\Bitirme\ai3d] [-TimeoutSeconds 360]`: runs the built app with `--hud-tour <out> --fps-log` on isolated data, then lists the PNG screenshots and `Frame time:` log lines (`Run-HudTour.ps1:1-67`).
+- `Run-HudTour.ps1 -Name <id> [-Only studio|thumbnails|scene|cockpit|library] [-Width 1440] [-Height 900] [-Exe <path>] [-SceneEngine E:\Ders\Bitirme\ai3d] [-TimeoutSeconds 360]`: runs the built app with `--hud-tour <out> --fps-log` on isolated data, then lists the PNG screenshots and `Frame time:` log lines (`Run-HudTour.ps1`).
 - `Test-Core.ps1 [-ProjectRoot <path>]`: `dotnet run --project desktop-tests/DesktopCoreTests.csproj -- <root>` (`Test-Core.ps1:1-4`).
 - `Test-Unity.ps1 [-UnityEditor <path>] [-Filter WorkplaceStudio.Tests]`: Unity EditMode tests. It excludes category `LiveGemini` unless `PIKO_TEST_LIVE_CHAT=1`, and builds PikoVoiceHost first when `WORKPLACE_TEST_PIKO_VOICE=1` (`Test-Unity.ps1:1-37`).
 - `export-content.mjs`: transpiles `web-editor/src/features/environments/registry.ts` with `web-editor`'s `typescript` package and writes the desktop catalogue (`export-content.mjs:1-54`).
@@ -32,7 +32,7 @@ Unity Editor `6000.6.7f1` is expected at
 - `export-content.mjs` requires real GLBs (glTF magic), not Git LFS pointers (`:34`).
 - `prepare-unity-assets.mjs` only creates missing files: `.meta`, renderer/pipeline assets and the scene are never overwritten (`:11`, `:27`, `:38`).
 - `create-nursing-room.py` replaces any catalogue entry with `environmentId == 'nursing-skills-room'` and inserts the new project first (`:264`).
-- `Run-HudTour.ps1` isolates app data with `WORKPLACE_STUDIO_DATA` / `WORKPLACE_STUDIO_PROJECTS`, set at process scope only and restored after launch (`:44-54`). A run passes only if the app writes `done.txt` before the timeout (`:56-66`).
+- `Run-HudTour.ps1` isolates app data with `WORKPLACE_STUDIO_DATA` / `WORKPLACE_STUDIO_PROJECTS`, set at process scope only and restored after launch. For `-Only cockpit` and `-Only library`, it also copies the `-v2` Pist 27 scene and defaults `-TimeoutSeconds` to `720`. A run passes only if the app writes `done.txt` before the timeout.
 - `Test-Unity.ps1` deletes the previous results XML before running, so a stale report cannot pass (`:17-18`).
 
 ## Side Effects

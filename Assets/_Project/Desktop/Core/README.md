@@ -12,15 +12,16 @@ Unity adapters live in `../Runtime` (documented separately) and call into this a
 
 ## Interface
 Paths and storage
-- `StudioPaths` (`StudioPaths.cs`): `DataRoot`, `Projects`, `SettingsFile`, `RecentFile`, `Thumbnails`, `TeamThumbnail(environmentId)`; env overrides `DataVariable = "WORKPLACE_STUDIO_DATA"`, `ProjectsVariable = "WORKPLACE_STUDIO_PROJECTS"`.
+- `StudioPaths` (`StudioPaths.cs`): `DataRoot`, `Projects`, `SettingsFile`, `RecentFile`, `Thumbnails`, `Library`, `TeamThumbnail(environmentId)`; env overrides `DataVariable = "WORKPLACE_STUDIO_DATA"`, `ProjectsVariable = "WORKPLACE_STUDIO_PROJECTS"`.
 - `AtomicFile.WriteAllText(path, text)` (`AtomicFile.cs`).
-- `ProjectStore.Open(directory)`, `ProjectStore.Save(directory, project, sourceModel, pendingVideos = null)`, `ProjectStore.Rename(directory, title)` (`ProjectStore.cs`).
+- `LibraryIndex` (`LibraryIndex.cs`): `Load`, `Add`, `Remove`, `FileOf` (`FormatVersion = 1`, `MaximumItems = 200`, `MaximumIndexBytes = 256 KB`).
+- `ProjectStore.Open(directory)`, `ProjectStore.Save(directory, project, sourceModel, pendingVideos = null)`, `ProjectStore.Rename(directory, title)`, `ProjectStore.DeviceModel(sceneModel, sha256)` (`ProjectStore.cs`).
 - `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints` (`StudioSettings.cs`).
 - `RecentScenes` (`Touch`, `Forget`, `Load`, `Save`, `Keys`, `Last`, `Opened`, `Max = 50`) and `SceneKeys` (`Team`, `Folder`, `Same`) (`RecentScenes.cs`).
 - `SceneTrash.Move / Restore / Purge`, `FolderName = ".trash"` (`SceneTrash.cs`).
 - `SceneSource` (`Read`, `Write`, `Photo`, `Photos`, `Stages`, `ScenePy`, `SaveFromJob`, `Folder = "source"`, `StageCount = 7`), `SceneBuildRecord`, `SceneStageRecord`, `SceneJobSources` (`SceneSource.cs`).
 - `SourceLocator.Find(engineRoot, project)`, `SourceLocator.Backfill(projectFolder, project, engineRoot)` (`SourceLocator.cs`).
-- `GlbFiles.Validate / Sha256 / Verify`, `MaximumBytes = 512 MB` (`GlbFiles.cs`).
+- `GlbFiles.Validate / Sha256 / IsSha256 / Verify`, `MaximumBytes = 512 MB` (`GlbFiles.cs`).
 - `HotspotVideo` (`FromYoutube`, `StageLocal`, `Validate`, `LocalFile`, `FileFilter`) (`HotspotVideo.cs`).
 - `LocalPaths.ValidateRelative / Resolve`, `TrainingJson.Read / Write / Clone`, `TrainingValidation.Project / Editor / Camera / Vector / Text` (`TrainingValidation.cs`).
 
@@ -34,8 +35,8 @@ Data model
 - `TrainingRun.DeviceActed` in ordered runs: a report on the current step's device and action whose value moves toward the step's value (or is the first one) is an adjustment, not `wrong`. `StepCatalogue.ValueOf(kind, action, state)` gives the setting a device is at (`StepCatalogue.cs`).
 - `LibraryItem` (`LibraryItem.cs`): serializable index entry of a shared library part (`id`, `kind`, `equipmentKind`, `file`, `sha256`, `sourceScene`, `title`, `mount`); content packs return these.
 - `AreaHierarchy.Children / Path / Move / Reorder / Remove` (`AreaHierarchy.cs`).
-- `EquipmentDefinition`, `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `KindOf(id)` `:257`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
-- `DeviceLibrary` (`All`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice`, `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
+- `EquipmentDefinition` (`librarySha256` for scene-cut devices), `EquipmentAction`, `EquipmentState`, `EquipmentEvent`, `EquipmentRejection`, `EquipmentSession` (`Execute`, `Read`, `KindOf(id)` `:257`, `Add`, `Remove`, `StartBedTraining`, `Supports`, events `Performed` / `Rejected`), `WasteItems`, `BloodPressureReadings`, `MonitorAlarms` (`EquipmentSession.cs`).
+- `DeviceLibrary` (`All`, `FromScenes`, `Find`, `Create`, `Validate`, `NodeName`, `NodePrefix = "LIB_"`), `LibraryDevice` (`WholeModel`), `DevicePlacement`, `DeviceMount` (`DeviceLibrary.cs`).
 
 Practice tasks
 - `EquipmentPracticeGuide.For(device)` and subclasses `PumpPracticeGuide`, `BedPracticeGuide`, `MonitorPracticeGuide`, `CallPracticeGuide`, `OxygenPracticeGuide`, `HygienePracticeGuide`, `WastePracticeGuide`, `BloodPressurePracticeGuide`; `PracticeChoice`, `PracticeHint`, `HandHygiene`, `PracticeHintSubject` (`EquipmentPracticeGuide.cs`).
@@ -58,11 +59,11 @@ Piko assistant
 ## Invariants
 - Core must stay free of `UnityEngine` (`WorkplaceStudio.Core.asmdef: noEngineReferences`) and compile under C# 9 with warnings as errors (`desktop-tests/DesktopCoreTests.csproj: LangVersion 9.0, TreatWarningsAsErrors`).
 - Saved coordinates are right-handed, Y-up; only the Unity adapter mirrors X (`TrainingData.cs:12-13`).
-- `ProjectStore.Save` validates and copies the model and every hotspot video first; `project.json` is published last (`ProjectStore.cs:20`, `:50`).
-- Model files are content-addressed as `assets/<sha256>.glb` (`ProjectStore.cs:23`); local videos as `assets/video-<sha256><ext>` (`HotspotVideo.cs:15`). An existing file is verified, never overwritten.
+- `ProjectStore.Save` validates and copies the scene model, each distinct `librarySha256` device GLB (via `ProjectStore.DeviceModel`), and every hotspot video first; `project.json` is published last (`ProjectStore.cs`).
+- Model files are content-addressed as `assets/<sha256>.glb` (`ProjectStore.cs:23`); local videos as `assets/video-<sha256><ext>` (`HotspotVideo.cs:15`). An existing file is verified, never overwritten. `LibraryIndex` follows the same rule for `<Library>\<sha256>.glb`, keeps at most 200 items, and validates every `LibraryItem` (`id`, `title`, `equipmentKind`, `sha256`, `file`, `sourceScene`, `mount`).
 - Every project-relative path goes through `LocalPaths.Resolve`: no rooted paths, `:`, `..`, `.`, empty segments, NUL, paths escaping the root, or reparse points (`TrainingValidation.cs:138-157`).
 - GLB files must be GLB 2.0, at most 512 MB, self-contained (no `uri` in `buffers`/`images`), at most 20000 nodes, and match `modelSha256` (`GlbFiles.cs:14-58`).
-- Size caps on reads: `project.json` 2 MB (`ProjectStore.cs:12`, `TrainingValidation.cs:20`), `studio-settings.json` 64 KB (`StudioSettings.cs:25`), `recent.json` 256 KB (`RecentScenes.cs:48`), `source/build.json` 256 KB (`SceneSource.cs:50`), `piko-ai.json` 64 KB (`TrainingData.cs:192`).
+- Size caps on reads: `project.json` 2 MB (`ProjectStore.cs:12`, `TrainingValidation.cs:20`), `studio-settings.json` 64 KB (`StudioSettings.cs:25`), `recent.json` 256 KB (`RecentScenes.cs:48`), `library.json` 256 KB (`LibraryIndex.cs`), `source/build.json` 256 KB (`SceneSource.cs:50`), `piko-ai.json` 64 KB (`TrainingData.cs:192`).
 - `formatVersion` is 1 or 2 (new projects are 2) and `schemaVersion == 1`; `bedTrainings` and `bedExams` are read but never written (`ShouldSerialize… => false`); `EquipmentDefinition.task` (drill data) is read and written, and `TrainingJson.Clone` copies them by hand so Runtime keeps them in memory until it moves to `trainings`; at most 32 areas, 100 hotspots, 64 equipment items; area hierarchy has no cycles (`TrainingValidation.cs:47-118`).
 - Settings, recent list, build record and Piko config loaders fall back to defaults on IO/JSON errors instead of throwing (`StudioSettings.cs:28`, `RecentScenes.cs:59`, `SceneSource.cs:53`, `TrainingData.cs:198`).
 - An API key taken from `GEMINI_API_KEY` / `PIKO_API_KEY` is kept in memory only and never written (`TrainingData.cs:151-165`).
@@ -70,7 +71,7 @@ Piko assistant
 - `SceneTrash.Move` accepts only direct, non-dot children of the Projects folder and refuses the open scene (`SceneTrash.cs:20-23`).
 - `EquipmentAction` values are append-only so saved/compared values keep their meaning (`EquipmentSession.cs:16`).
 - `RecentScenes` keeps at most 50 entries, keys compare case-insensitively (`RecentScenes.cs:12`, `:78`).
-- A scene has at most 32 trainings with unique ids; a training has 1..64 steps with unique ids, text at most 2000 chars per language, 2..4 choices per question with an in-range answer; `visit` steps target a hotspot id, `device` steps an equipment id (`TrainingValidation.cs` `Training`, `ValidateTrainings`). `TrainingValidation.Project` passes no catalogue, so action/value rules are skipped there. Old `bedTrainings`/`bedExams` are untouched.
+- A scene has at most 32 trainings with unique ids; a training has 1..64 steps with unique ids, text at most 2000 chars per language, 2..4 choices per question with an in-range answer; `visit` steps target a hotspot id, `device` steps an equipment id or `CockpitChecklist.EquipmentId` (using `CockpitChecklist.Definition()` when absent); `kind == "cockpit"` in `equipment` is allowed for library devices only (`TrainingValidation.cs`). `TrainingValidation.Project` passes no catalogue, so action/value rules are skipped there. Old `bedTrainings`/`bedExams` are untouched.
 - Practice tasks have 1..12 steps and only step types/values from the device catalogue (`PracticeTasks.cs:124-136`, `BedTask.cs:125-137`).
 - (Documentation incomplete: per-device step rules read at declaration level only: `EquipmentPracticeGuide.cs:260-775`, `PracticeTasks.cs:131-235`, `PracticeTasks.cs:261-612`. These ranges contain no file, process or network calls.)
 
@@ -91,9 +92,7 @@ Callers named below are in `../Runtime`.
 - WRITE: `TrainingData.cs:204-206` | creates the folder, then writes `{apiKey, model}` via `AtomicFile` | `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json`. Note: `PikoAiConfig.ConfigFilePath` (`TrainingData.cs:136-138`) is hard-coded and ignores `WORKPLACE_STUDIO_DATA`, unlike every `StudioPaths` file.
 - WRITE: `ProjectStore.cs:24` | creates the project folder | `<Projects>\<32-hex guid>\` for a new project (caller `DesktopBootstrap.cs:706`) or the open project's folder
 - WRITE: `ProjectStore.cs:26` | creates `assets\` | `<project>\assets\`
-- WRITE: `ProjectStore.cs:33` | copies the source GLB to a temporary file | `<project>\assets\<sha256>.glb.<guid>.tmp.glb`
-- WRITE: `ProjectStore.cs:34` | moves the verified model into place | `<project>\assets\<sha256>.glb`
-- WRITE: `ProjectStore.cs:36` | deletes the temporary model copy | `<project>\assets\`
+- WRITE: `ProjectStore.cs` (`CopyGlb`) | copies the scene model and each distinct `librarySha256` device GLB to a temporary file, verifies, and moves into place | `<project>\assets\<sha256>.glb` (via `<project>\assets\<sha256>.glb.<guid>.tmp.glb`, temporary deleted in `finally`)
 - WRITE: `ProjectStore.cs:46` | copies each pending hotspot video (via `HotspotVideo.CopyToProject`) | from `%TEMP%\WorkplaceStudio-video-<guid>\assets\video-<sha256><ext>` (staging dir chosen at `DesktopHotspotVideo.cs:49`) to `<project>\assets\video-<sha256><ext>`
 - WRITE: `ProjectStore.cs:71` | temporary manifest, flushed to disk | `<project>\project-<guid>.tmp`
 - WRITE: `ProjectStore.cs:75` | `File.Replace` onto `project.json`, keeping the old manifest as a backup | `<project>\project.json`, backup `<project>\project.previous.json`
@@ -116,7 +115,9 @@ Callers named below are in `../Runtime`.
 - WRITE: `SceneTrash.cs:29` | moves a deleted scene folder into the trash | `<Projects>\.trash\<name>@<yyyyMMddTHHmmssZ>[-n]` (caller `Studio/ScenesLibrary.cs:431`)
 - WRITE: `SceneTrash.cs:44` | moves a trashed folder back (Undo) | `<Projects>\<name>`, or `<name>-restored[-n]` on collision (caller `Studio/ScenesLibrary.cs:448`)
 - WRITE: `SceneTrash.cs:59` | recursively deletes trashed scenes older than `maxAge` | `<Projects>\.trash\<name>@<stamp>` (caller `DesktopBootstrap.cs:87` passes 30 days, on a background task)
-- Path only, written elsewhere: `StudioPaths.Thumbnails` / `TeamThumbnail(id)` = `<DataRoot>\Thumbnails\<environmentId>.jpg` (`StudioPaths.cs:20-26`); `SceneLibrary` reads `<project>\thumbnail.jpg` (`SceneLibrary.cs:111`). Core never writes these files.
+- WRITE: `LibraryIndex.cs` | `Add` copies verified GLB via temporary file and writes `library.json` via `AtomicFile` | `<Library>\<sha256>.glb` (via `.<sha256>.glb.<guid>.tmp.glb`) and `<Library>\library.json`
+- WRITE: `LibraryIndex.cs` | `Remove` updates `library.json` via `AtomicFile` and deletes unreferenced GLB | `<Library>\library.json` and `<Library>\<sha256>.glb`
+- Path only, written elsewhere: `StudioPaths.Thumbnails` / `TeamThumbnail(id)` = `<DataRoot>\Thumbnails\<environmentId>.jpg` (`StudioPaths.cs:20-26`), `StudioPaths.Library` = `<DataRoot>\Library` (`StudioPaths.cs`); `SceneLibrary` reads `<project>\thumbnail.jpg` (`SceneLibrary.cs:111`). Core never writes thumbnails.
 - Environment reads: `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` (`StudioPaths.cs:30`), `GEMINI_API_KEY`, `PIKO_API_KEY` (`TrainingData.cs:183-184`). `SceneEngine.Variable` names `WORKPLACE_SCENE_ENGINE`, but the caller reads it.
 - Process launch: none in Core. `SceneEngine.Arguments` / `ReviseArguments` build the `python -m web.engine run|revise ...` command line for `<engineRoot>\.venv\Scripts\python.exe` (`SceneEngine.cs:19`, `:52-73`); the launch is in `../Runtime`.
 - Network: none in Core. `PikoGeminiPayload.BuildRequestJson` builds the Gemini request body (`TrainingData.cs:587-629`); the HTTP call is in `../Runtime`.

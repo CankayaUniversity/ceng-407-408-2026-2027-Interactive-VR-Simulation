@@ -67,8 +67,11 @@ namespace WorkplaceStudio.Desktop
             var id = EquipmentForHotspot(spot);
             if (id == null) return;
             var device = environment.Equipment.Definitions.FirstOrDefault(item => item.id == id);
-            if (device != null)
+            if (device == null) return;
+            if (PracticeTasks.For(device.kind) != null)
                 details.Add(Button("Training", () => _ = OpenEquipmentPractice(spot, device), "primary"));
+            else if (device.kind == CockpitChecklist.Kind)
+                details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
         }
 
         async Task OpenEquipmentPractice(Hotspot spot, EquipmentDefinition device)

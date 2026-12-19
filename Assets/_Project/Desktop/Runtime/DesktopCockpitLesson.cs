@@ -59,7 +59,9 @@ namespace WorkplaceStudio.Desktop
             cockpitKnots = cockpitFeet = -1;
             cockpitSeatedAt = Time.unscaledTime; cockpitLookStep = -1;
             if (cockpitLesson != null) { cockpitLesson.Restart(); return; }
-            cockpitLesson = CockpitLesson.Begin(rig, navigation, RunningExam);
+            bool hideOthers = rig.GetComponentInParent<LibraryDeviceMarker>(true) != null
+                && trainingRunner.Training.steps.All(s => s?.kind != StepKinds.Device || s.target == CockpitChecklist.EquipmentId);
+            cockpitLesson = CockpitLesson.Begin(rig, navigation, RunningExam, hideOthers);
             cockpitLesson.Changed += OnCockpitChanged;
         }
 

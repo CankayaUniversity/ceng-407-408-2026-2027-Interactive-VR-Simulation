@@ -44,7 +44,7 @@ namespace WorkplaceStudio.Desktop
         // Metres of random tremble on the aircraft per frame (0 = none).
         public float Shake { get; set; }
 
-        public void Begin()
+        public void Begin(bool hideOthers = false)
         {
             if (aircraft != null) return;
             var hull = BoundsOf(rig.Airframe);
@@ -57,7 +57,7 @@ namespace WorkplaceStudio.Desktop
                 roots.Add((root, root.parent, root.position, root.rotation));
                 root.SetParent(aircraft, true);
             }
-            BuildWorld(hull);
+            BuildWorld(hull, hideOthers);
             time = 0; pullAt = null; started = false;
         }
 
@@ -114,16 +114,16 @@ namespace WorkplaceStudio.Desktop
             if (Shake > 0) aircraft.position += Random.insideUnitSphere * Shake;
         }
 
-        void BuildWorld(Bounds hull)
+        void BuildWorld(Bounds hull, bool hideOthers)
         {
             fogOn = RenderSettings.fog; fogMode = RenderSettings.fogMode; fogStart = RenderSettings.fogStartDistance;
-            fogEnd = RenderSettings.fogEndDistance; fogColour = RenderSettings.fogColor; far = view.farClipPlane;
-            clearFlags = view.clearFlags; background = view.backgroundColor;
+            fogEnd = RenderSettings.fogEndDistance; fogColour = RenderSettings.fogColor;
+            if (view != null) { far = view.farClipPlane; clearFlags = view.clearFlags; background = view.backgroundColor; }
 
             var environment = rig.transform;
             var airfield = environment.Cast<Transform>().FirstOrDefault(t => t.name == "Airfield");
             var haze = environment.Cast<Transform>().Where(t => t.name.StartsWith("HorizonHaze", System.StringComparison.Ordinal)).ToList();
-            var template = DetailMaterials.FindTemplate(rig);
+            var template = DetailMaterials.FindTemplate(rig) ?? DetailMaterials.FindTemplate(aircraft);
             var source = airfield != null ? FirstMaterial(airfield) : null;
             groundMaterial = source != null ? new Material(source) { name = "Cockpit ground" } : DetailMaterials.Lit(template, new Color(.35f, .42f, .27f), 1f, null, "Cockpit ground");
             if (source != null) Flatten(groundMaterial, source);
@@ -141,10 +141,22 @@ namespace WorkplaceStudio.Desktop
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = FogStart; RenderSettings.fogEndDistance = FogEnd;
             RenderSettings.fogColor = hazeMaterial != null ? ColourOf(hazeMaterial) : new Color(.72f, .78f, .85f);
-            view.farClipPlane = FarClip;
-            // The sky is the horizon's fog colour, not black: the ground's far edge melts into it.
-            view.clearFlags = CameraClearFlags.SolidColor; view.backgroundColor = RenderSettings.fogColor;
+            if (view != null)
+            {
+                view.farClipPlane = FarClip;
+                // The sky is the horizon's fog colour, not black: the ground's far edge melts into it.
+                view.clearFlags = CameraClearFlags.SolidColor; view.backgroundColor = RenderSettings.fogColor;
+            }
             foreach (var node in haze) { hidden.Add((node.gameObject, node.gameObject.activeSelf)); node.gameObject.SetActive(false); }
+            // The room around a cockpit that stands in it as a library device; the rig may sit deeper inside the device.
+            var device = hideOthers ? rig.GetComponentInParent<LibraryDeviceMarker>(true) : null;
+            if (device != null && device.transform.parent != null)
+                foreach (Transform child in device.transform.parent)
+                {
+                    if (child == device.transform) continue;
+                    hidden.Add((child.gameObject, child.gameObject.activeSelf));
+                    child.gameObject.SetActive(false);
+                }
         }
 
         // The ground wears the airfield's average colour and no picture.

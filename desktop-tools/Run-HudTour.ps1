@@ -9,7 +9,7 @@
 # The app opens a window for 1-3 minutes (the full tour takes longer).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
-    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit')][string]$Only = '',
+    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library')][string]$Only = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',
@@ -18,7 +18,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # The cockpit tour flies the training (about 3 minutes) and the exam after it.
-if ($Only -eq 'cockpit' -and -not $PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = 720 }
+if (($Only -eq 'cockpit' -or $Only -eq 'library') -and -not $PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = 720 }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Uygulama bulunamadı: $Exe. Önce desktop-tools\Build-Windows.ps1 çalıştırın." }
@@ -33,7 +33,7 @@ foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe
     if (Test-Path -LiteralPath (Join-Path $source 'project.json')) { Copy-Item -LiteralPath $source -Destination $projects -Recurse }
     else { Write-Warning "Örnek sahne bulunamadı: $source" }
 }
-if ($Only -eq 'cockpit') {
+if ($Only -eq 'cockpit' -or $Only -eq 'library') {
     # The cockpit tour needs the rebaked Pist 27 (its folder ends with -v2).
     $v2 = Get-ChildItem -LiteralPath $userProjects -Directory -Filter 'ai-pist-27*-v2' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($v2) { Copy-Item -LiteralPath $v2.FullName -Destination $projects -Recurse }

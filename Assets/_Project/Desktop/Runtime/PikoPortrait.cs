@@ -138,8 +138,11 @@ namespace WorkplaceStudio.Desktop
         }
 
         // A training step in the scene: Piko arrives and says it. No bubble (it shows only in the practice room): the
-        // step card has the words. Null stops the speech.
-        public void Speak(string text) => ShowPracticeHint(text);
+        // step card has the words. Null stops the speech. The voice is English and makes nonsense of Turkish, so with
+        // Piko in Turkish the card alone has the step.
+        bool CanSay => language == PikoLanguage.English;
+        public void Speak(string text) => ShowPracticeHint(CanSay ? text : null);
+        public void PrepareToSpeak(string text) { if (CanSay) PreparePracticeHint(text); }
 
         bool PortraitActive => !minimized || practiceHelp.ClassListContains("visible");
 

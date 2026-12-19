@@ -9,8 +9,8 @@ namespace WorkplaceStudio.Core
         public string id, title, kind, nodeName, screenNode, motionNode, auxiliaryNode;
         // An instructor's own arrangement of the practice room's drill (EquipmentPracticeGuide). Missing: the standard task.
         public List<PracticeTaskStep> task;
-        // A device added from the device library (its kind) and where it stands. Missing: part of the room model.
-        public string library;
+        // A device added from the device library (its kind), its GLB when it came from a scene, and where it stands. Missing: part of the room model.
+        public string library, librarySha256;
         public DevicePlacement placement;
     }
     // New actions are appended so existing values keep their meaning.
