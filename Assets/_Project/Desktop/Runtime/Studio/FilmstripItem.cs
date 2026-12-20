@@ -66,7 +66,7 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 cover = new VisualElement { pickingMode = PickingMode.Ignore }; cover.AddToClassList("scene-placeholder");
-                cover.Add(new ThresholdMark(26));
+                cover.Add(new BrandMark(26));
                 var title = new Label(entry.Title); title.AddToClassList("scene-placeholder-name"); title.pickingMode = PickingMode.Ignore;
                 cover.Add(title);
             }

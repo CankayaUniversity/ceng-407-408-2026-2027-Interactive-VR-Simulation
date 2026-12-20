@@ -243,15 +243,27 @@ namespace WorkplaceStudio.Desktop
         }
     }
 
-    // Dryrun's brand mark: a framed threshold door with the iris dot at the sill, on a 48x48 grid.
-    public sealed class ThresholdMark : VisualElement
+    // Dryrun's brand mark: a D that is the body of a headset, with a room inside and the face cushion behind, on a 48x48 grid.
+    public sealed class BrandMark : VisualElement
     {
-        public ThresholdMark(float size)
+        // Flat faces, back to front (x, y, x, y ...): the app icon's own outlines.
+        static readonly (Color32 colour, float[] points)[] Faces =
         {
-            AddToClassList("threshold-mark");
+            (new Color32(0xff, 0xff, 0xff, 255), new[] { 24.5f, 2.2f, 23.2f, 2.1f, 21.9f, 2.2f, 14.3f, 2.8f, 13.8f, 2.9f, 13.2f, 3.1f, 12.7f, 3.3f, 12.2f, 3.7f, 11.7f, 4.1f, 11.0f, 5.1f, 10.5f, 6.3f, 5.6f, 5.3f, 6.1f, 4.2f, 6.9f, 3.2f, 7.8f, 2.5f, 8.8f, 2.1f, 16.7f, 1.5f, 18.0f, 1.4f, 19.3f, 1.5f }),
+            (new Color32(0xc9, 0xd4, 0xd9, 255), new[] { 5.6f, 5.3f, 10.5f, 6.3f, 10.2f, 7.6f, 10.2f, 8.3f, 11.6f, 39.8f, 11.8f, 40.9f, 12.0f, 41.4f, 12.3f, 41.8f, 12.6f, 42.2f, 12.9f, 42.5f, 8.4f, 39.8f, 7.7f, 39.1f, 7.5f, 38.7f, 7.2f, 37.7f, 5.4f, 7.2f, 5.5f, 5.9f }),
+            (new Color32(0x8b, 0xe3, 0xd6, 255), new[] { 29.8f, 1.9f, 28.5f, 1.8f, 27.1f, 1.8f, 19.0f, 2.5f, 18.3f, 2.6f, 17.7f, 2.9f, 17.1f, 3.2f, 16.5f, 3.6f, 16.0f, 4.1f, 15.5f, 4.6f, 15.1f, 5.3f, 14.7f, 6.0f, 14.5f, 6.7f, 9.5f, 5.7f, 9.8f, 5.0f, 10.1f, 4.4f, 10.5f, 3.8f, 11.0f, 3.2f, 11.5f, 2.8f, 12.1f, 2.4f, 12.7f, 2.1f, 13.3f, 1.9f, 13.9f, 1.8f, 21.8f, 1.2f, 23.2f, 1.1f, 24.6f, 1.2f }),
+            (new Color32(0x0d, 0x5f, 0x59, 255), new[] { 9.5f, 5.7f, 14.5f, 6.7f, 14.3f, 7.5f, 14.2f, 8.3f, 14.1f, 9.1f, 15.4f, 43.2f, 15.4f, 43.9f, 15.6f, 44.5f, 15.8f, 45.0f, 16.1f, 45.5f, 16.4f, 46.0f, 16.9f, 46.3f, 12.3f, 43.5f, 11.9f, 43.1f, 11.5f, 42.7f, 11.2f, 42.2f, 11.0f, 41.7f, 10.9f, 41.1f, 9.3f, 8.0f, 9.3f, 7.2f, 9.4f, 6.5f }),
+            (new Color32(0x2f, 0xb5, 0xa5, 255), new[] { 18.9f, 46.9f, 19.5f, 46.8f, 20.1f, 46.6f, 27.3f, 44.0f, 28.6f, 43.5f, 29.8f, 42.9f, 31.0f, 42.1f, 32.2f, 41.3f, 33.3f, 40.4f, 34.4f, 39.4f, 35.4f, 38.4f, 36.4f, 37.2f, 37.3f, 36.1f, 38.1f, 34.8f, 38.9f, 33.5f, 39.6f, 32.1f, 40.8f, 29.3f, 41.3f, 27.9f, 41.7f, 26.4f, 42.3f, 23.4f, 42.5f, 21.9f, 42.6f, 20.4f, 42.6f, 18.9f, 42.5f, 17.4f, 42.3f, 16.0f, 42.1f, 14.6f, 41.7f, 13.2f, 41.3f, 11.8f, 40.8f, 10.5f, 40.2f, 9.3f, 39.5f, 8.1f, 38.7f, 7.0f, 37.8f, 6.0f, 36.9f, 5.1f, 35.9f, 4.3f, 34.8f, 3.6f, 33.6f, 3.0f, 32.4f, 2.5f, 31.2f, 2.1f, 29.8f, 1.9f, 28.5f, 1.8f, 27.1f, 1.8f, 19.0f, 2.5f, 18.3f, 2.6f, 17.7f, 2.9f, 17.1f, 3.2f, 16.5f, 3.6f, 16.0f, 4.1f, 15.5f, 4.6f, 15.1f, 5.3f, 14.7f, 6.0f, 14.5f, 6.7f, 14.3f, 7.5f, 14.2f, 8.3f, 14.1f, 9.1f, 15.4f, 43.9f, 15.6f, 44.5f, 15.8f, 45.0f, 16.1f, 45.5f, 16.4f, 46.0f, 16.9f, 46.3f, 17.3f, 46.6f, 17.8f, 46.8f, 18.4f, 46.9f }),
+            (new Color32(0x0f, 0x34, 0x37, 255), new[] { 18.6f, 36.9f, 31.6f, 33.0f, 31.7f, 6.5f, 30.4f, 6.2f, 29.3f, 6.0f, 28.2f, 6.0f, 27.1f, 6.0f, 20.5f, 6.8f, 19.8f, 7.0f, 19.2f, 7.4f, 18.6f, 8.0f, 18.2f, 8.7f, 18.0f, 9.5f, 17.9f, 10.4f }),
+            (new Color32(0x0a, 0x23, 0x26, 255), new[] { 35.3f, 34.5f, 31.6f, 33.0f, 31.7f, 6.5f, 32.5f, 6.8f, 33.4f, 7.3f, 34.3f, 7.8f, 35.2f, 8.5f, 36.0f, 9.2f, 36.7f, 10.0f, 37.3f, 10.9f, 37.9f, 11.8f, 38.4f, 12.8f, 38.9f, 13.9f, 39.3f, 15.0f, 39.6f, 16.2f, 39.9f, 18.5f, 40.0f, 19.8f, 40.0f, 22.3f, 39.6f, 24.8f, 39.0f, 27.2f, 38.6f, 28.4f, 37.6f, 30.8f, 36.3f, 33.0f }),
+            (new Color32(0x8b, 0xe3, 0xd6, 255), new[] { 19.0f, 41.6f, 19.3f, 42.1f, 19.8f, 42.5f, 20.3f, 42.7f, 21.0f, 42.6f, 27.3f, 40.5f, 28.4f, 40.1f, 29.4f, 39.6f, 30.4f, 39.0f, 31.4f, 38.4f, 32.3f, 37.6f, 34.0f, 36.0f, 35.3f, 34.5f, 31.6f, 33.0f, 18.6f, 36.9f, 18.8f, 40.9f }),
+        };
+
+        public BrandMark(float size)
+        {
+            AddToClassList("brand-mark");
             style.width = size; style.height = size; style.flexShrink = 0;
             pickingMode = PickingMode.Ignore;
-            RegisterCallback<CustomStyleResolvedEvent>(_ => MarkDirtyRepaint());
             generateVisualContent += Draw;
         }
 
@@ -261,26 +273,19 @@ namespace WorkplaceStudio.Desktop
             if (size <= 0) return;
             float scale = size / 48f;
             var origin = contentRect.center - new Vector2(size, size) * .5f;
-            Vector2 P(float x, float y) => new Vector2(origin.x + x * scale, origin.y + y * scale);
             var painter = context.painter2D;
-            var colour = resolvedStyle.color;
-            painter.strokeColor = colour; painter.fillColor = colour;
-            painter.lineWidth = 3.5f * scale; painter.lineCap = LineCap.Round; painter.lineJoin = LineJoin.Round;
-            painter.BeginPath();
-            painter.MoveTo(P(16.5f, 39.26f));
-            painter.LineTo(P(15f, 39.46f));
-            painter.QuadraticCurveTo(P(11f, 40f), P(11f, 36f));
-            painter.LineTo(P(11f, 12f));
-            painter.QuadraticCurveTo(P(11f, 8f), P(15f, 8.54f));
-            painter.LineTo(P(33f, 10.96f));
-            painter.QuadraticCurveTo(P(37f, 11.5f), P(37f, 15.5f));
-            painter.LineTo(P(37f, 32.5f));
-            painter.QuadraticCurveTo(P(37f, 36.5f), P(33f, 37.04f));
-            painter.LineTo(P(31.5f, 37.24f));
-            painter.Stroke();
-            painter.BeginPath();
-            painter.Arc(P(24f, 38.25f), 3.5f * scale, Angle.Degrees(0), Angle.Degrees(360), ArcDirection.Clockwise);
-            painter.Fill(FillRule.NonZero);
+            foreach (var (colour, points) in Faces)
+            {
+                painter.fillColor = colour;
+                painter.BeginPath();
+                for (int i = 0; i < points.Length; i += 2)
+                {
+                    var point = origin + new Vector2(points[i], points[i + 1]) * scale;
+                    if (i == 0) painter.MoveTo(point); else painter.LineTo(point);
+                }
+                painter.ClosePath();
+                painter.Fill();
+            }
         }
     }
 }

@@ -29,7 +29,7 @@ namespace WorkplaceStudio.Desktop
 
             TopBar = new VisualElement(); TopBar.AddToClassList("studio-topbar");
             var brand = new VisualElement(); brand.AddToClassList("topbar-brand"); brand.pickingMode = PickingMode.Ignore;
-            brand.Add(new ThresholdMark(22));
+            brand.Add(new BrandMark(22));
             var name = new Label("Dryrun"); name.AddToClassList("topbar-name"); StudioTheme.ApplyWordmark(name); brand.Add(name);
             TopBar.Add(brand);
             var spacer = new VisualElement(); spacer.AddToClassList("topbar-spacer"); spacer.pickingMode = PickingMode.Ignore; TopBar.Add(spacer);

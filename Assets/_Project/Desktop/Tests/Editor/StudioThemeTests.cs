@@ -58,7 +58,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(lightPage, Is.Not.EqualTo(darkPage));
         }
 
-        [Test] public void AllIconsAndThresholdMarkConstructCleanly()
+        [Test] public void AllIconsAndBrandMarkConstructCleanly()
         {
             var kinds = (StudioIconKind[])Enum.GetValues(typeof(StudioIconKind));
             Assert.That(StudioIcon.DefinitionCount, Is.EqualTo(kinds.Length));
@@ -68,8 +68,8 @@ namespace WorkplaceStudio.Tests
                 Assert.That(icon.Kind, Is.EqualTo(kind));
                 Assert.That(icon.ClassListContains("studio-icon"), Is.True);
             }
-            var mark = new ThresholdMark(22);
-            Assert.That(mark.ClassListContains("threshold-mark"), Is.True);
+            var mark = new BrandMark(22);
+            Assert.That(mark.ClassListContains("brand-mark"), Is.True);
         }
 
         [Test] public void TextButtonsPaintIconsWithoutChildElements()

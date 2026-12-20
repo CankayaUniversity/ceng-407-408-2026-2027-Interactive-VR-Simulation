@@ -53,12 +53,12 @@ namespace WorkplaceStudio.Desktop
                 picture.Add(pictureScrim);
                 picturePlaceholder = Box("iris-picture-placeholder"); picturePlaceholder.pickingMode = PickingMode.Ignore;
                 picturePlaceholder.style.display = DisplayStyle.None;
-                picturePlaceholder.Add(new ThresholdMark(64));
+                picturePlaceholder.Add(new BrandMark(64));
                 picturePlaceholderText = Text("", "iris-picture-placeholder-text");
                 picturePlaceholder.Add(picturePlaceholderText);
                 picture.Add(picturePlaceholder);
                 var brand = Box("iris-picture-brand"); brand.pickingMode = PickingMode.Ignore;
-                brand.Add(new ThresholdMark(22));
+                brand.Add(new BrandMark(22));
                 var wordmark = Text("Dryrun", "iris-picture-wordmark"); StudioTheme.ApplyWordmark(wordmark); brand.Add(wordmark);
                 picture.Add(brand);
                 pictureMeta = Box("iris-picture-meta"); pictureMeta.pickingMode = PickingMode.Ignore;

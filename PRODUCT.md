@@ -47,7 +47,7 @@ Both, together (owner, 2026-12-19):
 - Name: **Dryrun** ("dry run" = a practice run; Turkish "kuru prova"). Renamed from Workplace Studio on 2026-12-19; code namespaces and the data folder keep the old name.
 - Mascot and assistant: **Piko**.
 - Voice: short, plain, honest about time and cost ("about 15 min", "Video scenes take longer"). No hype, no exclamation marks.
-- Logo: the Threshold mark (a doorway with an iris dot), approved 2026-12-19.
+- Logo: a teal D that is the body of a headset, with a room inside and the face cushion behind, approved 2026-12-20. At 16 px the cushion is left out.
 
 ## Evidence on Hand
 
