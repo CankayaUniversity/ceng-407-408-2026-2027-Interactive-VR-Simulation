@@ -15,7 +15,7 @@ from . import colmapio, splat2project as s2p
 PHONE = 1.5       # how high people hold a phone when they film, metres: gives the room its size (1.52 in a measured room)
 HEIGHT = 2.6      # usual ceiling: splats far above it count as stray
 EYE = 1.6
-MAX_SPLATS = 1_500_000  # measured on a real room: 1.5 M keeps the raw quality, 1.2 M costs 0.5 dB
+MAX_SPLATS = 1_200_000  # owner's choice on a real room: looks the same as 1.5 M (42 dB apart), ~57 fps instead of ~44; Brush stops at 1.2 M too
 
 
 def clean(ply: Path, sparse_dir: Path, log) -> tuple[dict, dict]:
