@@ -98,10 +98,10 @@ namespace WorkplaceStudio.Desktop
         void AddEquipmentTree()
         {
             if (environment?.Equipment == null) return;
-            tree.Add(Label("Equipment", "section-title"));
+            tree.Add(Label("Devices", "section-title"));
             foreach (var d in environment.Equipment.Definitions)
                 tree.Add(Button(d.title + "  ↗", () => { CloseDrawer(); OpenEquipment(d.id, true); }, "equipment-item"));
-            tree.Add(Label("Saved views & hotspots", "section-title"));
+            tree.Add(Label("Areas & information points", "section-title"));
         }
         void OpenEquipment(string id, bool frameEquipment = false, Vector3? inspectedPoint = null)
         {
@@ -174,7 +174,7 @@ namespace WorkplaceStudio.Desktop
                 var video = VideoAtSurface(hit);
                 if (video != null) { ActivateHotspot(video.id, moveToArea: false); return; }
             }
-            if (!RunningExam) Status("Aim at equipment or select a numbered hotspot to inspect it.");
+            if (!RunningExam) Status("Aim at a device or select a numbered information point to inspect it.");
         }
 
         bool UseHandsetKey(EquipmentRig rig, RaycastHit hit, string id)
@@ -255,7 +255,7 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 RevealInspector();
-                if (!RunningExam) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "EQUIPMENT", "eyebrow"));
+                if (!RunningExam) inspector.Add(Label(interactive ? "GUIDED TRAINING" : "DEVICE", "eyebrow"));
                 inspector.Add(Label(d.title, "panel-title"));
             }
             if (interactive) AddEquipmentControls(d);

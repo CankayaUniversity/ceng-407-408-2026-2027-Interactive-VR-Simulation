@@ -64,7 +64,7 @@ namespace WorkplaceStudio.Desktop
             return () =>
             {
                 if (source.index == 2) return HotspotVideo.FromYoutube(link.value);
-                if (source.index == 1) return file ?? throw new InvalidDataException("Choose a video file before saving the hotspot.");
+                if (source.index == 1) return file ?? throw new InvalidDataException("Choose a video file before saving the information point.");
                 return null;
             };
         }

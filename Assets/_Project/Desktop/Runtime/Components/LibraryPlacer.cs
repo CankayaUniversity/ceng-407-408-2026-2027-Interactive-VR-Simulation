@@ -79,8 +79,8 @@ namespace WorkplaceStudio.Desktop
             var project = context?.Project;
             if (project == null) return null;
             return project.equipment.Count >= 64 ? "A project can hold up to 64 devices." :
-                project.editor.hotspots.Count >= 100 ? "A project can hold up to 100 hotspots. Remove one to add a device." :
-                project.editor.zones.Count >= 32 ? "A project can hold up to 32 saved views. Remove one to add a device." : null;
+                project.editor.hotspots.Count >= 100 ? "A project can hold up to 100 information points. Remove one to add a device." :
+                project.editor.zones.Count >= 32 ? "A project can hold up to 32 areas. Remove one to add a device." : null;
         }
 
         public void Start(LibraryItem item)
@@ -321,7 +321,7 @@ namespace WorkplaceStudio.Desktop
             host.ActiveArea = area.id;
             host.SelectDevice(definition.id);
             host.Changed();
-            host.Message(definition.title + " added with its own view and hotspot. Use Save to keep it.");
+            host.Message(definition.title + " added with its own area and information point. Use Save to keep it.");
         }
 
         // A view from the instructor's current eye to the middle of the device.
@@ -385,8 +385,8 @@ namespace WorkplaceStudio.Desktop
             var targets = spots.Select(s => s.id).Append(d.id).ToList();
             var trainings = targets.SelectMany(id => TrainingTargets.Using(project, id)).Distinct()
                 .Select(t => t.title?.In(host.Language)).ToList();
-            string text = d.title + " is taken out of the room with its " + (spots.Count == 1 ? "hotspot" : spots.Count + " hotspots") +
-                (areas.Count > 0 ? " and saved view" : "") +
+            string text = d.title + " is taken out of the room with its " + (spots.Count == 1 ? "information point" : spots.Count + " information points") +
+                (areas.Count > 0 ? " and area" : "") +
                 (trainings.Count > 0 ? ". Their steps are removed from " + (trainings.Count == 1 ? "the training " : "these trainings: ") + string.Join(", ", trainings.Select(t => "\u201c" + t + "\u201d")) : "") +
                 ". Its edited practice task goes with it. Nothing is written to disk until you save.";
             host.Confirm("Remove " + d.title + "?", text, () =>

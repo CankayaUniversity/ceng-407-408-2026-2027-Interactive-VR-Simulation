@@ -260,12 +260,12 @@ namespace WorkplaceStudio.Desktop
             bool quick = job.Mode == "fast";
             int totalMinutes = quick ? 1 : 15;
             int elapsedMinutes = Math.Max(0, (int)Math.Floor((DateTime.Now - job.Started).TotalMinutes));
-            int left = Math.Max(1, totalMinutes - elapsedMinutes);
+            string remaining = elapsedMinutes >= totalMinutes ? "taking longer than usual" : $"about {Math.Max(1, totalMinutes - elapsedMinutes)} min left";
             string modeLabel = quick ? "Quick" : "Detailed";
             string started = job.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
             buildSub.text = job.Finished
                 ? $"{modeLabel} mode · started {started}"
-                : $"{modeLabel} mode · started {started} · about {left} min left";
+                : $"{modeLabel} mode · started {started} · {remaining}";
 
             quickRow.style.display = quick ? DisplayStyle.Flex : DisplayStyle.None;
             if (quick) quickFill.style.width = Length.Percent(Mathf.Clamp01((float)job.Progress) * 100f);

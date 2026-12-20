@@ -36,6 +36,7 @@ namespace WorkplaceStudio.Desktop
             var navPill = new VisualElement(); navPill.AddToClassList("nav-pill");
             scenesButton = NavItem("Scenes", StudioIconKind.Scenes, "topbar-scenes", () => { if (!WindowOpen) scenes?.Invoke(); });
             createButton = NavItem("Create", StudioIconKind.Create, "topbar-create", () => { if (!WindowOpen) create?.Invoke(); });
+            createButton.tooltip = "Create scene (Ctrl+N)";
             navPill.Add(scenesButton);
             navPill.Add(createButton);
             TopBar.Add(navPill);

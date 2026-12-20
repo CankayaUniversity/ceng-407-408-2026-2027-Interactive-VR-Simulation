@@ -206,6 +206,10 @@ namespace WorkplaceStudio.Tests
 
                 Assert.That(window.ShowingBuilding, Is.True);
                 Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Building Nursing room"));
+                stub.Job.Started = DateTime.Now.AddMinutes(-20);
+                typeof(CreateWindow).GetMethod("UpdateBuilding", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(window, new object[] { stub.Job });
+                Assert.That(window.Q<Label>(className: "create-build-sub").text, Does.EndWith("taking longer than usual"));
                 var rows = window.Query(className: "create-layer-row").ToList().Where(r => r.style.display != DisplayStyle.None).ToList();
                 Assert.That(rows.Count, Is.EqualTo(7));
                 Assert.That(rows[0].ClassListContains("create-layer-row--done"), Is.True);

@@ -95,8 +95,11 @@ static partial class Program
             var draft = TrainingDraftPrompt.Parse(reply, project, catalogue, PikoLanguage.English);
             Check(draft.Training.steps.Count == 3 && draft.Dropped.Count == 3);
             Check(draft.Dropped[0] == "Step 3 left out: there is no device \"ventilator\" in this scene.");
-            Check(draft.Dropped[1].StartsWith("Step 4 left out:"));
+            Check(draft.Dropped[1] == "Step 4 left out: the device \"Bed\" has no action \"fly\".");
             Check(draft.Dropped[2].StartsWith("Step 5 left out:"));
+            var idDropped = TrainingDraftPrompt.Parse("{\"steps\":[{\"kind\":\"device\",\"target\":\"ventilator-01\",\"action\":\"on\"},{\"kind\":\"visit\",\"target\":\"oxygen-tank-02\"}]}", project, catalogue, PikoLanguage.English);
+            Check(idDropped.Dropped[0] == "Step 1 left out: there is no device \"ventilator\" in this scene.");
+            Check(idDropped.Dropped[1] == "Step 2 left out: there is no point \"oxygen tank\" in this scene.");
             Check(draft.Training.steps.Select(s => s.id).Distinct().Count() == 3);
             TrainingValidation.Training(draft.Training, project, catalogue);
 

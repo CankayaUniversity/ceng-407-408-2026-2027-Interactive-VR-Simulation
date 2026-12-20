@@ -36,7 +36,8 @@ namespace WorkplaceStudio.Desktop
         string sourceModel, projectDirectory, activeArea, selectedArea, selectedHotspot;
         bool editing, dirty, placing, destroyed, allowQuit, busy;
         bool explorerOpen = true, inspectorOpen, focusView, explorerBeforeFocus, inspectorBeforeFocus;
-        int navigationRevision;
+        int navigationRevision, statusRevision;
+        IVisualElementScheduledItem statusReset;
         PikoPortrait piko;
         StudioShell shell;
         Light environmentLight;
@@ -289,12 +290,25 @@ namespace WorkplaceStudio.Desktop
                 foreach (var area in AreaHierarchy.Children(project.editor, parentId))
                 {
                     if (term.Length > 0 && !visible.Contains(area.id)) continue;
+                    var childrenAreas = AreaHierarchy.Children(project.editor, area.id);
+                    var spots = project.editor.hotspots.Where(s => s.zoneId == area.id).ToList();
+                    bool collapseSinglePoint = !editing && childrenAreas.Count == 0 && spots.Count == 1 &&
+                        string.Equals(area.title?.Trim(), spots[0].title?.Trim(), StringComparison.OrdinalIgnoreCase);
                     // An area heading with its points indented beneath it; nested areas indent further.
+                    // In the scene list, an area with a single same-named point collapses to one row.
                     var branch = Box("area-branch");
-                    branch.Add(Button(area.title, () => { if (editing) { selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); } else OpenArea(area.id); }, "tree-item"));
-                    foreach (var spot in project.editor.hotspots.Where(s => s.zoneId == area.id))
-                        if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                            branch.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
+                    if (collapseSinglePoint)
+                    {
+                        var single = spots[0];
+                        branch.Add(Button(area.title, () => ChoosePoint(single.id), "tree-item"));
+                    }
+                    else
+                    {
+                        branch.Add(Button(area.title, () => { if (editing) { selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); } else OpenArea(area.id); }, "tree-item"));
+                        foreach (var spot in spots)
+                            if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                                branch.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
+                    }
                     var children = Box("area-children"); branch.Add(children);
                     add(children, area.id); parent.Add(branch);
                 }
@@ -446,7 +460,7 @@ namespace WorkplaceStudio.Desktop
                 piko?.SetActiveArea(activeArea);
                 ReachedPoint(id);
                 RenderInspector(); RenderMarkers(); UpdateContext();
-                Status("Focused hotspot: " + spot.title);
+                Status("Focused information point: " + spot.title);
             }, ignoreObstacles: true);
             if (navigation.Moving) previewFocus = (focusPose, roomView, roomArea, request);
         }
@@ -475,7 +489,7 @@ namespace WorkplaceStudio.Desktop
             else { inspectorOpen = false; UpdatePanels(); }
             if (spot != null)
             {
-                inspector.Add(Label(editing ? "Edit hotspot" : "Training information", "eyebrow"));
+                inspector.Add(Label(editing ? "Edit information point" : "Training information", "eyebrow"));
                 if (editing) { HotspotForm(spot, false); return; }
                 inspector.Add(Label(spot.title, "panel-title")); inspector.Add(Label(spot.description, "description"));
                 if (!Running) AddEquipmentPracticeButton(spot);
@@ -486,20 +500,20 @@ namespace WorkplaceStudio.Desktop
             else if (area != null && editing)
             {
                 inspector.Add(Label(area.title, "panel-title"));
-                inspector.Add(Button("Open saved view", () => OpenArea(area.id)));
+                inspector.Add(Button("Open area", () => OpenArea(area.id)));
                 inspector.Add(Button("Edit area", () => AreaForm(area, area.parentZoneId)));
                 inspector.Add(Button("Add sub-area", () => AreaForm(null, area.id)));
                 inspector.Add(Button("Add information point to this area", () => { activeArea = area.id; StartPlacing(); }));
-                inspector.Add(Button("Update saved view", () => { area.camera = navigation.Capture(); Changed(); }));
+                inspector.Add(Button("Update area view", () => { area.camera = navigation.Capture(); Changed(); }));
                 inspector.Add(Button("Move earlier", () => { AreaHierarchy.Reorder(project.editor, area.id, -1); Changed(); }));
                 inspector.Add(Button("Move later", () => { AreaHierarchy.Reorder(project.editor, area.id, 1); Changed(); }));
-                inspector.Add(Button("Remove area…", () => Confirm("Remove area?", "Direct sub-areas and information points move to the parent. All deeper content is kept. Only this saved view is removed.", () => { AreaHierarchy.Remove(project.editor, area.id); if (activeArea == area.id) activeArea = area.parentZoneId; selectedArea = null; Changed(); }), "danger"));
+                inspector.Add(Button("Remove area…", () => Confirm("Remove area?", "Direct sub-areas and information points move to the parent. All deeper content is kept. Only this area is removed.", () => { AreaHierarchy.Remove(project.editor, area.id); if (activeArea == area.id) activeArea = area.parentZoneId; selectedArea = null; Changed(); }), "danger"));
             }
             else
             {
                 inspector.Add(Label(editing ? "Create training content" : "Explore the training", "panel-title"));
-                inspector.Add(Label(editing ? "Frame the equipment, save a view, then add a hotspot to its surface." : "Choose a saved view or hotspot in Scene Explorer.", "description"));
-                if (editing) { inspector.Add(Button("Save a viewpoint", () => AreaForm(null, activeArea))); inspector.Add(Button("Add a hotspot", StartPlacing)); inspector.Add(Button("Add a device from the library", ShowAddToScenePicker)); }
+                inspector.Add(Label(editing ? "Frame the equipment, save an area, then add an information point to its surface." : "Choose an area or information point in Scene Explorer.", "description"));
+                if (editing) { inspector.Add(Button("Save an area", () => AreaForm(null, activeArea))); inspector.Add(Button("Add information point", StartPlacing)); inspector.Add(Button("Add to scene", ShowAddToScenePicker)); }
                 var siblings = AreaHierarchy.Children(project.editor, project.editor.zones.Find(a => a.id == activeArea)?.parentZoneId);
                 int index = siblings.FindIndex(a => a.id == activeArea);
                 if (!editing && activeArea != null)
@@ -551,7 +565,7 @@ namespace WorkplaceStudio.Desktop
             itemPicker?.Close();
             libraryPlacer?.Cancel(null);
             navigationRevision++; navigation.CancelMove(); navigation.ReleasePointer(); placing = true;
-            Message("Click a model surface to place a hotspot. Press Esc to cancel.");
+            Message("Click a model surface to place an information point. Press Esc to cancel.");
         }
         void OnStagePointer(PointerDownEvent evt)
         {
@@ -579,7 +593,7 @@ namespace WorkplaceStudio.Desktop
         {
             ResetHotspotVideo();
             RevealInspector();
-            var title = new TextField("Hotspot title") { value = spot.title, maxLength = 100 }; inspector.Add(title);
+            var title = new TextField("Information point title") { value = spot.title, maxLength = 100 }; inspector.Add(title);
             var description = new TextField("Training information") { value = spot.description, multiline = true, maxLength = 2000 }; description.AddToClassList("description-input"); inspector.Add(description);
             var picker = AreaPicker("Move to area", spot.zoneId); inspector.Add(picker);
             var formError = Label("", "hotspot-form-error");
@@ -591,11 +605,11 @@ namespace WorkplaceStudio.Desktop
             }
             var readVideo = AddHotspotVideoFields(spot.video, ShowFormError);
             inspector.Add(formError);
-            inspector.Add(Button("Save hotspot", () =>
+            inspector.Add(Button("Save information point", () =>
             {
                 if (string.IsNullOrWhiteSpace(title.value))
                 {
-                    ShowFormError("Enter a hotspot title.");
+                    ShowFormError("Enter an information point title.");
                     title.Focus();
                     return;
                 }
@@ -615,7 +629,7 @@ namespace WorkplaceStudio.Desktop
                     addToLibrary = Button("Add to library", () => AddHotspotToLibrary(spot, addToLibrary));
                     inspector.Add(addToLibrary);
                 }
-                inspector.Add(Button("Delete hotspot", () => Confirm("Delete this hotspot?", spot.title + StepsDropped(spot.id), () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
+                inspector.Add(Button("Delete information point", () => Confirm("Delete this information point?", spot.title + StepsDropped(spot.id), () => { project.editor.hotspots.Remove(spot); TrainingTargets.Remove(project, spot.id); selectedHotspot = null; Changed(); }), "danger"));
             }
         }
         async void AddHotspotToLibrary(Hotspot spot, Button button)
@@ -750,7 +764,7 @@ namespace WorkplaceStudio.Desktop
             }
             if (DotsShown) UpdateDots();
             UpdateSceneCard();
-            if (placing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { placing = false; Message("Hotspot placement cancelled."); }
+            if (placing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { placing = false; Message("Information point placement cancelled."); }
         }
         void UpdateViewport()
         {
@@ -836,8 +850,34 @@ namespace WorkplaceStudio.Desktop
             if (PreviewLayout && !string.IsNullOrEmpty(message)) shell?.ShowToast(message, null, null, 3f, top: true);
         }
 
+        string RestingStatus()
+        {
+            if (environment == null || project == null) return "Loading environment…";
+            if (forge != null) return "Building the scene layer by layer…";
+            if (equipmentPractice != null) return "Equipment training";
+            return dirty ? "Environment loaded · Unsaved changes" : "Environment loaded · Original model materials";
+        }
+
+        void SetRestingStatus(string message)
+        {
+            statusRevision++;
+            statusReset?.Pause();
+            statusReset = null;
+            if (status != null) status.text = message;
+        }
+
         // Routine news (a view opened, the scene loaded): the status bar only.
-        void Status(string message) { if (status != null) status.text = message; }
+        void Status(string message)
+        {
+            if (status == null) return;
+            status.text = message;
+            int revision = ++statusRevision;
+            statusReset?.Pause();
+            statusReset = string.IsNullOrEmpty(message) ? null : status.schedule.Execute(() =>
+            {
+                if (!destroyed && statusRevision == revision && status != null) status.text = RestingStatus();
+            }).StartingIn(5000);
+        }
         bool WantsToQuit()
         {
             if (!dirty || allowQuit) return true;
@@ -848,7 +888,7 @@ namespace WorkplaceStudio.Desktop
             WindowsFileDrop.Dropped -= FilesDropped;
             WindowsFileDrop.Disable();
             ClosePhotoScene();
-            home?.Dispose(); Curtain.Release(); FogLayer.Release();
+            home?.Dispose(); Curtain.Release(); FogLayer.Release(); IrisWindow.Release();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();

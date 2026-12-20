@@ -8,11 +8,11 @@ using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Scene thumbnails: a 640x400 JPEG taken from the scene's overview pose by a temporary camera, so the camera the
+    // Scene thumbnails: a 1600x1000 JPEG taken from the scene's overview pose by a temporary camera, so the camera the
     // user looks through never moves. Also loads thumbnails and photos back, scaled down for the interface.
     public static class ThumbnailCapture
     {
-        public const int Width = 640, Height = 400;
+        public const int Width = 1600, Height = 1000;
 
         public static bool Capture(Camera like, Pose overview, string jpgPath)
         {

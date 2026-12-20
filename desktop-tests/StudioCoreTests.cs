@@ -273,7 +273,8 @@ static partial class Program
         {
             var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
             var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = @"C:\p\a", Version = 2, Points = 12, Areas = 1, LastOpenedUtc = now.AddHours(-2) };
-            Check(SceneLibrary.Details(atelier) == "Atelier · v2 · 12 points · 1 area" && SceneLibrary.Opened(atelier, now) == "opened 2 h ago");
+            Check(SceneLibrary.Details(atelier) == "Detailed · v2 · 12 points · 1 area" && SceneLibrary.Opened(atelier, now) == "opened 2 h ago");
+            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Fast, Folder = @"C:\p\b" }) == "Quick");
             var team = new SceneEntry { Kind = SceneKind.Team, Points = 1, Areas = 7 };
             Check(SceneLibrary.Details(team) == "Team · 1 point · 7 areas" && SceneLibrary.Opened(team, now) == "never opened");
             Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Team, Folder = @"C:\p\copy", Points = 7, Areas = 7 }) == "Team · copy · 7 points · 7 areas");

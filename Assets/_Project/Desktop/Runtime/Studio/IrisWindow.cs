@@ -48,7 +48,9 @@ namespace WorkplaceStudio.Desktop
                 surface.Add(picture);
                 pictureImage = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
                 pictureImage.AddToClassList("iris-picture-image"); picture.Add(pictureImage);
-                pictureScrim = Box("iris-picture-scrim"); pictureScrim.pickingMode = PickingMode.Ignore; picture.Add(pictureScrim);
+                pictureScrim = Box("iris-picture-scrim"); pictureScrim.pickingMode = PickingMode.Ignore;
+                pictureScrim.style.backgroundImage = ScrimTexture();
+                picture.Add(pictureScrim);
                 picturePlaceholder = Box("iris-picture-placeholder"); picturePlaceholder.pickingMode = PickingMode.Ignore;
                 picturePlaceholder.style.display = DisplayStyle.None;
                 picturePlaceholder.Add(new ThresholdMark(64));
@@ -295,6 +297,42 @@ namespace WorkplaceStudio.Desktop
         {
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList(className); return label;
+        }
+
+        const int ScrimWidth = 2, ScrimHeight = 64;
+        static Texture2D scrim;
+
+        // Frees the shared scrim texture when the app closes.
+        public static void Release()
+        {
+            if (scrim == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(scrim);
+            else UnityEngine.Object.DestroyImmediate(scrim);
+            scrim = null;
+        }
+
+        static Texture2D ScrimTexture()
+        {
+            if (scrim != null) return scrim;
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            var pixels = new Color32[ScrimWidth * ScrimHeight];
+            for (int row = 0; row < ScrimHeight; row++)
+            {
+                // Texture rows start at the bottom; t goes from 0 at the top edge to 1 at the bottom edge.
+                float t = 1f - (row + .5f) / ScrimHeight;
+                float alpha = t * t * (3f - 2f * t) * .82f;
+                if (linear) alpha = 1f - Mathf.Pow(1f - alpha, 2.2f);
+                var pixel = new Color32(7, 8, 13, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255));
+                for (int col = 0; col < ScrimWidth; col++) pixels[row * ScrimWidth + col] = pixel;
+            }
+            scrim = new Texture2D(ScrimWidth, ScrimHeight, TextureFormat.RGBA32, false)
+            {
+                name = "Iris picture scrim", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            scrim.SetPixels32(pixels);
+            scrim.Apply(false, true);
+            return scrim;
         }
 
         static Focusable FirstControl(VisualElement scope)

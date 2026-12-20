@@ -269,14 +269,14 @@ namespace WorkplaceStudio.Tests
             Submit(ui.Query<Button>(className: "point-item").ToList().Single(b => b.text.EndsWith(monitor.title)));
             var videoSource = inspector.Query<DropdownField>().ToList().Single(field => field.label == "Video source");
             videoSource.index = 1;
-            Submit(FindButton("Save hotspot"));
+            Submit(FindButton("Save information point"));
             var formError = inspector.Q<Label>(className: "hotspot-form-error");
             Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(formError.text, Does.Contain("Choose a video file"));
             videoSource.index = 2;
             Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.None));
             inspector.Query<TextField>().ToList().Single(field => field.label == "YouTube URL").value = "https://youtu.be/M7lc1UVf-VE";
-            Submit(FindButton("Save hotspot"));
+            Submit(FindButton("Save information point"));
             yield return SwitchTo("Preview");
             nav.Apply(monitorView);
             testWindow.Repaint();
@@ -328,7 +328,8 @@ namespace WorkplaceStudio.Tests
                     });
                 }
                 viewBeforeHotspot = nav.Capture();
-                var pointItem = ui.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + title);
+                var pointItem = ui.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + title)
+                    ?? ui.Query<Button>(className: "tree-item").ToList().Single(b => b.text == title);
                 if (ui.ClassListContains("scene--immersive"))
                 {
                     // Preview's areas and points are in the list that List on the control bar opens.

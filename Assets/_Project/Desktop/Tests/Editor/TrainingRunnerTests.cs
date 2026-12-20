@@ -91,6 +91,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(equipment.Execute("rub-01", EquipmentAction.DispenseHandRub, out var refusal), Is.True, refusal);
             for (int press = 0; press < 3; press++) equipment.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
             Assert.That(runner.Run.Finished && runner.Run.Mistakes == 0 && runner.Run.Passed, Is.True, runner.Run.Mistakes + " mistakes with clean hands.");
+            Assert.That(TrainingCards.Start(training, PikoLanguage.English, _ => { }).Q<Label>(className: "cockpit-subtitle").text, Is.EqualTo("1 step"));
             Assert.That(TrainingCards.Result(runner, PikoLanguage.English, () => { }, () => { }).Q<Label>(className: "cockpit-title").text, Is.EqualTo("Exam · Passed"));
         }
 

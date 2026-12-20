@@ -91,7 +91,8 @@ namespace WorkplaceStudio.Desktop
                 {
                     if (drawer != null && !drawer.IsOpen) ToggleDrawer();
                     yield return wait(.5f, null);
-                    var item = root.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + order[0].title);
+                    var item = root.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + order[0].title)
+                        ?? root.Query<Button>(className: "tree-item").ToList().FirstOrDefault(b => b.text == order[0].title);
                     if (item != null)
                     {
                         // A navigation event goes to the focused element (the rest of the tour presses the same way).

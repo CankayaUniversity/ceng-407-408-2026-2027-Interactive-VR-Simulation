@@ -65,6 +65,7 @@ namespace WorkplaceStudio.Desktop
             hero.Add(Text("Build a walkable training room from photos of the real one", "home-motto"));
             var actions = Box("home-actions"); hero.Add(actions);
             newScene = StudioButtons.Make("Create scene", "primary", () => { if (Visible) host.ShowCreate(newScene); }, StudioIconKind.Create, "home-new");
+            newScene.tooltip = "Create scene (Ctrl+N)";
             newScene.AddToClassList("btn--home"); actions.Add(newScene);
             var openScene = StudioButtons.Make("Open scene", "tertiary", () => { if (Visible) host.GoHome(true); }, name: "home-open");
             openScene.AddToClassList("btn--home"); actions.Add(openScene);

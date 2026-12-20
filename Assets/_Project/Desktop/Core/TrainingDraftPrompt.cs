@@ -237,7 +237,7 @@ namespace WorkplaceStudio.Core
                     var device = targetDevice != null
                         ? project.equipment?.FirstOrDefault(e => e != null && string.Equals(e.id, targetDevice, StringComparison.Ordinal))
                         : null;
-                    if (device == null) return Drop($"there is no device \"{SafeEcho(targetDevice)}\" in this scene");
+                    if (device == null) return Drop($"there is no device \"{ReadableId(targetDevice)}\" in this scene");
 
                     var actionStr = obj["action"]?.Type == JTokenType.String ? (string)obj["action"] : null;
                     StepAction matched = null;
@@ -246,7 +246,11 @@ namespace WorkplaceStudio.Core
                         matched = actionStr != null
                             ? catalogue.For(device.kind).FirstOrDefault(a => a != null && string.Equals(a.Action, actionStr, StringComparison.Ordinal))
                             : null;
-                        if (matched == null) return Drop($"the device \"{SafeEcho(device.id)}\" has no action \"{SafeEcho(actionStr)}\"");
+                        if (matched == null)
+                        {
+                            string deviceName = !string.IsNullOrWhiteSpace(device.title) ? SafeEcho(device.title) : ReadableId(device.id);
+                            return Drop($"the device \"{deviceName}\" has no action \"{SafeEcho(actionStr)}\"");
+                        }
                     }
 
                     if (!TryReadInt(obj["value"], out int stepValue))
@@ -262,7 +266,7 @@ namespace WorkplaceStudio.Core
                 case StepKinds.Visit:
                     var targetPoint = obj["target"]?.Type == JTokenType.String ? (string)obj["target"] : null;
                     var hasPoint = targetPoint != null && (project.editor?.hotspots?.Any(h => h != null && string.Equals(h.id, targetPoint, StringComparison.Ordinal)) ?? false);
-                    if (!hasPoint) return Drop($"there is no point \"{SafeEcho(targetPoint)}\" in this scene");
+                    if (!hasPoint) return Drop($"there is no point \"{ReadableId(targetPoint)}\" in this scene");
                     step.target = targetPoint;
                     break;
 
@@ -362,6 +366,21 @@ namespace WorkplaceStudio.Core
             if (max <= 0) return "";
             if (char.IsHighSurrogate(text[max - 1])) max--;
             return max > 0 ? text.Substring(0, max) : "";
+        }
+
+        static string ReadableId(string raw)
+        {
+            string clean = SafeEcho(raw).Trim();
+            if (clean.Length == 0) return "";
+            // Strip a trailing number token (for example "-01" or " 01") only when words remain before it.
+            int end = clean.Length;
+            while (end > 0 && char.IsDigit(clean[end - 1])) end--;
+            if (end > 0 && end < clean.Length && (clean[end - 1] == '-' || clean[end - 1] == '_' || clean[end - 1] == ' '))
+            {
+                while (end > 0 && (clean[end - 1] == '-' || clean[end - 1] == '_' || clean[end - 1] == ' ')) end--;
+                if (end > 0) clean = clean.Substring(0, end);
+            }
+            return clean.Replace('-', ' ').Replace('_', ' ').Trim();
         }
 
         static string SafeEcho(string raw)

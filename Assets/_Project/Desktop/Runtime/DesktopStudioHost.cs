@@ -343,7 +343,7 @@ namespace WorkplaceStudio.Desktop
             home.Hide(false);
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
             root.style.backgroundColor = StudioTheme.Page;
-            titleLabel.text = title; Status("Loading environment…");
+            titleLabel.text = title; SetRestingStatus("Loading environment…");
             navigation.ReleasePointer();
         }
 
@@ -365,7 +365,7 @@ namespace WorkplaceStudio.Desktop
             root.style.backgroundColor = Color.clear;
             piko?.SetProject(project);
             piko?.Attach(stage);
-            SetMode(false); Status("Environment loaded · Original model materials"); UpdateViewport();
+            SetMode(false); SetRestingStatus(RestingStatus()); UpdateViewport();
             // The scene's name and the controls show for four seconds (Watch build hides them until it ends).
             sceneTitle.Show(project.title); ShowControls();
             if (loadedKey == null) return;

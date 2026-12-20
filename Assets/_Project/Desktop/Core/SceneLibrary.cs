@@ -76,7 +76,7 @@ namespace WorkplaceStudio.Core
             return thenUtc.ToString("d MMM", CultureInfo.InvariantCulture);
         }
 
-        // The library's two lines under a scene: "Atelier · v2 · 12 points · 4 areas" (a saved copy of a team scene is
+        // The library's two lines under a scene: "Detailed · v2 · 12 points · 4 areas" (a saved copy of a team scene is
         // "Team · copy", one that cannot be read "Needs repair") and "opened 2 h ago" or "never opened".
         public static string Details(SceneEntry entry)
         {
@@ -93,8 +93,8 @@ namespace WorkplaceStudio.Core
             switch (entry.Kind)
             {
                 case SceneKind.Team: return entry.IsUserScene ? "Team · copy" : "Team";
-                case SceneKind.Atelier: return "Atelier";
-                case SceneKind.Fast: return "Fast";
+                case SceneKind.Atelier: return "Detailed";
+                case SceneKind.Fast: return "Quick";
                 default: return "Imported";
             }
         }

@@ -14,9 +14,9 @@ namespace WorkplaceStudio.Desktop
     // the pin's picture are kept until the next rebuild.
     public sealed class SceneImages
     {
-        // The texture width kept for a thumbnail and for the small source photo circle (twice its size); the build
-        // layers keep at most 512 px on their long side.
-        const int ThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96, LayerSide = 512;
+        // The strip keeps 640 px thumbnails for card memory; full-panel previews (Settings, Pin) load up to 1600 px.
+        // The build layers keep at most 512 px on their long side.
+        const int StripThumbnailWidth = 640, FullThumbnailWidth = ThumbnailCapture.Width, PhotoWidth = 96, LayerSide = 512;
 
         readonly Dictionary<string, (DateTime Stamp, Texture2D Texture)> textures = new Dictionary<string, (DateTime, Texture2D)>();
         HashSet<string> used = new HashSet<string>();
@@ -32,18 +32,18 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        public Texture Thumbnail(SceneEntry entry) => Thumbnail(entry, used);
+        public Texture Thumbnail(SceneEntry entry) => Thumbnail(entry, StripThumbnailWidth, used);
 
         public Texture Photo(SceneEntry entry) => entry?.SourcePhoto != null ? Cached(entry.SourcePhoto, PhotoWidth, used) : null;
 
         // A build layer or the photo under them, read on the first hover.
         public Texture Layer(string path) => Cached(path, LayerSide, null, LayerSide);
 
-        // The picture the pin into a scene shows: its thumbnail, else the photo it was made from.
+        // The picture the pin into a scene or Settings shows: its thumbnail, else the photo it was made from.
         public Texture Picture(SceneEntry entry)
         {
             if (entry == null) return null;
-            return Thumbnail(entry, null) ?? (entry.SourcePhoto != null ? Cached(entry.SourcePhoto, ThumbnailWidth, null) : null);
+            return Thumbnail(entry, FullThumbnailWidth, null) ?? (entry.SourcePhoto != null ? Cached(entry.SourcePhoto, FullThumbnailWidth, null) : null);
         }
 
         public void Dispose()
@@ -52,10 +52,10 @@ namespace WorkplaceStudio.Desktop
             textures.Clear();
         }
 
-        Texture Thumbnail(SceneEntry entry, HashSet<string> keep)
+        Texture Thumbnail(SceneEntry entry, int maxWidth, HashSet<string> keep)
         {
             if (entry == null) return null;
-            var captured = entry.Thumbnail != null ? Cached(entry.Thumbnail, ThumbnailWidth, keep) : null;
+            var captured = entry.Thumbnail != null ? Cached(entry.Thumbnail, maxWidth, keep) : null;
             if (captured != null) return captured;
             // A team scene that has not been opened on this computer yet shows the picture that ships with the app.
             return !entry.IsUserScene && entry.EnvironmentId != null ? Resources.Load<Texture2D>("StudioThumbnails/" + entry.EnvironmentId) : null;

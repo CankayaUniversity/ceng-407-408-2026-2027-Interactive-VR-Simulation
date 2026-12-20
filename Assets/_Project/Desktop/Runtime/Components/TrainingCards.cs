@@ -14,6 +14,7 @@ namespace WorkplaceStudio.Desktop
     {
         static readonly Dictionary<string, (string En, string Tr)> Texts = new Dictionary<string, (string, string)>
         {
+            ["step"] = ("{0} step", "{0} adım"),
             ["steps"] = ("{0} steps", "{0} adım"),
             ["begin"] = ("Let's begin", "Başlayalım"),
             ["exam"] = ("Exam", "Sınav"),
@@ -56,7 +57,8 @@ namespace WorkplaceStudio.Desktop
         {
             var card = Card("cockpit-start");
             card.Add(Text(training.title?.In(language), "cockpit-title"));
-            card.Add(Text(Format(language, "steps", training.steps?.Count ?? 0), "cockpit-subtitle"));
+            int stepCount = training.steps?.Count ?? 0;
+            card.Add(Text(Format(language, stepCount == 1 ? "step" : "steps", stepCount), "cockpit-subtitle"));
             var buttons = Row(card);
             buttons.Add(Press(Get(language, "begin"), () => begin(TrainingMode.Training), "cockpit-begin"));
             if (TrainingRun.HasExamSteps(training)) buttons.Add(Press(Get(language, "exam"), () => begin(TrainingMode.Exam), "cockpit-plain"));

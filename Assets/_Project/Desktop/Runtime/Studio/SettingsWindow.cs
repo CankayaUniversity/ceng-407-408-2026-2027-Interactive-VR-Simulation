@@ -65,7 +65,7 @@ namespace WorkplaceStudio.Desktop
             var divider = Box("settings-divider"); divider.pickingMode = PickingMode.Ignore; columns.Add(divider);
             var pane = Box("settings-pane"); columns.Add(pane);
 
-            var languageSection = AddSection(menu, pane, 0, "Language", StudioIconKind.Language);
+            var languageSection = AddSection(menu, pane, 0, "Piko and training language", StudioIconKind.Language);
             languageSection.Add(Text("Piko and trainings use this language.", "pane-lead"));
             languages = Segments(languageSection, index =>
             {

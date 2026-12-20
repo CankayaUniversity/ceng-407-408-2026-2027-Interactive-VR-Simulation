@@ -570,8 +570,8 @@ namespace WorkplaceStudio.Desktop
             var project = context?.Project;
             if (project == null) return null;
             return project.equipment.Count >= 64 ? "A project can hold up to 64 devices." :
-                project.editor.hotspots.Count >= 100 ? "A project can hold up to 100 hotspots. Remove one to add a device." :
-                project.editor.zones.Count >= 32 ? "A project can hold up to 32 saved views. Remove one to add a device." : null;
+                project.editor.hotspots.Count >= 100 ? "A project can hold up to 100 information points. Remove one to add a device." :
+                project.editor.zones.Count >= 32 ? "A project can hold up to 32 areas. Remove one to add a device." : null;
         }
 
         static List<LibraryItem> FilterItems(IReadOnlyList<LibraryItem> items, string query, PikoLanguage lang) =>

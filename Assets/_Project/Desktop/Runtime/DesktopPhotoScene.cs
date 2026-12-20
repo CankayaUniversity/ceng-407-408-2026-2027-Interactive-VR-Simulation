@@ -452,7 +452,7 @@ namespace WorkplaceStudio.Desktop
             forgeVoice = Label("", "forge-voice"); forgeVoice.pickingMode = PickingMode.Ignore; forgeOverlay.Add(forgeVoice);
             var skip = Button("Skip  ▸▸", () => forge?.Skip(), "forge-skip"); skip.pickingMode = PickingMode.Position; forgeOverlay.Add(skip);
             stage.Add(forgeOverlay);
-            Status("Building the scene layer by layer…");
+            SetRestingStatus("Building the scene layer by layer…");
             forge = SceneForge.Play(environment.Root, navigation, project.overview, index =>
             {
                 ShowBanner(banner, forgeNumber, forgeName, index);

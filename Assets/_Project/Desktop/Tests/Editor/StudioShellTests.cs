@@ -148,12 +148,20 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "practice-copy"), 30f);
 
             // Scenes in the top bar opens the strip into the library, where every scene shows.
+            var stripTitle = ui.Q<Label>(className: "home-strip-title");
+            Assert.That(stripTitle.text, Is.EqualTo("Recent scenes"));
+            Assert.That(ui.ClassListContains("studio--library"), Is.False);
             Press(ui.Q<Button>("topbar-scenes"));
             var sheet = ui.Q(className: "scenes-sheet");
             Assert.That(sheet, Is.Not.Null, "The strip is the scenes sheet.");
             yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open") && Shown(sheet, "scene-item").Count >= 4, 5f,
                 () => "Open: " + sheet.ClassListContains("scenes-sheet--open") + ", scenes shown: " + Shown(sheet, "scene-item").Count
                     + " of " + sheet.Query(className: "scene-item").ToList().Count + ".");
+            Assert.That(stripTitle.text, Is.EqualTo("All scenes"));
+            Assert.That(ui.ClassListContains("studio--library"), Is.True);
+            var closeLibrary = sheet.Q<Button>("library-close");
+            Assert.That(closeLibrary.tooltip, Is.EqualTo("Close"));
+            Assert.That(closeLibrary.Q<StudioIcon>()?.Kind, Is.EqualTo(StudioIconKind.Close));
 
             // The scenes start at the library's left edge, none cut off by its scroll view.
             var scroll = sheet.Q<ScrollView>(className: "library-scroll");
@@ -175,7 +183,9 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => more.canGrabFocus, 5f, () => "The ⋯ button does not show.");
             Press(more);
             yield return WaitUntil(() => ui.Q(className: "item-menu") != null, 5f, () => "No ⋯ menu.");
-            Press(ui.Q(className: "item-menu").Query<Button>().ToList().First(b => b.text == "Delete"));
+            var menuButtons = ui.Q(className: "item-menu").Query<Button>().ToList();
+            Assert.That(menuButtons.Select(b => b.text), Does.Contain("Watch build"), "Watch build must not be hover-only.");
+            Press(menuButtons.First(b => b.text == "Delete"));
             yield return WaitUntil(() => !Directory.Exists(folder), 5f, () => "The folder is still there.");
             var trash = Path.Combine(Path.GetDirectoryName(folder), SceneTrash.FolderName);
             Assert.That(Directory.GetDirectories(trash).Length, Is.EqualTo(1));
@@ -188,6 +198,10 @@ namespace WorkplaceStudio.Tests
             host.Shell.HandleEscape();
             yield return null;
             Assert.That(sheet.ClassListContains("scenes-sheet--open"), Is.False);
+            Assert.That(stripTitle.text, Is.EqualTo("Recent scenes"));
+            Assert.That(ui.ClassListContains("studio--library"), Is.False);
+            yield return null;
+            Assert.That(sheet.Q<Button>("library-close").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "The closed strip shows no close button.");
         }
 
         [UnityTest] public IEnumerator CreateOpensAsAnIrisAndClosesWithEscape()
@@ -258,8 +272,8 @@ namespace WorkplaceStudio.Tests
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
             yield return WaitUntil(() => window.Query<Button>().ToList().Any(b => b.canGrabFocus), 2f);
 
-            // Language is the first section, with its lead; the old "Piko language" label is gone.
-            Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("Language"));
+            // Piko and training language is the first section, with its lead; the old "Piko language" label is gone.
+            Assert.That(window.Q<Label>(className: "iris-kicker").text, Is.EqualTo("Piko and training language"));
             Assert.That(window.Query<Label>(className: "pane-lead").ToList().Any(l => l.text == "Piko and trainings use this language."), Is.True,
                 "No language note.");
             Assert.That(window.Query<Label>().ToList().Any(l => l.text == "Piko language"), Is.False, "The old Piko language label is still there.");

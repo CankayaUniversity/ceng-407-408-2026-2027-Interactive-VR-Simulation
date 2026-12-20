@@ -24,11 +24,11 @@ namespace WorkplaceStudio.Desktop
         static readonly HashSet<SceneAction> Wired = new HashSet<SceneAction>
             { SceneAction.Open, SceneAction.WatchBuild, SceneAction.Revise, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
         static readonly SceneAction[] OnPicture = { SceneAction.WatchBuild, SceneAction.Revise };
-        static readonly SceneAction[] InMenu = { SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
+        static readonly SceneAction[] InMenu = { SceneAction.WatchBuild, SceneAction.Revise, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };
 
         readonly IStudioHost host;
         readonly VisualElement screen, head, row;
-        readonly Label hint;
+        readonly Label title, hint;
         readonly SceneImages images;
         readonly Func<bool> active, closeLibrary, closeMenu, cancelRename;
         readonly ScrollView scroll;
@@ -98,18 +98,19 @@ namespace WorkplaceStudio.Desktop
             Strip.AddToClassList("home-strip");
             Sheet.Add(Strip);
             head = Box("home-strip-head"); Strip.Add(head);
-            var title = Text("Recent scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
+            title = Text("Recent scenes", "home-strip-title"); StudioTheme.ApplyDisplay(title); head.Add(title);
             hint = Text("hover to see the photo it came from", "home-strip-hint"); head.Add(hint);
-            search = new TextField { name = "library-search" };
+            search = new TextField { name = "library-search", tooltip = "Search scenes (Ctrl+F)" };
             search.AddToClassList("library-search");
             search.textEdition.placeholder = "Search by name";
             search.RegisterValueChangedCallback(_ => UpdateShown());
             head.Add(search);
             var openFolder = StudioButtons.Make("Open a project folder", "secondary", () => host.OpenProjectFolder(), StudioIconKind.Folder, "library-open-folder");
             openFolder.AddToClassList("library-open-folder"); head.Add(openFolder);
-            // Esc and Scenes close the library from the keyboard, so ↓ stays out of the Tab order (search, then scenes).
-            var down = new Button(() => Close()) { name = "library-close", text = "↓", tooltip = "Back to the strip", tabIndex = -1 };
-            down.AddToClassList("library-close"); head.Add(down);
+            // Esc and Scenes close the library from the keyboard, so the close button stays out of the Tab order (search, then scenes).
+            var close = StudioButtons.Icon(StudioIconKind.Close, "Close", () => Close(), "library-close");
+            close.tabIndex = -1; close.AddToClassList("library-close");
+            head.Add(close);
 
             scroll = new ScrollView(ScrollViewMode.Vertical)
             {
@@ -179,6 +180,8 @@ namespace WorkplaceStudio.Desktop
         {
             host.Shell.PushEscape(closeLibrary);
             host.Shell.SetCurrent("topbar-scenes");
+            host.Root?.AddToClassList("studio--library");
+            title.text = "All scenes";
             if (open) return;
             open = true;
             CloseMenu();
@@ -198,6 +201,8 @@ namespace WorkplaceStudio.Desktop
             CancelRename(); CloseMenu();
             host.Shell.PopEscape(closeLibrary);
             host.Shell.SetCurrent(null);
+            host.Root?.RemoveFromClassList("studio--library");
+            title.text = "Recent scenes";
             if (!open) return;
             open = false;
             Sheet.RemoveFromClassList("scenes-sheet--open");
@@ -217,6 +222,7 @@ namespace WorkplaceStudio.Desktop
         {
             CancelRename(); CloseMenu();
             host.Shell.PopEscape(closeLibrary);
+            host.Root?.RemoveFromClassList("studio--library");
             if (!host.Shell.WindowOpen) host.Shell.SetCurrent(null);
         }
 

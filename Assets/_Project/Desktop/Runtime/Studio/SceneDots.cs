@@ -12,7 +12,7 @@ namespace WorkplaceStudio.Desktop
     // The dots and clusters are kept by name and reused, so a frame makes no new elements and the hover stays.
     public sealed class SceneDots
     {
-        const float DotSize = 28, ClusterSize = 22, LabelGap = 8, ListGap = 16;
+        const float DotSize = 28, ClusterSize = 26, LabelGap = 8, ListGap = 16;
         readonly VisualElement layer, list;
         readonly Label label;
         readonly Dictionary<string, Button> dots = new Dictionary<string, Button>();

@@ -97,11 +97,12 @@ namespace WorkplaceStudio.Tests
             Assert.That(list.ClassListContains("hap-button--on"), Is.True);
             Assert.That(drawer.Query<TextField>().ToList().Any(f => f.label == "Find an area or point"), Is.True, "The list has no search.");
             Assert.That(drawer.Query<Button>().ToList().Any(b => b.text == "Environment overview"), Is.True);
-            Assert.That(drawer.Query<Button>(className: "point-item").ToList().Count, Is.EqualTo(room.editor.hotspots.Count));
+            Assert.That(drawer.Query<Button>(className: "point-item").ToList().Count, Is.EqualTo(0), "Single same-named points collapse into their area row in the scene list.");
+            Assert.That(drawer.Query<Button>(className: "tree-item").ToList().Count, Is.EqualTo(1 + room.editor.zones.Count));
 
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             var eye = Coordinates.ToUnity(room.editor.zones.Single(z => z.id == monitor.zoneId).camera.position);
-            Press(drawer.Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + monitor.title));
+            Press(drawer.Query<Button>(className: "tree-item").ToList().Single(b => b.text == monitor.title));
             Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "A choice did not close the list.");
             Assert.That(list.ClassListContains("hap-button--on"), Is.False);
             yield return Until(() => Vector3.Distance(host.Navigation.View.transform.position, eye) <= .05f, 2f,
@@ -129,6 +130,7 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
             var sidebar = ui.Q(className: "sidebar");
             Assert.That(sidebar.Query<TextField>().ToList().Any(f => f.label == "Find an area or point"), Is.True, "The search did not go back to Scene Explorer.");
+            Assert.That(sidebar.Query<Button>(className: "point-item").ToList().Count, Is.EqualTo(room.editor.hotspots.Count), "Scene Explorer keeps all point rows separately for editing.");
             Assert.That(sidebar.Q(className: "tree"), Is.Not.Null, "The tree did not go back to Scene Explorer.");
         }
 
@@ -446,7 +448,9 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-list"));
             yield return Settle();
             var monitor = NursingRoom().editor.hotspots.Single(p => p.id == "nursing-monitor-point");
-            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "point-item").ToList().Single(b => b.text == "• " + monitor.title));
+            var drawer = ui.Q(className: "scene-drawer");
+            Press(drawer.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + monitor.title)
+                ?? drawer.Query<Button>(className: "tree-item").ToList().Single(b => b.text == monitor.title));
             yield return Until(CardOpen, 4f, () => "Choosing a point with Points off opened no card.");
             var card = ui.Q(className: "point-card--scene");
             Assert.That(UiTestHelpers.IsShown(card.parent.Q(className: "point-marker")), Is.True, "The chosen point has no pin.");
@@ -599,7 +603,9 @@ namespace WorkplaceStudio.Tests
         {
             Press(ui.Q<Button>("hap-list"));
             yield return Settle();
-            Press(ui.Q(className: "scene-drawer").Query<Button>(className: "point-item").ToList().First(b => b.text == "• " + spot.title));
+            var drawer = ui.Q(className: "scene-drawer");
+            Press(drawer.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + spot.title)
+                ?? drawer.Query<Button>(className: "tree-item").ToList().First(b => b.text == spot.title));
             yield return UntilCardShows(spot.title);
         }
 
@@ -809,7 +815,8 @@ namespace WorkplaceStudio.Tests
             var title = NursingRoom().editor.hotspots.First(h => h.id == "nursing-monitor-point").title;
             Submit(ui.Q<Button>("hap-list"));
             yield return Settle();
-            Submit(ui.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + title));
+            Submit(ui.Query<Button>(className: "point-item").ToList().FirstOrDefault(b => b.text == "• " + title)
+                ?? ui.Query<Button>(className: "tree-item").ToList().FirstOrDefault(b => b.text == title));
             yield return Until(() => CardOpen(), 10f, () => "The monitor's card did not open.");
             yield return Settle();
         }

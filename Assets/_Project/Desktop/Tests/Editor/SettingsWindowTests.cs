@@ -53,7 +53,7 @@ namespace WorkplaceStudio.Tests
             var window = default(SettingsWindow);
             yield return OpenSettings(w => window = w);
 
-            var expected = new[] { "Language", "Default mode for new scenes", "Piko", "Motion", "About" };
+            var expected = new[] { "Piko and training language", "Default mode for new scenes", "Piko", "Motion", "About" };
             var items = window.Query<Button>(className: "settings-menu-item").ToList();
             var sections = window.Query(className: "settings-section").ToList();
             Assert.That(items.Count, Is.EqualTo(5));
@@ -149,7 +149,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(saved.defaultMode, Is.EqualTo("fast"));
             Assert.That(saved.pikoLanguage, Is.EqualTo("tr"));
 
-            SelectMenu(window, "Language");
+            SelectMenu(window, "Piko and training language");
             yield return null;
             Press(window.Query<Button>().ToList().First(b => b.text == (prevLang == "tr" ? "Türkçe" : "English")));
             SelectMenu(window, "Default mode for new scenes");
