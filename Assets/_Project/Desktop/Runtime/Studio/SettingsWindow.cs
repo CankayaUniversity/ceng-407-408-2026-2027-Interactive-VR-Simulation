@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Net.Http;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
@@ -15,6 +16,9 @@ namespace WorkplaceStudio.Desktop
         public const string KeySaved = "Saved on this computer";
         public const string KeyFromEnvironment = "Using GEMINI_API_KEY from the environment";
         public const string NoKey = "No key: Piko uses its built-in answers";
+        public const string KeyWorks = "Key works. Saved on this computer.";
+        public const string KeyRejected = "Google did not accept this key. Check it was copied completely. Nothing was saved.";
+        public const string KeyUnchecked = "Saved on this computer, but the key could not be checked now.";
 
         readonly IStudioHost host;
         readonly SceneImages images = new SceneImages();
@@ -26,7 +30,9 @@ namespace WorkplaceStudio.Desktop
         Button[] modes, languages;
         Button playBuild, tourHome, reduceMotion, saveKey, removeKey, themeButton;
         TextField key;
+        VisualElement keyBox, keyResult;
         int selectedSection;
+        internal HttpMessageHandler KeyCheckHandler; // for tests: answers instead of Google
 
         public SettingsWindow(IStudioHost host) : base(host, "settings-window", "Settings")
         {
@@ -90,7 +96,7 @@ namespace WorkplaceStudio.Desktop
             var pikoSection = AddSection(menu, pane, 2, "Piko", StudioIconKind.Piko);
             pikoSection.Add(Text("Piko answers questions inside a scene. It needs a Gemini API key.", "pane-lead"));
             pikoSection.Add(Text("API key", "create-label"));
-            var keyBox = Box("settings-key-box"); pikoSection.Add(keyBox);
+            keyBox = Box("settings-key-box"); pikoSection.Add(keyBox);
             key = new TextField { isPasswordField = true, maskChar = '•', maxLength = 200 };
             key.AddToClassList("settings-key");
             key.textEdition.placeholder = "Paste a key to save it on this computer";
@@ -99,6 +105,7 @@ namespace WorkplaceStudio.Desktop
             key.RegisterCallback<FocusOutEvent>(_ => keyBox.RemoveFromClassList("settings-key-box--focused"));
             keyBox.Add(key);
             keyStatus = Text("", "settings-key-status"); keyBox.Add(keyStatus);
+            keyResult = Box("settings-key-result"); pikoSection.Add(keyResult);
             var keyActions = Box("settings-key-actions"); pikoSection.Add(keyActions);
             saveKey = StudioButtons.Make("Save key", "primary", SaveKey);
             keyActions.Add(saveKey);
@@ -176,6 +183,7 @@ namespace WorkplaceStudio.Desktop
             foreach (var toggle in new[] { playBuild, tourHome, reduceMotion }) ShowToggle(toggle);
             key.value = "";
             UpdateSaveKey();
+            ShowKeyResult(null);
             ShowKey();
             StudioTheme.Changed -= RefreshTheme;
             StudioTheme.Changed += RefreshTheme;
@@ -228,15 +236,38 @@ namespace WorkplaceStudio.Desktop
             bool empty = string.IsNullOrWhiteSpace(key?.value);
             if (saveKey != null) StudioButtons.Lock(saveKey, empty);
             if (keyStatus == null) return;
-            if (!empty) keyStatus.text = "Not saved yet";
+            if (!empty) { keyStatus.text = "Not saved yet"; ShowKeyResult(null); }
             else ShowKey();
         }
 
-        void SaveKey()
+        // Google is asked first: a key it refuses is not saved. A key that cannot be checked now is saved with a note.
+        async void SaveKey()
         {
             var typed = key.value?.Trim() ?? "";
             if (typed.Length == 0) return;
-            StoreKey(typed);
+            ShowKeyResult(null);
+            saveKey.text = "Checking…"; saveKey.SetEnabled(false); key.SetEnabled(false);
+            var check = await GeminiClient.CheckKey(typed, KeyCheckHandler);
+            saveKey.text = "Save key"; key.SetEnabled(true);
+            UpdateSaveKey();
+            if (check != GeminiKeyCheck.Rejected)
+            {
+                if (StoreKey(typed)) ShowKeyResult(check == GeminiKeyCheck.Works ? KeyWorks : KeyUnchecked, check == GeminiKeyCheck.Works ? "works" : "unchecked");
+            }
+            else if (!IsOpen) host.Notice("Key not saved", KeyRejected);
+            else { keyStatus.text = ""; ShowKeyResult(KeyRejected, "rejected"); }
+        }
+
+        void ShowKeyResult(string text, string state = "")
+        {
+            keyResult.Clear();
+            keyResult.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
+            keyBox.EnableInClassList("settings-key-box--rejected", state == "rejected");
+            foreach (var each in new[] { "works", "rejected" }) keyResult.EnableInClassList("settings-key-result--" + each, state == each);
+            if (text == null) return;
+            var icon = new StudioIcon(state == "works" ? StudioIconKind.Check : StudioIconKind.Alert, 16); icon.AddToClassList("settings-key-result-icon");
+            keyResult.Add(icon);
+            keyResult.Add(Text(text, "settings-key-result-text"));
         }
 
         void RemoveKey()
@@ -255,6 +286,7 @@ namespace WorkplaceStudio.Desktop
             catch (Exception error) { host.Notice("Could not save the key", error.Message); return false; }
             key.value = "";
             UpdateSaveKey();
+            ShowKeyResult(null);
             host.SaveSettings();
             ShowKey();
             return true;

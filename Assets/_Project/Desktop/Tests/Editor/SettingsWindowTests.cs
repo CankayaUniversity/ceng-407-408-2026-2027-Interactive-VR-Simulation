@@ -3,6 +3,10 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -120,6 +124,66 @@ namespace WorkplaceStudio.Tests
             Assert.That(keyField.value, Is.Empty);
             Assert.That(saveKey.enabledSelf, Is.False);
             Assert.That(StudioButtons.CurrentIcon(saveKey), Is.EqualTo(StudioIconKind.Lock));
+        }
+
+        sealed class AnswerHandler : HttpMessageHandler
+        {
+            public HttpStatusCode Status;
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+            {
+                await Task.Delay(200, token);
+                return new HttpResponseMessage(Status) { Content = new StringContent("{}") };
+            }
+        }
+
+        [UnityTest] public IEnumerator SaveKeyAsksGoogleFirst()
+        {
+            yield return new EnterPlayMode();
+            yield return SaveKeyAsksGoogleFirstInPlayMode();
+        }
+
+        IEnumerator SaveKeyAsksGoogleFirstInPlayMode()
+        {
+            yield return LoadStudio();
+            var window = default(SettingsWindow);
+            yield return OpenSettings(w => window = w);
+            SelectMenu(window, "Piko");
+            yield return null;
+            var answer = new AnswerHandler { Status = HttpStatusCode.BadRequest };
+            window.KeyCheckHandler = answer;
+            var keyField = window.Q<TextField>(className: "settings-key");
+            var saveKey = window.Query<Button>().ToList().First(b => b.text == "Save key");
+            string Result() => window.Q<Label>(className: "settings-key-result-text")?.text;
+            PikoAiConfig.StoreKey("");
+
+            keyField.value = "fake-rejected-key";
+            yield return null;
+            Press(saveKey);
+            Assert.That(saveKey.text, Is.EqualTo("Checking…"));
+            Assert.That(saveKey.enabledSelf || keyField.enabledSelf, Is.False);
+            yield return WaitUntil(() => saveKey.text == "Save key", 5f);
+            Assert.That(Result(), Is.EqualTo(SettingsWindow.KeyRejected));
+            Assert.That(keyField.value, Is.EqualTo("fake-rejected-key"), "A refused key must stay in the field so it can be corrected.");
+            Assert.That(PikoAiConfig.HasStoredKey(), Is.False);
+
+            keyField.value = "fake-good-key";
+            yield return null;
+            Assert.That(Result(), Is.Null);
+            answer.Status = HttpStatusCode.OK;
+            Press(saveKey);
+            yield return WaitUntil(() => saveKey.text == "Save key", 5f);
+            Assert.That(Result(), Is.EqualTo(SettingsWindow.KeyWorks));
+            Assert.That(PikoAiConfig.StoredKey(), Is.EqualTo("fake-good-key"));
+            Assert.That(keyField.value, Is.Empty);
+
+            keyField.value = "fake-other-key";
+            yield return null;
+            answer.Status = HttpStatusCode.ServiceUnavailable;
+            Press(saveKey);
+            yield return WaitUntil(() => saveKey.text == "Save key", 5f);
+            Assert.That(Result(), Is.EqualTo(SettingsWindow.KeyUnchecked));
+            Assert.That(PikoAiConfig.StoredKey(), Is.EqualTo("fake-other-key"));
+            PikoAiConfig.StoreKey("");
         }
 
         [UnityTest] public IEnumerator ModeAndLanguageChoicesPersist()

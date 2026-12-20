@@ -549,6 +549,12 @@ TextField.settings-key .unity-base-text-field__input { padding: 0; margin: 0; bo
 TextField.settings-key:focus .unity-base-text-field__input, TextField.settings-key .unity-base-text-field__input:focus { border-width: 0; padding: 0; }
 TextField.settings-key .unity-base-text-field__input--placeholder { color: var(--text-3); }
 .settings-key-status { margin: 0; padding: 0; color: var(--text-3); font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+.settings-key-box--rejected, .settings-key-box--rejected:hover { border-color: var(--negative); }
+.settings-key-result { flex-direction: row; align-items: center; margin-top: 10px; }
+.settings-key-result-icon { color: var(--text-2); margin-right: 8px; flex-shrink: 0; }
+.settings-key-result--works .settings-key-result-icon { color: var(--positive); }
+.settings-key-result--rejected .settings-key-result-icon { color: var(--negative); }
+.settings-key-result-text { margin: 0; padding: 0; color: var(--text); font-size: 13px; white-space: normal; flex-shrink: 1; }
 .settings-key-actions { flex-direction: row; align-items: center; margin-top: 16px; }
 .settings-key-actions .btn--secondary { margin-left: 12px; }
 .settings-toggle { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 -2px; min-height: 0; padding: 14px 2px; border-width: 0 0 1px 0; border-radius: 0; border-color: var(--hairline); background-color: rgba(0, 0, 0, 0); -unity-text-align: middle-left; }

@@ -67,6 +67,34 @@ namespace WorkplaceStudio.Tests
             Assert.AreEqual(new[] { PikoText.Format(PikoLanguage.English, "retrying", 503) }, notices.ToArray());
         }
 
+        sealed class OfflineHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+                Task.FromException<HttpResponseMessage>(new HttpRequestException("no network"));
+        }
+
+        [UnityTest] public IEnumerator KeyCheckRejectsOnlyWhatGoogleRefuses()
+        {
+            foreach (var (status, expected) in new[] { (200, GeminiKeyCheck.Works), (400, GeminiKeyCheck.Rejected), (401, GeminiKeyCheck.Rejected),
+                (403, GeminiKeyCheck.Rejected), (429, GeminiKeyCheck.Unknown), (500, GeminiKeyCheck.Unknown), (503, GeminiKeyCheck.Unknown) })
+            {
+                var handler = new StubHandler(); handler.Replies.Enqueue(Reply((HttpStatusCode)status, "{}"));
+                var check = GeminiClient.CheckKey(TestKey, handler);
+                yield return Finish(check);
+                Assert.AreEqual(expected, check.Result, "HTTP " + status);
+                Assert.AreEqual(new[] { TestKey }, handler.Keys.ToArray());
+                StringAssert.DoesNotContain(TestKey, handler.Urls[0]);
+            }
+            var offline = GeminiClient.CheckKey(TestKey, new OfflineHandler());
+            yield return Finish(offline);
+            Assert.AreEqual(GeminiKeyCheck.Unknown, offline.Result);
+            var unused = new StubHandler();
+            var broken = GeminiClient.CheckKey("AIza half\nkey", unused);
+            yield return Finish(broken);
+            Assert.AreEqual(GeminiKeyCheck.Rejected, broken.Result);
+            Assert.IsEmpty(unused.Urls, "A key with a blank or a line break was sent.");
+        }
+
         [UnityTest] public IEnumerator FallbackModelAnswersAfterTwoBusyReplies()
         {
             var handler = new StubHandler();

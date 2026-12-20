@@ -8,6 +8,8 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
+    public enum GeminiKeyCheck { Works, Rejected, Unknown }
+
     // One Gemini generateContent call at a time: a retry after 1300 ms on 503/429/500, then the fallback model after 1200 ms.
     // The key and the model come from the config at the start of each call; the key is sent only in a header and never written to a text.
     public sealed class GeminiClient
@@ -27,6 +29,28 @@ namespace WorkplaceStudio.Desktop
         }
 
         public bool Busy => Volatile.Read(ref busy) != 0;
+
+        // Asks Google for one model name, which costs nothing. Rejected: Google refuses this key. Unknown: no connection, a limit or a server error.
+        public static async Task<GeminiKeyCheck> CheckKey(string key, HttpMessageHandler handler = null)
+        {
+            foreach (char c in key) if (c <= ' ' || c > '~') return GeminiKeyCheck.Rejected;
+            var http = handler == null ? Shared : new HttpClient(handler);
+            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"))
+            {
+                request.Headers.Add("x-goog-api-key", key);
+                try
+                {
+                    using (var response = await http.SendAsync(request, limit.Token))
+                    {
+                        int code = (int)response.StatusCode;
+                        return response.IsSuccessStatusCode ? GeminiKeyCheck.Works
+                            : code == 400 || code == 401 || code == 403 ? GeminiKeyCheck.Rejected : GeminiKeyCheck.Unknown;
+                    }
+                }
+                catch (Exception error) when (error is HttpRequestException || error is OperationCanceledException) { return GeminiKeyCheck.Unknown; }
+            }
+        }
 
         // Throws at once, not through the task, when a call is running or there is no key.
         public Task<string> Generate(string requestJson, CancellationToken token)

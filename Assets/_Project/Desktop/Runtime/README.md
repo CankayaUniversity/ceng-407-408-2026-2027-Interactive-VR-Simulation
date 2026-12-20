@@ -42,7 +42,7 @@ Equipment, practice props, and procedural geometry
 
 Piko assistant and Windows native adapters
 - `PikoPortrait : MonoBehaviour` (`PikoPortrait.cs`, `PikoPracticePresentation.cs`): `Initialize` (closed: the `piko-capsule` button with Piko's face and `"Ask Piko"`; open, `.piko--open`: the full portrait beside the chat), `PreparePracticeHint`, `WarmPracticeVoice`, `ShowPracticeHint`, `Speak` / `PrepareToSpeak` (a training step in the scene: voice and entrance, no bubble; silent while Piko's language is Turkish, the voice is English), `ReloadKey`, `SetLanguage`, `SetProject`, `SetActiveArea`, `NotifyHotspotVisited`, `AskAbout`, `Attach`, event `PracticeHintDismissed`.
-- `GeminiClient` (`GeminiClient.cs`): `GeminiClient(Func<PikoAiConfig> config, Func<PikoLanguage> language, Action<string> status = null, HttpMessageHandler handler = null)`; `Task<string> Generate(requestJson, token)` posts one `generateContent` body and returns the reply text; `Busy`. `PikoPortrait` and the training request box use it; the key and model come from `PikoAiConfig`, the handler is for tests.
+- `GeminiClient` (`GeminiClient.cs`): `GeminiClient(Func<PikoAiConfig> config, Func<PikoLanguage> language, Action<string> status = null, HttpMessageHandler handler = null)`; `Task<string> Generate(requestJson, token)` posts one `generateContent` body and returns the reply text; `Busy`; static `Task<GeminiKeyCheck> CheckKey(key, handler = null)` asks for one model name (free) and answers `Works`, `Rejected` (HTTP 400/401/403 or a character no key has) or `Unknown` (offline, 10 s timeout, any other status). `PikoPortrait` and the training request box use it; the key and model come from `PikoAiConfig`, the handler is for tests.
 - `DpapiSecretStore : ISecretStore` (`DpapiSecretStore.cs`): Windows DPAPI secret store (`Read`, `Write`, `Delete`) for `"gemini"` and `"claude"` keys under `%LOCALAPPDATA%\Cengaverler\Secrets\<provider>.key` using entropy `Cengaverler/<provider>-key/v1` and `AtomicFile.WriteAllBytes`.
 - `PikoPracticeVoice : MonoBehaviour` (`PikoPracticeVoice.cs`): `SetHint`, `Prepare`, `Warm`, `Resample`.
 - `WindowsFileDialog` (`WindowsFileDialog.cs`): `Open`, `OpenPhoto`, `OpenSceneEngine`, `OpenVideo`.
@@ -106,6 +106,7 @@ Process launches:
 
 Network calls:
 - NET: `DesktopHotspotVideo.cs` | `GET https://i.ytimg.com/vi/<id>/hqdefault.jpg` (`UnityWebRequestTexture.GetTexture`)
+- NET: `GeminiClient.cs` (`CheckKey`; caller `SettingsWindow` "Save key") | `GET https://generativelanguage.googleapis.com/v1beta/models?pageSize=1` (`x-goog-api-key`, 10 s timeout)
 - NET: `GeminiClient.cs` (`Post`; callers `PikoPortrait` chat and the training request box) | `POST https://generativelanguage.googleapis.com/v1beta/models/<modelName>:generateContent` (`HttpClient`, `x-goog-api-key`, 90 s timeout, `AllowAutoRedirect = false`)
 - Delegated network: `YoutubeVideoHost.cs` delegates YouTube playback traffic to the external WebView2 `HotspotVideoHost.exe`.
 
