@@ -48,6 +48,8 @@ namespace WorkplaceStudio.Desktop
         // The sheet (the library's frame, which takes no pointer), the strip in it (the library while open) and the
         // shade under them.
         public VisualElement Sheet { get; }
+        // The "All scenes" tile at the end of the strip; HomeScreen sets its ink from the picture behind it.
+        public VisualElement AllTile => allTile;
         public VisualElement Strip { get; }
         public VisualElement Shade { get; }
         public bool IsOpen => open;
@@ -123,7 +125,7 @@ namespace WorkplaceStudio.Desktop
             allTile.AddToClassList("scenes-all-tile");
             var allIcon = new StudioIcon(StudioIconKind.Scenes, 24) { pickingMode = PickingMode.Ignore };
             allIcon.AddToClassList("scenes-all-icon"); allTile.Add(allIcon);
-            allTile.Add(Text("All scenes", "scenes-all-title"));
+            allTile.Add(Text("All scenes →", "scenes-all-title"));
             allCount = Text("0 scenes", "scenes-all-count"); allTile.Add(allCount);
             row.Add(allTile);
             empty = Text("", "library-empty"); empty.style.display = DisplayStyle.None; scroll.Add(empty);

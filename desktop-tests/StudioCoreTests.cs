@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using WorkplaceStudio.Core;
 
 // Studio shell rules (home, scene library, settings) that run without Unity.
@@ -30,6 +31,50 @@ static partial class Program
             File.WriteAllText(file, "{\"theme\":3}"); Check(StudioSettings.Load(file).theme == "");
             Check(new StudioSettings().IsDark(false) && !new StudioSettings().IsDark(true));
             Check(!new StudioSettings { theme = "light" }.IsDark(false) && new StudioSettings { theme = "dark" }.IsDark(true));
+        });
+        Test("light glass panels keep 4.5:1 over a black and a white scene; the dark panel values stay as they were", () =>
+        {
+            var uss = File.ReadAllText(Path.Combine(root, "Assets", "_Project", "Desktop", "Resources", "Studio.uss"));
+            string Block(string head) { int at = uss.IndexOf("\n" + head, StringComparison.Ordinal); Check(at >= 0, head); int open = uss.IndexOf('{', at); return uss.Substring(open, uss.IndexOf('}', open) - open); }
+            string dark = Block("#studio, #studio.theme-dark {"), light = Block("#studio.theme-light {"), scoped = Block("#studio.theme-light .scene-drawer");
+            string Token(string block, string name) { var m = Regex.Match(block, "--" + name + @":\s*([^;]+);"); Check(m.Success, name); return m.Groups[1].Value.Trim(); }
+            double[] Rgba(string css)
+            {
+                if (css.StartsWith("#")) return new[] { Convert.ToInt32(css.Substring(1, 2), 16) / 255.0, Convert.ToInt32(css.Substring(3, 2), 16) / 255.0, Convert.ToInt32(css.Substring(5, 2), 16) / 255.0, 1 };
+                var n = Regex.Matches(css, @"[\d.]+").Cast<Match>().Select(x => double.Parse(x.Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                return new[] { n[0] / 255, n[1] / 255, n[2] / 255, n.Length > 3 ? n[3] : 1 };
+            }
+            double[] Over(double[] top, double[] under) => new[] { top[0] * top[3] + under[0] * (1 - top[3]), top[1] * top[3] + under[1] * (1 - top[3]), top[2] * top[3] + under[2] * (1 - top[3]), 1 };
+            double Lum(double[] c) { double L(double v) => v <= .03928 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4); return .2126 * L(c[0]) + .7152 * L(c[1]) + .0722 * L(c[2]); }
+            double Ratio(double[] a, double[] b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05); }
+            foreach (var scene in new[] { new double[] { 0, 0, 0, 1 }, new double[] { 1, 1, 1, 1 } })
+                foreach (var fill in new[] { "panel", "panel-pin", "panel-card", "panel-list", "panel-soft", "panel-shade" })
+                {
+                    var glass = Over(Rgba(Token(light, fill)), scene);
+                    foreach (var (block, ink) in new[] { (light, "on-panel"), (light, "on-panel-2"), (scoped, "text-3"), (scoped, "positive"), (scoped, "negative") })
+                        Check(Ratio(Rgba(Token(block, ink)), glass) >= 4.5, ink + " on " + fill);
+                    var hovered = Over(Rgba(Token(light, "panel-hover")), glass);
+                    Check(Ratio(Rgba(Token(light, "on-panel")), hovered) >= 4.5 && Ratio(Rgba(Token(light, "on-panel-2")), hovered) >= 4.5, "hover on " + fill);
+                    Check(Ratio(Rgba(Token(light, "on-panel")), Rgba(Token(light, "panel-selected"))) >= 4.5, "selected");
+                }
+            Check(Token(light, "panel") == "rgba(245, 247, 250, 0.9)" && Token(light, "on-panel") == "#111827" && Token(light, "on-panel-2") == "#4b5565");
+            Check(Token(dark, "panel") == "rgba(7, 8, 13, 0.84)" && Token(dark, "panel-pin") == "rgba(7, 8, 13, 0.86)" && Token(dark, "panel-card") == "rgba(7, 8, 13, 0.88)"
+                && Token(dark, "panel-list") == "rgba(7, 8, 13, 0.9)" && Token(dark, "panel-up") == "rgba(7, 8, 13, 0.96)" && Token(dark, "panel-press") == "rgba(7, 8, 13, 0.92)");
+            var shade = Rgba(Regex.Match(uss, @"#studio\.theme-light \.scenes-shade \{ background-color: ([^;]+);").Groups[1].Value);
+            foreach (var scene in new[] { new double[] { 0, 0, 0, 1 }, new double[] { 1, 1, 1, 1 } })
+                foreach (var ink in new[] { "on-panel", "on-panel-2" })
+                    Check(Ratio(Rgba(Token(light, ink)), Over(shade, scene)) >= 4.5, ink + " on the library shade");
+            Check(Block("#studio.theme-dark.studio--library .studio-topbar").Contains("--page: #0b0d14;"), "the dark library top bar keeps its values");
+            foreach (var head in new[] { ".scene-drawer {", ".scene-hap {", ".scene-help {", ".scene-cursor-chip {", ".scene-screen-title {", ".scene-cluster {", ".scene-cluster-list {", ".scene-dot-label {", ".point-label {", ".point-card--scene {", ".point-card-shade {" })
+            {
+                var line = uss.Split('\n').First(l => l.StartsWith(head));
+                Check(!line.Contains("rgba(7, 8, 13") && !line.Contains("scrim"), "a fixed dark fill is left on " + head);
+            }
+        });
+        Test("the All scenes tile takes its ink from the picture behind it, not from the strip heading", () =>
+        {
+            var uss = File.ReadAllText(Path.Combine(root, "Assets", "_Project", "Desktop", "Resources", "Studio.uss"));
+            Check(uss.Contains(".scenes-all-tile--on-dark .scenes-all-title") && !uss.Contains(".scenes-sheet--on-dark .scenes-all"));
         });
         Test("recent scenes keep the newest first without duplicates, capped at 50", () =>
         {

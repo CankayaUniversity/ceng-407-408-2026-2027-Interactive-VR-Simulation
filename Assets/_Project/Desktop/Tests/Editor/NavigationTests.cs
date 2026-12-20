@@ -137,7 +137,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(tile.focusable, Is.True);
             Assert.That(row[row.childCount - 1], Is.SameAs(tile));
             Assert.That(tile.Q<StudioIcon>()?.Kind, Is.EqualTo(StudioIconKind.Scenes));
-            Assert.That(tile.Q<Label>(className: "scenes-all-title").text, Is.EqualTo("All scenes"));
+            Assert.That(tile.Q<Label>(className: "scenes-all-title").text, Is.EqualTo("All scenes →"));
             string expectedCount = host.Scenes.Count == 1 ? "1 scene" : host.Scenes.Count + " scenes";
             Assert.That(tile.Q<Label>(className: "scenes-all-count").text, Is.EqualTo(expectedCount));
 
@@ -229,6 +229,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(createButton.text, Is.EqualTo("Create scene"));
             Assert.That(createButton.ClassListContains("btn") && createButton.ClassListContains("btn--primary") && createButton.ClassListContains("btn--home"), Is.True);
             Assert.That(StudioButtons.CurrentIcon(createButton), Is.EqualTo(StudioIconKind.Create));
+        }
 
             var openButton = ui.Q<Button>("home-open");
             Assert.That(openButton, Is.Not.Null);

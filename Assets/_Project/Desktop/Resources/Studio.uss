@@ -1,7 +1,9 @@
 /* Dryrun look (tokens.md, owner-approved 2026-12-19). Quiet chrome: the scene picture carries the colour.
    One variable set on #studio; the theme class on #studio (theme-light / theme-dark, set by StudioTheme) swaps it.
    The same names are used by DesktopControls.uss and by every new panel. Colour appears only through these
-   variables, except scrims over photos and the 3D scene, which stay dark in both themes (marked "scrim").
+   variables. Panels over the 3D scene (list, bottom bar, cards, chips, labels) are glass: dark glass in the dark theme, light glass
+   in the light theme, through the --panel* and --on-panel* tokens. The library overlay and its top bar follow the theme (light shade in the light
+   theme). Scrims over photos, the dimmers, pins and dots stay dark in both themes (marked "scrim").
    Accent = the primary action and the iris dot of the current selection, nothing else. No gradients, no glow.
    Fonts are loaded in C# (StudioTheme), not here. */
 #studio, #studio.theme-dark {
@@ -22,6 +24,19 @@
     --scrim: rgba(7, 8, 13, 0.62);
     --scrim-text: rgba(238, 240, 245, 0.88);
     --scrim-text-2: rgba(238, 240, 245, 0.72);
+    --panel: rgba(7, 8, 13, 0.84);
+    --panel-pin: rgba(7, 8, 13, 0.86);
+    --panel-card: rgba(7, 8, 13, 0.88);
+    --panel-list: rgba(7, 8, 13, 0.9);
+    --panel-soft: rgba(7, 8, 13, 0.62);
+    --panel-shade: rgba(7, 8, 13, 0.55);
+    --panel-up: rgba(7, 8, 13, 0.96);
+    --panel-press: rgba(7, 8, 13, 0.92);
+    --panel-hover: rgba(7, 8, 13, 0.62);
+    --panel-selected: rgba(7, 8, 13, 0.62);
+    --panel-edge: rgba(238, 240, 245, 0.16);
+    --on-panel: rgba(238, 240, 245, 0.88);
+    --on-panel-2: rgba(238, 240, 245, 0.72);
     background-color: var(--page);
     color: var(--text);
 }
@@ -43,14 +58,24 @@
     --scrim: rgba(7, 8, 13, 0.62);
     --scrim-text: rgba(238, 240, 245, 0.88);
     --scrim-text-2: rgba(238, 240, 245, 0.72);
+    --panel: rgba(245, 247, 250, 0.9);
+    --panel-pin: rgba(245, 247, 250, 0.9);
+    --panel-card: rgba(245, 247, 250, 0.9);
+    --panel-list: rgba(245, 247, 250, 0.9);
+    --panel-soft: rgba(245, 247, 250, 0.9);
+    --panel-shade: rgba(245, 247, 250, 0.9);
+    --panel-up: #ffffff;
+    --panel-press: rgba(17, 24, 39, 0.14);
+    --panel-hover: rgba(17, 24, 39, 0.08);
+    --panel-selected: #ffffff;
+    --panel-edge: rgba(17, 24, 39, 0.14);
+    --on-panel: #111827;
+    --on-panel-2: #4b5565;
 }
 
-/* scrim: panels over the 3D scene stay dark glass with light text in both themes (owner answer 3), so their
-   children read the dark values of the token set. */
-#studio .scene-drawer, #studio .scene-hap, #studio .scene-help, #studio .scene-cursor-chip, #studio .scene-cluster,
-#studio .scene-cluster-list, #studio .scene-dot-label, #studio .point-label,
-#studio .training-card, #studio .cockpit-card,
-#studio.studio--library .studio-topbar, #studio.studio--library .library-search, #studio.studio--library .library-open-folder, #studio.studio--library .library-close {
+/* scrim: in the dark theme the scene library overlay and its top bar read the dark values of the token set; in the light theme
+   they take the light values (the light shade is at the end of the file). The panels over the 3D scene take the theme's own values too. */
+#studio.theme-dark.studio--library .studio-topbar, #studio.theme-dark.studio--library .library-search, #studio.theme-dark.studio--library .library-open-folder, #studio.theme-dark.studio--library .library-close {
     --deepest: #07080d;
     --page: #0b0d14;
     --card: #11141c;
@@ -78,7 +103,8 @@
 .topbar-brand { flex-direction: row; align-items: center; flex-shrink: 0; color: var(--text); }
 /* Over the home screen the scene behind the name decides its colour, not the theme. */
 #studio.studio--home .studio-topbar .topbar-brand { color: rgb(17, 24, 39); }
-#studio.studio--home .studio-topbar--on-dark .topbar-brand, #studio.studio--home.studio--library .topbar-brand { color: rgb(238, 240, 245); }
+#studio.studio--home .studio-topbar--on-dark .topbar-brand, #studio.theme-dark.studio--home.studio--library .topbar-brand { color: rgb(238, 240, 245); }
+#studio.theme-light.studio--home.studio--library .topbar-brand { color: rgb(17, 24, 39); }
 .topbar-name { margin-left: 10px; font-size: 20px; white-space: nowrap; }
 .topbar-spacer { flex-grow: 1; }
 .nav-pill { flex-direction: row; align-items: center; height: 40px; padding: 4px; border-width: 1px; border-color: var(--hairline); border-radius: 20px; background-color: var(--glass); }
@@ -194,14 +220,23 @@
 /* The row keeps its own height inside the scroll view (which would squeeze it, and the strip is measured from it); the
    4 px above keep a scene's hover lift and focus border inside the view. */
 .home-strip-row { flex-direction: row; flex-shrink: 0; padding-top: 4px; }
-.scenes-all-tile { width: 232px; height: 140px; min-height: 0; align-self: flex-start; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 16px; border-width: 1px; border-color: var(--hairline); border-radius: 12px; background-color: var(--glass); transition-property: background-color, border-color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
-.scenes-all-tile:hover { background-color: var(--raised); border-color: var(--dashed); }
-.scenes-all-tile:focus { background-color: var(--glass); border-width: 2px; border-color: var(--accent); padding: 15px; }
-.scenes-all-tile:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 15px; }
-.scenes-all-tile:active { background-color: var(--raised); opacity: 0.9; }
-.scenes-all-icon { color: var(--text-2); }
-.scenes-all-title { margin: 10px 0 0 0; padding: 0; color: var(--text); font-size: 15px; -unity-font-style: bold; }
-.scenes-all-count { margin: 2px 0 0 0; padding: 0; color: var(--text-3); font-size: 13px; }
+/* No fill: the tile stands on the live scene, so its ink (text, icon, border) is dark or light by what is behind it, like the
+   top bar's brand (the tile's own --on-dark class, set from the picture behind the tile), and light while the library is open over the shade. */
+.scenes-all-tile { width: 232px; height: 140px; min-height: 0; align-self: flex-start; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 16px; border-width: 1px; border-color: rgba(17, 24, 39, 0.6); border-radius: 12px; background-color: rgba(0, 0, 0, 0); transition-property: background-color, border-color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
+.scenes-all-tile:hover { background-color: rgba(17, 24, 39, 0.1); border-color: rgb(17, 24, 39); }
+.scenes-all-tile:focus { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--accent); padding: 15px; }
+.scenes-all-tile:focus:hover { background-color: rgba(17, 24, 39, 0.1); border-width: 2px; border-color: var(--accent); padding: 15px; }
+.scenes-all-tile:active { background-color: rgba(17, 24, 39, 0.1); opacity: 0.9; }
+.scenes-all-icon, .scenes-all-title, .scenes-all-count { color: rgb(17, 24, 39); }
+.scenes-all-title { margin: 10px 0 0 0; padding: 0; font-size: 15px; -unity-font-style: bold; }
+.scenes-all-count { margin: 2px 0 0 0; padding: 0; font-size: 13px; }
+.scenes-all-tile--on-dark, .scenes-sheet--open .scenes-all-tile { border-color: rgba(238, 240, 245, 0.6); }
+.scenes-all-tile--on-dark:hover, .scenes-sheet--open .scenes-all-tile:hover { background-color: rgba(238, 240, 245, 0.12); border-color: rgb(238, 240, 245); }
+.scenes-all-tile--on-dark:focus, .scenes-sheet--open .scenes-all-tile:focus { border-color: var(--accent); }
+.scenes-all-tile--on-dark:focus:hover, .scenes-sheet--open .scenes-all-tile:focus:hover { background-color: rgba(238, 240, 245, 0.12); border-color: var(--accent); }
+.scenes-all-tile--on-dark:active, .scenes-sheet--open .scenes-all-tile:active { background-color: rgba(238, 240, 245, 0.12); }
+.scenes-all-tile--on-dark .scenes-all-icon, .scenes-all-tile--on-dark .scenes-all-title, .scenes-all-tile--on-dark .scenes-all-count,
+.scenes-sheet--open .scenes-all-icon, .scenes-sheet--open .scenes-all-title, .scenes-sheet--open .scenes-all-count { color: rgb(238, 240, 245); }
 #studio.reduce-motion .scenes-all-tile { transition-duration: 0s; }
 
 .scene-item { width: 232px; flex-shrink: 0; margin: 0 18px 0 0; }
@@ -277,6 +312,18 @@
 /* The closed strip shows only Revise; the open library shows every button on the picture. */
 .item-action { display: none; }
 .item-action--revise, .scenes-sheet--open .item-action { display: flex; }
+/* Light theme: the library overlay is light too (a light shade, theme ink); texts and buttons on pictures stay as they are. */
+#studio.theme-light .scenes-shade { background-color: rgba(226, 230, 235, 0.92); }
+#studio.theme-light .scenes-sheet--open .scene-frame { border-color: rgb(245, 247, 250); }
+#studio.theme-light .scenes-sheet--open .home-strip-title, #studio.theme-light .scenes-sheet--open .scene-title { color: var(--on-panel); }
+#studio.theme-light .scenes-sheet--open .scene-meta, #studio.theme-light .scenes-sheet--open .scene-opened, #studio.theme-light .library-empty { color: var(--on-panel-2); }
+#studio.theme-light .scenes-sheet .library-close { color: var(--on-panel); }
+#studio.theme-light .scenes-sheet--open .item-more { color: var(--on-panel-2); }
+#studio.theme-light .scenes-sheet--open .item-more:hover, #studio.theme-light .scenes-sheet--open .item-more:focus, #studio.theme-light .scenes-sheet--open .item-more:focus:hover { color: var(--on-panel); }
+#studio.theme-light .scenes-sheet--open .scenes-all-tile { border-color: rgba(17, 24, 39, 0.6); }
+#studio.theme-light .scenes-sheet--open .scenes-all-tile:hover, #studio.theme-light .scenes-sheet--open .scenes-all-tile:active { background-color: rgba(17, 24, 39, 0.1); border-color: rgb(17, 24, 39); }
+#studio.theme-light .scenes-sheet--open .scenes-all-tile:focus, #studio.theme-light .scenes-sheet--open .scenes-all-tile:focus:hover { border-color: var(--accent); }
+#studio.theme-light .scenes-sheet--open .scenes-all-icon, #studio.theme-light .scenes-sheet--open .scenes-all-title, #studio.theme-light .scenes-sheet--open .scenes-all-count { color: rgb(17, 24, 39); }
 .scene-item:hover .item-actions, .scene-item--active .item-actions, .scene-item--menu .item-actions { opacity: 1; }
 .item-action { margin: 0 0 0 6px; min-height: 0; padding: 5px 10px; border-width: 0; border-radius: 8px; background-color: rgba(7, 8, 13, 0.86); color: var(--scrim-text); font-size: 13px; } /* scrim */
 .item-action:hover { border-width: 0; background-color: rgba(7, 8, 13, 0.96); color: var(--scrim-text); } /* scrim */
@@ -495,7 +542,7 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .settings-subheading { margin: 0 0 12px 0; padding: 0; color: var(--text); font-size: 15px; -unity-font-style: bold; }
 .settings-shortcuts { flex-direction: column; }
 .settings-shortcut-row { flex-direction: row; align-items: center; margin-bottom: 8px; }
-.settings-shortcut-key { min-width: 76px; margin: 0 12px 0 0; }
+.settings-shortcut-key { min-width: 88px; margin: 0 12px 0 0; }
 .settings-shortcut-text { margin: 0; padding: 0; color: var(--text-2); font-size: 14px; }
 
 /* The home screen's last picture of its scene while another scene loads in its place. */
@@ -521,20 +568,20 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .point-layer--shown .point-marker, .point-layer--shown .point-leader, .point-layer--shown .point-label { opacity: 1; transition-duration: 0.5s; }
 .point-card-glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .point-card-blur { position: absolute; }
-.point-card-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(7, 8, 13, 0.55); } /* scrim */
-.point-card--plain { background-color: rgba(7, 8, 13, 0.86); } /* scrim */
+.point-card-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: var(--panel-shade); }
+.point-card--plain { background-color: var(--panel-pin); }
 .point-card--plain .point-card-glass { display: none; }
-.point-card-rule { position: absolute; left: 0; top: 0; right: 0; height: 2px; background-color: var(--scrim-text-2); }
-.point-card-kicker { margin: 0; padding: 0; color: var(--scrim-text-2); font-size: 13px; letter-spacing: 0.5px; white-space: nowrap; }
-.point-card-title { margin: 9px 0 0 0; padding: 0; color: var(--scrim-text); font-size: 26px; }
-.point-card-text { margin: 8px 0 0 0; padding: 0; color: var(--scrim-text-2); font-size: 14px; }
+.point-card-rule { position: absolute; left: 0; top: 0; right: 0; height: 2px; background-color: var(--on-panel-2); }
+.point-card-kicker { margin: 0; padding: 0; color: var(--on-panel-2); font-size: 13px; letter-spacing: 0.5px; white-space: nowrap; }
+.point-card-title { margin: 9px 0 0 0; padding: 0; color: var(--on-panel); font-size: 26px; }
+.point-card-text { margin: 8px 0 0 0; padding: 0; color: var(--on-panel-2); font-size: 14px; }
 .point-card-actions { flex-direction: row; margin-top: 14px; }
-.point-card-ask { margin: 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--scrim-text-2); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); font-size: 13px; transition-property: color, border-color; transition-duration: 0.2s; }
-.point-card-ask:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--scrim-text); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
-.point-card-ask:focus, .point-card-ask:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
+.point-card-ask { margin: 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 13px; transition-property: color, border-color; transition-duration: 0.2s; }
+.point-card-ask:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
+.point-card-ask:focus, .point-card-ask:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
 .point-card-ask:active { background-color: rgba(0, 0, 0, 0); }
-.point-label { position: absolute; justify-content: center; padding: 0 14px 0 12px; border-radius: 8px; border-left-width: 2px; border-color: var(--scrim-text-2); background-color: rgba(7, 8, 13, 0.86); } /* scrim */
-.point-label-title { margin: 0; padding: 0; color: var(--scrim-text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.point-label { position: absolute; justify-content: center; padding: 0 14px 0 12px; border-radius: 8px; border-left-width: 2px; border-color: var(--on-panel-2); background-color: var(--panel-pin); }
+.point-label-title { margin: 0; padding: 0; color: var(--on-panel); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Reduce motion: the headline block and the strip appear in place. */
 .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .scenes-sheet { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
@@ -550,25 +597,25 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 /* Labels that show for four seconds, then fade over 0.8 s. */
 .fading-label { position: absolute; margin: 0; opacity: 0; transition-property: opacity; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
 .fading-label--shown { opacity: 1; transition-duration: 0.3s; }
-.scene-screen-title { left: 28px; top: 24px; max-width: 60%; padding: 6px 14px; border-radius: 12px; border-width: 1px; border-color: rgba(238, 240, 245, 0.16); background-color: rgba(7, 8, 13, 0.84); font-size: 22px; color: var(--scrim-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* scrim */
+.scene-screen-title { left: 28px; top: 24px; max-width: 60%; padding: 6px 14px; border-radius: 12px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); font-size: 22px; color: var(--on-panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The controls hint: bottom centre, 16 px above the hap (24 + 44 + 16). */
 .scene-help-row { position: absolute; left: 0; right: 0; bottom: 84px; align-items: center; }
-.scene-help { position: relative; max-width: 90%; padding: 6px 14px; border-radius: 8px; background-color: rgba(7, 8, 13, 0.84); color: var(--scrim-text); font-size: 13px; white-space: normal; -unity-text-align: middle-center; } /* scrim */
+.scene-help { position: relative; max-width: 90%; padding: 6px 14px; border-radius: 8px; background-color: var(--panel); color: var(--on-panel); font-size: 13px; white-space: normal; -unity-text-align: middle-center; }
 
 /* The hap: one row of buttons at the bottom centre; it slides away from Piko's chat (translate, 0.4 s). */
 .scene-hap-row { position: absolute; left: 0; right: 0; bottom: 24px; flex-direction: row; justify-content: center; }
-.scene-hap { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: rgba(238, 240, 245, 0.16); background-color: rgba(7, 8, 13, 0.84); transition-property: translate; transition-duration: 0.4s; transition-timing-function: ease-in-out-cubic; } /* scrim */
-.hap-button { height: 32px; min-height: 0; margin: 0 2px; padding: 0 14px; border-width: 0; border-radius: 16px; background-color: rgba(0, 0, 0, 0); color: var(--scrim-text-2); font-size: 14px; white-space: nowrap; transition-property: background-color, color; transition-duration: 0.15s; }
-.hap-button:hover { background-color: var(--scrim); border-width: 0; color: var(--scrim-text); }
-.hap-button:focus, .hap-button:focus:hover { background-color: var(--scrim); border-width: 2px; border-color: var(--accent); padding: 0 12px; color: var(--scrim-text); }
-.hap-button:active { background-color: rgba(7, 8, 13, 0.92); color: var(--scrim-text); } /* scrim */
-.hap-button--on, .hap-button--on:hover { background-color: var(--scrim); color: var(--scrim-text); }
-.hap-button--on:focus, .hap-button--on:focus:hover { background-color: var(--scrim); border-width: 2px; border-color: var(--accent); padding: 0 12px; color: var(--scrim-text); }
-.scene-cursor-chip { height: 32px; margin: 6px 0; padding: 0 14px; border-radius: 16px; background-color: rgba(7, 8, 13, 0.84); color: var(--scrim-text); font-size: 13px; -unity-text-align: middle-center; } /* scrim */
+.scene-hap { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); transition-property: translate; transition-duration: 0.4s; transition-timing-function: ease-in-out-cubic; }
+.hap-button { height: 32px; min-height: 0; margin: 0 2px; padding: 0 14px; border-width: 0; border-radius: 16px; background-color: rgba(0, 0, 0, 0); color: var(--on-panel-2); font-size: 14px; white-space: nowrap; transition-property: background-color, color; transition-duration: 0.15s; }
+.hap-button:hover { background-color: var(--panel-hover); border-width: 0; color: var(--on-panel); }
+.hap-button:focus, .hap-button:focus:hover { background-color: var(--panel-hover); border-width: 2px; border-color: var(--accent); padding: 0 12px; color: var(--on-panel); }
+.hap-button:active { background-color: var(--panel-press); color: var(--on-panel); }
+.hap-button--on, .hap-button--on:hover { background-color: var(--panel-selected); color: var(--on-panel); }
+.hap-button--on:focus, .hap-button--on:focus:hover { background-color: var(--panel-selected); border-width: 2px; border-color: var(--accent); padding: 0 12px; color: var(--on-panel); }
+.scene-cursor-chip { height: 32px; margin: 6px 0; padding: 0 14px; border-radius: 16px; background-color: var(--panel); color: var(--on-panel); font-size: 13px; -unity-text-align: middle-center; }
 
 /* The scene's list (List on the control bar): over the left of the scene; slid away and hidden while closed. */
 .explorer-content { flex-grow: 1; min-height: 0; }
-.scene-drawer { position: absolute; left: 16px; top: 16px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: rgba(7, 8, 13, 0.9); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; } /* scrim */
+.scene-drawer { position: absolute; left: 16px; top: 16px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-list); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; }
 .scene-drawer TextField.explorer-search .unity-base-text-field__input { border-color: var(--dashed); }
 .scene-drawer--open { translate: 0 0; visibility: visible; transition-delay: 0s, 0s; }
 .scene-drawer-content { flex-grow: 1; min-height: 0; }
@@ -580,39 +627,39 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .scene-dot:focus, .scene-dot:focus:hover { border-color: var(--accent); }
 .scene-dot-core { width: 10px; height: 10px; border-radius: 5px; border-width: 2px; border-color: rgba(7, 8, 13, 0.6); background-color: var(--scrim-text); } /* scrim */
 .scene-dot:hover .scene-dot-core, .scene-dot:focus .scene-dot-core { width: 14px; height: 14px; border-radius: 7px; }
-.scene-cluster { position: absolute; width: 26px; height: 26px; margin: 0; padding: 0; border-radius: 13px; border-width: 2px; border-color: var(--scrim-text-2); background-color: rgba(7, 8, 13, 0.86); align-items: center; justify-content: center; } /* scrim */
-.scene-cluster:hover { background-color: rgba(7, 8, 13, 0.96); } /* scrim */
-.scene-cluster:focus, .scene-cluster:focus:hover { background-color: rgba(7, 8, 13, 0.96); border-color: var(--accent); } /* scrim */
-.scene-cluster-count { margin: 0; padding: 0; font-size: 13px; -unity-font-style: bold; -unity-text-align: middle-center; color: var(--scrim-text); }
-.scene-dot-label { position: absolute; translate: -50% -100%; padding: 4px 10px; border-radius: 8px; background-color: rgba(7, 8, 13, 0.84); color: var(--scrim-text); font-size: 13px; white-space: nowrap; } /* scrim */
-.scene-cluster-list { position: absolute; min-width: 160px; padding: 6px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: rgba(7, 8, 13, 0.9); } /* scrim */
-.scene-cluster-row { margin: 1px 0; padding: 6px 10px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); -unity-text-align: middle-left; }
-.scene-cluster-row:hover { background-color: var(--scrim); }
-.scene-cluster-row:focus, .scene-cluster-row:focus:hover { background-color: var(--scrim); border-width: 2px; border-color: var(--accent); padding: 4px 8px; }
+.scene-cluster { position: absolute; width: 26px; height: 26px; margin: 0; padding: 0; border-radius: 13px; border-width: 2px; border-color: var(--on-panel-2); background-color: var(--panel-pin); align-items: center; justify-content: center; }
+.scene-cluster:hover { background-color: var(--panel-up); }
+.scene-cluster:focus, .scene-cluster:focus:hover { background-color: var(--panel-up); border-color: var(--accent); }
+.scene-cluster-count { margin: 0; padding: 0; font-size: 13px; -unity-font-style: bold; -unity-text-align: middle-center; color: var(--on-panel); }
+.scene-dot-label { position: absolute; translate: -50% -100%; padding: 4px 10px; border-radius: 8px; background-color: var(--panel); color: var(--on-panel); font-size: 13px; white-space: nowrap; }
+.scene-cluster-list { position: absolute; min-width: 160px; padding: 6px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-list); }
+.scene-cluster-row { margin: 1px 0; padding: 6px 10px; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--on-panel); -unity-text-align: middle-left; }
+.scene-cluster-row:hover { background-color: var(--panel-hover); }
+.scene-cluster-row:focus, .scene-cluster-row:focus:hover { background-color: var(--panel-hover); border-width: 2px; border-color: var(--accent); padding: 4px 8px; }
 
 /* The scene's point card: a plain dark fill (no glass), the body scrolls past 60 % of the scene, ‹ n / m › and ×
    at the foot. */
-.point-card--scene { padding: 18px 18px 8px 18px; background-color: rgba(7, 8, 13, 0.84); } /* scrim */
+.point-card--scene { padding: 18px 18px 8px 18px; background-color: var(--panel); }
 .point-card--scene .point-card-title { margin-top: 8px; font-size: 22px; white-space: normal; }
 .point-card--scene .point-card-kicker, .point-card--scene .point-card-title { flex-shrink: 0; }
 .point-card-body { flex-grow: 0; flex-shrink: 1; min-height: 0; margin-top: 8px; }
 .point-card--scene .point-card-text { margin: 0; max-height: 80px; overflow: hidden; white-space: normal; }
 .point-card--scene .point-card-text--full { max-height: none; }
-.point-card-more { align-self: flex-start; margin: 4px 0 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--scrim-text-2); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); font-size: 13px; }
-.point-card-more:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--scrim-text); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
-.point-card-more:focus, .point-card-more:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
+.point-card-more { align-self: flex-start; margin: 4px 0 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 13px; }
+.point-card-more:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
+.point-card-more:focus, .point-card-more:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
 .point-card-more:active { background-color: rgba(0, 0, 0, 0); }
 .point-card-details { margin-top: 8px; }
 .point-card-details Button { margin: 4px 0; }
 .point-card-nav { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--hairline); }
 .point-card-nav-gap { flex-grow: 1; }
-.point-card-nav-button { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 15px; background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); font-size: 18px; -unity-text-align: middle-center; }
-.point-card-nav-button:hover { background-color: var(--scrim); border-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
-.point-card-nav-button:focus, .point-card-nav-button:focus:hover { background-color: var(--scrim); border-color: var(--accent); color: var(--scrim-text); }
-.point-card-nav-button:active { background-color: rgba(7, 8, 13, 0.92); } /* scrim */
+.point-card-nav-button { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 15px; background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 18px; -unity-text-align: middle-center; }
+.point-card-nav-button:hover { background-color: var(--panel-hover); border-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
+.point-card-nav-button:focus, .point-card-nav-button:focus:hover { background-color: var(--panel-hover); border-color: var(--accent); color: var(--on-panel); }
+.point-card-nav-button:active { background-color: var(--panel-press); }
 /* A ‹ or › with nowhere to go keeps its colour, even under the pointer; the 0.45 opacity makes 88 % of the colour show at 40 %. */
-.point-card-nav-button:disabled { color: var(--scrim-text); background-color: rgba(0, 0, 0, 0); opacity: 0.45; }
-.point-card-count { margin: 0 6px; color: var(--scrim-text-2); font-size: 13px; -unity-text-align: middle-center; }
+.point-card-nav-button:disabled { color: var(--on-panel); background-color: rgba(0, 0, 0, 0); opacity: 0.45; }
+.point-card-count { margin: 0 6px; color: var(--on-panel-2); font-size: 13px; -unity-text-align: middle-center; }
 .hotspot-video-still { background-color: var(--deepest); align-items: center; justify-content: center; }
 .hotspot-video-play { position: absolute; width: 52px; height: 52px; border-radius: 26px; background-color: rgba(7, 8, 13, 0.7); color: var(--scrim-text); font-size: 22px; -unity-text-align: middle-center; } /* scrim */
 

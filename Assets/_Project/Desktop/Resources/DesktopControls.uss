@@ -101,7 +101,7 @@ Button.danger:focus, Button.danger:focus:hover { border-width: 2px; border-color
 .pin { position: absolute; width: 44px; height: 44px; min-height: 44px; font-size: 16px; -unity-font-style: bold; padding: 0; margin: 0; border-radius: 22px; border-width: 2px; background-color: rgba(7, 8, 13, 0.82); color: var(--scrim-text); border-color: var(--scrim-text-2); } /* scrim */
 .pin:hover { background-color: rgba(7, 8, 13, 0.92); color: var(--scrim-text); border-color: var(--scrim-text); } /* scrim */
 .pin:focus, .pin:focus:hover { padding: 0; border-width: 2px; border-color: var(--accent); background-color: rgba(7, 8, 13, 0.92); color: var(--scrim-text); } /* scrim */
-.stage-help { position: absolute; top: 12px; left: 12px; max-width: 90%; color: var(--scrim-text); background-color: var(--scrim); padding: 6px 12px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); font-size: 13px; }
+.stage-help { position: absolute; top: 12px; left: 12px; max-width: 90%; color: var(--on-panel); background-color: var(--panel-soft); padding: 6px 12px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); font-size: 13px; }
 .inspector { width: 360px; min-width: 240px; flex-shrink: 1; padding: 18px 14px; background-color: var(--card); border-left-width: 1px; border-left-color: var(--hairline); }
 .inspector Button { margin: 4px 2px; }
 
@@ -213,7 +213,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
     border-radius: 12px;
     border-width: 1px;
     border-color: var(--hairline);
-    background-color: rgba(7, 8, 13, 0.88); /* scrim */
+    background-color: var(--panel-card);
 }
 .piko-practice-header { flex-direction: row; justify-content: space-between; align-items: center; }
 #piko-practice-title { color: var(--scrim-text); -unity-font-style: bold; font-size: 16px; }
@@ -269,7 +269,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .equipment-item { -unity-text-align: middle-left; background-color: var(--card); border-color: var(--hairline); color: var(--text); margin: 3px 0; }
 .equipment-item:hover { background-color: var(--raised); border-color: var(--dashed); }
 .equipment-state { background-color: var(--raised); border-width: 1px; border-color: var(--hairline); color: var(--text); padding: 8px 12px; margin: 4px 2px; border-radius: 8px; font-size: 13px; -unity-font-style: bold; letter-spacing: 0.5px; }
-.equipment-badge { position: absolute; bottom: 16px; left: 16px; padding: 6px 12px; border-radius: 14px; background-color: var(--scrim); border-width: 1px; border-color: var(--hairline); color: var(--scrim-text); font-size: 13px; }
+.equipment-badge { position: absolute; bottom: 16px; left: 16px; padding: 6px 12px; border-radius: 14px; background-color: var(--panel-soft); border-width: 1px; border-color: var(--hairline); color: var(--on-panel); font-size: 13px; }
 .equipment-crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin-left: -3px; margin-top: -3px; border-radius: 3px; background-color: var(--scrim-text); border-width: 1px; border-color: var(--scrim); }
 .practice-history { font-size: 13px; color: var(--text-3); margin: 3px 6px; }
 .practice-guide { margin: 4px 2px 14px 2px; padding: 14px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); flex-shrink: 0; }
@@ -285,11 +285,11 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-mistakes { margin-top: 8px; font-size: 13px; color: var(--text-2); }
 .practice-guide Button { align-self: flex-start; margin-top: 10px; }
 .practice-choices Button { margin-top: 3px; }
-.training-card { position: absolute; top: 54px; left: 12px; width: 306px; max-width: 92%; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: rgba(7, 8, 13, 0.88); } /* scrim */
-.training-heading { font-size: 16px; -unity-font-style: bold; color: var(--scrim-text); }
-.training-request { margin-top: 8px; color: var(--scrim-text-2); }
-.training-guidance { margin-top: 10px; color: var(--scrim-text); }
-.training-angle { margin-top: 8px; -unity-font-style: bold; color: var(--scrim-text); }
+.training-card { position: absolute; top: 54px; left: 12px; width: 306px; max-width: 92%; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.training-heading { font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
+.training-request { margin-top: 8px; color: var(--on-panel-2); }
+.training-guidance { margin-top: 10px; color: var(--on-panel); }
+.training-angle { margin-top: 8px; -unity-font-style: bold; color: var(--on-panel); }
 .training-card Button { align-self: flex-start; margin: 10px 0 0 0; }
 .stage--narrow .equipment-badge { display: none; }
 .exam-running .toolbar, .exam-running .equipment-badge, .exam-running .piko { display: none; }
@@ -424,22 +424,22 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .scene-run-side .unity-progress-bar__background { background-color: var(--raised); border-color: var(--hairline); min-height: 22px; }
 .scene-run-side .unity-progress-bar__progress { background-color: var(--accent); }
 .scene-run-side .unity-progress-bar__title { color: var(--text); -unity-font-style: bold; font-size: 13px; }
-.cockpit-card { position: absolute; top: 54px; right: 16px; width: 288px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: rgba(7, 8, 13, 0.88); } /* scrim */
+.cockpit-card { position: absolute; top: 54px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .cockpit-head { flex-direction: row; justify-content: space-between; align-items: center; }
-.cockpit-title { font-size: 16px; -unity-font-style: bold; color: var(--scrim-text); }
-.cockpit-subtitle, .cockpit-progress { font-size: 13px; color: var(--scrim-text-2); }
+.cockpit-title { font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
+.cockpit-subtitle, .cockpit-progress { font-size: 13px; color: var(--on-panel-2); }
 .cockpit-buttons { flex-direction: row; margin-top: 12px; }
 .cockpit-begin { margin: 0 8px 0 0; padding: 8px 14px; border-width: 0; border-radius: 8px; background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
 .cockpit-begin:focus, .cockpit-begin:focus:hover { border-width: 2px; border-color: var(--text); padding: 6px 12px; }
-.cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 8px; border-color: var(--scrim-text-2); background-color: rgba(0, 0, 0, 0); color: var(--scrim-text); }
-.cockpit-plain:hover { background-color: var(--scrim); border-color: var(--scrim-text); color: var(--scrim-text); }
-.cockpit-plain:focus, .cockpit-plain:focus:hover { border-width: 2px; border-color: var(--accent); padding: 7px 13px; background-color: var(--scrim); color: var(--scrim-text); }
-.cockpit-row { height: 18px; font-size: 13px; color: var(--scrim-text-2); }
-.cockpit-row--done { color: var(--scrim-text-2); }
-.cockpit-row--current { color: var(--scrim-text); -unity-font-style: bold; }
-.cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: var(--scrim-text); white-space: normal; }
-.cockpit-hint { margin-top: 6px; color: var(--scrim-text-2); white-space: normal; }
-.cockpit-feedback { margin-top: 6px; color: var(--scrim-text); white-space: normal; }
+.cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 8px; border-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
+.cockpit-plain:hover { background-color: var(--panel-hover); border-color: var(--on-panel); color: var(--on-panel); }
+.cockpit-plain:focus, .cockpit-plain:focus:hover { border-width: 2px; border-color: var(--accent); padding: 7px 13px; background-color: var(--panel-hover); color: var(--on-panel); }
+.cockpit-row { height: 18px; font-size: 13px; color: var(--on-panel-2); }
+.cockpit-row--done { color: var(--on-panel-2); }
+.cockpit-row--current { color: var(--on-panel); -unity-font-style: bold; }
+.cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: var(--on-panel); white-space: normal; }
+.cockpit-hint { margin-top: 6px; color: var(--on-panel-2); white-space: normal; }
+.cockpit-feedback { margin-top: 6px; color: var(--on-panel); white-space: normal; }
 .cockpit-ring { position: absolute; border-width: 2px; border-color: var(--scrim-text); }
 .cockpit-exam .piko { display: none; }
 .cockpit-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: var(--scrim); opacity: 0; transition-property: opacity; transition-duration: 0.8s; }

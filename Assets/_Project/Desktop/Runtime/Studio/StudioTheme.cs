@@ -11,7 +11,8 @@ namespace WorkplaceStudio.Desktop
 {
     // Dryrun's look in one place: light and dark theme colours, the timings every screen shares and the fonts.
     // Body and display text use Inter (SIL Open Font License, Resources/Fonts/OFL.txt): Regular 400 for running text,
-    // Medium 500 wherever USS says bold, SemiBold 600 for the wordmark only. Windows' Segoe UI and Segoe UI Symbol
+    // Medium 500 wherever USS says bold; the "Dryrun" wordmark is plain Regular 400. SemiBold 600 stays only for the home title's
+    // 3D letters (HomeTitle loads it itself). Windows' Segoe UI and Segoe UI Symbol
     // are the fallbacks; labels use Consolas.
     public static class StudioTheme
     {
@@ -110,7 +111,7 @@ namespace WorkplaceStudio.Desktop
         // A font asset is used only when it can draw these glyphs.
         const string Probe = "Dryrun";
 
-        static FontAsset displayAsset, bodyAsset, monoAsset, wordmarkAsset;
+        static FontAsset displayAsset, bodyAsset, monoAsset;
         static bool fontsLoaded, displaySyntheticBold;
         static string[] osFonts;
 
@@ -129,18 +130,16 @@ namespace WorkplaceStudio.Desktop
 
             var inter = Keep(Verified(Bundled(BodyFont), Probe));
             var medium = Keep(Verified(Bundled(BodyFont + "-Medium"), Probe));
-            wordmarkAsset = Keep(Verified(Bundled(BodyFont + "-SemiBold"), Probe));
             string display, body;
             displaySyntheticBold = false;
             if (inter != null)
             {
                 bodyAsset = displayAsset = inter;
                 // The Medium face is what bold text uses; it must not fall back to Regular (a circular reference).
-                body = "Inter" + (UseForBold(inter, medium) ? " + Medium" : "") + (wordmarkAsset != null ? " + SemiBold" : "");
+                body = "Inter" + (UseForBold(inter, medium) ? " + Medium" : "");
                 display = "Inter";
                 AddFallback(inter, segoe); AddFallback(inter, symbols);
                 AddFallback(medium, segoe); AddFallback(medium, symbols);
-                AddFallback(wordmarkAsset, segoe); AddFallback(wordmarkAsset, symbols);
             }
             else
             {
@@ -165,12 +164,11 @@ namespace WorkplaceStudio.Desktop
             Debug.Log("Studio fonts: " + FontReport);
         }
 
-        // The "Dryrun" wordmark: Inter SemiBold (the one 600 in the design), else the display face.
+        // The "Dryrun" wordmark: the body face at its regular weight (Inter 400), thinner than the titles and buttons (500).
         public static void ApplyWordmark(VisualElement element)
         {
             if (element == null) return;
-            if (wordmarkAsset == null) { ApplyDisplay(element); return; }
-            element.style.unityFontDefinition = FontDefinition.FromSDFFont(wordmarkAsset);
+            ApplyBody(element);
             element.style.unityFontStyleAndWeight = FontStyle.Normal;
         }
 
