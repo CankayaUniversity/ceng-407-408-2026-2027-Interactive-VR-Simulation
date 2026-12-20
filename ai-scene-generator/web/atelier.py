@@ -172,7 +172,7 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
     """Runs Claude Code headless in the job folder until scene.blend and hotspots.json exist; returns its result."""
     exe = claude_exe()
     if not exe:
-        raise RuntimeError("Claude Code bulunamadı. Kurulum: npm i -g @anthropic-ai/claude-code, sonra `claude` ve /login.")
+        raise RuntimeError("Claude Code was not found. Install it with npm i -g @anthropic-ai/claude-code, then run `claude` and /login.")
     args = [exe, "-p", brief_text, "--output-format", "stream-json", "--verbose",
             "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk",
             "--allowedTools", "Read", "Glob", "Grep", "Edit(./**)", "Write(./**)", "Bash(python atelier.py:*)",
@@ -243,15 +243,15 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
             proc.kill()
 
     if final.get("is_error") or final.get("subtype", "success") != "success":
-        reason = str(final.get("result") or final.get("subtype") or "bilinmeyen hata")
+        reason = str(final.get("result") or final.get("subtype") or "unknown error")
         if "login" in reason.lower():
-            reason = "Claude Code oturumu yok: bir terminalde `claude` çalıştırıp /login ile giriş yap."
-        raise RuntimeError(f"Claude Code işi bitiremedi: {reason}")
+            reason = "Claude Code is not logged in. Run `claude` in a terminal, then /login."
+        raise RuntimeError(f"Claude Code could not finish the job: {reason}")
     denied = final.get("permission_denials") or []
     if denied:
         log("CLAUDE", f"{len(denied)} izin dışı işlem engellendi.")
     if not (work / "scene.blend").is_file() or not (work / "hotspots.json").is_file():
-        raise RuntimeError("Claude Code sahneyi tamamlamadı (scene.blend ya da hotspots.json yok).")
+        raise RuntimeError("Claude Code did not complete the scene (scene.blend or hotspots.json is missing).")
     return final
 
 
@@ -266,7 +266,7 @@ def bake_and_export(work: Path, job, log, progress, export: bool = True) -> dict
                           errors="replace", timeout=45 * 60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if bake.returncode != 0 or not glb.is_file():
         tail = "\n".join((bake.stdout + bake.stderr).strip().splitlines()[-8:])
-        raise RuntimeError(f"Pişirme başarısız: {tail[-400:]}")
+        raise RuntimeError(f"Baking failed: {tail[-400:]}")
     log("MODEL", f"GLB hazır: {glb.stat().st_size / 1e6:.1f} MB")
     progress(0.94)
 

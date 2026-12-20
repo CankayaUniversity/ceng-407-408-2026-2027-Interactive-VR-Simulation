@@ -1,0 +1,60 @@
+# video2scene
+
+## Overview
+Local pipeline that builds a walkable Gaussian-splat room (`formatVersion` 2: `project.json` +
+`assets/<sha256>.ply` + voxel collider `assets/<sha256>.glb`) from one phone walk-through video. Everything runs
+on this computer; no video, frame or scene data leaves the machine. Entry point: `pipeline.run` (one call runs all
+five steps and streams JSON events to `send`). Caller: `../web/engine.py` (`--mode video`).
+
+## Interface
+- `__init__.py`: package docstring; entry point is `pipeline.run`.
+- `pipeline.py`:
+  - `FRAMES = 300`, `STEPS = 15000`, `STAGES = ("choosing frames", "finding the camera path", "building the room", "cleaning up", "making the scene")`, `VOICES`, `ENDS = (0.03, 0.30, 0.90, 0.96, 1.0)`.
+  - `run(video, title, send, tools=None, jobs_dir=None, projects_dir=None, steps=15000) -> int`: runs all five steps, emits `started`, `voice`, `log`, `progress`, `stage_shot`, and `result` or `error` through `send`. Returns `0` when a room is written, `1` on error.
+  - `topdown(xy, path, line=None, size=640)`: renders top-down point density JPEG (Viridis) with optional camera walk overlay.
+- `frames.py`: `choose(video, out_dir, count=300) -> list[Path]`: divides `video` into `count` consecutive segments and writes the sharpest frame (Laplacian variance) from each segment as `f<nnnn>.jpg` (q95); raises `VideoError` if unreadable or fewer than `_MIN_FRAMES = 30` frames.
+- `colmap.py`: `pairs(names, key_every=7)` (local offsets `_OFFSETS` plus all keyframe pairs); `run(tools, frames_dir, work, on_progress, log) -> dict` (`model`, `dataset`, `placed`, `total`) runs `feature_extractor` (single `OPENCV` camera, max size `1440`, `--SiftExtraction.max_num_features 6000`, up to 3 attempts on crash), `matches_importer` (guided matching), `global_mapper`, checks `placed / total >= 0.70`, and runs `image_undistorter` (COLMAP format, max size `1440`).
+- `colmapio.py`: binary readers for COLMAP `images.bin` and `points3D.bin`: `count_images`, `read_images`, `read_points`, `rotation(q)`, `centres(images)`.
+- `light.py`: `correct(dataset, log)`: solves an IRLS (`_IRLS_ROUNDS = 8`) sparse linear system over shared COLMAP 3D points (`track_length >= 4`, `error < 1.0`, capped at `70000`) for per-frame log-brightness gain (clamped to `[-0.7, 0.7]`) and rewrites `dataset/images/*.jpg` (q97) in place.
+- `brush.py`: `train(tools, dataset, out_dir, steps, on_progress, log) -> Path`: runs Brush (`--sh-degree 0 --max-splats 1200000 --max-resolution 1440 --export-every 2500`), tracks progress from `room_<iter>.ply` checkpoints, deletes earlier checkpoints, and returns `room_<steps>.ply`.
+- `room.py`: `HEIGHT = 2.6`, `EYE = 1.6`, `MAX_SPLATS = 1_500_000`; `clean(ply, sparse_dir, log) -> (splats, info)` computes camera up from `-rot[:, 1]`, aligns via `splat2project.process`, and maps walk poses; `write(splats, info, title, env_id, out_dir, frame) -> Path` builds the 0.1 m voxel collider and start view from the tidy subset, writes the project, runs `self_check`, and saves `thumbnail.jpg` (800x500).
+- `splat2project.py`: `SPLAT_FIELDS`, `MAX_TRIANGLES = 200_000`, `MIN_ALPHA = 0.005`, `read_ply`, `write_ply`, `find_up`, `floor_ceiling`, `yaw_from_walls`, `align`, `process`, `voxel_collider`, `write_glb`, `start_camera`, `sha256`, `write_project`, `self_check`. Converts raw Brush PLY to right-handed Y-up metres with floor at `y = 0` and writes `formatVersion: 2` `project.json`, `<sha256>.ply`, `<sha256>.glb`, and `conversion.json`.
+- `tools.py`: `VideoError`, `Tools(colmap, brush, colmap_plugins="")`, `last_line(log_path)`, `find() -> Tools | None`, `run(cmd, log_path, env=None, tick=None, every=5.0) -> int`, `kill_all()`.
+- External tools: COLMAP 4.2.1 no-CUDA build (`colmap-x64-windows-nocuda.zip`, `colmap/bin/colmap.exe`, plus `colmap/plugins` when present) and Brush 0.3.0 (`brush-app-x86_64-pc-windows-msvc.zip`, `brush/brush_app.exe`), installed by `../../desktop-tools/Get-VideoTools.ps1`. `tools.find()` looks under `paths.tools_dir()` (`<workspace>/tools` when a workspace is active, else `<repo_parent>/.tools`, matching `$ToolsDir` in `desktop-tools/Workspace.ps1`) and returns `None` if either executable is missing [`tools.py:43-55`, `paths.py:92-95`].
+
+## Invariants
+- Only `pipeline.run` sends events (`started`, `voice`, `log`, `progress`, `stage_shot`, `result`, `error`) through `send`; sub-modules receive `on_progress`/`log` callbacks or return values [`pipeline.py:67-161`].
+- Each of the five steps sends one `voice` event at its start (`begin(n)`) and one `stage_shot` event (`voice=""`, `redo=False`) at its end (`stage(n, picture)`) [`pipeline.py:92-103,106-145`].
+- Every external child process runs through `tools.run`, which registers each `Popen` in `_PROCS`, kills its process tree (`taskkill /PID ... /T /F` on Windows) on exception, and is cleaned up by `tools.kill_all()` in `pipeline.run`'s `finally` block so cancelling kills all child processes [`tools.py:39,60-126`, `pipeline.py:153-154`].
+- Every splat (up to `MAX_SPLATS = 1_500_000`) is kept for drawing; the tidy subset (`info["tidy_mask"]`, inside the padded 0.5th..99.5th percentile box and height `-0.3 .. 1.25 * 2.6` m) feeds only the voxel collider and start view, because cropping far splats behind walls costs about 5 dB [`room.py:3-4,52-55`, `splat2project.py:217-224`].
+- Scale comes from `HEIGHT = 2.6` m (floor-to-ceiling height from the two dominant height histogram peaks, or 1st..99th percentile fallback) [`room.py:16`, `splat2project.py:173-190`].
+- Coordinates: right-handed, Y up, metres, floor at `y = 0`; the Studio app mirrors X for both PLY and GLB [`splat2project.py:3`].
+- Project layout: `formatVersion == 2`, `modelFile = "assets/<glb_sha>.glb"` (`< 200_000` triangles), `splatFile = "assets/<ply_sha>.ply"`, SHA-256 hex matching both file stems and `modelSha256` / `splatSha256`, checked by `splat2project.self_check` before moving to Studio Projects [`splat2project.py:421-470`, `room.py:56`].
+- `colmap.run` requires `placed / total >= 0.70` and retries `feature_extractor` up to 3 times [`colmap.py:61-67,118-121`].
+- `pipeline.run` removes any leftover `jobs/video-*` folders at start; on success it deletes `frames/`, `colmap/`, `brush/` inside `work`; on failure all `work` files stay until the next video build [`pipeline.py:86-88,143-152`].
+
+## Side Effects
+File-system reads and writes (`<jobs>` = `paths.engine_dir("jobs")`, `<work> = <jobs>/video-<job_id>`, `<projects>` = `paths.studio_projects()`, `<tools>` = `paths.tools_dir()`):
+- READ: `video2scene/tools.py:45-55` | checks `colmap/bin/colmap.exe`, `colmap/plugins/`, and `brush/brush_app.exe` under `<tools>`
+- READ: `video2scene/frames.py:97` | reads input `video` frames via `cv2.VideoCapture`
+- DELETE: `video2scene/pipeline.py:86-88` | `rmtree` of any prior `<jobs>/video-*` folders
+- WRITE: `video2scene/pipeline.py:89` | mkdir | `<work>/shots/`
+- WRITE: `video2scene/frames.py:101,55,78,86` | mkdir and JPEG frames (q95) | `<work>/frames/f<nnnn>.jpg`
+- WRITE: `video2scene/pipeline.py:109` | 6-frame contact sheet JPEG (q90) | `<work>/shots/1.jpg`
+- WRITE: `video2scene/colmap.py:43,51,71,74,90,98,125,127` | COLMAP database, match pairs, sparse model, undistorted dataset, logs | `<work>/colmap/` (`db.db`, `pairs.txt`, `sparse/`, `dataset/`, `*.log`)
+- WRITE: `video2scene/pipeline.py:116` | top-down point-cloud + camera path JPEG (q90) | `<work>/shots/2.jpg`
+- WRITE: `video2scene/light.py:178` | rewrites undistorted frames (q97) in place | `<work>/colmap/dataset/images/*.jpg`
+- WRITE: `video2scene/brush.py:16-17,45` and DELETE `:53-55` | Brush log and `room_<iter>.ply` checkpoints (non-final checkpoints deleted) | `<work>/brush/`
+- WRITE: `video2scene/pipeline.py:122` | copy of middle undistorted frame | `<work>/shots/3.jpg`
+- WRITE: `video2scene/pipeline.py:127` | top-down splat map JPEG (q90) | `<work>/shots/4.jpg`
+- WRITE: `video2scene/room.py:55,61` and `video2scene/splat2project.py:421-443` | `project.json`, `conversion.json`, `assets/<ply_sha>.ply`, `assets/<glb_sha>.glb`, `thumbnail.jpg` (800x500 q90) | `<work>/project/`
+- WRITE: `video2scene/pipeline.py:142` | `shutil.move` of finished project | `<projects>/<env_id>/` (`env_id = video-<slug>-<6hex>`)
+- DELETE: `video2scene/pipeline.py:143-144` | `rmtree` on success | `<work>/frames/`, `<work>/colmap/`, `<work>/brush/`
+
+Other side effects:
+- Subprocesses: `tools.run` launches `colmap.exe` (`feature_extractor`, `matches_importer`, `global_mapper`, `image_undistorter` with `QT_PLUGIN_PATH` when `colmap/plugins` exists [`colmap.py:44`]) and `brush_app.exe` (`CREATE_NO_WINDOW` on Windows [`tools.py:59`]).
+- No network requests, no module singletons other than `_PROCS` / `_LOCK` in `tools.py`.
+
+## Verification
+- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_video_frames tests.test_video_tools tests.test_video_colmap tests.test_video_light tests.test_video_brush tests.test_video_pipeline`
+- Tests use synthetic videos and `tests/fake_video_tools.py` in place of real COLMAP and Brush binaries.

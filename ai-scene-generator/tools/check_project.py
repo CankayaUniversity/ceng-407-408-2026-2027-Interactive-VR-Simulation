@@ -54,7 +54,10 @@ def text(v, maximum, field, required=True):
 
 def check(folder: Path):
     proj = json.loads((folder / "project.json").read_text(encoding="utf-8"))
-    assert proj["formatVersion"] == 1
+    assert proj["formatVersion"] in (1, 2)  # 2 = a splat room (splatFile)
+    if "splatFile" in proj:
+        splat = folder / proj["splatFile"]
+        assert hashlib.sha256(splat.read_bytes()).hexdigest() == proj["splatSha256"].lower(), "splat hash mismatch"
     text(proj["id"], 100, "id")
     text(proj["title"], 100, "title")
     camera(proj["overview"])

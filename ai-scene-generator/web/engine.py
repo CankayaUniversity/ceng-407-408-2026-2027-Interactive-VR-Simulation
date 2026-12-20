@@ -6,6 +6,7 @@ page used are kept, and each one also gets a matching *_path field with the abso
 
     python -m web.engine run --photo room.jpg --mode atelier --request "..." [--title ...] [--max-hotspots 8]
                              [--request-file request.txt] [--walking] [--no-ai] [--outdoor auto|true|false]
+    python -m web.engine run --mode video --video walk.mp4 [--title ...]   # a room from a phone video (video2scene)
     python -m web.engine revise --project <Studio scene folder> [--request "..."] [--request-file request.txt]
                                 [--photo extra.jpg (up to 3)] [--title ...]
                                     # changes a saved Atelier scene; the result is a new project, the old one stays
@@ -79,7 +80,12 @@ def status() -> dict:
     director.probe()
     ai = director.status()
     return {"type": "status", "atelier": atelier.status(), "ai": ai["status"], "provider": ai["provider"],
-            "model": ai["model"], "localVision": ollama_up()}
+            "model": ai["model"], "localVision": ollama_up(), "videoTools": _video_tools()}
+
+
+def _video_tools() -> bool:
+    from video2scene.tools import find
+    return find() is not None
 
 
 def _request(args) -> str | None:
@@ -117,18 +123,21 @@ def _drive(job, started: dict) -> int:
 
 
 def run(args) -> int:
+    if args.mode == "video":
+        from video2scene import pipeline
+        return pipeline.run(Path(args.video).resolve(), args.title or "", send)
     from . import jobs
 
     photo = Path(args.photo).resolve()
     if not photo.is_file():
-        send({"type": "error", "message": f"Fotoğraf bulunamadı: {photo}"})
+        send({"type": "error", "message": f"Photo not found: {photo}"})
         return 1
     if args.mode == "atelier":
         from . import atelier
         atelier.probe()
         if atelier.status().get("state") != "ready":
-            send({"type": "error", "message": "Atölye modu hazır değil: Claude Code oturumu açık olmalı "
-                                              "(terminalde `claude` → /login)."})
+            send({"type": "error", "message": "Atelier is not ready: Claude Code must be logged in "
+                                              "(run `claude` in a terminal, then /login)."})
             return 1
     else:
         ensure_ollama()
@@ -195,8 +204,9 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
     r = sub.add_parser("run")
-    r.add_argument("--photo", required=True)
-    r.add_argument("--mode", choices=("fast", "atelier"), default="atelier")
+    r.add_argument("--photo", default="")
+    r.add_argument("--video", default="", help="with --mode video: one phone video of a walk around a room")
+    r.add_argument("--mode", choices=("fast", "atelier", "video"), default="atelier")
     r.add_argument("--request", default="")
     r.add_argument("--request-file", default="", help="UTF-8 text file with the request (avoids command-line quoting)")
     r.add_argument("--title", default="")

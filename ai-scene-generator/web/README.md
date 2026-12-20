@@ -176,7 +176,7 @@ Fonts are Oswald, Spectral and IBM Plex Mono (Google Fonts, OFL). three.js r187 
   - GET `/api/samples`, GET `/api/samples/{name}`
   - POST `/api/jobs` (multipart: `photo`, `request_text`, `title`, `outdoor`, `max_hotspots`, `walking`, `use_ai`,
     `mode`), GET `/api/jobs/{job_id}/events` (SSE with `id:` = event seq, `Last-Event-ID` resume, `end` event)
-- `engine.py`: `python -m web.engine run|revise|status` (see the note at the top). API: `main(argv)`, `send`,
+- `engine.py`: `python -m web.engine run|revise|status` (see the note at the top). `run --mode video --video <path> [--title <t>]` calls `video2scene.pipeline.run`; `status()` includes `videoTools` (`video2scene.tools.find() is not None`). API: `main(argv)`, `send`,
   `with_paths`, `status`, `run`, `revise_scene` (imports `ensure_ollama`, `ollama_up` from `photo2scene.vlm`). Exit 0 = project produced, 1 = error, 2 = bad args.
 - `jobs.py`: `Job(photo, request_text, options)` with `emit`, `finish`, `stream(start)`; `JobQueue` with `submit`;
   `run_job(job)`, `run_atelier_job(job)`; `PROGRESS_MARKS`, `TAGS`.

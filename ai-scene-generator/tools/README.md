@@ -16,7 +16,7 @@ Small command-line helpers. `check_project.py` is the Python copy of the Workpla
 - GLB: suffix `.glb`, 20 B..512 MiB, magic `glTF` v2, header length = file size, JSON chunk 2 B..16 MiB,
   4-byte aligned chunks, asset version `2.0`, no external `uri`, at most 20 000 nodes, exactly one BIN chunk
   [`check_project.py:validate_glb`].
-- `project.json`: `formatVersion == 1`, `editor.schemaVersion == 1`, `hierarchyVersion == 1`, at most 32 zones and
+- `project.json`: `formatVersion` in `(1, 2)` (`2` for a splat room with `splatFile`, whose SHA-256 must match `splatSha256`), `editor.schemaVersion == 1`, `hierarchyVersion == 1`, at most 32 zones and
   100 hotspots, unique ids, acyclic `parentZoneId`, zone calibration `reviewed`, `navigationMode` in
   `walking|seated|spectator`, safe relative `modelFile`, `sha256(glb) == modelSha256`, camera FOV 10-120 and
   position != target [`check_project.py:check`, `camera`].

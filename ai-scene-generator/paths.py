@@ -87,3 +87,9 @@ def secrets_dir() -> Path:
     local = os.environ.get("LOCALAPPDATA", "").strip()
     base = Path(local) if local else (Path.home() / ".local" / "share")
     return base / "Cengaverler" / "Secrets"
+
+
+def tools_dir() -> Path:
+    """Downloaded programs (COLMAP, Brush); same folder as `$ToolsDir` in desktop-tools/Workspace.ps1."""
+    ws = workspace()
+    return (ws / "tools") if ws is not None else (START.parent.parent / ".tools")

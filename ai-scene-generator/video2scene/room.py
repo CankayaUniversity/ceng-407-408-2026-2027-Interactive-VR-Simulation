@@ -1,0 +1,66 @@
+"""Turns Brush's raw room into a Studio project: upright, metres, start view from the walk, collider, picture.
+
+Every splat is kept for drawing (the big soft ones far behind the walls carry much of the picture, cropping them
+costs about 5 dB); a tidy subset feeds only the collider and the start view. See splat2project.py.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+
+from . import colmapio, splat2project as s2p
+
+HEIGHT = 2.6      # floor to ceiling, metres
+EYE = 1.6
+MAX_SPLATS = 1_500_000  # measured on a real room: 1.5 M keeps the raw quality, 1.2 M costs 0.5 dB
+
+
+def clean(ply: Path, sparse_dir: Path, log) -> tuple[dict, dict]:
+    """Returns (splats in world space, info). `info` holds the transform and the walk (positions, directions)."""
+    images = colmapio.read_images(sparse_dir / "images.bin")
+    centres = colmapio.centres(images)[1]
+    rot = np.stack([colmapio.rotation(images[i]["q"]) for n, i in sorted((v["name"], k) for k, v in images.items())])
+    up = -rot[:, 1].mean(0)  # COLMAP's camera y axis points down
+    args = SimpleNamespace(up=f"{up[0]},{up[1]},{up[2]}", flip_up=False, min_alpha=s2p.MIN_ALPHA, room_height=HEIGHT,
+                           max_splats=MAX_SPLATS)
+    splats, info = s2p.process(s2p.read_ply(ply), args)
+    log(f"Room: {len(splats['x'])} splats, {int(info['tidy_mask'].sum())} of them tidy. {info['method']}.")
+    r, scale, t = np.array(info["R"]), info["scale"], np.array(info["t"])
+    info["walk"] = [(scale * (r @ c + t), r @ rot[k][2]) for k, c in enumerate(centres)]  # camera z axis = view direction
+    return splats, info
+
+
+def _view(info: dict, tidy: dict) -> dict:
+    """Start view = the camera nearest to the middle of the walk, at standing height; falls back to a free spot."""
+    walk = info["walk"]
+    xz = np.array([p[[0, 2]] for p, _ in walk])
+    pos, look = walk[int(np.linalg.norm(xz - np.median(xz, 0), axis=1).argmin())]
+    look = np.array([look[0], 0, look[2]])
+    lo, hi = np.quantile(np.stack([tidy["x"], tidy["z"]], 1), [0.02, 0.98], axis=0)
+    if np.linalg.norm(look) < 0.3 or not (lo[0] < pos[0] < hi[0] and lo[1] < pos[2] < hi[1]):
+        return s2p.start_camera(tidy, EYE)
+    look /= np.linalg.norm(look)
+    y = float(np.clip(pos[1], 1.2, 1.8))
+    return {"position": [round(float(pos[0]), 3), y, round(float(pos[2]), 3)],
+            "target": [round(float(pos[0] + 2 * look[0]), 3), round(y - 0.25, 3), round(float(pos[2] + 2 * look[2]), 3)],
+            "fovDegrees": 68}
+
+
+def write(splats: dict, info: dict, title: str, env_id: str, out_dir: Path, frame: Path) -> Path:
+    """Writes the project folder `out_dir` (project.json, assets, thumbnail.jpg) and checks it. Returns `out_dir`."""
+    tidy = {k: v[info["tidy_mask"]] for k, v in splats.items()}
+    collider = s2p.voxel_collider(tidy, 0.1, HEIGHT)
+    extra = {"alignment": {k: v for k, v in info.items() if k not in ("tidy_mask", "walk")}, "room_height_target": HEIGHT,
+             "sh_degree": 0}
+    s2p.write_project(out_dir, title, env_id, splats, collider, _view(info, tidy), extra)
+    s2p.self_check(out_dir, len(splats["x"]), HEIGHT, MAX_SPLATS)
+    picture = cv2.imread(str(frame))
+    h, w = picture.shape[:2]
+    kh, kw = min(h, round(w * 0.625)), min(w, round(h * 1.6))  # the thumbnail is 16:10
+    top, left = (h - kh) // 2, (w - kw) // 2
+    cv2.imwrite(str(out_dir / "thumbnail.jpg"), cv2.resize(picture[top:top + kh, left:left + kw], (800, 500), interpolation=cv2.INTER_AREA),
+                [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return out_dir
