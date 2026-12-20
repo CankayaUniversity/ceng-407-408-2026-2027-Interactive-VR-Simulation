@@ -12,18 +12,18 @@ from pathlib import Path
 from . import director
 
 PROGRESS_MARKS = [
-    ("Yönetmen", 0.04), ("Fotoğraf:", 0.08), ("360° derinlik", 0.12), ("Derinlik tahmini", 0.12),
-    ("Mesh oluşturuluyor", 0.30), ("Derinlik aralığı", 0.36), ("Mesh:", 0.40), ("Hotspot önerileri", 0.44),
-    ("nesne bulundu", 0.62), ("Türkçeleştiriliyor", 0.66), ("Low-poly sahne", 0.72), ("Uçak kokpiti", 0.72),
-    ("uyumluluk", 0.88), ("proje klasörüne", 0.92), ("Hotspot metinleri", 0.95), ("Bitti", 0.97),
+    ("Director", 0.04), ("Photo:", 0.08), ("360° depth", 0.12), ("Depth estimation", 0.12),
+    ("Building the mesh", 0.30), ("Depth range", 0.36), ("Mesh:", 0.40), ("Hotspot suggestions", 0.44),
+    ("objects found", 0.62), ("Translating", 0.66), ("Low-poly scene", 0.72), ("Cockpit recognised", 0.72),
+    ("compatibility", 0.88), ("project folder", 0.92), ("Hotspot texts", 0.95), ("Done", 0.97),
 ]
-TAGS = [("Yönetmen", "YÖNETMEN"), ("erinlik", "DERİNLİK"), ("Mesh", "GEOMETRİ"), ("otspot", "NESNE"),
-        ("nesne", "NESNE"), ("Türkçe", "DİL"), ("Low-poly", "MODEL"), ("kokpit", "MODEL"), ("oda", "MODEL"),
-        ("uyumluluk", "DENETİM"), ("Studio", "STUDIO"), ("Bitti", "SON")]
+TAGS = [("Director", "DIRECTOR"), ("Depth", "DEPTH"), ("depth", "DEPTH"), ("Mesh", "GEOMETRY"), ("mesh", "GEOMETRY"), ("otspot", "OBJECTS"),
+        ("Turkish", "LANGUAGE"), ("object", "OBJECTS"), ("Low-poly", "MODEL"), ("ockpit", "MODEL"),
+        ("compatibility", "CHECK"), ("Studio", "STUDIO"), ("Done", "DONE")]
 
 
 def _tag(message: str) -> str:
-    return next((tag for key, tag in TAGS if key in message), "ATÖLYE")
+    return next((tag for key, tag in TAGS if key in message), "WORKSHOP")
 
 
 class Job:
@@ -127,7 +127,7 @@ def run_atelier_job(job: Job) -> None:
     progress(0.03)
     r = (revise if job.options.get("revise") else atelier).run(job, log, progress)
     env_id = r["env_id"]
-    log("SON", f"Bitti: {r['minutes']} dk, {r['turns']} adım. Studio'da: {r['title']}")
+    log("DONE", f"Done: {r['minutes']} min, {r['turns']} steps. In Studio: {r['title']}")
     job.progress = 1.0
     job.emit("progress", value=1.0)
     job.emit("result", env_id=env_id, title=r["title"], summary=r["summary"], studio_dir=r["studio_dir"],
@@ -150,12 +150,12 @@ def run_job(job: Job) -> None:
     ai = director.status()
     name = director.PROVIDERS.get(ai["provider"], "AI").split()[-1]
     if use_ai:
-        job.emit("log", tag="YÖNETMEN", text=f"Yönetmen ({name} · {ai['model']}) fotoğrafı ve isteğini okuyor...")
-        _bump(job, "Yönetmen")
+        job.emit("log", tag="DIRECTOR", text=f"Director ({name} · {ai['model']}) is reading the photo and your request...")
+        _bump(job, "Director")
         try:
             plan = {**director.analyse(str(job.photo), job.request_text), "source": ai["provider"], "model": ai["model"]}
         except Exception as exc:
-            job.emit("log", tag="YÖNETMEN", text=f"{name} yanıt veremedi, yerel anlatıma geçildi ({type(exc).__name__}: {str(exc)[:120]}).")
+            job.emit("log", tag="DIRECTOR", text=f"{name} did not answer; using the local narration ({type(exc).__name__}: {str(exc)[:120]}).")
             use_ai = False
     job.emit("analysis", **plan)
     job.emit("voice", stage="perception", text=plan["voices"]["perception"], source=plan["source"])
@@ -176,7 +176,7 @@ def run_job(job: Job) -> None:
                  None, "walking" if opts.get("walking") else "spectator", True, log, context=context, style="lowpoly")
 
     if use_ai and result["hotspots"]:
-        log(f"Yönetmen hotspot metinlerini {name} ile eğitim notuna çeviriyor...")
+        log(f"Director is rewriting the hotspot texts as training notes with {name}...")
         try:
             updates = director.polish_hotspots(result["title"], plan.get("summary_tr") or result["summary"],
                                                job.request_text, result["hotspots"])
@@ -188,9 +188,9 @@ def run_job(job: Job) -> None:
                 if result["studio_dir"]:
                     (result["studio_dir"] / "project.json").write_text(
                         (result["out_dir"] / "project.json").read_text(encoding="utf-8"), encoding="utf-8")
-                job.emit("log", tag="YÖNETMEN", text=f"{len(updates)} hotspot metni yenilendi ve tekrar denetlendi.")
+                job.emit("log", tag="DIRECTOR", text=f"{len(updates)} hotspot texts rewritten and checked again.")
         except Exception as exc:
-            job.emit("log", tag="YÖNETMEN", text=f"Hotspot metinleri olduğu gibi bırakıldı ({type(exc).__name__}).")
+            job.emit("log", tag="DIRECTOR", text=f"Hotspot texts left as they were ({type(exc).__name__}).")
 
     env_id = result["out_dir"].name
     job.progress = 1.0

@@ -132,7 +132,7 @@ def _check_and_export(out_dir, env_id, model_file, glb_path, export_to_studio, l
     sys.path.insert(0, str(ROOT / "tools"))
     from check_project import check
     check(out_dir)
-    log("Workplace Studio uyumluluk kontrolü: geçti")
+    log("Workplace Studio compatibility check: passed")
 
     studio_dir = None
     if export_to_studio:
@@ -140,7 +140,7 @@ def _check_and_export(out_dir, env_id, model_file, glb_path, export_to_studio, l
         (studio_dir / "assets").mkdir(parents=True, exist_ok=True)
         (studio_dir / model_file).write_bytes(glb_path.read_bytes())
         (studio_dir / "project.json").write_text((out_dir / "project.json").read_text(encoding="utf-8"), encoding="utf-8")
-        log(f"Workplace Studio proje klasörüne yazıldı: {studio_dir}")
+        log(f"Written to the Workplace Studio project folder: {studio_dir}")
     return studio_dir
 
 
@@ -150,20 +150,20 @@ def run_text(text: str, title: str = "", max_objects: int = 12, navigation: str 
     from . import cockpit, lowpoly, textscene, vlm
     t0 = time.time()
     if cockpit.is_cockpit(text):  # a flight deck is modelled, not laid out from a plan
-        log("Uçak kokpiti tanındı: modellenmiş kokpit kuruluyor...")
+        log("Cockpit recognised: building the modelled cockpit...")
         groups, palette, room, placements, objects = cockpit.build(log)
         plan = {"title": "Uçak Kokpiti (AI)", "summary": "Yolcu uçağı kokpiti; her kontrolün ayrı hotspotu var."}
         return _finish_text(text, title, plan, groups, palette, room, placements, objects, navigation,
                             export_to_studio, log, t0)
-    log(f"Sahne planı yazılıyor ({vlm.DEFAULT_MODEL}, Ollama yerel)...")
+    log(f"Writing the scene plan ({vlm.DEFAULT_MODEL}, local Ollama)...")
     plan = textscene.plan_scene(text, max_objects, log=log)
     objects, placements, palette, ha, hb, ceiling, theme = textscene.layout(plan, max_objects, log, text)
-    log("Nesne adları ve eğitim metinleri Türkçeleştiriliyor...")
+    log("Translating object names and training texts to Turkish...")
     objects = textscene.to_turkish_titles(objects)
     vlm.release()
     for p in placements:
         p["title"] = objects[p["i"]]["title"]
-    log("Low-poly modeller kuruluyor...")
+    log("Building the low-poly models...")
     groups = lowpoly.assemble(placements, palette, ha, hb, ceiling, palette.mats["wall"][0], theme, log)
     main = placements[0]["centre"]
     room = {"half": (ha, hb), "ceiling": ceiling, "camera": np.zeros(3),
@@ -191,9 +191,9 @@ def _finish_text(text, title, plan, groups, palette, room, placements, objects, 
     (out_dir / "ai_report.json").write_text(json.dumps({
         "created": dt.datetime.now().isoformat(timespec="seconds"), "text": text, "plan": plan,
         "objects": objects, "seconds": round(time.time() - t0, 1)}, ensure_ascii=False, indent=2), encoding="utf-8")
-    log(f"{len(hotspots)} hotspot: " + ", ".join(h["title"] for h in hotspots))
+    log(f"{len(hotspots)} hotspots: " + ", ".join(h["title"] for h in hotspots))
     studio_dir = _check_and_export(out_dir, env_id, model_file, glb_path, export_to_studio, log)
-    log(f"Bitti ({time.time() - t0:.1f} sn).")
+    log(f"Done ({time.time() - t0:.1f} s).")
     return {"out_dir": out_dir, "glb": glb_path, "project": out_dir / "project.json", "studio_dir": studio_dir,
             "title": title, "summary": plan.get("summary", ""), "objects": objects, "hotspots": hotspots}
 
@@ -209,19 +209,19 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
     limit = 4096 if panorama else 2048
     if max(image.size) > limit:
         image.thumbnail((limit, limit), Image.LANCZOS)
-    log(f"Fotoğraf: {image.width}x{image.height}, " + ("360° panorama" if panorama else f"yatay görüş açısı {fov:.1f}°"))
+    log(f"Photo: {image.width}x{image.height}, " + ("360° panorama" if panorama else f"horizontal field of view {fov:.1f}°"))
 
     if panorama:
-        log(f"360° derinlik: {len(pano.VIEWS)} görünüm (Depth Anything V2, yerel GPU)...")
+        log(f"360° depth: {len(pano.VIEWS)} views (Depth Anything V2, local GPU)...")
         mesh = pano.build_pano_mesh(image, depth_kind, log=log)
         depth = mesh.distance
     else:
-        log("Derinlik tahmini (Depth Anything V2, yerel GPU)...")
+        log("Depth estimation (Depth Anything V2, local GPU)...")
         depth = estimate_depth(image, depth_kind)
-        log("Mesh oluşturuluyor ve zemin hizalanıyor...")
+        log("Building the mesh and aligning the floor...")
         mesh = build_mesh(image, depth, fov)
-    log(f"Derinlik aralığı: {depth.min():.2f} m - {depth.max():.2f} m")
-    log(f"Mesh: {len(mesh.vertices):,} köşe, {len(mesh.faces):,} üçgen")
+    log(f"Depth range: {depth.min():.2f} m - {depth.max():.2f} m")
+    log(f"Mesh: {len(mesh.vertices):,} vertices, {len(mesh.faces):,} triangles")
 
     from .depth import unload
     unload()  # the UI stays open between runs; do not hold the depth model on the GPU
@@ -229,7 +229,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
     if use_ai_hotspots:
         from . import vlm
         if vlm.available():
-            log(f"Hotspot önerileri ({vlm.DEFAULT_MODEL}, Ollama yerel)...")
+            log(f"Hotspot suggestions ({vlm.DEFAULT_MODEL}, local Ollama)...")
             try:
                 if panorama:
                     scene_title, summary, objects = pano.suggest_pano_hotspots(image, mesh, max_hotspots, log, context)
@@ -239,8 +239,8 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
                 for o in objects:  # categorise while the titles are still English
                     o["kind"] = classify(o.get("category", ""), o["title"], o["description"])
                     o["title_en"] = o["title"]
-                log(f"{len(objects)} nesne bulundu: " + ", ".join(f"{o['title']} [{o['kind']}]" for o in objects))
-                log("Metinler Türkçeleştiriliyor...")
+                log(f"{len(objects)} objects found: " + ", ".join(f"{o['title']} [{o['kind']}]" for o in objects))
+                log("Translating the texts to Turkish...")
                 objects = vlm.to_turkish(objects)
                 if style == "lowpoly":
                     from .lowpoly import TURKISH
@@ -258,10 +258,10 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
                         unique.append(o)
                 objects = unique
             except Exception as exc:  # the scene is still useful without hotspots
-                log(f"Hotspot önerisi başarısız: {exc}")
+                log(f"Hotspot suggestion failed: {exc}")
             vlm.release()
         else:
-            log("Ollama veya model hazır değil; hotspotlar atlandı.")
+            log("Ollama or the model is not ready; hotspots skipped.")
 
     user_title = (title or "").strip()
     title = (title or scene_title or "AI Fotoğraf Sahnesi").strip()[:100]
@@ -274,7 +274,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
     if style == "lowpoly":
         from . import cockpit, lowpoly
         if cockpit.is_cockpit(context, scene_title, title, *(o.get("title_en", "") for o in objects)):
-            log("Uçak kokpiti tanındı: modellenmiş kokpit kuruluyor...")
+            log("Cockpit recognised: building the modelled cockpit...")
             groups, palette, room, placements, objects = cockpit.build(log)
             if not user_title:  # Qwen's title is English ("Airplane Cockpit")
                 title = "Uçak Kokpiti (AI)"
@@ -287,7 +287,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             summary = ("Yolcu uçağı kokpiti: gösterge paneli, kumanda simitleri, orta konsol, üst panel ve pilot "
                        "koltukları; her kontrolün ayrı hotspotu var.")
         else:
-            log("Low-poly sahne modelleniyor (oda ölçüsü + nesne modelleri)...")
+            log("Low-poly scene is being modelled (room size + object models)...")
             groups, palette, room, placements = lowpoly.build_scene(image, mesh, depth, objects, panorama, log)
             if room.get("theme") == "home" and not user_title:  # Qwen's title is English ("Modern Living Room")
                 title = "Oturma Odası (AI)"
@@ -363,7 +363,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
 
     studio_dir = _check_and_export(out_dir, env_id, model_file, glb_path, export_to_studio, log)
 
-    log(f"Bitti ({time.time() - t0:.1f} sn).")
+    log(f"Done ({time.time() - t0:.1f} s).")
     return {"out_dir": out_dir, "glb": glb_path, "project": out_dir / "project.json", "studio_dir": studio_dir,
             "title": title, "summary": summary, "objects": objects, "hotspots": hotspots,
             "preview": out_dir / "hotspots_preview.jpg", "depth_preview": out_dir / "depth_preview.png"}

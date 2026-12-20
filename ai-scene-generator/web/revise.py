@@ -93,7 +93,7 @@ def prepare(job_id: str, project_dir: Path, new_photos: list[Path], request_text
         _save_photo(photo, work / ("photo.jpg" if n == 1 else f"photo-{n}.jpg"))
     if (project_dir / "source" / "scene.py").is_file():
         shutil.copyfile(project_dir / "source" / "scene.py", work / "scene.py")
-    (work / "request.txt").write_text(request_text.strip() or "(boş)", encoding="utf-8")
+    (work / "request.txt").write_text(request_text.strip() or "(empty)", encoding="utf-8")
     (work / "current_points.json").write_text(json.dumps(current_points(project), ensure_ascii=False, indent=2),
                                               encoding="utf-8")
     (work / "revise.json").write_text(json.dumps({"project": str(project_dir), "title": project.get("title", "")},

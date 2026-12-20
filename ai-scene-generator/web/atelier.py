@@ -34,8 +34,7 @@ _PF = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
 _DEFAULT_BLENDER = str(Path(_PF) / "Blender Foundation" / "Blender 5.2" / "blender.exe") if _PF else (shutil.which("blender") or "blender")
 BLENDER = os.environ.get("SAHNE_BLENDER", _DEFAULT_BLENDER)
 NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"]
-TR = {"form": "BİÇİM", "colour": "RENK", "material": "MALZEME", "light": "IŞIK", "detail": "AYRINTI",
-      "atmosphere": "ATMOSFER", "camera": "KAMERA"}
+TR = {n: n.upper() for n in NAMES}  # stage names shown in the log
 TIMEOUT = int(os.environ.get("SAHNE_ATELIER_TIMEOUT", str(60 * 60)))
 VOICE_TR = (
     'Run `python atelier.py stage <n> --voice "<one Turkish sentence>"`. The voice line is the painter\'s quiet\n'
@@ -120,7 +119,7 @@ def prepare(job_id: str, photo: Path, request_text: str) -> Path:
     image = Image.open(photo).convert("RGB")
     image.thumbnail((1600, 1600), Image.LANCZOS)
     image.save(work / "photo.jpg", quality=90)
-    (work / "request.txt").write_text(request_text.strip() or "(boş)", encoding="utf-8")
+    (work / "request.txt").write_text(request_text.strip() or "(empty)", encoding="utf-8")
     write_launcher(work)
     return work
 
@@ -142,17 +141,17 @@ def _short_tool(block: dict) -> str | None:
     name, args = block.get("name"), block.get("input") or {}
     if name == "Read":
         target = Path(str(args.get("file_path", ""))).name
-        return {"photo.jpg": "Fotoğrafa bakıyor", "atelier_kit.py": "Kiti okuyor", "living_room.py": "Kiti okuyor",
-                "bedroom.py": "Örnek sahneyi okuyor"}.get(target, f"{target} dosyasına bakıyor" if target else None)
+        return {"photo.jpg": "Looking at the photo", "atelier_kit.py": "Reading the kit", "living_room.py": "Reading the kit",
+                "bedroom.py": "Reading the sample scene"}.get(target, f"Looking at {target}" if target else None)
     if name in ("Write", "Edit"):
-        return f"{Path(str(args.get('file_path', ''))).name} yazılıyor"
+        return f"Writing {Path(str(args.get('file_path', ''))).name}"
     if name == "Bash":
         cmd = str(args.get("command", ""))
         m = re.search(r"stage\s+(\d)", cmd)
         if m:
-            return f"Blender: katman {m.group(1)} ({TR[NAMES[int(m.group(1)) - 1]]}) kuruluyor"
+            return f"Blender: building layer {m.group(1)} ({TR[NAMES[int(m.group(1)) - 1]]})"
         if "hotspots" in cmd:
-            return "Eğitim noktaları denetleniyor"
+            return "Checking the training points"
     return None
 
 
@@ -179,7 +178,7 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
             "--max-turns", "150"]
     if os.environ.get("SAHNE_ATELIER_MODEL"):
         args += ["--model", os.environ["SAHNE_ATELIER_MODEL"]]
-    log("CLAUDE", "Claude Code atölyeye giriyor (abonelik oturumu, API anahtarı yok)...")
+    log("CLAUDE", "Claude Code is entering the workshop (subscription login, no API key)...")
     proc = subprocess.Popen(args, cwd=work, env=_clean_env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -206,12 +205,12 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
                         job.emit("stage_shot", stage=n, name=ev["name"], voice=ev.get("voice", ""),
                                  url=f"/api/atelier/{job.id}/stages/{n}.jpg?v={int(ev['t'])}", redo=not first,
                                  stats=ev.get("stats", ""), seconds=ev.get("seconds"))
-                        log("BLENDER", f"Katman {n} · {TR[ev['name']]} hazır ({ev.get('seconds')} sn · {ev.get('stats', '')})")
+                        log("BLENDER", f"Layer {n} · {TR[ev['name']]} ready ({ev.get('seconds')} s · {ev.get('stats', '')})")
                         progress(0.06 + 0.11 * n)
                     elif ev.get("type") == "retry":
-                        log("BLENDER", f"Katman {ev['stage']} hata verdi; Claude düzeltiyor.")
+                        log("BLENDER", f"Layer {ev['stage']} failed; Claude is fixing it.")
                     elif ev.get("type") == "hotspots":
-                        log("NESNE", f"{ev['count']} eğitim noktası yazıldı: {ev['title']}")
+                        log("OBJECTS", f"{ev['count']} training points written: {ev['title']}")
             time.sleep(0.5)
 
     follower = threading.Thread(target=follow_events, daemon=True)
@@ -249,7 +248,7 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
         raise RuntimeError(f"Claude Code could not finish the job: {reason}")
     denied = final.get("permission_denials") or []
     if denied:
-        log("CLAUDE", f"{len(denied)} izin dışı işlem engellendi.")
+        log("CLAUDE", f"{len(denied)} disallowed actions were blocked.")
     if not (work / "scene.blend").is_file() or not (work / "hotspots.json").is_file():
         raise RuntimeError("Claude Code did not complete the scene (scene.blend or hotspots.json is missing).")
     return final
@@ -257,7 +256,7 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
 
 def bake_and_export(work: Path, job, log, progress, export: bool = True) -> dict:
     """Bakes scene.blend into a GLB and writes output/<env_id> (copied to Studio Projects when export is set)."""
-    log("MODEL", "Sahne GLB'ye pişiriliyor (renk, ortam gölgesi, normal; Cycles)...")
+    log("MODEL", "Baking the scene to GLB (colour, ambient occlusion, normals; Cycles)...")
     progress(0.86)
     glb = work / "out" / "scene.glb"
     glb.parent.mkdir(exist_ok=True)
@@ -267,7 +266,7 @@ def bake_and_export(work: Path, job, log, progress, export: bool = True) -> dict
     if bake.returncode != 0 or not glb.is_file():
         tail = "\n".join((bake.stdout + bake.stderr).strip().splitlines()[-8:])
         raise RuntimeError(f"Baking failed: {tail[-400:]}")
-    log("MODEL", f"GLB hazır: {glb.stat().st_size / 1e6:.1f} MB")
+    log("MODEL", f"GLB ready: {glb.stat().st_size / 1e6:.1f} MB")
     progress(0.94)
 
     sys.path.insert(0, str(KIT))

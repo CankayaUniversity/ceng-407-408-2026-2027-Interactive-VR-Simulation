@@ -333,14 +333,14 @@ def polish_hotspots(scene_title: str, summary: str, request_text: str, hotspots:
 
 # Offline narration: used when no AI provider is configured, and for the archive replays.
 LOCAL_VOICES = {
-    "perception": "Bir fotoğraf. Işık bir yerden giriyor, gölgeler bir yere kaçıyor. Önce yalnızca bakıyorum.",
-    "form": "Kil gibi, renksiz. Duvarlar, zemin, büyük kütleler: önce iskelet, sonra ruh.",
-    "colour": "Düz renkler sürülüyor. Henüz doku yok, yalnızca niyet var.",
-    "material": "Ahşap ahşap gibi, kumaş kumaş gibi davranmayı öğreniyor. Yüzeyler hafızasını geri alıyor.",
-    "light": "Işık geldi. Gölgeler nesneleri yere bağlıyor; oda ilk kez nefes alıyor.",
-    "detail": "Küçük şeyler. Kimse onları fark etmez ama yokluklarını herkes hisseder.",
-    "atmosphere": "Hava kalınlaşıyor, toz ışıkta asılı. Bir yerin havası olmadan o yer yoktur.",
-    "camera": "Ve bakış. Öğrencinin gözü buradan başlayacak; gerisi onun merakına kalmış.",
+    "perception": "One photo. Light comes in from somewhere, shadows run off somewhere. First I only look.",
+    "form": "Like clay, colourless. Walls, floor, big masses: first the skeleton, then the soul.",
+    "colour": "Flat colours go on. No texture yet, only intent.",
+    "material": "Wood learns to act like wood, cloth like cloth. Surfaces get their memory back.",
+    "light": "The light has come. Shadows tie objects to the floor; the room breathes for the first time.",
+    "detail": "Small things. Nobody notices them, but everyone feels it when they are missing.",
+    "atmosphere": "The air thickens, dust hangs in the light. A place is not a place without its air.",
+    "camera": "And the view. The student's eye will start here; the rest is up to their curiosity.",
 }
 
 
