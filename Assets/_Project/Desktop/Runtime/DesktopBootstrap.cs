@@ -888,7 +888,7 @@ namespace WorkplaceStudio.Desktop
             WindowsFileDrop.Dropped -= FilesDropped;
             WindowsFileDrop.Disable();
             ClosePhotoScene();
-            home?.Dispose(); Curtain.Release(); FogLayer.Release(); IrisWindow.Release();
+            home?.Dispose(); FogLayer.Release(); IrisWindow.Release();
             ClearEquipmentPractice();
             ResetHotspotVideo(); ClearPendingVideos();
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();

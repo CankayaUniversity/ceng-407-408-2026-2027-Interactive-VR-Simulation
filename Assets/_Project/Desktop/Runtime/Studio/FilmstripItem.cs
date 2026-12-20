@@ -37,9 +37,8 @@ namespace WorkplaceStudio.Desktop
         public VisualElement Frame { get; }
         // Only a scene made from a photo has layers to show; the others only zoom in a little.
         public bool HasLayers => Entry.SourcePhoto != null;
-        // The item's height in the strip: down to the end of its first line under the name (the library's second line
-        // is not counted). NaN until laid out.
-        public float StripHeight => (stripMeta.resolvedStyle.display != DisplayStyle.None ? stripMeta : libraryMeta).layout.yMax;
+        // The item's height in the closed strip: its picture, with the name on it. NaN until laid out.
+        public float StripHeight => Frame.layout.yMax;
 
         sealed class Layer
         {
@@ -78,6 +77,10 @@ namespace WorkplaceStudio.Desktop
                 var circle = new Image { image = sourcePhoto, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
                 circle.AddToClassList("scene-source-photo"); ring.Add(circle); Frame.Add(ring);
             }
+
+            // On the closed strip the name stands on the picture, over this shade; the open library has it below.
+            var shade = new VisualElement { pickingMode = PickingMode.Ignore }; shade.AddToClassList("scene-fade");
+            shade.style.backgroundImage = IrisWindow.ScrimTexture(); Frame.Add(shade);
 
             heading = new VisualElement(); heading.AddToClassList("scene-heading"); heading.pickingMode = PickingMode.Ignore; Add(heading);
             if (current) { var dot = new VisualElement(); dot.AddToClassList("scene-current-dot"); dot.pickingMode = PickingMode.Ignore; heading.Add(dot); }

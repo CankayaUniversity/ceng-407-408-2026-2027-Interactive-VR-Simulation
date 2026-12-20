@@ -19,7 +19,7 @@ namespace WorkplaceStudio.Desktop
     {
         public const int StripLength = 8;
         public const float MoveSeconds = .6f, UndoSeconds = 8f;
-        const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215, PikoReserve = 156;
+        const float ItemGap = 18, MenuWidth = 210, MenuGap = 6, StartHeight = 215, PikoReserve = 190;
         // The actions this build has a place for (all of SceneAction).
         static readonly HashSet<SceneAction> Wired = new HashSet<SceneAction>
             { SceneAction.Open, SceneAction.WatchBuild, SceneAction.Revise, SceneAction.EditPoints, SceneAction.Rebuild, SceneAction.Rename, SceneAction.Delete };

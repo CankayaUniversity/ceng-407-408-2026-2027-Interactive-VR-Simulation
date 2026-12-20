@@ -878,7 +878,7 @@ namespace WorkplaceStudio.Tests
 
         void AssertClearOfPiko(VisualElement card)
         {
-            foreach (var part in new[] { "piko-avatar", "piko-chat-panel", "piko-practice-help" })
+            foreach (var part in new[] { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help" })
                 foreach (var piko in ui.Query(className: part).ToList().Where(UiTestHelpers.IsShown))
                     Assert.That(card.worldBound.Overlaps(piko.worldBound), Is.False, "The card covers " + part + ".");
         }

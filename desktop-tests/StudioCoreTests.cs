@@ -448,11 +448,6 @@ static partial class Program
             Check(label.Kind == CardKind.LabelOnly && label.Rect.Width == 260 && label.Rect.Height == 36 && label.Rect.Bottom <= 600);
             Check(new ScreenRect(0, 0, 10, 10).Intersects(new ScreenRect(5, 5, 10, 10)) && !new ScreenRect(0, 0, 10, 10).Intersects(new ScreenRect(10, 0, 5, 5)));
         });
-        Test("the home veil stays behind the strip and the top bar and leaves the room clear", () =>
-        {
-            Check(Math.Abs(CurtainShade.Alpha(1f) - .62f) < .01f && Math.Abs(CurtainShade.Alpha(0f) - .22f) < .01f);
-            Check(CurtainShade.Alpha(.3f) == 0f && CurtainShade.Alpha(.6f) == 0f);
-        });
     }
 
     static void ReviseCommandTests()

@@ -69,19 +69,4 @@ namespace WorkplaceStudio.Core
 
         static float Clamp(float value, float min, float max) => max < min ? min : value < min ? min : value > max ? max : value;
     }
-
-    // The veil over the live scene on the home screen: faint behind the strip and the top bar, nothing elsewhere; the
-    // headline block has its own glass panel (owner, 2026-12-20). .62 is the least that keeps the small text at 4.5:1.
-    // y from the top.
-    public static class CurtainShade
-    {
-        public static float Alpha(float y)
-        {
-            var strip = .62f * Smooth((y - .648f) / .278f);
-            var top = .22f * Smooth(1 - y / .08f);
-            return 1 - (1 - strip) * (1 - top);
-        }
-
-        static float Smooth(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-    }
 }

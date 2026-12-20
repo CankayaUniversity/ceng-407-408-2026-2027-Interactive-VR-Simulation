@@ -151,10 +151,10 @@
 .studio--home .studio-topbar { background-color: rgba(0, 0, 0, 0); border-bottom-color: rgba(0, 0, 0, 0); }
 .studio-topbar--waiting { opacity: 0; }
 
-/* Home screen (spec "Ana sayfa"): fog, curtain, headline block and the scene strip over the live scene. */
+/* Home screen (spec "Ana sayfa"): fog, the buttons under the title and the scene strip over the live scene. */
 .home-screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: opacity; transition-duration: 0.4s; transition-timing-function: ease-out-cubic; }
 .home-screen--leaving { opacity: 0; }
-.home-curtain, .home-fog { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.home-fog { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .home-fog { overflow: hidden; }
 .home-fog-layer { position: absolute; left: -20%; top: -20%; right: -20%; bottom: -20%; }
 
@@ -164,8 +164,9 @@
 .home-motto--on-dark { color: rgb(255, 255, 255); }
 .home-actions { flex-direction: row; align-items: center; margin-top: 18px; opacity: 0; translate: 0 8px; }
 #home-open { margin-left: 12px; }
-/* The veil is faint, so the small text on it takes the full ink. */
-#studio .home-strip-hint, #studio .scene-meta--strip { color: var(--text); }
+/* The scene behind the strip decides the colour of its heading, not the theme. */
+.scenes-sheet .home-strip-title, .scenes-sheet .home-strip-hint { color: rgb(17, 24, 39); }
+.scenes-sheet--on-dark .home-strip-title, .scenes-sheet--on-dark .home-strip-hint { color: rgb(238, 240, 245); }
 .home-hero--in .home-motto { opacity: 1; transition-property: opacity, color; transition-duration: 0.8s; transition-delay: 0.5s; }
 .home-hero--in .home-actions { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.6s; transition-timing-function: ease-out-cubic; }
 .home-hero--reset .home-motto, .home-hero--reset .home-actions { transition-duration: 0s; transition-delay: 0s; }
@@ -207,19 +208,27 @@
 .scene-frame { height: 140px; overflow: hidden; border-radius: 12px; border-width: 2px; border-color: var(--card); background-color: var(--deepest); transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-frame { translate: 0 -2px; }
 .scenes-sheet--open .scene-frame { border-color: rgb(11, 13, 20); } /* the shade's colour: no light ring around a picture */
+/* The closed strip: the name and its line on the picture, so nothing has to whiten the room behind them. */
+.scene-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; }
+.scene-heading { position: absolute; left: 14px; right: 12px; bottom: 29px; margin: 0; }
+.scene-meta--strip { position: absolute; left: 14px; bottom: 11px; margin: 0; }
+.scene-title, .scene-meta--strip { color: var(--scrim-text); }
+.scenes-sheet--open .scene-fade { display: none; }
+.scenes-sheet--open .scene-heading { position: relative; left: 0; right: 0; bottom: 0; margin: 9px 0 0 0; }
 .scene-item:focus .scene-frame, .scenes-sheet--open .scene-item:focus .scene-frame { border-width: 2px; border-color: var(--accent); }
 .scene-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition-property: scale, opacity; transition-duration: 0.6s, 0.3s; transition-timing-function: ease-out-cubic, ease-out-cubic; }
 .scene-item:hover .scene-thumb { scale: 1.03 1.03; }
 .scene-placeholder { flex-grow: 1; align-items: center; justify-content: center; padding: 0 12px; background-color: var(--deepest); transition-property: opacity; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .scene-placeholder .threshold-mark { color: var(--text-2); }
+.scenes-sheet .scene-placeholder-name { display: none; } /* its name is on or under the picture already */
 .scene-placeholder-name { margin: 8px 0 0 0; padding: 0; max-width: 100%; color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scene-source { position: absolute; left: 8px; bottom: 8px; width: 38px; height: 38px; overflow: hidden; border-radius: 19px; border-width: 2px; border-color: var(--page); transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
+.scene-source { position: absolute; left: 8px; top: 8px; width: 38px; height: 38px; overflow: hidden; border-radius: 19px; border-width: 2px; border-color: var(--page); transition-property: scale; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-source { scale: 1.12 1.12; }
 .scene-source-photo { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.scene-heading { flex-direction: row; align-items: center; margin-top: 9px; }
-.scene-current-dot { width: 6px; height: 6px; margin-right: 7px; flex-shrink: 0; border-radius: 3px; background-color: var(--accent); }
-.scene-title { margin: 0; padding: 0; flex-shrink: 1; color: var(--text); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scene-meta { margin: 2px 0 0 0; padding: 0; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.scene-heading { flex-direction: row; align-items: center; }
+.scene-current-dot { width: 6px; height: 6px; margin-right: 7px; flex-shrink: 0; border-radius: 3px; background-color: rgb(47, 181, 165); } /* on a dark ground in both themes */
+.scene-title { margin: 0; padding: 0; flex-shrink: 1; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-meta { margin: 2px 0 0 0; padding: 0; font-size: 13px; white-space: nowrap; }
 
 /* Hovering a scene made from a photo: the picture fades to the photo and the seven layers rise over it from the
    bottom, one every 420 ms; the corner names each one. */
@@ -249,7 +258,7 @@
 .library-open-folder { margin: 0 0 0 12px; flex-shrink: 0; }
 .scenes-sheet--open .home-strip-hint { display: none; }
 .scenes-sheet--open .home-strip-head { align-items: center; margin-bottom: 20px; }
-.scenes-sheet--open .home-strip-title { font-size: 34px; letter-spacing: 0; color: var(--scrim-text); }
+#studio .scenes-sheet--open .home-strip-title { font-size: 34px; letter-spacing: 0; color: var(--scrim-text); }
 .scenes-sheet--open .scene-title { color: var(--scrim-text); }
 .scenes-sheet--open .scene-meta { color: var(--scrim-text-2); }
 .library-search { width: 280px; margin: 0 0 0 auto; }

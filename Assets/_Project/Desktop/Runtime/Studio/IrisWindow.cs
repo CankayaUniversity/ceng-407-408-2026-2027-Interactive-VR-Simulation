@@ -311,7 +311,7 @@ namespace WorkplaceStudio.Desktop
             scrim = null;
         }
 
-        static Texture2D ScrimTexture()
+        internal static Texture2D ScrimTexture()
         {
             if (scrim != null) return scrim;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;

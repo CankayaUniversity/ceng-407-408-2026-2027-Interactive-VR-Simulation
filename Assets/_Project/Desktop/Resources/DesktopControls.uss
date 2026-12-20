@@ -161,9 +161,17 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-button:hover { background-color: var(--scrim); border-color: rgba(0, 0, 0, 0); }
 .piko-button:focus, .piko-button:focus:hover { background-color: var(--scrim); border-color: var(--accent); padding: 0; }
 .piko-image { width: 128px; height: 156px; }
-.piko-controls { flex-direction: row; justify-content: center; }
-.piko-controls Button { min-height: 32px; min-width: 72px; padding: 4px 18px; margin: 0; font-size: 14px; border-radius: 16px; border-color: var(--hairline); background-color: var(--glass); color: var(--text); }
-.piko-controls Button:focus, .piko-controls Button:focus:hover { padding: 3px 17px; border-width: 2px; border-color: var(--accent); }
+.piko-capsule { flex-direction: row; align-items: center; flex-shrink: 0; height: 60px; min-height: 0; margin: 0 8px 6px 0; padding: 0 22px 0 5px; border-width: 1px; border-color: var(--hairline); border-radius: 30px; background-color: var(--glass); color: var(--text); transition-property: scale, background-color; transition-duration: 0.18s; transition-timing-function: ease-out-cubic; }
+.piko-capsule:hover { background-color: var(--raised); border-color: var(--dashed); scale: 1.03 1.03; }
+.piko-capsule:focus, .piko-capsule:focus:hover { border-width: 2px; border-color: var(--accent); padding: 0 21px 0 4px; background-color: var(--raised); color: var(--text); }
+.piko-face { width: 48px; height: 48px; margin-right: 12px; flex-shrink: 0; overflow: hidden; border-radius: 24px; background-color: rgb(190, 203, 210); }
+.piko-capsule-text { margin: 0; padding: 0; color: var(--text); font-size: 15px; -unity-font-style: bold; }
+/* Opening: Piko grows out of the capsule's place and the chat slides in beside him; closing runs it back, quicker. */
+.piko-avatar { opacity: 0; scale: 0.3 0.3; translate: 20px 10px; transform-origin: right bottom; transition-property: opacity, scale, translate; transition-duration: 0.2s; transition-timing-function: ease-in-cubic; }
+.piko--open .piko-avatar { opacity: 1; scale: 1 1; translate: 0 0; transition-duration: 0.2s, 0.45s, 0.45s; transition-timing-function: ease-out-cubic, ease-out-back, ease-out-back; }
+.piko-chat-panel { opacity: 0; translate: 28px 0; transition-property: opacity, translate; transition-duration: 0.18s; transition-timing-function: ease-in-cubic; }
+.piko--open .piko-chat-panel { opacity: 1; translate: 0 0; transition-duration: 0.3s; transition-delay: 0.1s; transition-timing-function: ease-out-cubic; }
+#studio.reduce-motion .piko-capsule, #studio.reduce-motion .piko-avatar, #studio.reduce-motion .piko-chat-panel { transition-duration: 0s; transition-delay: 0s; }
 .piko-chat-panel { width: 356px; height: 430px; margin-right: 12px; background-color: var(--card); border-radius: 12px; border-width: 1px; border-color: var(--hairline); flex-direction: column; overflow: hidden; }
 .piko-chat-header { flex-direction: row; align-items: center; padding: 10px 12px; background-color: var(--card); border-bottom-width: 1px; border-bottom-color: var(--hairline); flex-shrink: 0; }
 .piko-chat-title-group { flex-grow: 1; flex-direction: column; }

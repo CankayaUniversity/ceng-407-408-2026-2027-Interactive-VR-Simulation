@@ -16,12 +16,15 @@ namespace WorkplaceStudio.Desktop
     {
         const string ExpectedHash = "fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac";
         GeminiClient gemini;
-        VisualElement container, portrait, chatPanel, practiceHelp;
+        VisualElement container, avatar, chatPanel, practiceHelp;
+        Button capsule;
+        Image face;
+        Label capsuleText;
         Image practicePortrait;
         PikoPracticeVoice practiceVoice;
         ScrollView messagesScroll;
         TextField inputField;
-        Button chatToggle, sendButton;
+        Button sendButton;
         Label progressBadge, practiceHint;
         Camera portraitCamera;
         GameObject modelRoot, cameraRoot;
@@ -36,6 +39,8 @@ namespace WorkplaceStudio.Desktop
         PikoAiConfig config;
         readonly PikoLearningState learningState = new PikoLearningState();
         readonly List<PikoChatMessage> history = new List<PikoChatMessage>();
+        // As long as the closing transition in DesktopControls.uss.
+        const int CloseMilliseconds = 220;
         bool waving, chatOpen, sending;
         PikoLanguage language = PikoLanguage.English;
         Button dismissButton, clearButton, closeButton;
@@ -56,20 +61,23 @@ namespace WorkplaceStudio.Desktop
             BuildChatPanel();
             container.Add(chatPanel);
 
-            var avatarColumn = new VisualElement(); avatarColumn.AddToClassList("piko-avatar");
+            // Closed, Piko is a capsule with his face; opened, he comes out of it and the chat opens beside him.
+            avatar = new VisualElement(); avatar.AddToClassList("piko-avatar"); avatar.style.display = DisplayStyle.None;
             var button = new Button(() =>
             {
                 Wave();
                 if (!chatOpen) ToggleChat(true);
             });
             button.AddToClassList("piko-button");
-            portrait = button; avatarColumn.Add(button);
+            avatar.Add(button);
 
-            var controls = new VisualElement(); controls.AddToClassList("piko-controls");
-            chatToggle = new Button(() => ToggleChat(!chatOpen));
-            controls.Add(chatToggle);
-            avatarColumn.Add(controls);
-            container.Add(avatarColumn);
+            container.Add(avatar);
+            capsule = new Button(() => { ToggleChat(true); Wave(); }) { name = "piko-capsule" };
+            capsule.AddToClassList("piko-capsule");
+            face = new Image { scaleMode = ScaleMode.StretchToFill, uv = new Rect(.17f, .44f, .66f, .53f), pickingMode = PickingMode.Ignore };
+            face.AddToClassList("piko-face"); capsule.Add(face);
+            capsuleText = new Label { pickingMode = PickingMode.Ignore }; capsuleText.AddToClassList("piko-capsule-text"); capsule.Add(capsuleText);
+            container.Add(capsule);
             BuildPracticeHelp();
             var voice = new GameObject("Piko practice voice");
             voice.transform.SetParent(transform, false);
@@ -248,8 +256,7 @@ namespace WorkplaceStudio.Desktop
         void ApplyTexts()
         {
             if (container == null) return;
-            portrait.tooltip = T("talk");
-            chatToggle.text = T("ask"); chatToggle.tooltip = T("toggleChat");
+            capsuleText.text = T("ask"); capsule.tooltip = T("toggleChat");
             dismissButton.tooltip = T("dismissHint");
             chatTitle.text = T("chatTitle");
             clearButton.text = T("clear"); clearButton.tooltip = T("clearTip");
@@ -263,8 +270,23 @@ namespace WorkplaceStudio.Desktop
         void ToggleChat(bool open)
         {
             chatOpen = open;
-            if (chatPanel != null) chatPanel.style.display = chatOpen ? DisplayStyle.Flex : DisplayStyle.None;
-            chatToggle?.EnableInClassList("selected", chatOpen);
+            if (chatOpen)
+            {
+                capsule.style.display = DisplayStyle.None;
+                chatPanel.style.display = avatar.style.display = DisplayStyle.Flex;
+                // A frame in the capsule's place first, so the change to the open state is animated.
+                container.schedule.Execute(() => { if (chatOpen) container.AddToClassList("piko--open"); }).ExecuteLater(20);
+            }
+            else
+            {
+                container.RemoveFromClassList("piko--open");
+                container.schedule.Execute(() =>
+                {
+                    if (chatOpen) return;
+                    chatPanel.style.display = avatar.style.display = DisplayStyle.None;
+                    capsule.style.display = DisplayStyle.Flex;
+                }).ExecuteLater(CloseMilliseconds);
+            }
             if (chatOpen)
             {
                 releasePointer?.Invoke();
@@ -490,7 +512,7 @@ namespace WorkplaceStudio.Desktop
                 }
                 Idle();
                 texture = new RenderTexture(256, 320, 24, RenderTextureFormat.ARGB32); texture.Create();
-                var image = new Image { image = texture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore }; image.AddToClassList("piko-image"); button.Add(image);
+                var image = new Image { image = texture, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore }; image.AddToClassList("piko-image"); button.Add(image); face.image = texture;
                 practicePortrait.image = texture;
                 cameraRoot = new GameObject("Piko portrait camera"); cameraRoot.transform.SetParent(transform);
                 portraitCamera = cameraRoot.AddComponent<Camera>(); portraitCamera.cullingMask = 1 << 30; portraitCamera.clearFlags = CameraClearFlags.SolidColor;

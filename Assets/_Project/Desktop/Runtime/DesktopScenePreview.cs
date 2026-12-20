@@ -32,7 +32,7 @@ namespace WorkplaceStudio.Desktop
         Vector3 cardEye;
         Quaternion cardTurn;
         float cardStageHeight;
-        static readonly string[] PikoParts = { "piko-avatar", "piko-chat-panel", "piko-practice-help" };
+        static readonly string[] PikoParts = { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help" };
         Button listButton;
         readonly List<(string Id, string Title, Vector2 Screen)> dotPoints = new List<(string Id, string Title, Vector2 Screen)>();
         FadingLabel sceneTitle, sceneHelp;

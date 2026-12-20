@@ -41,7 +41,7 @@ namespace WorkplaceStudio.Desktop
         SceneEntry continueEntry;
         // The title in the scene, its place on the screen (UI pixels) and the view of the scene it was made for.
         readonly HomeTitle title = new HomeTitle(TitleText);
-        Rect titleArea, mottoArea;
+        Rect titleArea, mottoArea, stripArea;
         float titleAspect;
         Pose waiting;
         Pose framed; TrainingProject framedFor;
@@ -61,7 +61,6 @@ namespace WorkplaceStudio.Desktop
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             screen = Box("home-screen");
             screen.style.display = DisplayStyle.None;
-            screen.Add(new Curtain());
 
             // Under the title that stands in the scene (HomeTitle): the motto and the actions.
             hero = Box("home-hero"); screen.Add(hero);
@@ -374,6 +373,7 @@ namespace WorkplaceStudio.Desktop
             var area = new Rect(TitleLeft / width, 1 - (from + tall) / height, title.WidthPerSize() * size / width, tall / height);
             var line = motto.layout;
             if (Measured(line.width)) mottoArea = new Rect(TitleLeft / width, 1 - (top + line.yMax) / height, line.width / width, line.height / height);
+            stripArea = new Rect(TitleLeft / width, 1 - (stripTop + 22) / height, 330 / width, 20 / height);
             if (area == titleArea) return;
             titleArea = area; titleAspect = width / height;
             if (waiting != null) { var pose = waiting; waiting = null; Stand(pose); }
@@ -396,6 +396,7 @@ namespace WorkplaceStudio.Desktop
             var picture = HomeFraming.Picture(pose, host.Navigation.View, titleAspect);
             title.StandAt(pose, titleArea, titleAspect, host.Navigation.View, picture);
             motto.EnableInClassList("home-motto--on-dark", !HomeFraming.Bright(picture, mottoArea));
+            library.Sheet.EnableInClassList("scenes-sheet--on-dark", !HomeFraming.Bright(picture, stripArea));
             host.Shell.TopBar.EnableInClassList("studio-topbar--on-dark", !HomeFraming.Bright(picture, new Rect(.015f, .95f, .06f, .03f)));
         }
 

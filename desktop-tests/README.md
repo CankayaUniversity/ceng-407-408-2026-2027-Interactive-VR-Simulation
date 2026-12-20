@@ -21,7 +21,7 @@ Project and test sources
   - `SceneLibraryTests`: `SceneLibrary.Build`, broken-project repair reporting, `HomeBackdrop.Choose`, relative time & detail formatting.
   - `VersionAndActionTests`: `SceneVersions` naming & 100-char truncation, `EngineState.Describe`, `SceneActions.For`.
   - `TrashAndRenameTests`: `SceneTrash.Move`/`Restore`/`Purge` (30-day cutoff) and `ProjectStore.Rename`.
-  - `CameraAndLayoutTests`: `Easing`, `CloseUpPose.For`/`Framed`/`Project`, `CardPlacement.Place`, `CurtainShade.Alpha`.
+  - `CameraAndLayoutTests`: `Easing`, `CloseUpPose.For`/`Framed`/`Project`, `CardPlacement.Place`.
   - `ReviseCommandTests`: `SceneEngine.ReviseArguments`/`CanRevise` and `SceneJob` revision results.
   - `PikoLanguageTests`: `PikoText` EN/TR parity, regex audit of `Assets/_Project/Desktop/Runtime/PikoPortrait.cs`, language-aware Gemini prompts, and `PikoAiConfig` env-key non-persistence.
 - `CockpitCoreTests.cs` (`CockpitCoreTests`; helpers `TakeoffRun`/`Takeoff`): cockpit checklist steps, order/already-done/airspeed guards, reset, pose, EN/TR `CockpitText`, route/dials/recognition/dial-faces, and guide tests driving `TrainingRun` with `CockpitRules` and `CockpitTraining.Feedback`/`Nudge`.
