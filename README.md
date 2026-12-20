@@ -153,7 +153,7 @@ Listed alphabetically. Commit counts reflect the 132 commits in this branch's hi
 Install **Unity 6000.6.7f1** through Unity Hub and add Windows Build Support if you need the standalone application. Clone the project with Git. The three environment models and Piko are included in this branch, so Git LFS is unnecessary.
 
 ```powershell
-git clone --single-branch --branch release/workplace-studio-2026-11-24 https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Interactive-VR-Simulation.git
+git clone --single-branch --branch release/workplace-studio-2026-12-14 https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Interactive-VR-Simulation.git
 cd ceng-407-408-2026-2027-Interactive-VR-Simulation
 ```
 
@@ -161,7 +161,7 @@ Open the repository root in Unity Hub. In Unity, choose **Dryrun → Open Deskto
 
 ## Try the nursing room
 
-1. Open **Nursing Skills Room** from the Environments screen.
+1. Open **Nursing Skills Room** from the **Scenes** list.
 2. In **Preview**, select **Training ▾ → Adjust the bed backrest**. Piko helps you locate the handset and use its arrow buttons.
 3. Right-click to enter walking mode and use **WASD** to approach the foot of the bed. Aim the centre dot at **▲** and left-click twice to move from 0° to 30°. Each press changes the angle by 15°. You can also press **Esc** and click the buttons with the free cursor. The hotspot and handset label leave the arrows visible.
 4. Select **Finish training**, then **Exam ▾ → Adjust the bed backrest** to try the same task independently.
@@ -180,7 +180,7 @@ Each attempt starts at 0°. In the exam you can correct the angle before submitt
 3. Edit the name, patient request, bed, and target angle (15°, 30°, 45°, or 60°). Select **Apply training** or **Apply exam**, then **Save** to keep the project on this computer.
 4. To remove a scenario, select it in its editor menu, choose **Delete training…** or **Delete exam…**, confirm, and **Save**.
 
-Training and exam copies can have different targets. For example, keep a 30° guided exercise and set the exam to 45°. To revisit your edits, open the project under **Saved projects** on the **Environments** screen. Older projects that shared one list get an independent exam copy for each existing training.
+Training and exam copies can have different targets. For example, keep a 30° guided exercise and set the exam to 45°. To revisit your edits, open the project under **Saved projects** in the **Scenes** list. Older projects that shared one list get an independent exam copy for each existing training.
 
 ## Piko chat and Gemini setup
 
@@ -197,7 +197,7 @@ The app also reads `%LOCALAPPDATA%\Cengaverler\Secrets\gemini.key` (DPAPI-encryp
 
 The desktop app uses Unity, C#, glTFast, and JSON project files. You can import a local GLB, prepare areas and hotspots, and save training projects on the same computer. The earlier browser prototype uses React, TypeScript, Vite, and Babylon.js. The project roadmap includes AI-assisted 3D reconstruction from photographs and video, local or online reconstruction processing, and VR headset support. [Nursing room and equipment guide](docs/NURSING_ROOM.md) · [Room models and sources](desktop-content/nursing-room/SOURCES.md) · [Web editor](web-editor/README.md)
 
-The 24 November 2026 release was checked with **28 desktop core checks and 18 Unity tests**. They cover handset interaction, scenario authoring, saving and reopening projects, and exam scoring. A separate live Gemini test confirmed that an online answer appeared in Piko's chat panel. The Windows build was also checked for caret visibility and movement while editing text. [Core checks](desktop-tests/Program.cs) · [Desktop test commands](desktop-tools/) · [Unity tests](Assets/_Project/Desktop/Tests/Editor/NursingRoomTests.cs)
+The December 2026 release was checked with **222 desktop core checks and about 180 Unity tests**. They cover handset interaction, scenario authoring, saving and reopening projects, and exam scoring. A separate live Gemini test confirmed that an online answer appeared in Piko's chat panel. The Windows build was also checked for caret visibility and movement while editing text. [Core checks](desktop-tests/Program.cs) · [Desktop test commands](desktop-tools/) · [Unity tests](Assets/_Project/Desktop/Tests/Editor/NursingRoomTests.cs)
 
 ## Project resources
 

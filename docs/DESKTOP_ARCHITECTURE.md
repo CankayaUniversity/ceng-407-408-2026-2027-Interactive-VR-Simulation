@@ -1,257 +1,167 @@
-# Unity masaüstü mimarisi
+# Dryrun desktop architecture
 
-## Sınırlar
+Dryrun (formerly Workplace Studio) is the Unity desktop app under `Assets/_Project/Desktop`.
 
-`Assets/_Project/Desktop` yeni uygulamadır. Eski Unity denemeleri ve
-`web-editor` mevcut sürüm/reference olarak korunur. Yeni runtime bir browser
-penceresi veya yerel web sunucusu içermez.
+## Boundaries
 
-- **Core:** UnityEngine'den bağımsız C# veri tipleri, v1 doğrulama, alan
-  hiyerarşisi, yerel yol/GLB kontrolü ve atomik proje kaydı.
-- **Runtime:** Unity UI Toolkit, glTFast yerel dosya yükleme, DesktopNavigation,
-  kaynak koordinat adaptörü, Piko portresi ve eğitim eylemleri.
-- **Editor:** Ayrı sahne açma, içerik hazırlama ve Windows player derlemesi.
-- **Tests:** Core gerçek .NET derlemesiyle; Unity adaptörü ayrı EditMode testleriyle.
+`Assets/_Project/Desktop` holds the desktop app. Earlier Unity prototypes and `web-editor` stay as references. The runtime includes no browser window and no local web server.
 
-`ITrainingActions` alan açma, bilgi noktası etkinleştirme ve genel görünüme
-dönüşün cihazdan bağımsız girişidir. İlk adaptör klavye/faredir. İkinci dönemde
-XR adaptörü bu eylemleri kullanabilir; XR rig/kontrolcü/konfor uygulaması
-henüz yoktur. UI Toolkit ekran arayüzünün VR sunumu ayrıca tasarlanmalıdır.
+- **Core:** C# data types without `UnityEngine`, v1 validation, area hierarchy, local path and GLB checks, and atomic project saving.
+- **Runtime:** Unity UI Toolkit, `glTFast` local file loading, `DesktopNavigation`, source coordinate adapter, Piko portrait, and training actions.
+- **Editor:** Separate scene opening, content preparation, and Windows player build.
+- **Tests:** Core tests (`desktop-tests`, run by `desktop-tools/Test-Core.ps1`) use a standalone .NET build. Unity EditMode tests (`Assets/_Project/Desktop/Tests`, run by `desktop-tools/Test-Unity.ps1`) test the Unity adapters. See [DESKTOP_APP.md](DESKTOP_APP.md) for how to run them.
 
-## Veri ve koordinat
+`ITrainingActions` is the device-independent entry point for opening an area, activating a point, and returning to overview. The first adapter uses keyboard and mouse. A future XR adapter can use these actions. No XR rig, controller, or comfort implementation exists yet. Presenting the UI Toolkit screen interface in VR needs a separate design.
 
-Eğitim verisi Unity GameObject referansları içermez. `TrainingProject` artık
-`formatVersion=2` kullanır (eski `formatVersion=1` dosyaları açılışta
-`TrainingMigration.Upgrade` ile v2'ye geçer; `bedTrainings`/`bedExams` yalnız
-v1 dosyalarını okumak için tutulur, bir daha yazılmaz). İçindeki `EditorDocument`
-mevcut web `schemaVersion=1` ve isteğe bağlı `hierarchyVersion=1` alanlarını
-taşır. Nokta pozisyonları model köküne göre, alan kamera bakışları mutlak sağ
-el/Y-up uzayında kalır.
+## Data and coordinates
 
-glTFast, sağ el glTF'yi Unity'ye aktarırken X'i yansıtır. Runtime'ın
-Coordinates adaptörü kamera/hedef/noktalara aynı dönüşümü uygular. Kaydetme
-ters dönüşümle kaynak uzayına döner; GLB'ye ikinci ölçek/eksen dönüşümü yazılmaz.
-Katalog eski hastanenin 10 kaynak alan/noktasına ek olarak yeni hemşire
-odasının yedi cihaz bakışı/noktasını içerir; kullanıcının tarayıcıya kaydettiği
-diğer içeriklere erişildiği varsayılmaz.
+Training data contains no Unity `GameObject` references. `TrainingProject` uses `formatVersion=2`. `TrainingMigration.Upgrade` converts `formatVersion=1` files to v2 on open. `bedTrainings` and `bedExams` remain only to read v1 files and are never written. Inside it, `EditorDocument` carries `schemaVersion=1` and the optional `hierarchyVersion=1` fields. Point positions stay relative to the model root, and area camera views stay in absolute right-handed Y-up space.
 
-## Cihaz etkileşimleri
+`glTFast` mirrors X when importing right-handed glTF into Unity. Runtime's `Coordinates` adapter applies the same transform to cameras, targets, and points. Saving applies the inverse transform back to source space. No second scale or axis transform is written to the GLB. The catalogue holds the 10 source areas and points of the hospital scene plus seven device views and points of the nursing room. The app assumes no access to other user content saved in a browser.
 
-Hemşire odasında `TrainingProject.equipment`, kararlı cihaz kimliklerini ve
-model parça adlarını taşır. `EquipmentSession` cihaz durumunu ve komut
-kurallarını UnityEngine bağımlılığı olmadan yönetir. Başarılı eylemlerin
-`Performed` olayları, önce/sonra durum görüntüsü ve sıralı olay numarası içerir.
-Gelecekteki eğitim adımları bu olaylara bağlanabilir. Runtime `EquipmentRig`
-geometriyi, `EquipmentDisplay` yerel ekranları, `DesktopEquipmentUI` kullanıcı
-girdisini yönetir. Pratik durumu oturumluk, cihaz tanımları taşınabilir kaydın
-parçasıdır. İsteğe bağlı node-local hotspot konumları hareketli parçayı takip eder.
+## Device interactions
 
-Yeni odanın canonical kaynağı `desktop-content/nursing-room` altındadır.
-Build bu yerel GLB'yi hash doğrulamasıyla StreamingAssets'e hazırlar; web
-katalog dışa aktarımı native katalog girdisini korur. Kaynak/lisans bilgileri
-aynı klasördeki `SOURCES.md` dosyasındadır.
+In the nursing room, `TrainingProject.equipment` stores stable device IDs and model part names. `EquipmentSession` manages device state and command rules without `UnityEngine`. Successful actions emit `Performed` events with a before/after state snapshot and a sequence number. Training steps can bind to these events. Runtime `EquipmentRig` manages geometry, `EquipmentDisplay` drives local screens, and `DesktopEquipmentUI` handles user input. Practice state lasts for the session, while device definitions are part of the portable save. Optional node-local point positions follow the moving part.
 
-## Dosya akışı
+The nursing room's canonical source lives under `desktop-content/nursing-room`. The build prepares this local GLB into `StreamingAssets` with hash verification. The web catalogue export preserves the native catalogue entry. Source and licence details are in [`../desktop-content/nursing-room/SOURCES.md`](../desktop-content/nursing-room/SOURCES.md).
 
-Kurulum içindeki StreamingAssets salt okunur kaynak kabul edilir. Düzenleme
-klonlanmış belge üzerindedir. Açık Kaydet eylemi kullanıcı veri klasörüne
-content-addressed GLB ve manifest yazar. Önce model doğrulanıp kopyalanır;
-manifest en son atomik değiştirilir. Eski manifest ayrı dosyada tutulur.
-Bozuk/uyumsuz kayıt kendiliğinden sıfırlanmaz.
+## File flow
 
-GLB'ler boyut/başlık/JSON/binary bölümleri ve harici URI bakımından kontrol
-edilir. Model yükleyicisi yalnız yerel FileStream API'sini kullanır;
-IDownloadProvider tüm harici istekleri reddeder. Proje yolları klasör
-sınırında çözülür, traversal ve reparse-point başvuruları reddedilir.
-Yeni kaynakta sahneye yalnız mesh, Piko'da mesh/animasyon alınır; ithal
-kamera ve ışıkların uygulama kameralarını ele geçirmesine izin verilmez.
+`StreamingAssets` inside the installation acts as a read-only source. Editing operates on the cloned document. An explicit Save action writes a content-addressed GLB and manifest to the user data folder. Dryrun validates and copies the model first, then swaps the manifest atomically last. It keeps the previous manifest in a separate file. Corrupt or incompatible saves never reset silently.
 
-Bu kontroller cihaz güvenliği veya ağsızlık sertifikasyonu değildir. Unity
-player ağ davranışı, dosya yetkileri ve kurumsal dağıtım ayrıca doğrulanmalıdır.
+GLB checks verify size, header, JSON/binary chunks, and external URIs. The model loader uses only the local `FileStream` API. `IDownloadProvider` rejects all external requests. Project paths resolve within the folder boundary and reject traversal and reparse-point targets. Importing a scene loads only meshes, while Piko loads meshes and animations. Imported cameras and lights cannot take over the app's cameras.
 
-## Yükleme ve giriş yaşam döngüsü
+These checks are not device security or network-isolation certification. Verify Unity player network behaviour, file permissions, and enterprise deployment separately.
 
-Model değişiminde önceki yükleme CancellationToken ile iptal edilir. Yeni
-model tamamen hazır olmadan etkin proje değişmez; hata önceki ortamı korur.
-Scene/importer/token/RenderTexture kaynakları çıkışta temizlenir.
+## Loading and input lifecycle
 
-Fare yakalama yalnız sahnedeki sağ tıklamayla başlar. Esc, odak kaybı ve UI
-odağı hareketi bırakır. Kamera taşıma completed/blocked/cancelled olarak
-ayrılır; revizyon eski seçimlerin sonradan bilgi kartı açmasını önler.
-Markerlar kamera projeksiyonuyla güncellenir; her marker için her kare
-geometri picking yapılmaz.
+When switching models, a `CancellationToken` cancels the previous load. The active project does not change until the next model is ready. On error, the previous scene stays loaded. Dryrun cleans up scene, importer, token, and `RenderTexture` resources on exit.
 
-## Studio katmanı
+Mouse capture starts only on right-click inside the scene. `Esc`, focus loss, and UI focus release movement. Camera moves end as `completed`, `blocked`, or `cancelled`. A revision counter prevents cancelled selections from opening a point card later. Markers update via camera projection, avoiding per-frame geometry picking for every marker.
 
-Ana sayfa, sahne kütüphanesi ve Create/Settings/Revise pencereleri
-`Runtime/Studio` altındadır. Ekranlar uygulamaya yalnız `IStudioHost`
-üzerinden ulaşır; `DesktopBootstrap` bunu `DesktopStudioHost.cs` ve
-`DesktopPhotoScene.cs` içinde uygular. `StudioShell` katmanları sırasıyla
-Home, TopBar, Windows ve Overlay'dir; iris pencereler (`IrisWindow`) üst
-çubuğun da üstünde açılır ve Esc yığını kabuktadır.
+## Studio layer
 
-Unity'den bağımsız kurallar Core'dadır:
+The home screen, scene library, and Create/Settings/Revise windows live under `Runtime/Studio`. Screens reach the app only through `IStudioHost`. `DesktopBootstrap` implements it in `DesktopStudioHost.cs` and `DesktopPhotoScene.cs`. `StudioShell` layers are `Home`, `TopBar`, `Windows`, and `Overlay` in that order. Iris windows (`IrisWindow`) open above the top bar, and the shell owns the `Esc` stack.
 
-- `StudioSettings`, `StudioPaths`, `RecentScenes`, `AtomicFile`: ayarlar ve
-  son açılanlar, atomik yazma;
-- `SceneLibrary`, `SceneActions`, `SceneVersions`, `SceneTrash`: sahne listesi,
-  hangi eylemin açık olduğu ve nedeni, v2/rebuilt adları, geri alınabilir silme;
-- `SceneSource`, `SourceLocator`: projenin yanındaki `source/` klasörü
-  (fotoğraflar, katman görüntüleri, `scene.py`, `build.json`) ve eski
-  projelerin kaynaklarını motorun iş klasörlerinden bulma;
-- `SceneEngine`: Python sahne motorunun `run`/`revise`/`status` komutları ve
-  JSON olay akışı (`SceneJob`);
-- `PikoText`, `StudioLayout`, `StudioCamera`: Piko metinleri (en/tr) ve
-  pencereye bağlı ölçüler.
+Unity-independent rules live in Core:
 
-Veri klasörü varsayılan olarak `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`
-altındadır. `WORKPLACE_STUDIO_DATA` ayarları ve küçük resimleri,
-`WORKPLACE_STUDIO_PROJECTS` projeleri başka bir klasöre taşır (testler ve HUD
-turu bunu kullanır). `WORKPLACE_SCENE_ENGINE` motor klasörünü gösterir;
-`WORKPLACE_TEST_ENGINE=ready` testlerde motoru hazır sayar ve süreç başlatmaz.
+- `StudioSettings`, `StudioPaths`, `RecentScenes`, `AtomicFile`: settings, recent scenes, and atomic file writes.
+- `SceneLibrary`, `SceneActions`, `SceneVersions`, `SceneTrash`: scene list, enabled actions with reasons, v2/rebuilt names, and reversible delete.
+- `SceneSource`, `SourceLocator`: the `source/` folder beside a project (photos, stage images, `scene.py`, `build.json`) and locating older projects' sources from engine job folders.
+- `SceneEngine`: the Python scene engine's `run`/`revise`/`status` commands and JSON event stream (`SceneJob`).
+- `PikoText`, `StudioLayout`, `StudioCamera`: Piko texts (`en`/`tr`) and window-dependent layout metrics.
 
-Uygulama odakta değilken 20 fps'e iner. `--fps-log` 5 saniyede bir ortalama
-ve en kötü kare süresini Player.log'a yazar. `--hud-tour <klasör>
---hud-tour-only studio` Studio ekranlarının görüntülerini alır
-(`desktop-tools/Run-HudTour.ps1 -Only studio`).
+`WORKPLACE_SCENE_ENGINE` points to the scene engine folder. `WORKPLACE_TEST_ENGINE=ready` marks the engine ready in tests without starting a process.
 
-## Sahne ekranı
+Dryrun runs at 60 fps or the display's pace in front, and drops to 20 fps when the window is not in front. `--fps-log` writes the average and worst frame time to `Player.log` every 5 seconds. `--hud-tour <folder> --hud-tour-only studio` captures screenshots of the Studio screens (`desktop-tools/Run-HudTour.ps1 -Only studio`).
 
-Bir sahneye girince Preview, sahneyi pencerenin tamamında gösterir. Üst
-çubuk, Scene Explorer, Inspector ve durum çubuğu gizlenir; denetimler sahnenin
-üstünde yüzer. Parçalar `Runtime/Studio` altındadır:
+## Data folders and the workspace
 
-- `SceneHap`: alttaki denetim çubuğu (Points, List, Overview, Training,
-  Editor, ⋯, Home). Fare bakış için yakalanınca yerinde "Esc · release cursor"
-  görünür.
-- `SceneDots`: noktalar ve kümeler. Kümeye tıklayınca kamera yaklaşır;
-  yaklaşmak kümeyi ayırmıyorsa noktaların listesi açılır.
-- `SceneDrawer`: List'in açtığı liste. Preview'da Scene Explorer'ın arama
-  kutusunu ve ağacını taşır; Editor'de bunlar yerine döner.
-- `ScenePointCard`: seçili noktanın kartı (‹ ›, sayaç, ×). Ana sayfanın
-  `PointCard`'ı ile ortak çerçeve `PointCardFrame`'dir: katman, iğne, çizgi,
-  yerleşim ve solma.
-- `FadingLabel` sahnenin adını ve kısa yardımı birkaç saniye gösterir.
-  `ShortcutGuard`, yazı yazılırken tek tuşlu kısayolları (H, F11) durdurur.
+`StudioPaths` (Core) answers every folder question. It checks rules in order: environment variable, workspace marker, then current location. `BITIRME_WORKSPACE` names a workspace folder. Otherwise, `StudioPaths.Configure(startFolder)` walks up from the start folder for a folder containing the empty file `.bitirme-workspace` (or a `workspace` subfolder with it). Runtime calls `Configure` first in `DesktopBootstrap`.
 
-Bunları `DesktopScenePreview.cs` kurar ve günceller. `PreviewLayout`, proje
-açıkken Editor ve cihaz eğitimi dışındaki hâldir. Bir noktanın içeriği
-(metin, video, cihaz düğmeleri, Training) `details` yuvasına yazılır.
-`details`, Preview'da kartın gövdesi, Editor'de ve eğitim odasında
-Inspector'dır.
+- **Data root:** `WORKPLACE_STUDIO_DATA`, else `<workspace>\studio`, else `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`.
+- **Projects:** `WORKPLACE_STUDIO_PROJECTS`, else `<data root>\Projects`.
+- **Engine output:** `StudioPaths.EngineDir(kind)` returns `<workspace>\engine\<kind>`, or `null` without a workspace.
+- **Log line:** `StudioPaths.Describe()` returns `"Workspace: <folder> (rule env|marker)"` or `"Workspace: none, current locations"`.
 
-Unity'den bağımsız kurallar Core'dadır:
+Dryrun passes its resolved paths to every child process with `StudioPaths.PassTo`: `BITIRME_WORKSPACE` (when set), `WORKPLACE_STUDIO_DATA`, and `WORKPLACE_STUDIO_PROJECTS`. This applies to the scene engine and both helper programs, so the scene engine never computes Dryrun's folders itself.
 
-- `ScenePoints.cs`: `PointClusters` noktaları ekranda kümeler.
-  `ClusterApproach` kümeye yaklaşma pozunu hesaplar. `PointOrder` listenin
-  sırasını verir (alan ağacı, sonra alanı olmayan noktalar). `PointMove`
-  ‹ › ve listeden seçimde kameranın ne yapacağını seçer: alan görünümü,
-  yerinde kalma ya da yakın plan.
-- `StudioLayout.cs` içindeki `CardPlacement`, kartı noktanın yanına koyar.
-  Yer yoksa yalnız etiket gösterir; nokta ekranda değilse kartı sağ üste
-  yaslar.
+Python (`ai-scene-generator/paths.py`) and PowerShell (`desktop-tools/Workspace.ps1`) implement the same lookup. `desktop-tests/workspace-lookup-cases.json` is the shared test table for all three. See [designs/2026-12-18-workspace-layout.md](designs/2026-12-18-workspace-layout.md) for the layout and migration plan, and [DESKTOP_APP.md#where-files-are-stored](DESKTOP_APP.md#where-files-are-stored) for the table of files.
 
-`--hud-tour-only scene` bu ekranı iki sahnede gezer
-(`desktop-tools/Run-HudTour.ps1 -Only scene`).
+## Key store
 
-## Bileşen mimarisi ve ortak kütüphane
+`ISecretStore` (Core) defines `Read`, `Write`, and `Delete` by provider (`gemini` or `claude`). `DpapiSecretStore` (Runtime) implements it with Windows DPAPI for the current user and stores keys in `%LOCALAPPDATA%\Cengaverler\Secrets\<provider>.key`. `WORKPLACE_SECRETS_DIR` overrides this folder for tests. The secrets folder never moves into a workspace.
 
-Sahnede çalışan eğitim özellikleri tek bir sınıfta toplanmaz; açılan her sahne
-kendi `SceneSession` oturumunu kurar ve bileşenleri aynı sözleşmeyle bağlar
-([tasarım](designs/2026-12-18-component-architecture.md)).
+The scene engine (`web/keystore.py`) reads and writes the same files, so Piko and the scene engine share one Gemini key. `DesktopBootstrap` sets `PikoAiConfig.Secrets` at startup. `PikoAiConfig.Load` checks the key store first, then `GEMINI_API_KEY`, then `PIKO_API_KEY`. A key from the environment stays in memory only.
 
-- **Oturum ve bileşen sözleşmesi (`Runtime/Components/`):** Sahne yüklenince
-  `SceneSession.Open` bir `SceneContext` hazırlar ve kayıtlı `ISceneComponent`
-  bileşenlerini bağlar; sahne kapanınca ters sırada `Detach` eder ve paketlerin
-  `Own` ettiği nesneleri serbest bırakır. Bileşenler birbirinin alanına
-  dokunmaz, `SceneContext` ve olaylar üzerinden konuşur:
-  - `TrainingRunner`: eğitimi yürütür (`Started`, `Ended`, `Changed`), cihaz
-    olaylarını `TrainingRun`'a aktarır.
-  - `PikoGuide`: `Training` modunda adım metnini `PikoPortrait.Speak` ile
-    okutur, sonraki adımı hazırlar; `Exam` modunda susar.
-  - `LibraryExport` ve `LibraryPlacer`: tanınan cihazları kütüphaneye aktarır
-    ve kütüphanedeki cihaz/modelleri zemine ya da duvara yerleştirir.
-  - `ItemPicker`: ekleme işleri için tek panel (`Devices`, `Models`, `Steps`,
-    `Trainings`).
-  - `TrainingEditor`: sağdaki adım düzenleyicisi ve Piko istek kutusu.
-- **İçerik paketleri (`Runtime/Packs/`, `Core/Packs/`):** `IContentPack`
-  uygulamaları (`NursingPack`, `CockpitPack`) cihazları, adım eylemlerini
-  (`StepCatalogue`), kuralları (`IStepRules`) ve sahne kurulumunu (`Build`)
-  taşır. `Actions` ve `Rules` her sahnede aktiftir; `Build` ve
-  `DefaultTraining` yalnız `AppliesTo(scene)` doğru olan paketlerden gelir.
-  Paylaşılan kod `nursing-skills-room` gibi odaya özel bir kimlikle dallanmaz.
-- **Eğitim modeli (`Core/Training.cs`, `TrainingRun.cs`, `DefaultTraining.cs`):**
-  `Training`, sahne geneli adım listesidir (`device`, `visit`, `say`, `question`;
-  iki dilli `LocalText`). İki mod vardır: `Training` (ipuçlu, Piko konuşur) ve
-  `Exam` (ipucusuz, Piko susar, yalnız `exam = true` adımları puanlar; hiç sınav
-  adımı yoksa gizlenir). Varsayılan eğitimi `DefaultTraining.Choose` seçer:
-  projenin `defaultTrainingId` değeri, yoksa paketin varsayılanı, yoksa
-  `PointOrder` sırasıyla `Tour`. (İzole cihaz alıştırma odası ayrıca
-  `EquipmentPracticeGuide` üzerinde kalır.)
-- **Diskteki cihaz kütüphanesi (`StudioPaths.Library` = `<DataRoot>\Library`):**
-  `LibraryIndex`, `library.json` dizinini, doğrulanmış `<sha256>.glb`
-  dosyalarını ve 480×360 `<sha256>.png` önizlemelerini (`DeviceThumbnail`)
-  tutar. Sahneye yerleştirilen cihazın GLB'si proje kaydedilirken projenin
-  kendi `assets/<sha256>.glb` klasörüne kopyalanır.
-- **Piko taslakları ve güvenlik sınırları (`TrainingDraftPrompt`,
-  `TrainingEditor`, `GeminiClient`):** İstek kutusu Gemini isteğine yalnız
-  sahnenin kendi cihaz, eylem, değer ve nokta sözlüğünü koyar; istek metni
-  yalnız veri alanıdır. `TrainingDraftPrompt.Parse`, yanıtı en fazla 64 adıma
-  keser, her adımı `TrainingValidation.Training` ile denetler ve geçersiz
-  adımları `TrainingDraft.Dropped` içinde listeleyip düşürür. Taslak **Now** /
-  **Draft** sütunlarında açılır; eğitmen **Replace steps** veya **Add to the
-  end** seçip **Save** yapmadan hiçbir şey değişmez ve kaydedilmez.
+`piko-ai.json` in the data folder keeps only the model name. A plain `apiKey` in an older `piko-ai.json` moves into the store once (`piko-ai.json.bak` is the backup, `piko-ai.json.migrated` is the marker). In Settings, **Remove key** deletes the stored key, `piko-ai.json.bak`, and any plain `apiKey` left in `piko-ai.json`. Core tests use an in-memory store.
 
-## Kokpit kalkış eğitimi
+## Scene engine
 
-Pist 27 kokpitinde öğrenci 12 adımlık kalkış öncesi listeyi gerçek kumandalara
-tıklayarak yapar, 55 knot'ta lövyeyi çeker, uçak kalkıp yaklaşık bir dakika uçar
-ve sonuç kartı süreyi ve hataları gösterir. Aynı akış yardımsız bir sınav olarak
-da çalışır. Sahnenin kendi kokpiti için `project.json`'da `equipment` kaydı
-gerekmez (`TrainingValidation`, `"cockpit"` hedefini `CockpitChecklist.Definition()`
-ile kabul eder); kütüphaneden sahneye eklenen kokpit ise `equipment` listesinde
-(`librarySha256` ile) ve projenin `assets/<sha256>.glb` kopyasında saklanır.
+Dryrun starts `python -m web.engine run|revise|status` from the engine folder's own `.venv`. It reads one JSON event per line (`SceneJob`) and stops the whole process tree on Stop.
 
-Core (`Assets/_Project/Desktop/Core`, UnityEngine yok, `desktop-tests` içinde test edilir):
-- `CockpitChecklist`: 12 adım, 10 kumanda, adım sayısına göre poz. Sağ lövye yarısı sol lövyedir. Bir kumandaya tıklamak sıradaki kullanımını, hepsi geçmişse son kullanımını anlatır.
-- `EquipmentSession`: kokpit eylemleri ve durum alanları. Sıra kuralı burada: yanlış kumanda, "zaten yapıldı" ve "erken" ret nedenleridir. `EquipmentAction`'a değerler yalnız sona eklenir.
-- `CockpitTraining` (`Core/Packs/CockpitActions.cs`): kalkış, 12 cihaz adımlı sıralı bir eğitimdir (`Default`); `CockpitRules` geç çekişi hata sayar; `Feedback` ve `Nudge` kartın geri bildirimini verir. Hataları ve puanı `TrainingRun` sayar. `CockpitText`: Türkçe ve İngilizce metinler (dil yalnız Settings'te seçilir).
-- `TakeoffRoute`: koşu ve rota, zamanın saf fonksiyonu (fizik yok). 5,5 kt/s hızlanma, 55 kt'ta çekiş, 2 s kalkış dönüşü, 700 fpm tırmanış, 20. saniyeden sonra 25 s'lik 15° bankla sola dönüş, 60 s uçuş.
-- `CockpitDials`: adıma ve örneğe göre ibre açıları.
-- `CockpitRecognition`: kokpiti yalnız düğüm adlarından tanır.
+Video mode (`--mode video --video <path>`) runs in its own child process through `video2scene/pipeline.py` and emits the same JSON event stream (`started`, `voice`, `log`, `progress`, `stage_shot`, `result`, `error`) as a photo job. It runs five steps (`Choosing frames`, `Finding the camera path`, `Building the room`, `Cleaning up`, `Making the scene`) using local COLMAP and Brush binaries. The result is a project with `formatVersion` 2, a `.ply` splat file (`splatFile`), and a collider `.glb` (`modelFile`). Everything runs on this computer, so nothing leaves the machine.
+
+`SceneEngine.Locate` checks `WORKPLACE_SCENE_ENGINE`, then the saved choice in `scene-engine.json` (next to `Projects`). Otherwise it walks up from the app folder for an `ai-scene-generator` or `ai3d` folder containing `web/engine.py` and `.venv\Scripts\python.exe`. See [`../ai-scene-generator/README.md`](../ai-scene-generator/README.md).
+
+## Helper programs and the Launcher
+
+Helper programs and the Launcher live under `desktop-tools/` (see [`../desktop-tools/README.md`](../desktop-tools/README.md)):
+
+- `PikoVoiceHost` (.NET Framework 4.8): text-to-speech helper. It uses a Kokoro voice through `sherpa-onnx` when a `PikoVoice` folder sits next to it, otherwise a Windows voice. It supports one-shot, `--wav`, and `--serve` modes, and caches voice clips in `<data>\PikoVoice`. See [`../desktop-tools/PikoVoiceHost/README.md`](../desktop-tools/PikoVoiceHost/README.md).
+- `HotspotVideoHost` (.NET Framework 4.8): WebView2 YouTube player running as a child window of the app, driven over stdin and stdout. Its data folder is `<data>\YouTube`. See [`../desktop-tools/HotspotVideoHost/README.md`](../desktop-tools/HotspotVideoHost/README.md).
+- `DesktopBuild` builds both helpers with the .NET SDK bundled in the Unity Editor and copies them into the build folder next to `Dryrun.exe`. The app starts them as child processes.
+- The Launcher `WorkplaceStudio_EnSonSurum.exe` (`desktop-tools/Launcher`, built by `Build-Launcher.ps1`): opens the newest full build under `Builds` (or in its own folder when `repo-path.txt` sits beside it) and offers to rebuild when sources are newer. See [`../desktop-tools/Launcher/README.md`](../desktop-tools/Launcher/README.md).
+
+## Scene screen
+
+When entering a scene, Preview shows the scene across the whole window. It hides the top bar, Scene Explorer, Inspector, and status bar, while controls float over the scene. Parts live under `Runtime/Studio`:
+
+- `SceneHap`: the bottom control bar (`Points`, `List`, `Overview`, `Training`, `Editor`, `⋯`, `Home`). When the mouse is captured for looking, `"Esc · release cursor"` appears in its place.
+- `SceneDots`: points and clusters. Clicking a cluster moves the camera closer. If moving closer does not split the cluster, a list of points opens.
+- `SceneDrawer`: the list opened by `List`. In Preview it holds Scene Explorer's search box and tree; in Editor they return to their normal place.
+- `ScenePointCard`: the selected point's card (`‹ ›`, counter, `×`). It shares `PointCardFrame` with the home screen's `PointCard` for layer, pin, line, placement, and fading.
+- `FadingLabel`: shows the scene's name and a short help line for a few seconds. `ShortcutGuard` blocks single-key shortcuts (`H`, `F11`) while typing.
+
+`DesktopScenePreview.cs` builds and updates these parts. `PreviewLayout` is the state when a project is open outside Editor and device practice. A point's content (text, video, device buttons, `Training`) renders into the `details` slot. `details` is the card body in Preview, and the Inspector in Editor and the practice room.
+
+Unity-independent rules live in Core:
+
+- `ScenePoints.cs`: `PointClusters` clusters points on screen. `ClusterApproach` computes the approach pose for a cluster. `PointOrder` orders the list (area tree first, then points without an area). `PointMove` chooses what the camera does on `‹ ›` or list selection: area view, stay put, or close-up.
+- `StudioLayout.cs`: `CardPlacement` places the card beside the point. If space is tight, it shows only the label. If the point is off-screen, it docks the card at top right.
+
+`--hud-tour-only scene` visits this screen across two scenes (`desktop-tools/Run-HudTour.ps1 -Only scene`).
+
+## Component architecture and shared library
+
+Training features in a scene do not live in one class. Each opened scene creates its own `SceneSession` and attaches components through the same contract ([design](designs/2026-12-18-component-architecture.md)).
+
+- **Session and component contract (`Runtime/Components/`):** When a scene loads, `SceneSession.Open` prepares a `SceneContext` and attaches registered `ISceneComponent` components. When the scene closes, it calls `Detach` in reverse order and releases objects owned (`Own`) by packs. Components do not touch each other's fields; they communicate through `SceneContext` and events:
+  - `TrainingRunner`: runs the training (`Started`, `Ended`, `Changed`) and forwards device events to `TrainingRun`.
+  - `PikoGuide`: speaks step text via `PikoPortrait.Speak` and prepares the next step in `Training` mode; stays silent in `Exam` mode.
+  - `LibraryExport` and `LibraryPlacer`: export recognized devices to the library and place library devices or models on the floor or wall.
+  - `ItemPicker`: single panel for adding items (`Devices`, `Models`, `Steps`, `Trainings`).
+  - `TrainingEditor`: step editor on the right and Piko request box.
+- **Content packs (`Runtime/Packs/`, `Core/Packs/`):** `IContentPack` implementations (`NursingPack`, `CockpitPack`) carry devices, step actions (`StepCatalogue`), rules (`IStepRules`), and scene setup (`Build`). `Actions` and `Rules` stay active in every scene. `Build` and `DefaultTraining` come only from packs where `AppliesTo(scene)` is true. Shared code never branches on a room-specific ID such as `nursing-skills-room`.
+- **Training model (`Core/Training.cs`, `TrainingRun.cs`, `DefaultTraining.cs`):** `Training` is a scene-wide list of steps (`device`, `visit`, `say`, `question`; bilingual `LocalText`). Two modes exist: `Training` (with hints, Piko speaks) and `Exam` (no hints, Piko stays silent). In `Exam` mode, only `exam = true` steps count toward the score; `Exam` hides when no exam steps exist. `DefaultTraining.Choose` selects the default training: the project's `defaultTrainingId`, else the pack's default, else `Tour` in `PointOrder` order. The isolated device practice room remains on `EquipmentPracticeGuide`.
+- **On-disk device library (`StudioPaths.Library` = `<DataRoot>\Library`):** `LibraryIndex` maintains the `library.json` index, verified `<sha256>.glb` files, and 480×360 `<sha256>.png` previews (`DeviceThumbnail`). When saving a scene, Dryrun copies a placed device's GLB into the project's `assets/<sha256>.glb`.
+- **Piko drafts and safety boundaries (`TrainingDraftPrompt`, `TrainingEditor`, `GeminiClient`):** The request box puts only the scene's own device, action, value, and point vocabulary into the Gemini request; the request text is data only. `TrainingDraftPrompt.Parse` caps the response at 64 steps, validates each step with `TrainingValidation.Training`, and drops invalid steps while listing them in `TrainingDraft.Dropped`. The draft opens in **Now** / **Draft** columns. Nothing changes or saves until the trainer picks **Replace steps** or **Add to the end** and clicks **Save**.
+
+## Cockpit takeoff training
+
+In the Pist 27 cockpit, the learner completes a 12-step pre-takeoff checklist by clicking real controls. The learner pulls the yoke at 55 knots, flies for about one minute, and sees time and mistakes on a result card. The same flow also runs as an unguided exam. The scene's own cockpit needs no `equipment` entry in `project.json` (`TrainingValidation` accepts the `"cockpit"` target via `CockpitChecklist.Definition()`). A cockpit added from the library is stored in the `equipment` list (with `librarySha256`) and in the project's `assets/<sha256>.glb` copy.
+
+Core (`Assets/_Project/Desktop/Core`, no `UnityEngine`, tested in `desktop-tests`):
+- `CockpitChecklist`: 12 steps, 10 controls, and a pose per step count. The right yoke half shares the left yoke. Clicking a control describes its next use, or its last use if all are done.
+- `EquipmentSession`: cockpit actions and state fields. The sequence rule lives here: wrong control, "already done", and "early" are rejection reasons. New `EquipmentAction` values are added only at the end.
+- `CockpitTraining` (`Core/Packs/CockpitActions.cs`): takeoff is an ordered training with 12 device steps (`Default`). `CockpitRules` counts late rotation as a mistake. `Feedback` and `Nudge` supply card feedback. `TrainingRun` counts mistakes and score. `CockpitText` holds Turkish and English texts (language is chosen only in Settings).
+- `TakeoffRoute`: takeoff roll and flight path as a pure function of time (no physics). Values: 5.5 kt/s acceleration, 55 kt rotation, 2 s liftoff rotation, 700 fpm climb, 25 s left turn (15° bank) after 20 s, and 60 s flight.
+- `CockpitDials`: needle angles by step and sample.
+- `CockpitRecognition`: recognizes the cockpit from node names alone.
 
 Runtime (`Assets/_Project/Desktop/Runtime`):
-- `CockpitRig`: sahnedeki düğümleri bağlar, tıklamayı (`Pick`, ilk ışın isabeti) kumandaya çevirir, göz yerini verir.
-- `CockpitControls`: kumanda hareketleri (eylem başına adım tablosu, hareket sürerken ikinci tıklama yok sayılır). `CockpitGauges`: ibreler, kartlar, panel ışıkları.
-- `CockpitFlight`: uçak düğümü (kabinin kökleri bu düğümün çocuğu olur), rota, geniş düz zemin, sis, far 15 000 m. `End` her şeyi eski haline getirir.
-- `CockpitLesson`: `TrainingRunner` kokpit eğitimini yürütürken uçuşu taşır (Checklist, Rolling, Flying, Result); adımı oturumun `CockpitStep`'inden okur. `CockpitEngine`: sentezlenmiş motor sesi ve dönen pervane diski.
-- Başlangıç, adım ve sonuç kartları her sahnenin ortak eğitim kartlarıdır (`Components/TrainingCards.cs`, aynı USS sınıfları); ekranı `DesktopTrainingUI.cs` kurar. `DesktopCockpitLesson.cs` (`DesktopBootstrap`'in kısmi dosyası) yalnız kokpitin eklerini verir: kumanda çevresindeki halka, kameranın dönüşü, göstergesiz kokpitte hız satırı, uçuş kartı, sonuç kartındaki süre ve tıklama. `DesktopNavigation` oturma modunu sağlar.
-- Eğitim biter ya da sahne kapanırken `TrainingRunner` durur; `EndCockpitLesson` oturağı bırakır ve kamerayı, sisi, düğümleri eski haline getirir.
+- `CockpitRig`: binds scene nodes, maps clicks (`Pick`, first raycast hit) to controls, and supplies the eye position.
+- `CockpitControls`: control animations (step table per action; a second click during motion is ignored). `CockpitGauges`: needles, cards, and panel lights.
+- `CockpitFlight`: aircraft node (cockpit roots become its children), flight path, wide flat ground, fog, and 15,000 m far plane. `End` restores everything.
+- `CockpitLesson`: drives the flight while `TrainingRunner` runs the cockpit training (`Checklist`, `Rolling`, `Flying`, `Result`), reading the step from the session's `CockpitStep`. `CockpitEngine`: synthesized engine sound and spinning propeller disc.
+- Start, step, and result cards use the shared training cards (`Components/TrainingCards.cs`, same USS classes), built by `DesktopTrainingUI.cs`. `DesktopCockpitLesson.cs` (a partial file of `DesktopBootstrap`) adds cockpit-specific parts. These include the ring around the control, camera turn, speed line without gauges, flight card, and result card duration and click. `DesktopNavigation` provides seating mode.
+- When training ends or the scene closes, `TrainingRunner` stops. `EndCockpitLesson` leaves the seat and restores the camera, fog, and nodes.
 
-Tanıma: `CockpitPack` sahne oturumu açılırken `CockpitRig.Recognizes`
-(`CockpitRecognition`) ile kokpiti arar; bulursa `CockpitPack.Build` `CockpitRig`'i
-kurar ve hapta eğitim girişi açılır. Gerekli kökler `Airframe`, on kumanda ve
-`Airspeed`dir; ayrıca pişirmenin ayrı bıraktığı bir ibre ya da sabit parça gerekir
-(eski pişirme tanınmaz).
+Recognition: when opening a scene session, `CockpitPack` looks for the cockpit via `CockpitRig.Recognizes` (`CockpitRecognition`). If found, `CockpitPack.Build` builds `CockpitRig` and adds the training entry to `SceneHap`. Required roots are `Airframe`, ten controls, and `Airspeed`, plus at least one needle or fixed part left separate by baking (older bakes are not recognized).
 
-Kadran yüzleri: Studio kokpiti tanıyınca her göstergenin yüzünü kendisi çizer (`CockpitDialPainter`, bağlama anında, 1024×1024, kenarları yumuşak). Tür, göstergenin adından gelir (`CockpitDialFaces.TryKind`). Çentik, yay ve rakam açıları `CockpitDials`'taki ibre formüllerinin aynısından gelir, bu yüzden 55 kt'ta ibre 50 ile 60 arasındaki çentiği gösterir; yazı `Resources/Fonts/Inter.ttf`'ten CPU'da rasterleştirilir. Resim iki yoldan konur: modelde `<Gösterge>_face` düğümü (sondaki `.001` eki sayılmaz) ya da `Dial_<tür>` malzemesi varsa modelin resmi yerine geçer; pişirilmiş modelde böyle bir yüz yoktur (gösterge tek bir mesh, yüz ortak atlasın bir adası, kartların UV'si kendi yönündedir), bu yüzden resim, mesh'teki yüze (pilota bakan büyük düz adaların en yuvarlağı) 0,6 mm önünde duran (`DecalLift`) bir diske konur ve pilotun görüşünde yerleştirilir (resmin tepesi pilotun yukarısı). Kartlar (`Heading_card`, `Attitude_card`) kartla birlikte dönen bir disk alır. Tanınmayan gösterge modelin kendi resmini korur; her yüz kendi malzeme kopyasını alır ve çizilen dokular, diskler ve kopyalar kokpitle birlikte serbest bırakılır.
+Dial faces: When Dryrun recognizes the cockpit, it paints each gauge face (`CockpitDialPainter`, at bind time, 1024×1024, soft edges). The gauge kind comes from its name (`CockpitDialFaces.TryKind`). Tick, arc, and number angles come from the same formulas as `CockpitDials`' needles, so at 55 kt the needle points to the tick between 50 and 60. Text rasterizes on the CPU from `Resources/Fonts/Inter-Medium.ttf`. Images apply in two ways. If the model has a `<Gauge>_face` node (ignoring a trailing `.001`) or a `Dial_<kind>` material, the texture replaces the model's image. Baked models have no such face: each gauge is one mesh, the face is an island in a shared atlas, and cards have their own UVs. Dryrun therefore places the image on a disc 0.6 mm in front of the mesh face (`DecalLift`), picking the roundest large flat island facing the pilot and aligning image top with pilot up. Cards (`Heading_card`, `Attitude_card`) get a disc that rotates with the card. Unrecognized gauges keep the model's image. Each face gets its own material copy; painted textures, discs, and material copies are released with the cockpit.
 
-Pişirme ad sözleşmesi (`ai-scene-generator/blender/bake_parts.py`, `ai-scene-generator/web/atelier_brief.md`):
-- Kumandanın grubu yalnız oynayan parçayı taşır; başlangıç noktası eksen ya da kayma başlangıcıdır.
-- Sabit parçalar `_plate`, `_slot`, `_scale`, `_boot`, `_bushing` ile biter ve kumanda oynarken yerinde kalır.
-- İbreler `<Gösterge>_needle<n>` (en uzun önce), eğilen simge `_symbol`, dönen kadran `_card` olarak adlandırılır.
-- Parçalar ad sonuna göre ayrı bırakılır; `blender/glb_tree.py` sonucu GLB düğüm ağacından okur.
+Baking name contract (`ai-scene-generator/blender/bake_parts.py`, `ai-scene-generator/web/atelier_brief.md`):
+- A control's group holds only the moving part; its origin is the pivot axis or slide start.
+- Fixed parts end with `_plate`, `_slot`, `_scale`, `_boot`, or `_bushing` and stay stationary while the control moves.
+- Needles are named `<Gauge>_needle<n>` (longest first), banking symbols `_symbol`, and rotating dials `_card`.
+- Parts stay separate by name suffix; `blender/glb_tree.py` reads the result from the GLB node tree.
 
-Yeniden pişirme: `ai-scene-generator/tools/rebake_atelier.py --job <iş klasörü> --project <v1 projesi> --out <klasör> [--rename ESKİ=YENİ]` Claude'suz yeni sürüm projesi üretir (başlık "· v2"). `blender/rename_objects.py` blend'de nesne adlarını değiştirir. Canlı motor `ai3d` değişmez; Studio'nun kütüphanesine kopyalamak elle yapılır.
+Rebaking: `ai-scene-generator/tools/rebake_atelier.py --job <job folder> --project <v1 project> --out <folder> [--rename OLD=NEW]` produces a v2 project without Claude (title `"· v2"`). `blender/rename_objects.py` renames objects in the `.blend` file. The scene engine source in git is `ai-scene-generator`. The `ai3d` copy outside the repository is retired by owner decision (2026-12-18). Until migration finishes, `SceneEngine.FolderNames` still accepts both names ([designs/2026-12-18-workspace-layout.md](designs/2026-12-18-workspace-layout.md), section 5, steps 4 and 5). Copying a rebaked project into the Dryrun library stays a manual step.
 
-Tur: `desktop-tools/Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit` kütüphanedeki
-`ai-pist-27…-v2` sahnesini açar, eğitimi ve sınavı uçtan uca yapar
-(`cockpit-01-card` … `cockpit-08-exam-result`, `done.txt`). Betik v2 klasörünü
-tur verisine kopyalar. Kare süreleri `--fps-log` ile günlüğe yazılır.
+Tour: `desktop-tools/Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit` opens the `ai-pist-27…-v2` scene in the library and runs the training and exam end to end (`cockpit-01-card` … `cockpit-08-exam-result`, `done.txt`). The script copies the v2 folder into tour data. Frame times are logged with `--fps-log`.
 
-## Gelecek modüller
+## Future modules
 
-Yerel AI üretimi bu dilimde yoktur. Gelecekteki modülün ilk sınırı yerel
-mesh/GLB + doku + ölçek/kaynak metadata'sı taşıyan ortam paketidir. Eğitim
-belgesi AI yöntemine bağlı tutulmaz. Çok kullanıcı, şifreleme ve XR için
-bugün çalışıyormuş gibi API/ekran sunulmaz.
+Photo-to-scene generation exists: the scene engine in `ai-scene-generator` (Python) runs as a child process started by Dryrun in Quick and Detailed modes (see `SceneEngine` in Core). Its output package is a local scene (`project.json` plus `assets/<sha256>.glb`, carrying mesh/GLB, textures, scale, and source metadata). The training document does not depend on the AI method. Not built yet are rooms from video, multi-user, encryption, and XR; none is presented as working.
+
