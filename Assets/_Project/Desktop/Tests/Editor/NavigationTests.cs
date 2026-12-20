@@ -231,18 +231,21 @@ namespace WorkplaceStudio.Tests
             Assert.That(StudioButtons.CurrentIcon(createButton), Is.EqualTo(StudioIconKind.Create));
         }
 
-            var openButton = ui.Q<Button>("home-open");
-            Assert.That(openButton, Is.Not.Null);
-            Assert.That(openButton.text, Is.EqualTo("Open scene"));
-            Assert.That(openButton.ClassListContains("btn") && openButton.ClassListContains("btn--secondary") && openButton.ClassListContains("btn--home"), Is.True);
-            Assert.That(StudioButtons.CurrentIcon(openButton), Is.Null);
+        [UnityTest] public IEnumerator HomeShowsOneOfTheSixLinesAndNoOpenSceneButton()
+        {
+            yield return new EnterPlayMode();
+            yield return HomeShowsOneOfTheSixLinesAndNoOpenSceneButtonInPlayMode();
+        }
 
-            Press(openButton);
-            var sheet = ui.Q(className: "scenes-sheet");
-            yield return WaitUntil(() => sheet.ClassListContains("scenes-sheet--open"), 5f);
-            Assert.That(ui.Q<Button>("topbar-scenes").ClassListContains("is-current"), Is.True);
-            Assert.That(host.Shell.HandleEscape(), Is.True);
-            yield return null;
+        IEnumerator HomeShowsOneOfTheSixLinesAndNoOpenSceneButtonInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room") && FogGone(), 60f);
+
+            Assert.That(ui.Q<Button>("home-open"), Is.Null);
+            var home = typeof(DesktopBootstrap).GetField("home", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(host) as HomeScreen;
+            Assert.That(home, Is.Not.Null);
+            Assert.That(HomeLines.All.Contains(home.Title.Text), Is.True);
         }
 
         static void Press(Button button)

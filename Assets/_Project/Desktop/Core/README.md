@@ -16,7 +16,7 @@ Paths and storage
 - `AtomicFile.WriteAllText(path, text)` (`AtomicFile.cs`).
 - `LibraryIndex` (`LibraryIndex.cs`): `Load`, `Add`, `Remove` (also deletes unreferenced `<sha256>.png`), `FileOf` (`FormatVersion = 1`, `MaximumItems = 200`, `MaximumIndexBytes = 256 KB`).
 - `ProjectStore.Open(directory)`, `ProjectStore.Save(directory, project, sourceModel, pendingVideos = null)`, `ProjectStore.Rename(directory, title)`, `ProjectStore.DeviceModel(sceneModel, sha256)` (`ProjectStore.cs`).
-- `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints`, `theme` (`""` = follow Windows, else `light` or `dark`; `IsDark(windowsUsesLightTheme)` resolves it) (`StudioSettings.cs`).
+- `StudioSettings` with `Load(file)` / `Save(file)`; fields `defaultMode`, `playBuild`, `tourHome`, `reduceMotion`, `pikoLanguage`, `showPoints`, `theme` (`""` = follow Windows, else `light` or `dark`; `IsDark(windowsUsesLightTheme)` resolves it), `homeLine` (`-1` = none yet, else `0..5`) (`StudioSettings.cs`).
 - `RecentScenes` (`Touch`, `Forget`, `Load`, `Save`, `Keys`, `Last`, `Opened`, `Max = 50`) and `SceneKeys` (`Team`, `Folder`, `Same`) (`RecentScenes.cs`); the nested class `RecentScenes.Entry` is one list row.
 - `SceneTrash.Move / Restore / Purge`, `FolderName = ".trash"` (`SceneTrash.cs`).
 - `SceneSource` (`Read`, `Write`, `Photo`, `Photos`, `Stages`, `ScenePy`, `SaveFromJob`, `Folder = "source"`, `StageCount = 7`), `SceneBuildRecord`, `SceneStageRecord`, `SceneJobSources` (`SceneSource.cs`).
@@ -55,6 +55,7 @@ Cockpit model and dial geometry
 - `TakeoffSample`, `TakeoffRoute` (`TakeoffRoute.cs`).
 
 Scene screen / Studio UI logic
+- `HomeLines` (`All`, `Next(saved)`) (`HomeLines.cs`).
 - `SceneEngine` (`Locate`, `IsEngine`, `Python`, `Arguments`, `ReviseArguments`, `CanRevise`, `Quote`, `Variable = "WORKPLACE_SCENE_ENGINE"`), `SceneJob` (`Apply`, `Exited`), `SceneStage` (`SceneEngine.cs`).
 - `SceneLibrary.Build / KindOf / Details / Opened / KindText / Ago`, `SceneEntry`, `SceneKind`, `HomeBackdrop.Choose` (`SceneLibrary.cs`).
 - `SceneActions.For`, `EngineState`, `SceneAction`, `ActionState` (`SceneActions.cs`).

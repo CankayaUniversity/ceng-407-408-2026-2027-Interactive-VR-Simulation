@@ -17,6 +17,8 @@ namespace WorkplaceStudio.Core
         public string theme = "";
         // Small point markers on the scene screen; the Points button and H turn them off and on.
         public bool showPoints = true;
+        // Index of the home screen title line shown at the last start (-1 = none yet).
+        public int homeLine = -1;
 
         // The saved choice, else Windows' own app theme.
         public bool IsDark(bool windowsUsesLightTheme) => theme == "" ? !windowsUsesLightTheme : theme == "dark";
@@ -38,6 +40,7 @@ namespace WorkplaceStudio.Core
             settings.tourHome = Flag(json, "tourHome", settings.tourHome);
             settings.reduceMotion = Flag(json, "reduceMotion", settings.reduceMotion);
             settings.showPoints = Flag(json, "showPoints", settings.showPoints);
+            settings.homeLine = Range(json, "homeLine", settings.homeLine, 0, HomeLines.All.Length - 1);
             return settings;
         }
 
@@ -53,6 +56,14 @@ namespace WorkplaceStudio.Core
         {
             var token = json[name];
             return token?.Type == JTokenType.Boolean ? (bool)token : fallback;
+        }
+
+        static int Range(JObject json, string name, int fallback, int min, int max)
+        {
+            var token = json[name];
+            if (token?.Type != JTokenType.Integer) return fallback;
+            return int.TryParse(token.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value)
+                && value >= min && value <= max ? value : fallback;
         }
     }
 }

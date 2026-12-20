@@ -122,15 +122,7 @@ namespace WorkplaceStudio.Desktop
             openData.AddToClassList("settings-data-folder");
             aboutSection.Add(openData);
             aboutSection.Add(Text("Keyboard", "settings-subheading"));
-            var shortcuts = Box("settings-shortcuts"); aboutSection.Add(shortcuts);
-            Shortcut(shortcuts, "Ctrl+N", "Create a scene");
-            Shortcut(shortcuts, "Esc", "Close a window or release the mouse");
-            Shortcut(shortcuts, "F11", "Toggle full screen");
-            Shortcut(shortcuts, "H", "Show or hide points in a scene");
-            Shortcut(shortcuts, "Right-click", "Capture the mouse");
-            Shortcut(shortcuts, "WASD", "Walk");
-            Shortcut(shortcuts, "Shift", "Walk faster");
-            Shortcut(shortcuts, "E", "Inspect equipment");
+            aboutSection.Add(StudioShortcuts.Build());
 
             SelectSection(0);
         }
@@ -311,16 +303,6 @@ namespace WorkplaceStudio.Desktop
             row.Add(valueLabel);
             parent.Add(row);
             return row;
-        }
-
-        static void Shortcut(VisualElement parent, string keycap, string description)
-        {
-            var row = Box("settings-shortcut-row");
-            var cap = Text(keycap, "iris-keycap");
-            cap.AddToClassList("settings-shortcut-key");
-            row.Add(cap);
-            row.Add(Text(description, "settings-shortcut-text"));
-            parent.Add(row);
         }
 
         // A row with its words on the left and a switch on the right; pressing it flips the setting and saves it.

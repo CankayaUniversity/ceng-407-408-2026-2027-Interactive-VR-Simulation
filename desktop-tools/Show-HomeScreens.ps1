@@ -3,11 +3,13 @@
 #   .\desktop-tools\Show-HomeScreens.ps1                      every scene of this computer, light theme
 #   .\desktop-tools\Show-HomeScreens.ps1 -Match kokpit        only scenes whose folder or id contains "kokpit"
 #   .\desktop-tools\Show-HomeScreens.ps1 -Theme dark
+#   .\desktop-tools\Show-HomeScreens.ps1 -HomeLine 5          the title line 0..5 (see HomeLines); without it the first one is used
 # The app opens and closes once per scene, about 15 s each. Result: Builds\HomeScreens\sheet.png and one picture per scene.
 param(
     [string]$Match = '',
     [ValidateSet('light', 'dark')][string]$Theme = 'light',
     [string]$Source = (Join-Path $env:LOCALAPPDATA 'Cengaverler\WorkplaceStudio'),
+    [ValidateRange(0, 5)][int]$HomeLine = 0,
     [int]$TimeoutSeconds = 90
 )
 $ErrorActionPreference = 'Stop'
@@ -40,7 +42,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $data 'recent.json'), $recent)
         $folder = Join-Path $out ('tour-' + $scene.Name)
         New-Item -ItemType Directory -Force $folder | Out-Null
-        $arguments = @('--hud-tour', "`"$folder`"", '--hud-tour-only', 'studio', '--theme', $Theme, '-logFile', "`"$(Join-Path $folder 'player.log')`"",
+        $arguments = @('--hud-tour', "`"$folder`"", '--hud-tour-only', 'studio', '--theme', $Theme, '--home-line', $HomeLine, '-logFile', "`"$(Join-Path $folder 'player.log')`"",
             '-screen-width', 1920, '-screen-height', 1080, '-screen-fullscreen', 0)
         $app = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
         $shot = Join-Path $folder 'studio-00-descent.png'; $next = Join-Path $folder 'studio-01-home.png'

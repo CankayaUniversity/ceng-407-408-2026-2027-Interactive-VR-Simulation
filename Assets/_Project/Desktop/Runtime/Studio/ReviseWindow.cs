@@ -21,6 +21,7 @@ namespace WorkplaceStudio.Desktop
 
         readonly IStudioHost host;
         readonly SceneEntry scene;
+        readonly SceneImages images = new SceneImages();
         readonly IVisualElementScheduledItem poll;
         readonly List<string> photos = new List<string>();
         readonly List<Texture2D> textures = new List<Texture2D>();
@@ -30,13 +31,15 @@ namespace WorkplaceStudio.Desktop
         Label result, reason;
         TextField request;
 
-        public ReviseWindow(IStudioHost host, SceneEntry scene) : base(host, "revise-window", "Revise · " + scene.Title)
+        public ReviseWindow(IStudioHost host, SceneEntry scene) : base(host, "revise-window", "Revise")
         {
             this.host = host;
             this.scene = scene;
             poll = schedule.Execute(UpdateStart).Every(500);
             poll.Pause();
         }
+
+        protected override float PictureShare => .30f;
 
         public SceneEntry Scene => scene;
         public string NextTitle => SceneVersions.Next(scene.Title, (host.Scenes ?? new SceneEntry[0]).Select(s => s.Title));
@@ -56,6 +59,8 @@ namespace WorkplaceStudio.Desktop
 
         public void Dispose()
         {
+            ShowPicture(null, "", "");
+            images.Dispose();
             foreach (var texture in textures) if (texture != null) Object.Destroy(texture);
             textures.Clear(); photos.Clear();
             if (sourceTexture != null) Object.Destroy(sourceTexture);
@@ -88,11 +93,19 @@ namespace WorkplaceStudio.Desktop
 
         protected override void OnOpened()
         {
+            var picture = images.Picture(scene);
+            if (picture != null) ShowPicture(picture, scene.Title, "Current scene");
+            else ShowPicture(null, "", "", scene.Title);
             UpdateStart();
             poll.Resume();
         }
 
-        protected override void OnClosed() => poll.Pause();
+        protected override void OnClosed()
+        {
+            poll.Pause();
+            ShowPicture(null, "", "");
+            images.Dispose();
+        }
 
         // The source photo first (amber frame), then the new ones with a ✕ on hover, then "+ Add photo" while there is room.
         void ShowPhotos()

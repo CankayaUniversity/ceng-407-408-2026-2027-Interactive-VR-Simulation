@@ -127,6 +127,7 @@
 .studio-toast-action { margin: 0 0 0 14px; min-height: 0; padding: 6px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--text); -unity-font-style: bold; }
 .studio-toast-action:hover { background-color: var(--raised); border-width: 0; color: var(--text); }
 .studio-toast-action:focus, .studio-toast-action:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 4px 8px; color: var(--text); }
+.topbar-help { font-size: 16px; -unity-font-style: bold; }
 
 /* Buttons: one system (plan Phase 1) */
 .btn { -unity-font-style: bold; flex-direction: row; align-items: center; justify-content: center; min-height: 0; height: 36px; margin: 0; padding: 0 16px; border-width: 1px; border-color: rgba(0, 0, 0, 0); border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--text); font-size: 15px; white-space: nowrap; transition-property: background-color, border-color, color, opacity; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
@@ -189,7 +190,6 @@
 .home-motto { margin: 0; padding: 0; max-width: 760px; color: rgb(17, 24, 39); font-size: 17px; opacity: 0; }   /* the scene behind it decides its colour, not the theme */
 .home-motto--on-dark { color: rgb(255, 255, 255); }
 .home-actions { flex-direction: row; align-items: center; margin-top: 18px; opacity: 0; translate: 0 8px; }
-#home-open { margin-left: 12px; }
 /* The scene behind the strip decides the colour of its heading, not the theme. */
 .scenes-sheet .home-strip-title, .scenes-sheet .home-strip-hint { color: rgb(17, 24, 39); }
 .scenes-sheet--on-dark .home-strip-title, .scenes-sheet--on-dark .home-strip-hint { color: rgb(238, 240, 245); }
@@ -754,3 +754,10 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 
 .placer-hint-row { position: absolute; left: 0; right: 0; bottom: 80px; align-items: center; }
 .placer-hint { max-width: 90%; margin: 0; height: 36px; padding: 0 16px; border-radius: 18px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); color: var(--text); font-size: 14px; -unity-text-align: middle-center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Help popover from the top bar's "?" button. */
+.help-catcher { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.help-popover { position: absolute; width: 320px; padding: 14px 16px; border-width: 1px; border-radius: 12px; border-color: var(--hairline); background-color: var(--card); }
+.help-title { margin: 0 0 2px 0; padding: 0; color: var(--text); font-size: 15px; -unity-font-style: bold; }
+.help-lead { margin: 0 0 12px 0; padding: 0; color: var(--text-2); font-size: 13px; white-space: normal; }
+.help-popover .settings-shortcut-text { flex-shrink: 1; min-width: 0; }

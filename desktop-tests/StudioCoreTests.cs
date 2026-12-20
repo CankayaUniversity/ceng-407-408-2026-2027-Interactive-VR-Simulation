@@ -32,6 +32,18 @@ static partial class Program
             Check(new StudioSettings().IsDark(false) && !new StudioSettings().IsDark(true));
             Check(!new StudioSettings { theme = "light" }.IsDark(false) && new StudioSettings { theme = "dark" }.IsDark(true));
         });
+        Test("home lines advance across all six lines and persist in studio settings", () =>
+        {
+            Check(HomeLines.All.Length == 6 && HomeLines.All[0] == "Glide into\nyour craft.");
+            Check(HomeLines.Next(-1) == 0 && HomeLines.Next(0) == 1 && HomeLines.Next(5) == 0 && HomeLines.Next(99) == 0);
+            for (int i = 0; i < HomeLines.All.Length; i++) Check(HomeLines.All[i] != HomeLines.All[HomeLines.Next(i)]);
+            var file = Path.Combine(temporary, "home-line.json");
+            Check(StudioSettings.Load(file).homeLine == -1);
+            new StudioSettings { homeLine = 3 }.Save(file);
+            Check(StudioSettings.Load(file).homeLine == 3);
+            File.WriteAllText(file, "{\"homeLine\":9}"); Check(StudioSettings.Load(file).homeLine == -1);
+            File.WriteAllText(file, "{\"homeLine\":\"x\"}"); Check(StudioSettings.Load(file).homeLine == -1);
+        });
         Test("light glass panels keep 4.5:1 over a black and a white scene; the dark panel values stay as they were", () =>
         {
             var uss = File.ReadAllText(Path.Combine(root, "Assets", "_Project", "Desktop", "Resources", "Studio.uss"));

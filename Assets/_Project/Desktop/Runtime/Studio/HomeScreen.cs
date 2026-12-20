@@ -18,7 +18,6 @@ namespace WorkplaceStudio.Desktop
     {
         // Space kept between the buttons and the strip and between the title and the motto; the left margin.
         const float HeroGap = 32, TitleGap = 26, TitleLeft = 64;
-        const string TitleText = "Glide into\nyour craft.";
         // How far above the overview the camera starts when the fog parts.
         const float DescentMetres = 1.5f;
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
@@ -40,8 +39,9 @@ namespace WorkplaceStudio.Desktop
         Image stillImage;
         SceneEntry continueEntry;
         // The title in the scene, its place on the screen (UI pixels) and the view of the scene it was made for.
-        readonly HomeTitle title = new HomeTitle(TitleText);
+        readonly HomeTitle title;
         Rect titleArea, mottoArea, stripArea;
+        Color32[] tilePicture;
         float titleAspect;
         Pose waiting;
         Pose framed; TrainingProject framedFor;
@@ -51,6 +51,7 @@ namespace WorkplaceStudio.Desktop
         public bool FogGone => fog == null;
         public bool FogParting => fog != null && fog.Parting;
         public HomeTour Tour { get; }
+        public int Line { get; }
         // The title that stands in the scene.
         public HomeTitle Title => title;
         // The strip, which opens into the library of every scene.
@@ -59,6 +60,15 @@ namespace WorkplaceStudio.Desktop
         public HomeScreen(IStudioHost host)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
+            int fixedLine = FixedLine();
+            int line = fixedLine >= 0 ? fixedLine : HomeLines.Next(host.Settings?.homeLine ?? -1);
+            if (fixedLine < 0 && host.Settings != null)
+            {
+                host.Settings.homeLine = line;
+                host.SaveSettings();
+            }
+            Line = line;
+            title = new HomeTitle(HomeLines.All[line]);
             screen = Box("home-screen");
             screen.style.display = DisplayStyle.None;
 
@@ -69,8 +79,6 @@ namespace WorkplaceStudio.Desktop
             newScene = StudioButtons.Make("Create scene", "primary", () => { if (Visible) host.ShowCreate(newScene); }, StudioIconKind.Create, "home-new");
             newScene.tooltip = "Create scene (Ctrl+N)";
             newScene.AddToClassList("btn--home"); actions.Add(newScene);
-            var openScene = StudioButtons.Make("Open scene", "secondary", () => { if (Visible) host.GoHome(true); }, name: "home-open");
-            openScene.AddToClassList("btn--home"); actions.Add(openScene);
             continueButton = new Button(Continue) { name = "home-continue" };
             continueButton.AddToClassList("home-continue"); actions.Add(continueButton);
             continueThumb = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
@@ -374,6 +382,7 @@ namespace WorkplaceStudio.Desktop
             var line = motto.layout;
             if (Measured(line.width)) mottoArea = new Rect(TitleLeft / width, 1 - (top + line.yMax) / height, line.width / width, line.height / height);
             stripArea = new Rect(TitleLeft / width, 1 - (stripTop + 22) / height, 330 / width, 20 / height);
+            InkTile();
             if (area == titleArea) return;
             titleArea = area; titleAspect = width / height;
             if (waiting != null) { var pose = waiting; waiting = null; Stand(pose); }
@@ -398,6 +407,26 @@ namespace WorkplaceStudio.Desktop
             motto.EnableInClassList("home-motto--on-dark", !HomeFraming.Bright(picture, mottoArea));
             library.Sheet.EnableInClassList("scenes-sheet--on-dark", !HomeFraming.Bright(picture, stripArea));
             host.Shell.TopBar.EnableInClassList("studio-topbar--on-dark", !HomeFraming.Bright(picture, new Rect(.015f, .95f, .06f, .03f)));
+            tilePicture = picture; InkTile();
+        }
+
+        // The "All scenes" tile has no fill, so its ink follows the part of the picture it stands on, not the strip's heading.
+        void InkTile()
+        {
+            var tile = library.AllTile.worldBound; float width = screen.layout.width, height = screen.layout.height;
+            if (tilePicture == null || !Measured(tile.width) || !Measured(width) || !Measured(height)) return;
+            var at = screen.WorldToLocal(tile.position);
+            library.AllTile.EnableInClassList("scenes-all-tile--on-dark",
+                !HomeFraming.Bright(tilePicture, new Rect(at.x / width, 1 - (at.y + tile.height) / height, tile.width / width, tile.height / height)));
+        }
+
+        static int FixedLine()
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+                if (args[i] == "--home-line" && int.TryParse(args[i + 1], out int line) && line >= 0 && line < HomeLines.All.Length)
+                    return line;
+            return Array.IndexOf(args, "--hud-tour") >= 0 ? 0 : -1;
         }
 
         static bool Measured(float value) => !float.IsNaN(value) && value > 0;

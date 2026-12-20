@@ -10,7 +10,8 @@ namespace WorkplaceStudio.Desktop
     {
         readonly List<Func<bool>> escapes = new List<Func<bool>>();
         readonly HashSet<object> openWindows = new HashSet<object>();
-        readonly Button scenesButton, createButton, settingsButton;
+        readonly Button scenesButton, createButton, helpButton, settingsButton;
+        readonly HelpPopover helpPopover;
         Action scenes, create, settings;
         VisualElement toast;
 
@@ -20,6 +21,7 @@ namespace WorkplaceStudio.Desktop
         public VisualElement TopBar { get; }
         // An iris window is open (or still closing): the top bar under it takes no clicks and the home tour waits.
         public bool WindowOpen => openWindows.Count > 0;
+        public bool HelpOpen => helpPopover.IsOpen;
         public event Action<bool> WindowToggled;
 
         public StudioShell(VisualElement root)
@@ -40,6 +42,11 @@ namespace WorkplaceStudio.Desktop
             navPill.Add(scenesButton);
             navPill.Add(createButton);
             TopBar.Add(navPill);
+            helpButton = new Button(() => { if (!WindowOpen) helpPopover.Toggle(helpButton); }) { name = "topbar-help", text = "?", tooltip = "Help" };
+            helpButton.AddToClassList("topbar-settings");
+            helpButton.AddToClassList("topbar-help");
+            helpButton.style.display = DisplayStyle.None;
+            TopBar.Add(helpButton);
             settingsButton = new Button(() => { if (!WindowOpen) settings?.Invoke(); }) { name = "topbar-settings", tooltip = "Settings" };
             settingsButton.AddToClassList("topbar-settings");
             settingsButton.Add(new StudioIcon(StudioIconKind.Settings, 20));
@@ -48,6 +55,7 @@ namespace WorkplaceStudio.Desktop
             root.Add(TopBar);
             Windows = Layer(root, "studio-windows-layer");
             Overlay = Layer(root, "studio-overlay-layer");
+            helpPopover = new HelpPopover(Overlay, PushEscape, PopEscape);
         }
 
         // Highlights the active top-bar page ("topbar-scenes" or "topbar-create"), or clears both when null.
@@ -63,7 +71,9 @@ namespace WorkplaceStudio.Desktop
         public void SetLinks(Action scenes, Action create, Action settings)
         {
             this.scenes = scenes; this.create = create; this.settings = settings;
-            settingsButton.style.display = settings != null ? DisplayStyle.Flex : DisplayStyle.None;
+            var display = settings != null ? DisplayStyle.Flex : DisplayStyle.None;
+            helpButton.style.display = display;
+            settingsButton.style.display = display;
         }
 
         // Open windows close with Esc, the most recent first. A handler returns true when it closed something.
@@ -78,6 +88,7 @@ namespace WorkplaceStudio.Desktop
         // An iris window says when it opens and when it has finished closing.
         public void SetWindowOpen(object window, bool open)
         {
+            if (open) helpPopover.Close();
             bool was = WindowOpen;
             if (open) openWindows.Add(window); else openWindows.Remove(window);
             if (WindowOpen != was) WindowToggled?.Invoke(WindowOpen);

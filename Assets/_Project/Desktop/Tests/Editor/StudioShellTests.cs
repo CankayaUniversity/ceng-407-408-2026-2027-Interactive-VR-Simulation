@@ -439,7 +439,9 @@ namespace WorkplaceStudio.Tests
             var window = ui.Q(className: "revise-window");
             Assert.That(window, Is.Not.Null, "No Revise window.");
             yield return WaitUntil(() => window.ClassListContains("iris--open"), 2f);
-            Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Revise · Ward"));
+            Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Revise"));
+            Assert.That(window.Q<Label>(className: "iris-picture-caption").text, Is.EqualTo("Ward"));
+            Assert.That(window.Q<Label>(className: "iris-picture-sub").text, Is.EqualTo("Current scene"));
             var start = window.Q<Button>("revise-start");
             Assert.That(start.enabledSelf, Is.False, "Start is on with neither a request nor a photo.");
             window.Q<TextField>(className: "revise-request").value = "Add a lamp";
@@ -448,6 +450,44 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Shell.HandleEscape(), Is.True);
             yield return null;
             Assert.That(window.ClassListContains("iris--open"), Is.False);
+        }
+
+        [UnityTest] public IEnumerator HelpButtonOpensAPopoverThatEscAndOutsideClicksClose()
+        {
+            yield return new EnterPlayMode();
+            yield return HelpButtonOpensAPopoverThatEscAndOutsideClicksCloseInPlayMode();
+        }
+
+        IEnumerator HelpButtonOpensAPopoverThatEscAndOutsideClicksCloseInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room"), 30f);
+            var help = ui.Q<Button>("topbar-help");
+            Assert.That(help, Is.Not.Null);
+            Assert.That(help.tooltip, Is.EqualTo("Help"));
+            var topbar = ui.Q(className: "studio-topbar");
+            Assert.That(topbar.IndexOf(help) + 1, Is.EqualTo(topbar.IndexOf(ui.Q<Button>("topbar-settings"))));
+
+            Press(help);
+            var popover = ui.Q(className: "help-popover");
+            Assert.That(popover, Is.Not.Null);
+            Assert.That(popover.Q<Label>(className: "help-title").text, Is.EqualTo("Help"));
+            Assert.That(popover.Q<Label>(className: "help-lead").text, Is.EqualTo("Shortcuts work in every scene."));
+            Assert.That(popover.Query(className: "settings-shortcut-row").ToList().Count, Is.EqualTo(StudioShortcuts.All.Length));
+            Assert.That(host.Shell.HelpOpen, Is.True);
+
+            Assert.That(host.Shell.HandleEscape(), Is.True);
+            Assert.That(host.Shell.HelpOpen, Is.False);
+            Assert.That(ui.Q(className: "help-popover"), Is.Null);
+
+            Press(help);
+            Assert.That(host.Shell.HelpOpen, Is.True);
+            using (var down = PointerDownEvent.GetPooled()) { down.target = ui.Q(className: "help-catcher"); ui.Q(className: "help-catcher").SendEvent(down); }
+            Assert.That(host.Shell.HelpOpen, Is.False);
+
+            Press(help);
+            Press(help);
+            Assert.That(host.Shell.HelpOpen, Is.False);
         }
 
         [UnityTest] public IEnumerator ReviseRunsTheEngineAndKeepsTheNewVersion()
