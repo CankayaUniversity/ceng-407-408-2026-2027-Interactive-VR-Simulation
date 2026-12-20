@@ -82,7 +82,7 @@ BEDROOM = [
 ]
 
 SCENES = {
-    "living_room": dict(glb="living_room.glb", env_id="ai-oturma-odasi-medium-poly", title="Oturma Odası (Medium-poly)",
+    "living_room": dict(glb="living_room.glb", env_id="ai-oturma-odasi-medium-poly", title="Living Room (Medium-poly)",
                         objects=LIVING_ROOM, overview=((0.1, -2.9, 1.45), (0.0, 1.6, 1.0))),
     "bedroom": dict(glb="bedroom.glb", env_id="ai-calisma-odasi-medium-poly", title="Çalışma ve Yatak Odası (Medium-poly)",
                     objects=BEDROOM, overview=((-0.15, -1.95, 1.55), (0.0, 1.5, 0.95))),
@@ -95,7 +95,7 @@ def project_dict(data, env_id):
     One area per hotspot, its subs in the same area. A hotspot keeps its "id" when the id is valid and not taken
     yet (a revised scene keeps its points); the others get hotspot-n / hotspot-n-k, never an id already in use."""
     pose = _pose(g(*data["overview"]["eye"]), g(*data["overview"]["target"]), 70)
-    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
+    zones = [{"id": "overview", "title": "Overview", "environmentId": env_id, "order": 0,
               "calibration": "reviewed", "camera": pose}]
     spots = []  # (hotspot without id, wanted id, fallback id)
     for n, h in enumerate(data["hotspots"], start=1):

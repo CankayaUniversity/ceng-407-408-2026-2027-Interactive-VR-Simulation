@@ -10,9 +10,9 @@ if not exist "%WORKPLACE_UNITY_EDITOR%" if exist "%APPDATA%\UnityHub\secondaryIn
 )
 if not "%~1"=="" set "WORKPLACE_UNITY_EDITOR=%~1"
 if not exist "%WORKPLACE_UNITY_EDITOR%" (
-  echo Unity Editor 6000.6.7f1 bulunamadi.
-  echo Once Unity Hub kurulumu ve Editor kurulumunu tamamlayin.
-  echo Belgeler: docs\DESKTOP_APP.md
+  echo Unity Editor 6000.6.7f1 not found.
+  echo First finish installing Unity Hub and the Editor.
+  echo Docs: docs\DESKTOP_APP.md
   pause
   exit /b 1
 )

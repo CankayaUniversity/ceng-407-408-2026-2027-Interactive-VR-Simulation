@@ -7,10 +7,10 @@ if exist "%~dp0WorkplaceStudio_EnSonSurum.exe" (
 )
 set "STUDIO_EXE=%~dp0Builds\WorkplaceStudio-Windows\Dryrun.exe"
 if not exist "%STUDIO_EXE%" (
-  echo Windows uygulamasi henuz derlenmemis.
-  echo Once Unity 6000.6.7f1 kurulumunu tamamlayin.
-  echo Unity menusu: Dryrun / Build Windows Application
-  echo Alternatif: powershell -File desktop-tools\Build-Windows.ps1
+  echo The Windows app is not built yet.
+  echo First finish installing Unity 6000.6.7f1.
+  echo Unity menu: Dryrun / Build Windows Application
+  echo Alternative: powershell -File desktop-tools\Build-Windows.ps1
   pause
   exit /b 1
 )

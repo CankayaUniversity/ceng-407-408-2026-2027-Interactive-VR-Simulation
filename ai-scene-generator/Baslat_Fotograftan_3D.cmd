@@ -9,7 +9,7 @@ set "HF_HUB_DISABLE_TELEMETRY=1"
 set "GRADIO_ANALYTICS_ENABLED=False"
 set "OLLAMA_HOST=127.0.0.1:11434"
 
-echo Arayuz aciliyor: http://127.0.0.1:7861
-echo Kapatmak icin bu pencereyi kapatin.
+echo Opening the interface: http://127.0.0.1:7861
+echo Close this window to stop it.
 ".venv\Scripts\python.exe" app.py
 pause

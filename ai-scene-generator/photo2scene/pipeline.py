@@ -66,7 +66,7 @@ def _lowpoly_zones(env_id, room, placements, objects):
 
     eye0 = max(corners, key=score)
     overview = _pose(*room["overview"]) if "overview" in room else _pose(eye0, [0.0, 0.9, 0.0], 70)
-    zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
+    zones = [{"id": "overview", "title": "Overview", "environmentId": env_id, "order": 0,
               "calibration": "reviewed", "camera": overview}]
     for n, pl in enumerate(placements, start=1):
         o = objects[pl["i"]]
@@ -152,7 +152,7 @@ def run_text(text: str, title: str = "", max_objects: int = 12, navigation: str 
     if cockpit.is_cockpit(text):  # a flight deck is modelled, not laid out from a plan
         log("Cockpit recognised: building the modelled cockpit...")
         groups, palette, room, placements, objects = cockpit.build(log)
-        plan = {"title": "Uçak Kokpiti (AI)", "summary": "Yolcu uçağı kokpiti; her kontrolün ayrı hotspotu var."}
+        plan = {"title": "Airplane Cockpit (AI)", "summary": "Airliner cockpit; every control has its own hotspot."}
         return _finish_text(text, title, plan, groups, palette, room, placements, objects, navigation,
                             export_to_studio, log, t0)
     log(f"Writing the scene plan ({vlm.DEFAULT_MODEL}, local Ollama)...")
@@ -174,7 +174,7 @@ def run_text(text: str, title: str = "", max_objects: int = 12, navigation: str 
 
 def _finish_text(text, title, plan, groups, palette, room, placements, objects, navigation, export_to_studio, log, t0):
     from . import lowpoly
-    title = (title or plan.get("title") or "AI Eğitim Sahnesi").strip()[:100]
+    title = (title or plan.get("title") or "AI Training Scene").strip()[:100]
     env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
     out_dir = paths.engine_dir("scenes") / env_id
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
@@ -187,7 +187,7 @@ def _finish_text(text, title, plan, groups, palette, room, placements, objects, 
 
     overview, zones, hotspots, _ = _lowpoly_zones(env_id, room, placements, objects)
     _write_project(out_dir, env_id, title, model_file, sha, navigation, overview, zones, hotspots,
-                   "Yerel AI (Qwen2.5-VL sahne planı + low-poly modelleme)", "Eğitmenin metninden üretildi")
+                   "Local AI (Qwen2.5-VL scene plan + low-poly modelling)", "Generated from the instructor's text")
     (out_dir / "ai_report.json").write_text(json.dumps({
         "created": dt.datetime.now().isoformat(timespec="seconds"), "text": text, "plan": plan,
         "objects": objects, "seconds": round(time.time() - t0, 1)}, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -264,7 +264,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             log("Ollama or the model is not ready; hotspots skipped.")
 
     user_title = (title or "").strip()
-    title = (title or scene_title or "AI Fotoğraf Sahnesi").strip()[:100]
+    title = (title or scene_title or "AI Photo Scene").strip()[:100]
     env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
     scenes_dir = paths.engine_dir("scenes")
     out_dir = scenes_dir / env_id
@@ -277,20 +277,20 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             log("Cockpit recognised: building the modelled cockpit...")
             groups, palette, room, placements, objects = cockpit.build(log)
             if not user_title:  # Qwen's title is English ("Airplane Cockpit")
-                title = "Uçak Kokpiti (AI)"
+                title = "Airplane Cockpit (AI)"
                 env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
                 old_dir, out_dir = out_dir, scenes_dir / env_id
                 (out_dir / "assets").mkdir(parents=True, exist_ok=True)
                 old_dir.joinpath("assets").rmdir()
                 old_dir.rmdir()
                 tmp_glb = out_dir / "assets" / "scene.tmp.glb"
-            summary = ("Yolcu uçağı kokpiti: gösterge paneli, kumanda simitleri, orta konsol, üst panel ve pilot "
-                       "koltukları; her kontrolün ayrı hotspotu var.")
+            summary = ("Airliner cockpit: instrument panel, control yokes, center console, overhead panel and pilot "
+                       "seats; every control has its own hotspot.")
         else:
             log("Low-poly scene is being modelled (room size + object models)...")
             groups, palette, room, placements = lowpoly.build_scene(image, mesh, depth, objects, panorama, log)
             if room.get("theme") == "home" and not user_title:  # Qwen's title is English ("Modern Living Room")
-                title = "Oturma Odası (AI)"
+                title = "Living Room (AI)"
                 env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
                 old_dir, out_dir = out_dir, scenes_dir / env_id
                 (out_dir / "assets").mkdir(parents=True, exist_ok=True)
@@ -312,7 +312,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
         cam = mesh.camera_position()
         fwd = mesh.camera_forward()
         overview = _pose(cam, cam + fwd * 2.0, fov if fov < 100 else 70)
-        zones = [{"id": "overview", "title": "Genel bakış", "environmentId": env_id, "order": 0,
+        zones = [{"id": "overview", "title": "Overview", "environmentId": env_id, "order": 0,
                   "calibration": "reviewed", "camera": overview}]
         for i, o in enumerate(objects, start=1):
             if panorama:
@@ -333,7 +333,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             preview_boxes.append((i, o))
 
     _write_project(out_dir, env_id, title, model_file, sha, navigation, overview, zones, hotspots,
-                   "Yerel AI (Depth Anything V2 + Qwen2.5-VL)", "Eğitmenin kendi fotoğrafı")
+                   "Local AI (Depth Anything V2 + Qwen2.5-VL)", "Instructor's own photo")
     (out_dir / "ai_report.json").write_text(json.dumps({
         "created": dt.datetime.now().isoformat(timespec="seconds"), "photo": os.path.basename(photo_path),
         "summary": summary, "fov": fov, "depth_model": depth_kind, "panorama": panorama,
