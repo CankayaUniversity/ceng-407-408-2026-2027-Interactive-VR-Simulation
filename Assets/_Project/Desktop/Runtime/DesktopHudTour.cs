@@ -724,6 +724,20 @@ namespace WorkplaceStudio.Desktop
                 {
                     yield return Wait(.6f);
                     yield return Shot("studio-08-create");
+                    var videoTab = create.Query<Button>(className: "iris-segment").ToList().FirstOrDefault(b => b.text == "Video");
+                    if (videoTab != null)
+                    {
+                        videoTab.Focus();
+                        using (var tabEvt = NavigationSubmitEvent.GetPooled()) videoTab.SendEvent(tabEvt);
+                        yield return Wait(.6f);
+                        yield return Shot("studio-08b-create-video");
+                        var photoTab = create.Query<Button>(className: "iris-segment").ToList().FirstOrDefault(b => b.text == "Photo");
+                        if (photoTab != null)
+                        {
+                            photoTab.Focus();
+                            using (var tabEvt = NavigationSubmitEvent.GetPooled()) photoTab.SendEvent(tabEvt);
+                        }
+                    }
                     shell.HandleEscape();
                     yield return Wait(.35f);
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, "studio-09-create-closing.png"));
@@ -794,6 +808,16 @@ namespace WorkplaceStudio.Desktop
                 yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);
                 yield return Wait(2.5f);
                 yield return Shot("studio-14-building");
+                shell.HandleEscape();
+                yield return Wait(1f);
+                sceneJob = new SceneJob { Mode = "video", Title = "Student room", Progress = .5, LatestStage = 2, Started = DateTime.Now.AddMinutes(-5) };
+                sceneJob.Stages[1] = new SceneStage { Number = 1, Name = "Choosing frames", Seconds = 12 };
+                sceneJob.Stages[2] = new SceneStage { Number = 2, Name = "Finding the camera path", Seconds = 341 };
+                buildLink.Focus();
+                using (var videoEvt = NavigationSubmitEvent.GetPooled()) buildLink.SendEvent(videoEvt);
+                yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);
+                yield return Wait(2.5f);
+                yield return Shot("studio-14b-building-video");
                 shell.HandleEscape();
                 yield return Wait(1f);
                 sceneJob = null;

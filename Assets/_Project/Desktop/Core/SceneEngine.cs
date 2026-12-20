@@ -15,6 +15,10 @@ namespace WorkplaceStudio.Core
         public const string Variable = "WORKPLACE_SCENE_ENGINE";
         public static readonly string[] FolderNames = { "ai-scene-generator", "ai3d" };
         public static readonly string[] StageNames = { "Form", "Colour", "Material", "Light", "Detail", "Atmosphere", "Camera" };
+        public static readonly string[] VideoStageNames = { "Choosing frames", "Finding the camera path", "Building the room", "Cleaning up", "Making the scene" };
+        // The engine's video2scene/pipeline.py reports these progress values at the end of each step.
+        public static readonly double[] VideoStageEnds = { .03, .30, .90, .96, 1 };
+        public static readonly string[] VideoExtensions = { ".mp4", ".mov" };
 
         public static string Python(string root) => Path.Combine(root, ".venv", "Scripts", "python.exe");
 
@@ -54,6 +58,13 @@ namespace WorkplaceStudio.Core
             var parts = new List<string> { "-m", "web.engine", "run", "--photo", photo, "--mode", atelier ? "atelier" : "fast",
                 "--max-hotspots", Math.Max(1, Math.Min(12, maxHotspots)).ToString(System.Globalization.CultureInfo.InvariantCulture) };
             if (!string.IsNullOrEmpty(requestFile)) { parts.Add("--request-file"); parts.Add(requestFile); }
+            if (!string.IsNullOrWhiteSpace(title)) { parts.Add("--title"); parts.Add(title.Trim()); }
+            return string.Join(" ", parts.Select(Quote));
+        }
+
+        public static string VideoArguments(string video, string title)
+        {
+            var parts = new List<string> { "-m", "web.engine", "run", "--mode", "video", "--video", video };
             if (!string.IsNullOrWhiteSpace(title)) { parts.Add("--title"); parts.Add(title.Trim()); }
             return string.Join(" ", parts.Select(Quote));
         }

@@ -34,7 +34,7 @@ namespace WorkplaceStudio.Desktop
         SceneForge forge; VisualElement forgeOverlay; Label forgeNumber, forgeName, forgeVoice;
         // The engine's status check (python -m web.engine status), run once per engine folder; written from a worker
         // thread and read by the screens.
-        volatile bool engineChecking, engineChecked, atelierReady;
+        volatile bool engineChecking, engineChecked, atelierReady, videoTools;
         volatile string engineCheckedRoot, engineAi;
         // The status check's process while it runs; leaving play mode or quitting stops it, so its thread never waits.
         volatile Process engineStatusProcess;
@@ -92,8 +92,7 @@ namespace WorkplaceStudio.Desktop
                 return;
             }
             if (create == null || !create.IsOpen || JobRunning) return;
-            var photo = files.FirstOrDefault(f => new[] { ".jpg", ".jpeg", ".png" }.Contains(Path.GetExtension(f).ToLowerInvariant())) ?? files.FirstOrDefault();
-            if (photo != null) create.UsePhoto(photo);
+            create.UseFiles(files);
         }
 
         public string EngineRoot => SceneEngineRoot();
@@ -109,7 +108,7 @@ namespace WorkplaceStudio.Desktop
             if (root == null || (!again && engineChecked && engineCheckedRoot == root)) { if (done != null) mainThread.Enqueue(done); return; }
             lock (engineWaiting) { if (done != null) engineWaiting.Add(done); }
             if (engineChecking) return;
-            engineChecking = true; engineChecked = false; atelierReady = false;
+            engineChecking = true; engineChecked = false; atelierReady = false; videoTools = false;
             var info = new ProcessStartInfo(SceneEngine.Python(root), "-m web.engine status")
             {
                 WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
@@ -118,7 +117,7 @@ namespace WorkplaceStudio.Desktop
             StudioPaths.PassTo(info);
             System.Threading.Tasks.Task.Run(() =>
             {
-                bool ready = false; string ai = null;
+                bool ready = false, hasVideoTools = false; string ai = null;
                 try
                 {
                     using var process = new Process { StartInfo = info };
@@ -132,11 +131,12 @@ namespace WorkplaceStudio.Desktop
                     string text; lock (output) text = output.ToString();
                     var status = JObject.Parse(text.Trim().Split('\n').Last());
                     ready = (string)status["atelier"]?["state"] == "ready";
+                    hasVideoTools = (bool?)status["videoTools"] ?? false;
                     if ((string)status["ai"] == "ready") ai = (string)status["model"];
                 }
                 catch (Exception) { }
                 finally { engineStatusProcess = null; }
-                atelierReady = ready; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
+                atelierReady = ready; videoTools = hasVideoTools; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
                 lock (engineWaiting) { foreach (var waiting in engineWaiting) mainThread.Enqueue(waiting); engineWaiting.Clear(); }
                 // Rebuild and Revise wait on this check: the scenes' buttons follow it.
                 mainThread.Enqueue(() => { if (!destroyed) home?.Library.UpdateActions(); });
@@ -166,6 +166,13 @@ namespace WorkplaceStudio.Desktop
             catch (Exception error) { ShowNotice("Could not open the file picker", error.Message); return null; }
         }
 
+        public string PickVideo()
+        {
+            navigation.ReleasePointer();
+            try { return WindowsFileDialog.OpenRoomVideo(); }
+            catch (Exception error) { ShowNotice("Could not open the file picker", error.Message); return null; }
+        }
+
         bool IStudioHost.ImportModel() => ImportModel();
         public bool OpenProjectFolder() => OpenProject();
 
@@ -175,6 +182,20 @@ namespace WorkplaceStudio.Desktop
         {
             if (JobRunning || string.IsNullOrEmpty(photo)) return;
             GuardChanges(() => { sceneHeading = null; StartFromPhoto(photo, request, atelier, "", null, 1); });
+        }
+
+        // Video capture writes no source/ folder because Rebuild and Revise work from a photo.
+        public void StartVideoJob(string video, string title)
+        {
+            if (JobRunning || string.IsNullOrEmpty(video)) return;
+            var trimmed = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+            GuardChanges(() =>
+            {
+                sceneHeading = trimmed == null ? "Building a room" : null;
+                scenePhoto = null; sceneRequest = ""; sceneRequestFile = null; sceneSources = null;
+                if (!StartSceneProcess(SceneEngine.VideoArguments(video, trimmed), new SceneJob { Mode = "video", Title = trimmed })) return;
+                OpenCreate(root.worldBound.center);
+            });
         }
 
         // Revise opens over the library from the scene's Revise button; one window per scene, made again each time.
@@ -331,7 +352,7 @@ namespace WorkplaceStudio.Desktop
                 if (sceneJob.Succeeded)
                 {
                     SaveJobSources();
-                    create?.ClearPhoto();
+                    create?.Clear();
                     RefreshScenes();
                     Message("Scene ready: " + sceneJob.Title);
                 }
@@ -381,7 +402,8 @@ namespace WorkplaceStudio.Desktop
             if (string.IsNullOrEmpty(folder)) return;
             var entry = scenes.FirstOrDefault(s => s.IsUserScene && SceneKeys.Same(s.Key, SceneKeys.Folder(folder)));
             sceneOpen = false;
-            if (entry != null) Forget(EnterScene(entry, settings.playBuild ? EnterMode.WatchBuild : EnterMode.Open));
+            var mode = sceneJob?.Mode != "video" && settings.playBuild ? EnterMode.WatchBuild : EnterMode.Open;
+            if (entry != null) Forget(EnterScene(entry, mode));
             else OpenGenerated(folder);
         }
 
@@ -401,10 +423,11 @@ namespace WorkplaceStudio.Desktop
                 }
                 var actions = Box("actions"); dashboard.Add(actions);
                 bool found = !string.IsNullOrEmpty(sceneJob.StudioFolder) && File.Exists(Path.Combine(sceneJob.StudioFolder, "project.json"));
-                var open = Button(settings.playBuild ? "Open and watch it build" : "Open the scene", OpenNewScene, "primary");
+                bool video = sceneJob.Mode == "video";
+                var open = Button(!video && settings.playBuild ? "Open and watch it build" : "Open the scene", OpenNewScene, "primary");
                 open.SetEnabled(found); actions.Add(open);
                 Button another = null;
-                another = Button("New photo", () => ResetPhotoScene(another));
+                another = Button(video ? "New video" : "New photo", () => ResetPhotoScene(another));
                 actions.Add(another);
                 if (!found) dashboard.Add(Label("The project folder was not found: " + sceneJob.StudioFolder, "muted"));
             }
@@ -440,7 +463,7 @@ namespace WorkplaceStudio.Desktop
             var voices = sceneJob?.Stages.Values.ToDictionary(s => s.Number - 1, s => s.Voice) ?? new System.Collections.Generic.Dictionary<int, string>();
             await Open(saved, LocalPaths.Resolve(folder, saved.modelFile), folder);
             if (environment == null || !ReferenceEquals(project, saved) || destroyed) return;
-            PlayForge(voices);
+            if (sceneJob?.Mode != "video") PlayForge(voices);
         }
 
         void PlayForge(System.Collections.Generic.IDictionary<int, string> voices)

@@ -57,9 +57,9 @@ Cockpit model and dial geometry
 
 Scene screen / Studio UI logic
 - `HomeLines` (`All`, `Next(saved)`) (`HomeLines.cs`).
-- `SceneEngine` (`Locate`, `IsEngine`, `Python`, `Arguments`, `ReviseArguments`, `CanRevise`, `Quote`, `Variable = "WORKPLACE_SCENE_ENGINE"`), `SceneJob` (`Apply`, `Exited`), `SceneStage` (`SceneEngine.cs`).
+- `SceneEngine` (`Locate`, `IsEngine`, `Python`, `Arguments`, `VideoArguments`, `ReviseArguments`, `CanRevise`, `Quote`, `VideoStageNames`, `VideoStageEnds`, `VideoExtensions`, `Variable = "WORKPLACE_SCENE_ENGINE"`), `SceneJob` (`Apply`, `Exited`), `SceneStage` (`SceneEngine.cs`).
 - `SceneLibrary.Build / KindOf / Details / Opened / KindText / Ago`, `SceneEntry`, `SceneKind`, `HomeBackdrop.Choose` (`SceneLibrary.cs`).
-- `SceneActions.For`, `EngineState`, `SceneAction`, `ActionState` (`SceneActions.cs`).
+- `SceneActions.For`, `EngineState` (with `VideoTools`; `SceneKind.Captured` offers only `Open`, `EditPoints`, `Rename`, `Delete`), `SceneAction`, `ActionState` (`SceneActions.cs`).
 - `SceneVersions.Next / Rebuilt / BaseOf / VersionOf` (`SceneVersions.cs`).
 - `PointClusters.Group`, `MarkerCluster`, `PointMoveKind`, `PointMove.Choose`, `ClusterApproach.For`, `PointOrder.For` (`ScenePoints.cs`).
 - `Easing`, `CloseUpPose` (`For`, `Framed`, `Project`, `InFrame`) (`StudioCamera.cs`).

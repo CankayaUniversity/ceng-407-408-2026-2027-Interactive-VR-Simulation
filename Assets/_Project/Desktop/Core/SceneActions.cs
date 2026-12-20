@@ -8,6 +8,7 @@ namespace WorkplaceStudio.Core
     public sealed class EngineState
     {
         public bool Found, Checked, AtelierReady, JobRunning;
+        public bool VideoTools;             // COLMAP and Brush are installed, known after the check
         public string Root;                 // the engine folder, when found
         public string AiDirector;           // the engine's AI director model, or null when it is off (after the check)
 
@@ -54,9 +55,11 @@ namespace WorkplaceStudio.Core
             switch (action)
             {
                 case SceneAction.Open:
-                case SceneAction.WatchBuild:
                 case SceneAction.EditPoints:
                     state.Visible = state.Enabled = true;
+                    break;
+                case SceneAction.WatchBuild:
+                    state.Visible = state.Enabled = entry.Kind != SceneKind.Captured;
                     break;
                 case SceneAction.Rename:
                 case SceneAction.Delete:
@@ -67,7 +70,7 @@ namespace WorkplaceStudio.Core
                     Gate(state, engine, needsAtelier: true);
                     break;
                 case SceneAction.Rebuild:
-                    state.Visible = entry.SourcePhoto != null && engine.Found;
+                    state.Visible = entry.Kind != SceneKind.Captured && entry.SourcePhoto != null && engine.Found;
                     Gate(state, engine, needsAtelier: entry.Kind == SceneKind.Atelier);
                     break;
             }

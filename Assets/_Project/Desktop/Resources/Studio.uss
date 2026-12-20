@@ -424,6 +424,7 @@
 .install-actions { flex-direction: row; justify-content: flex-end; margin-top: 20px; flex-shrink: 0; }
 
 .create-form, .create-building { flex-direction: column; }
+.create-tabs { margin-bottom: 20px; }
 .create-media-block { margin-bottom: 24px; }
 .create-error-row { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0 12px 0; padding: 8px 12px 8px 14px; border-radius: 8px; border-width: 1px; border-color: var(--negative); background-color: var(--card); }
 .create-error-main { flex-direction: row; align-items: center; flex-grow: 1; flex-shrink: 1; min-width: 0; margin-right: 12px; }
@@ -431,16 +432,18 @@
 .create-error-text { margin: 0; padding: 0; color: var(--text); font-size: 14px; white-space: normal; flex-shrink: 1; }
 .create-drop-area { width: 100%; height: 200px; border-radius: 12px; border-width: 1px; border-color: var(--dashed); background-color: var(--card); align-items: center; justify-content: center; padding: 24px; }
 .create-drop-icon { color: var(--text-2); margin-bottom: 12px; }
-.create-drop-title { -unity-font-style: bold; margin: 0 0 12px 0; padding: 0; color: var(--text); font-size: 15px; }
+.create-drop-title { -unity-font-style: bold; margin: 0 0 12px 0; padding: 0; color: var(--text); font-size: 15px; white-space: normal; -unity-text-align: middle-center; }
 .create-media-tray { flex-shrink: 0; }
 .create-media-tray .unity-scroll-view__content-container { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; }
 .media-thumb-wrap { width: 120px; flex-shrink: 0; flex-direction: column; margin-right: 12px; }
 .media-thumb { position: relative; width: 120px; height: 80px; border-radius: 12px; overflow: hidden; background-color: var(--deepest); border-width: 1px; border-color: var(--hairline); flex-shrink: 0; }
 .media-thumb--invalid { border-color: var(--negative); background-color: var(--card); align-items: center; justify-content: center; }
+.media-thumb--video { background-color: var(--card); align-items: center; justify-content: center; }
+.media-thumb-video-icon { color: var(--text-2); }
 .media-thumb-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .media-thumb-invalid-badge { width: 28px; height: 28px; border-radius: 14px; background-color: var(--raised); border-width: 1px; border-color: var(--hairline); align-items: center; justify-content: center; }
 .media-thumb-invalid-icon { color: var(--negative); }
-.media-thumb-caption { margin: 6px 0 0 0; padding: 0; color: var(--text-3); font-size: 13px; white-space: normal; }
+.media-thumb-caption, .media-thumb-name { margin: 6px 0 0 0; padding: 0; color: var(--text-3); font-size: 13px; white-space: normal; }
 .thumb-remove { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; border-width: 1px; border-color: rgba(238, 240, 245, 0.18); border-radius: 8px; background-color: rgba(7, 8, 13, 0.86); color: var(--scrim-text); align-items: center; justify-content: center; } /* scrim */
 .thumb-remove:hover { background-color: rgba(7, 8, 13, 0.96); border-color: var(--scrim-text-2); color: var(--scrim-text); } /* scrim */
 .thumb-remove:focus, .thumb-remove:focus:hover { background-color: rgba(7, 8, 13, 0.96); border-width: 2px; border-color: var(--accent); color: var(--scrim-text); } /* scrim */
@@ -457,13 +460,15 @@
 .create-request .unity-base-text-field__input { min-height: 84px; padding: 12px 16px; border-width: 1px; border-radius: 8px; border-color: var(--hairline); background-color: var(--card); color: var(--text); font-size: 14px; -unity-text-align: upper-left; white-space: normal; }
 .create-request:focus .unity-base-text-field__input, .create-request .unity-base-text-field__input:focus { border-width: 2px; border-color: var(--accent); padding: 11px 15px; }
 .create-request .unity-base-text-field__input--placeholder { color: var(--text-3); }
+.create-name .unity-base-text-field__input { min-height: 44px; height: 44px; padding: 0 16px; -unity-text-align: middle-left; white-space: nowrap; }
+.create-name:focus .unity-base-text-field__input, .create-name .unity-base-text-field__input:focus { padding: 0 15px; }
 .iris-segments { flex-direction: row; align-self: flex-start; padding: 4px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); }
 .iris-segment { -unity-font-style: bold; height: 36px; margin: 0 2px; min-height: 0; padding: 0 16px; border-width: 1px; border-radius: 8px; border-color: transparent; background-color: transparent; color: var(--text-2); font-size: 15px; }
 .iris-segment:hover, .iris-segment:active { border-color: transparent; background-color: transparent; color: var(--text); }
 .iris-segment:focus, .iris-segment:focus:hover { border-width: 2px; border-color: var(--accent); padding: 0 15px; background-color: transparent; color: var(--text); }
 .iris-segment--on, .iris-segment--on:hover { border-color: var(--hairline); background-color: var(--raised); color: var(--text); -unity-font-style: bold; padding-left: 28px; background-image: url("project://database/Assets/_Project/Desktop/Resources/Dot.png"); background-repeat: no-repeat; background-position: left 12px center; background-size: 6px 6px; -unity-background-image-tint-color: var(--accent); }
 .iris-segment--on:focus, .iris-segment--on:focus:hover { border-width: 2px; border-color: var(--accent); background-color: var(--raised); color: var(--text); -unity-font-style: bold; padding: 0 15px 0 27px; background-image: url("project://database/Assets/_Project/Desktop/Resources/Dot.png"); background-repeat: no-repeat; background-position: left 11px center; background-size: 6px 6px; -unity-background-image-tint-color: var(--accent); }
-.create-mode-hint { margin: 8px 0 0 0; padding: 0; color: var(--text-2); font-size: 14px; }
+.create-mode-hint { margin: 8px 0 0 0; padding: 0; color: var(--text-2); font-size: 14px; white-space: normal; }
 .create-foot { flex-direction: row; align-items: center; margin-top: 28px; }
 .create-window .create-foot { justify-content: space-between; }
 .create-reason { flex-shrink: 1; margin: 0 0 0 24px; padding: 0; color: var(--text-2); font-size: 14px; white-space: normal; }

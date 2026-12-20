@@ -400,6 +400,9 @@ static partial class Program
             var broken = new SceneEntry { Kind = SceneKind.Fast, Folder = "\\P\\b", Problem = "Needs repair: x", SourcePhoto = "\\P\\b\\source\\photo.jpg" };
             Check(SceneActions.For(broken, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open, SceneAction.Delete }));
             Check(SceneActions.For(new SceneEntry { Kind = SceneKind.Team, Problem = "Needs repair: x" }, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open }));
+            var captured = new SceneEntry { Kind = SceneKind.Captured, Folder = "\\P\\c", SourcePhoto = "\\P\\c\\source\\photo.jpg" };
+            Check(SceneActions.For(captured, ready).Where(x => x.Visible).Select(x => x.Action)
+                .SequenceEqual(new[] { SceneAction.Open, SceneAction.EditPoints, SceneAction.Rename, SceneAction.Delete }));
         });
         Test("library versions come from build.json, then from the title", () =>
         {
@@ -531,6 +534,26 @@ static partial class Program
             Check(job.Succeeded && job.JobFolder == "/E/output/_atelier/abc" && job.Dropped.SequenceEqual(new[] { "Bed", "Lamp" }));
             var plain = new SceneJob(); plain.Apply("{\"type\":\"result\",\"title\":\"x\",\"studio_dir\":\"/P/x\"}");
             Check(plain.Dropped.Count == 0 && plain.JobFolder == null && new SceneJob().Dropped.Count == 0);
+        });
+        Test("video command line quotes paths and omits a blank title", () =>
+        {
+            Check(SceneEngine.VideoArguments(@"\V\my room.mp4", "Student room") ==
+                  "-m web.engine run --mode video --video \"\\V\\my room.mp4\" --title \"Student room\"");
+            Check(SceneEngine.VideoArguments(@"\V\my room.mp4", "   ") ==
+                  "-m web.engine run --mode video --video \"\\V\\my room.mp4\"");
+            Check(SceneEngine.VideoArguments(@"\V\room.mov", null) ==
+                  "-m web.engine run --mode video --video \\V\\room.mov");
+        });
+        Test("a video job records five stages, voice and the folder without job_dir", () =>
+        {
+            var job = new SceneJob { Mode = "video" };
+            for (int n = 1; n <= 5; n++)
+                job.Apply("{\"type\":\"stage_shot\",\"stage\":" + n + ",\"name\":\"" + SceneEngine.VideoStageNames[n - 1] + "\",\"seconds\":" + (n * 10) + "}");
+            job.Apply("{\"type\":\"voice\",\"text\":\"Cleaning up the room\"}");
+            job.Apply("{\"type\":\"result\",\"title\":\"Student room\",\"studio_dir\":\"/P/room\"}");
+            job.Exited(0);
+            Check(job.Finished && job.Succeeded && job.Stages.Count == 5 && job.LatestStage == 5);
+            Check(job.Voice == "Cleaning up the room" && job.StudioFolder == "/P/room" && job.JobFolder == null && job.Progress == 1);
         });
     }
 

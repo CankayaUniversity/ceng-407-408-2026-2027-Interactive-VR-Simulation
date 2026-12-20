@@ -16,6 +16,8 @@ namespace WorkplaceStudio.Desktop
 
         public static string OpenVideo() => SelectFile("Choose a hotspot video", "Video files\0" + HotspotVideo.FileFilter + "\0\0");
 
+        public static string OpenRoomVideo() => SelectFile("Choose a video of one room", "Videos\0*.mp4;*.mov\0\0");
+
         static string SelectFile(string title, string filter)
         {
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN

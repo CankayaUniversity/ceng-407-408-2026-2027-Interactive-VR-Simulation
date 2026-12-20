@@ -61,6 +61,7 @@ namespace WorkplaceStudio.Desktop
             scroll.Add(Step("2.", "Quick mode: install Ollama into the ollama folder there and pull the model qwen2.5vl:3b (steps in README_TR.md)."));
             scroll.Add(Step("3.", "Detailed mode: sign in to Claude Code (run claude, then /login) and install Blender 5.2."));
             scroll.Add(Step("4.", @"In Settings, under Default mode for new scenes, press Engine folder: Change… and choose web\engine.py."));
+            scroll.Add(Step("5.", @"Rooms from a video: run desktop-tools\Get-VideoTools.ps1 once. It downloads COLMAP and Brush into the tools folder."));
 
             Func<bool> escapeHandler = null;
             void Close()

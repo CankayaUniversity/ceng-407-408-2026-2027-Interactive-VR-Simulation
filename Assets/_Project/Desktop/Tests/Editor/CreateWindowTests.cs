@@ -145,7 +145,7 @@ namespace WorkplaceStudio.Tests
             yield return LoadStudio();
             yield return OpenCreateWindow();
             var window = ui.Q<CreateWindow>();
-            var segments = window.Query<Button>(className: "iris-segment").ToList();
+            var segments = window.Query(className: "iris-segments").ToList().Last().Query<Button>(className: "iris-segment").ToList();
             Assert.That(segments.Select(s => s.text).ToArray(), Is.EqualTo(new[] { "Detailed · about 15 min", "Quick · about 1 min" }));
             Assert.That(segments[0].ClassListContains("iris-segment--on"), Is.True);
             Assert.That(segments[1].ClassListContains("iris-segment--on"), Is.False);
@@ -257,12 +257,13 @@ namespace WorkplaceStudio.Tests
                 Assert.That(overlay.Q<Label>(className: "install-title")?.text, Is.EqualTo("Install the scene engine"));
 
                 var steps = overlay.Query(className: "install-step").ToList();
-                Assert.That(steps.Count, Is.EqualTo(4));
+                Assert.That(steps.Count, Is.EqualTo(5));
                 var stepTexts = steps.Select(s => s.Query<Label>().ToList().Last().text).ToList();
                 Assert.That(stepTexts[0], Does.StartWith("Open a terminal in the ai-scene-generator folder and run:"));
                 Assert.That(stepTexts[1], Does.StartWith("Quick mode:").And.Contain("qwen2.5vl:3b"));
                 Assert.That(stepTexts[2], Does.StartWith("Detailed mode:").And.Contain("Blender 5.2"));
                 Assert.That(stepTexts[3], Does.StartWith("In Settings, under Default mode for new scenes,").And.Contain(@"web\engine.py"));
+                Assert.That(stepTexts[4], Does.StartWith("Rooms from a video:").And.Contain(@"desktop-tools\Get-VideoTools.ps1"));
 
                 var commands = overlay.Query<TextField>(className: "install-command").ToList();
                 Assert.That(commands.Count, Is.EqualTo(3));
@@ -321,6 +322,144 @@ namespace WorkplaceStudio.Tests
                 stub.Job.Voice = line;
                 updateBuilding.Invoke(window, new object[] { stub.Job });
                 Assert.That(voiceRow.style.display == DisplayStyle.None, Is.True);
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
+        [UnityTest] public IEnumerator VideoTabSwapsTheFieldsAndKeepsThePhoto()
+        {
+            yield return new EnterPlayMode();
+            yield return VideoTabSwapsTheFieldsAndKeepsThePhotoInPlayMode();
+        }
+
+        IEnumerator VideoTabSwapsTheFieldsAndKeepsThePhotoInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var jpg = WriteTestJpg("room.jpg");
+            Assert.That(window.UsePhoto(jpg), Is.True);
+            yield return null;
+
+            var tabs = window.Query<Button>(className: "iris-segment").ToList();
+            Press(tabs.First(b => b.text == "Video"));
+            yield return null;
+
+            Assert.That(window.VideoMode, Is.True);
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "create-name")), Is.True);
+            Assert.That(UiTestHelpers.IsShown(window.Query<Label>().ToList().First(l => l.text == "Built on this computer")), Is.True);
+            Assert.That(UiTestHelpers.IsShown(window.Query(className: "iris-segments").ToList()[1]), Is.False);
+            Assert.That(UiTestHelpers.IsShown(window.Query<TextField>(className: "create-request").ToList().First(f => !f.ClassListContains("create-name"))), Is.False);
+            var start = window.Q<Button>("create-start");
+            Assert.That(start.enabledSelf, Is.False);
+            Assert.That(window.Q<Label>(className: "create-reason").text, Is.EqualTo("Add a video to start."));
+
+            Press(tabs.First(b => b.text == "Photo"));
+            yield return null;
+            Assert.That(window.VideoMode, Is.False);
+            Assert.That(window.Photo, Is.EqualTo(jpg));
+            Assert.That(UiTestHelpers.IsShown(window.Q(className: "create-media-tray")), Is.True);
+            Assert.That(start.enabledSelf, Is.True);
+        }
+
+        [UnityTest] public IEnumerator DroppedVideoOpensTheVideoTab()
+        {
+            yield return new EnterPlayMode();
+            yield return DroppedVideoOpensTheVideoTabInPlayMode();
+        }
+
+        IEnumerator DroppedVideoOpensTheVideoTabInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return OpenCreateWindow();
+            var window = ui.Q<CreateWindow>();
+            var mp4 = Path.Combine(dataFolder, "walk.mp4");
+            File.WriteAllBytes(mp4, new byte[] { 1, 2, 3, 4 });
+            window.UseFiles(new[] { mp4 });
+            yield return null;
+
+            Assert.That(window.VideoMode, Is.True);
+            var caption = window.Q<Label>(className: "media-thumb-name");
+            Assert.That(UiTestHelpers.IsShown(caption), Is.True);
+            Assert.That(caption.text, Is.EqualTo("walk.mp4"));
+            Assert.That(window.Q<Button>("create-start").enabledSelf, Is.True);
+
+            var bad = Path.Combine(dataFolder, "bad.webp");
+            File.WriteAllBytes(bad, new byte[] { 1, 2, 3, 4 });
+            window.UseFiles(new[] { bad });
+            yield return null;
+            Assert.That(window.VideoMode, Is.True);
+            Assert.That(window.Q<Label>(className: "create-error-text").text, Does.Contain("Use MP4 or MOV."));
+
+            var jpg = WriteTestJpg("back.jpg");
+            window.UseFiles(new[] { jpg });
+            yield return null;
+            Assert.That(window.VideoMode, Is.False);
+            Assert.That(window.Photo, Is.EqualTo(jpg));
+        }
+
+        [Test] public void MissingVideoToolsLockTheStart()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                stub.Engine.VideoTools = false;
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                PressButton(window.Query<Button>(className: "iris-segment").ToList().First(b => b.text == "Video"));
+                Assert.That(window.VideoMode, Is.True);
+                Assert.That(window.Q<Button>("create-start").enabledSelf, Is.False);
+                Assert.That(window.Q<Label>(className: "create-reason").text, Is.EqualTo("The video tools are not installed."));
+                var banner = window.Q(className: "engine-banner");
+                Assert.That(banner.style.display != DisplayStyle.None, Is.True);
+                Assert.That(banner.Q<Label>(className: "engine-banner-text").text, Is.EqualTo("The video tools were not found."));
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
+        [Test] public void VideoJobShowsFiveSteps()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                stub.Job = new SceneJob
+                {
+                    Mode = "video", Title = "Student room", Progress = 0.5,
+                    Started = new DateTime(2026, 12, 19, 14, 2, 0), LatestStage = 2
+                };
+                stub.Job.Stages[1] = new SceneStage { Number = 1, Name = "Choosing frames", Seconds = 12 };
+                stub.Job.Stages[2] = new SceneStage { Number = 2, Name = "Finding the camera path", Seconds = 341 };
+                stub.JobRunning = true;
+
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                Assert.That(window.ShowingBuilding, Is.True);
+                Assert.That(window.Q<Label>(className: "iris-title").text, Is.EqualTo("Building Student room"));
+                Assert.That(window.Q<Label>(className: "create-build-sub").text, Does.StartWith("Video · started"));
+                Assert.That(window.Q<Label>(className: "iris-picture-caption").text, Is.EqualTo("Step 2 of 5 · Finding the camera path"));
+                Assert.That(HomeScreen.NewSceneText(stub.Job), Is.EqualTo("Building · step 3 of 5"));
+                var rows = window.Query(className: "create-layer-row").ToList().Where(r => r.style.display != DisplayStyle.None).ToList();
+                Assert.That(rows.Count, Is.EqualTo(5));
+                Assert.That(rows.Select(r => r.Q<Label>(className: "create-layer-name").text).ToArray(), Is.EqualTo(SceneEngine.VideoStageNames));
+                Assert.That(rows[0].ClassListContains("create-layer-row--done"), Is.True);
+                Assert.That(rows[1].ClassListContains("create-layer-row--done"), Is.True);
+                Assert.That(rows[2].ClassListContains("create-layer-row--current"), Is.True);
             }
             finally
             {
@@ -397,7 +536,7 @@ namespace WorkplaceStudio.Tests
             public StudioSettings Settings { get; } = new StudioSettings { reduceMotion = true };
             public IReadOnlyList<SceneEntry> Scenes { get; } = Array.Empty<SceneEntry>();
             public RecentScenes Recent { get; } = new RecentScenes();
-            public EngineState Engine { get; } = new EngineState { Found = true, Checked = true, AtelierReady = true };
+            public EngineState Engine { get; } = new EngineState { Found = true, Checked = true, AtelierReady = true, VideoTools = true };
             public SceneEntry Backdrop => null;
             public TrainingProject BackdropProject => null;
             public bool JobRunning { get; set; }
@@ -426,9 +565,11 @@ namespace WorkplaceStudio.Tests
             public void SaveSettings() { }
             public bool LocateEngine() => false;
             public string PickPhoto() => null;
+            public string PickVideo() => null;
             public bool ImportModel() => false;
             public bool OpenProjectFolder() => false;
             public void StartPhotoJob(string photo, string request, bool atelier) { }
+            public void StartVideoJob(string video, string title) { }
             public void StartRebuild(SceneEntry scene) { }
             public void ShowRevise(SceneEntry scene, VisualElement from) { }
             public void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos) { }
