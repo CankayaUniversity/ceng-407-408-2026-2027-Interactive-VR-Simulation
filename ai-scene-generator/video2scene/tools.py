@@ -89,6 +89,7 @@ def run(cmd: list[str], log_path: Path, env: dict | None = None, tick=None, ever
             stdout=log_file,
             stderr=subprocess.STDOUT,
             env=merged,
+            cwd=log_path.parent,  # Brush writes its tuning cache where it starts, which was the app's own code folder
             creationflags=_no_window_flag(),
         )
         with _LOCK:
