@@ -25,7 +25,7 @@ namespace WorkplaceStudio.Desktop
         readonly ConcurrentQueue<string> sceneLines = new ConcurrentQueue<string>();
         readonly ConcurrentQueue<int> sceneExit = new ConcurrentQueue<int>();
         IVisualElementScheduledItem scenePump;
-        string scenePhoto, sceneRequest = "", sceneRequestFile, sceneJobRoot;
+        string scenePhoto, sceneRequest = "", sceneRequestFile;
         bool sceneOpen;
         // What the finished job leaves in the project's source/ folder: filled in when it starts, completed at the end.
         SceneJobSources sceneSources;
@@ -115,6 +115,7 @@ namespace WorkplaceStudio.Desktop
                 WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
             };
+            StudioPaths.PassTo(info);
             System.Threading.Tasks.Task.Run(() =>
             {
                 bool ready = false; string ai = null;
@@ -267,7 +268,8 @@ namespace WorkplaceStudio.Desktop
                 };
                 info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
                 info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
-                sceneJob = job; sceneJobRoot = engineRoot;
+                StudioPaths.PassTo(info);
+                sceneJob = job;
                 while (sceneLines.TryDequeue(out _)) { }
                 while (sceneExit.TryDequeue(out _)) { }
                 var process = new Process { StartInfo = info, EnableRaisingEvents = true };
@@ -362,8 +364,7 @@ namespace WorkplaceStudio.Desktop
                 sceneSources.Mode = sceneJob.Mode ?? sceneSources.Mode;
                 sceneSources.JobId = sceneJob.JobId;
                 sceneSources.Stages = sceneJob.Stages.Values.ToList();
-                sceneSources.JobFolder = sceneJob.JobFolder ?? (sceneJob.JobId != null && sceneJobRoot != null
-                    ? Path.Combine(sceneJobRoot, "output", "_atelier", sceneJob.JobId) : null);
+                sceneSources.JobFolder = sceneJob.JobFolder;
                 SceneSource.SaveFromJob(sceneJob.StudioFolder, sceneSources);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException)

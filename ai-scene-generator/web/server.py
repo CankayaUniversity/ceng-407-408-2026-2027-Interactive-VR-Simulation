@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import struct
 import sys
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import paths  # noqa: E402
 import photo2scene  # noqa: E402,F401  (sets offline/telemetry environment first)
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
@@ -28,8 +30,6 @@ from .jobs import Job, JobQueue  # noqa: E402
 
 load_local_env()
 STATIC = Path(__file__).resolve().parent / "static"
-OUTPUT = ROOT / "output"
-UPLOADS = OUTPUT / "_uploads"
 ENV_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
 FILES = {"depth_preview.png", "hotspots_preview.jpg", "thumb.jpg"} | {f"stage_{n}.jpg" for n in range(1, 8)}
 MAX_UPLOAD = 30 * 1024 * 1024
@@ -92,7 +92,8 @@ def _ollama_ready() -> bool:
 def health():
     ai = director.status()
     return {"ai": ai["status"], "provider": ai["provider"], "model": ai["model"] if ai["status"] == "ready" else "",
-            "localVision": _ollama_ready(), "queue": queue.pending.qsize(), "atelier": atelier.status()}
+            "localVision": _ollama_ready(), "queue": queue.pending.qsize(), "atelier": atelier.status(),
+            "outputDir": str(paths.engine_dir("scenes"))}
 
 
 @app.post("/api/atelier/probe")
@@ -104,7 +105,7 @@ async def atelier_probe():
 def atelier_stage(job_id: str, n: int):
     if not re.fullmatch(r"[0-9a-f]{12}", job_id) or not 1 <= n <= 7:
         raise HTTPException(404)
-    path = atelier.JOBS / job_id / "stages" / f"{n}.jpg"
+    path = paths.engine_dir("jobs") / job_id / "stages" / f"{n}.jpg"
     if not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, media_type="image/jpeg")
@@ -184,13 +185,22 @@ async def delete_key(provider: str):
     return _settings_view()
 
 
+def _scene_folders():
+    new = paths.engine_dir("scenes")
+    yield new
+    old = ROOT / "output"
+    if os.path.normcase(os.path.abspath(old)) != os.path.normcase(os.path.abspath(new)):
+        yield old
+
+
 def _project_dir(env_id: str) -> Path:
     if not ENV_ID.match(env_id):
         raise HTTPException(404)
-    folder = OUTPUT / env_id
-    if not (folder / "project.json").is_file():
-        raise HTTPException(404)
-    return folder
+    for root in _scene_folders():
+        folder = root / env_id
+        if (folder / "project.json").is_file():
+            return folder
+    raise HTTPException(404)
 
 
 _glb_cache: dict[str, tuple[float, int]] = {}
@@ -211,26 +221,33 @@ def _node_count(glb: Path) -> int:
 @app.get("/api/library")
 def library():
     items = []
-    for folder in OUTPUT.iterdir():
-        project_file = folder / "project.json"
-        if not folder.is_dir() or not ENV_ID.match(folder.name) or not project_file.is_file():
+    seen_ids = set()
+    for root in _scene_folders():
+        if not root.is_dir():
             continue
-        try:
-            project = json.loads(project_file.read_text(encoding="utf-8"))
-            glb = folder / project["modelFile"]
-            nodes = _node_count(glb)
-        except Exception:
-            continue
-        if nodes < 3:  # photo-on-depth-mesh scenes have one node; they do not stage well
-            continue
-        medium = "medium-poly" in folder.name
-        thumb = next((n for n in ("thumb.jpg", "hotspots_preview.jpg") if (folder / n).is_file()), "")
-        items.append({
-            "id": folder.name, "title": project["title"], "kind": "medium-poly" if medium else "low-poly",
-            "hotspots": len(project["editor"]["hotspots"]), "zones": len(project["editor"]["zones"]),
-            "nodes": nodes, "mb": round(glb.stat().st_size / 1e6, 1), "modified": project_file.stat().st_mtime,
-            "thumb": f"/api/projects/{folder.name}/file/{thumb}" if thumb else "",
-        })
+        for folder in root.iterdir():
+            project_file = folder / "project.json"
+            if not folder.is_dir() or not ENV_ID.match(folder.name) or not project_file.is_file():
+                continue
+            if folder.name in seen_ids:
+                continue
+            seen_ids.add(folder.name)
+            try:
+                project = json.loads(project_file.read_text(encoding="utf-8"))
+                glb = folder / project["modelFile"]
+                nodes = _node_count(glb)
+            except Exception:
+                continue
+            if nodes < 3:  # photo-on-depth-mesh scenes have one node; they do not stage well
+                continue
+            medium = "medium-poly" in folder.name
+            thumb = next((n for n in ("thumb.jpg", "hotspots_preview.jpg") if (folder / n).is_file()), "")
+            items.append({
+                "id": folder.name, "title": project["title"], "kind": "medium-poly" if medium else "low-poly",
+                "hotspots": len(project["editor"]["hotspots"]), "zones": len(project["editor"]["zones"]),
+                "nodes": nodes, "mb": round(glb.stat().st_size / 1e6, 1), "modified": project_file.stat().st_mtime,
+                "thumb": f"/api/projects/{folder.name}/file/{thumb}" if thumb else "",
+            })
     items.sort(key=lambda i: (i["kind"] != "medium-poly", -i["modified"]))
     seen, unique = set(), []
     for item in items:  # repeated experiments share a title: show only the newest of each
@@ -304,8 +321,9 @@ async def create_job(photo: UploadFile = File(...), request_text: str = Form("")
     data = await photo.read()
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "Fotoğraf 30 MB'tan büyük olamaz.")
-    UPLOADS.mkdir(parents=True, exist_ok=True)
-    path = UPLOADS / f"{int(time.time())}_{abs(hash(data)) % 10**8}{suffix}"
+    uploads = paths.engine_dir("uploads")
+    uploads.mkdir(parents=True, exist_ok=True)
+    path = uploads / f"{int(time.time())}_{abs(hash(data)) % 10**8}{suffix}"
     path.write_bytes(data)
     try:  # reject files that are not really images before they reach the GPU
         from PIL import Image
@@ -350,5 +368,8 @@ async def http_error(_request: Request, exc: HTTPException):
 
 if __name__ == "__main__":
     import uvicorn
+    from photo2scene.vlm import ensure_ollama
+    print(paths.describe())
+    ensure_ollama()
     print("Sahne Atölyesi: http://127.0.0.1:7862")
     uvicorn.run(app, host="127.0.0.1", port=7862, log_level="warning")

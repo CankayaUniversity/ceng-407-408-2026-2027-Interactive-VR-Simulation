@@ -1,8 +1,8 @@
-# Downloads Piko's natural voice (Kokoro v1.0 run by sherpa-onnx, both Apache 2.0) to ..\.tools\sherpa-onnx.
+# Downloads Piko's natural voice (Kokoro v1.0 run by sherpa-onnx, both Apache 2.0) to $ToolsDir\sherpa-onnx.
 # The Windows build copies it into the application's PikoVoice folder. About 365 MB; needs Python 3 to unpack.
 $ErrorActionPreference = 'Stop'
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$target = Join-Path (Split-Path -Parent $repoRoot) '.tools\sherpa-onnx'
+. (Join-Path $PSScriptRoot 'Workspace.ps1')
+$target = Join-Path $ToolsDir 'sherpa-onnx'
 New-Item -ItemType Directory -Force $target | Out-Null
 $files = [ordered]@{
     'sherpa-onnx-v2.0.3-win-x64-shared-MT-Release.tar.bz2' = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release.tar.bz2'

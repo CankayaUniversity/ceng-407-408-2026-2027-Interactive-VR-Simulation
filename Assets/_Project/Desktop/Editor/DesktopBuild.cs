@@ -73,13 +73,21 @@ namespace WorkplaceStudio.Desktop.Editor
             var arguments = Environment.GetCommandLineArgs();
             int outputArgument = Array.IndexOf(arguments, "-workplaceOutputFolder");
             string outputFolder = outputArgument < 0 ? DefaultOutputFolder : arguments.ElementAtOrDefault(outputArgument + 1);
-            if (string.IsNullOrWhiteSpace(outputFolder) || !System.Text.RegularExpressions.Regex.IsMatch(outputFolder, @"\A[A-Za-z0-9_-]+\z"))
+            bool rooted = !string.IsNullOrWhiteSpace(outputFolder) && Path.IsPathRooted(outputFolder);
+            string trimmedOutput = rooted ? outputFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : outputFolder;
+            string folderName = rooted ? Path.GetFileName(trimmedOutput) : outputFolder;
+            if (string.IsNullOrWhiteSpace(folderName) || !System.Text.RegularExpressions.Regex.IsMatch(folderName, @"\A[A-Za-z0-9_-]+\z"))
                 throw new ArgumentException("Use a single Windows build folder name containing letters, numbers, hyphens or underscores.");
-            string outputDirectory = Path.Combine(root, "Builds", outputFolder);
+            string outputDirectory = rooted ? Path.GetFullPath(trimmedOutput) : Path.Combine(root, "Builds", folderName);
             string outputPath = Path.Combine(outputDirectory, "Dryrun.exe");
             Directory.CreateDirectory(outputDirectory);
-            string videoHost = BuildHost(root, "HotspotVideoHost");
-            string voiceHost = BuildHost(root, "PikoVoiceHost");
+            int hostsArgument = Array.IndexOf(arguments, "-workplaceHostsFolder");
+            string hostsFolder = hostsArgument < 0 ? Path.Combine(root, "Builds") : arguments.ElementAtOrDefault(hostsArgument + 1);
+            if (string.IsNullOrWhiteSpace(hostsFolder))
+                throw new ArgumentException("Specify a folder after -workplaceHostsFolder.");
+            hostsFolder = Path.GetFullPath(hostsFolder);
+            string videoHost = BuildHost(root, "HotspotVideoHost", hostsFolder);
+            string voiceHost = BuildHost(root, "PikoVoiceHost", hostsFolder);
             var oldPipeline = GraphicsSettings.defaultRenderPipeline;
             var oldQualityPipeline = QualitySettings.renderPipeline;
             var oldProduct = PlayerSettings.productName;
@@ -232,9 +240,9 @@ namespace WorkplaceStudio.Desktop.Editor
                 "https://github.com/k2-fsa/sherpa-onnx  https://huggingface.co/hexgrad/Kokoro-82M\r\n");
         }
 
-        static string BuildHost(string root, string name)
+        static string BuildHost(string root, string name, string hostsFolder = null)
         {
-            var output = Path.Combine(root, "Builds", name);
+            var output = Path.Combine(hostsFolder ?? Path.Combine(root, "Builds"), name);
             var project = Path.Combine(root, "desktop-tools", name, name + ".csproj");
             var sdk = Path.Combine(EditorApplication.applicationContentsPath, "DotNetSdk", "dotnet.exe");
             var start = new ProcessStartInfo(sdk, $"build \"{project}\" --configuration Release --output \"{output}\"")

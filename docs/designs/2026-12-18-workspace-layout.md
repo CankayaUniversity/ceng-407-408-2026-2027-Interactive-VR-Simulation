@@ -65,7 +65,7 @@ E:\Ders\Bitirme\workspace\                  (BITIRME_WORKSPACE points here)
   inputs\photos\              was E:\Ders\Bitirme\*.jpg, *.jpeg       keep (owner's photos; no code reads it)
   studio\                     Studio data root                        keep
     Projects\                 was %LOCALAPPDATA%\Cengaverler\WorkplaceStudio\Projects\
-    Thumbnails\, PikoVoice\, recent.json, studio-settings.json, scene-engine.json,
+    Thumbnails\, PikoVoice\, Library\, recent.json, studio-settings.json, scene-engine.json,
     piko-ai.json (model only), scene-engine-settings.json (was SahneAtolyesi\settings.json)
   engine\                                                             disposable
     scenes\<env_id>\          was ai3d\output\<env_id>\
@@ -182,7 +182,7 @@ Step 3 copies:
 | `ai3d\samples\uretilen_*.jpg` | `engine\generated\` |
 | `ai3d\blender\out\` | `engine\blender\` |
 | `ai3d\models\` | `models\` |
-| `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\` (copied by the owner in a normal terminal, because of the MSIX redirect) | `studio\` |
+| `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\` (including `Library\`; copied by the owner in a normal terminal, because of the MSIX redirect) | `studio\` |
 | `SahneAtolyesi\settings.json` | `studio\scene-engine-settings.json` |
 | `<repo>\Builds\<OutputFolder>\`, `WebGL\`, host folders | `builds\` |
 | `<repo>\Builds\DesktopTests\`, `DesktopCoreTests\`, `HudTour\`, `HudTourData\` | `test-results\` |
@@ -212,3 +212,18 @@ After the code change: `docs/FILE_LAYOUT.md` (section 3 for users), a setup and 
 ## 9. Decided after review
 
 - Build and test logs stay in `<repo>\Logs\` with the Unity Editor's own logs, so all logs are in one place (owner, 2026-12-18).
+
+## 10. Implementation notes (steps 1a and 1b)
+
+Where the code differs from the text above, and why:
+
+- Exe name: `Dryrun.exe`. `studio\Library\` (`StudioPaths.Library`) is part of the Studio data root and follows it.
+- Unity-side hooks: `StudioPaths.PassTo(ProcessStartInfo)` sets the three env vars on a child process. It is used for the scene engine (both starts) and also for the two helper hosts (`PikoVoiceHost`, `HotspotVideoHost`), which take their `PikoVoice\` and `YouTube\` cache folders from `WORKPLACE_STUDIO_DATA` when set, else the old LocalAppData folder. The design did not list the hosts; without this their caches would stay outside `studio\`.
+- `desktop-tools\Workspace.ps1` defines more variables than the five named in 4.2 (hosts, launcher, one folder per test-result kind, home screens), because the old and new folder names differ. `Show-HomeScreens.ps1` is switched too.
+- `desktop-tests/Program.cs`: with no workspace the temporary folder stays `Builds\DesktopCoreTests` (not `%TEMP%`), so behaviour without a marker is unchanged. `Test-Core.ps1` passes the folder as the second argument.
+- `DesktopBuild.cs` takes a full path in `-workplaceOutputFolder` and a new `-workplaceHostsFolder`; `WebGLBuildTool.cs` takes `-workplaceWebGLFolder`. No script uses the last one yet.
+- `Run-HudTour.ps1` no longer defaults `-SceneEngine`; Studio finds an engine by walking up from the app folder.
+- Python `engine_dir("generated")` without a workspace is `samples\` (where `uretilen_*.jpg` is written today). `ensure_ollama` moved to `photo2scene/vlm.py` because the `.cmd` launchers no longer start Ollama; `web.server` and `app.py` call it at start.
+- Secrets: each runtime migrates its own old file. Python migrates `SahneAtolyesi\<provider>_key.bin` and `settings.json` (marker: `<file>.migrated`); C# migrates the `apiKey` of `piko-ai.json` (backup `piko-ai.json.bak`, marker `piko-ai.json.migrated`). Core cannot decrypt the old Python files (no crypt32 in Core, `ISecretStore` has no raw call), so C# never reads `SahneAtolyesi`. If both runtimes hold a different Gemini key, whichever starts first fills the store; the other key is dropped.
+- The secret store and `scene-engine-settings.json` move at once, with no marker needed (the secret folder never depends on the workspace; `studio_data()` without a workspace is the old Studio folder).
+- Unchanged for later steps: `SceneEngine.FolderNames`, `DesktopStudioHost.FindOlderSources`, `.graphifyignore`.

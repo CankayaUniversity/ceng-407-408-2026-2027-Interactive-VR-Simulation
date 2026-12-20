@@ -10,13 +10,19 @@ Every successful step is appended to events.jsonl, which the web server follows.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BLENDER = os.environ.get("SAHNE_BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+_PF = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
+_DEFAULT_BLENDER = (
+    str(Path(_PF) / "Blender Foundation" / "Blender 5.2" / "blender.exe") if _PF
+    else (shutil.which("blender") or "blender")
+)
+BLENDER = os.environ.get("SAHNE_BLENDER", _DEFAULT_BLENDER)
 NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"]
 WORK = Path.cwd()
 

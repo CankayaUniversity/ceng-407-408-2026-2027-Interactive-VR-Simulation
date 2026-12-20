@@ -46,7 +46,10 @@ namespace WorkplaceStudio.PikoVoiceHost
         // A WAV file (16-bit mono, 24 kHz) of the text.
         public byte[] Speak(string text)
         {
-            var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio", "PikoVoice");
+            // Studio passes its data folder; started alone, the host keeps the old default.
+            var data = Environment.GetEnvironmentVariable("WORKPLACE_STUDIO_DATA");
+            if (string.IsNullOrWhiteSpace(data)) data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio");
+            var cache = Path.Combine(data.Trim(), "PikoVoice");
             Directory.CreateDirectory(cache);
             string key;
             using (var sha = SHA256.Create())

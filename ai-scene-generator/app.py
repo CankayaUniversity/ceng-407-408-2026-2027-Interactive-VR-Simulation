@@ -8,6 +8,7 @@ import gradio as gr
 
 from photo2scene import vlm
 from photo2scene.pipeline import run
+import paths
 
 
 def generate(photo, title, outdoor, ai_hotspots, max_hotspots, walking, lowpoly, context, progress=gr.Progress()):
@@ -69,8 +70,9 @@ def make_photo(preset, prompt, seed, progress=gr.Progress()):
     from photo2scene.imagegen import generate as gen
     progress(0.2, desc="Fotoğraf üretiliyor (SDXL-Turbo)...")
     image = gen(prompt.strip() or PRESETS[preset], seed=int(seed or 0))
-    SAMPLE_DIR.mkdir(exist_ok=True)
-    path = SAMPLE_DIR / f"uretilen_{int(time.time())}.jpg"
+    out_dir = paths.engine_dir("generated")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"uretilen_{int(time.time())}.jpg"
     image.save(path, quality=92)
     return str(path), "" if prompt.strip() else preset
 
@@ -124,4 +126,6 @@ with gr.Blocks(title="Fotoğraftan 3D Ortam") as demo:
     make.click(make_photo, [preset, prompt, seed], [photo, title])
 
 if __name__ == "__main__":
+    print(paths.describe())
+    vlm.ensure_ollama()
     demo.queue().launch(server_name="127.0.0.1", server_port=7861, inbrowser=True, share=False)

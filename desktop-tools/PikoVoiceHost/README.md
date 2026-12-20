@@ -24,13 +24,15 @@ mono WAV bytes. `../Get-PikoVoice.ps1` downloads the voice files.
 - `KokoroEngine` paths are passed as ANSI strings (system code page) (`KokoroEngine.cs`, `Ansi`).
 
 ## Side Effects
+`<cache>` = `%WORKPLACE_STUDIO_DATA%/PikoVoice/`, falling back to `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/` when `WORKPLACE_STUDIO_DATA` is unset (`KokoroVoice.cs:50-52`).
 - WRITE: desktop-tools/PikoVoiceHost/Program.cs:40 | preview WAV | path given by `--wav <file>`
-- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:49-50 | creates the voice-clip cache folder | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/`
-- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:68 | engine-rendered WAV, written as `<sha>.wav.<guid>.tmp` and then copied to `<sha>.wav` | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/<sha256>.wav`
-- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:75 | sherpa-onnx CLI `--output-filename` temp WAV | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/<sha>.<guid>.tmp`
-- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:118 | copies the CLI output to the cache | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/<sha256>.wav`
-- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:57 | touches the last-write time of a cache hit (LRU) | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/<sha256>.wav`
-- DELETE: `KokoroVoice.cs:70` and `:122` delete the temp files; `KokoroVoice.cs:127-128` deletes cached WAVs beyond the newest 400 in `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/PikoVoice/`.
+- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:53 | creates the voice-clip cache folder | `<cache>`
+- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:71 | engine-rendered WAV, written as `<sha>.wav.<guid>.tmp` and then copied to `<sha>.wav` | `<cache><sha256>.wav`
+- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:78 | sherpa-onnx CLI `--output-filename` temp WAV | `<cache><sha>.<guid>.tmp`
+- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:121 | copies the CLI output to the cache | `<cache><sha256>.wav`
+- WRITE: desktop-tools/PikoVoiceHost/KokoroVoice.cs:60 | touches the last-write time of a cache hit (LRU) | `<cache><sha256>.wav`
+- DELETE: `KokoroVoice.cs:73` and `:125` delete the temp files; `KokoroVoice.cs:130-131` deletes cached WAVs beyond the newest 400 in `<cache>`.
+- Environment read: `WORKPLACE_STUDIO_DATA` (`KokoroVoice.cs:50`).
 - Process launch: `<PikoVoice>/sherpa-onnx-offline-tts.exe` with Kokoro model arguments, working directory = voice folder (`KokoroVoice.cs:91-102`).
 - Native load: `LoadLibraryEx(<PikoVoice>/sherpa-onnx-c-api.dll)` with altered search path, so `onnxruntime.dll` resolves from the voice folder (`KokoroEngine.cs`).
 - Windows SAPI synthesis to an in-memory stream (`Program.cs:94-117`).
@@ -38,4 +40,4 @@ mono WAV bytes. `../Get-PikoVoice.ps1` downloads the voice files.
 
 ## Verification
 - Run: `dotnet build desktop-tools/PikoVoiceHost/PikoVoiceHost.csproj -c Release`
-- Unity tests build it into `Builds/PikoVoiceHost` when `WORKPLACE_TEST_PIKO_VOICE=1` (`../Test-Unity.ps1:9-13`).
+- Unity tests build it into `$HostsDir/PikoVoiceHost` (`<workspace>\builds\hosts\PikoVoiceHost` or `Builds\PikoVoiceHost`) when `WORKPLACE_TEST_PIKO_VOICE=1` (`../Test-Unity.ps1:10-14`).

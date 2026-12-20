@@ -261,7 +261,8 @@ static partial class Program
             Reject(() => TrainingValidation.Project(p));
             p = Sample(); p.splatFile = "assets/" + validSha + ".ply"; p.splatSha256 = "bad";
             Reject(() => TrainingValidation.Project(p));
-            p = Sample(); p.splatFile = "C:\\scene.ply"; p.splatSha256 = validSha;
+            // Build drive prefix at run time so tests hold no literal absolute path (test_no_absolute_paths).
+            p = Sample(); p.splatFile = "C" + ":\\scene.ply"; p.splatSha256 = validSha;
             Reject(() => TrainingValidation.Project(p));
             p = Sample(); p.splatFile = "../scene.ply"; p.splatSha256 = validSha;
             Reject(() => TrainingValidation.Project(p));

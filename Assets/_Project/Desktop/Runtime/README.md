@@ -7,7 +7,7 @@ This README covers the `.cs` files directly in `Assets/_Project/Desktop/Runtime/
 
 ## Interface
 Application host and `DesktopBootstrap` partials
-- `DesktopBootstrap : MonoBehaviour, ITrainingActions` (`DesktopBootstrap.cs`): application entry point (`Awake`), `ReturnToOverview`, `OpenArea`, `ActivateHotspot`, `AddHotspotToLibrary` (on existing hotspots in `HotspotForm` when `LibraryExport.CanAdd` is true), global `Ctrl+N` shortcut (`LateUpdate` and root `KeyDownEvent` `OnRootKeyDown`) opening `CreateWindow` from `topbar-create` when no iris window or modal is open and no text field is focused, project save/open/import (`SaveProject`, `OpenSaved`, `OpenProject`, `ImportModel`), quit guard (`WantsToQuit`), and teardown (`OnDestroy`). When the stage is narrower than 420 px (the training editor's `Now | Draft` view at 900 px) it gets the `stage--narrow` class, which hides the equipment badge (`DesktopControls.uss`).
+- `DesktopBootstrap : MonoBehaviour, ITrainingActions` (`DesktopBootstrap.cs`): application entry point (`Awake` configures `StudioPaths` from the project/build folder, logs `StudioPaths.Describe()`, and sets `PikoAiConfig.Secrets = new DpapiSecretStore()`), `ReturnToOverview`, `OpenArea`, `ActivateHotspot`, `AddHotspotToLibrary` (on existing hotspots in `HotspotForm` when `LibraryExport.CanAdd` is true), global `Ctrl+N` shortcut (`LateUpdate` and root `KeyDownEvent` `OnRootKeyDown`) opening `CreateWindow` from `topbar-create` when no iris window or modal is open and no text field is focused, project save/open/import (`SaveProject`, `OpenSaved`, `OpenProject`, `ImportModel`), quit guard (`WantsToQuit`), and teardown (`OnDestroy`). When the stage is narrower than 420 px (the training editor's `Now | Draft` view at 900 px) it gets the `stage--narrow` class, which hides the equipment badge (`DesktopControls.uss`).
 - `DesktopStudioHost.cs`: implements `IStudioHost` on `DesktopBootstrap` (`Scenes`, `Recent`, `Engine`, `ShowSettings`, `SaveSettings`, `Backdrop`, `BackdropProject`, `JobRunning`, `Job`, `JobPhoto`, `JobHeading`, `StopPhotoJob`, `Confirm`, `RefreshScenes`, `ShowBackdrop`, `PointWorldPosition`, `Glide`, `AskPiko`, `EnterScene`, `GoHome`, `ShowJobScreen`, `Notice`), background source backfill (`FindOlderSources`), and overview thumbnail capture (`CaptureThumbnailSoon`).
 - `DesktopScenePreview.cs`: preview-mode chrome (`BuildScenePreview`, `UpdatePreviewLayout`, `UpdateScenePreview`, `ToggleDrawer`, `TogglePoints`, `GlideToCluster`, `OpenSceneCard`, `GoToPoint`, `CloseCard`, `ToggleFullScreen`).
 - `DesktopPhotoScene.cs`: scene-engine discovery, status probing, Create/Revise/Rebuild job launching, event pumping, and `--scene-tour` (`ShowCreate`, `EngineRoot`, `CheckEngine`, `RefreshEngine`, `LocateEngine`, `PickPhoto`, `OpenProjectFolder`, `StartPhotoJob`, `StopPhotoJob`, `ShowRevise`, `StartRevision`, `StartRebuild`); the running job renders inside `CreateWindow`'s building view and `OpenJobScreen` renders only the finished result or failure screen (switching automatically in `PumpPhotoScene` when a job finishes while `CreateWindow` is open).
@@ -43,6 +43,7 @@ Equipment, practice props, and procedural geometry
 Piko assistant and Windows native adapters
 - `PikoPortrait : MonoBehaviour` (`PikoPortrait.cs`, `PikoPracticePresentation.cs`): `Initialize` (closed: the `piko-capsule` button with Piko's face and `"Ask Piko"`; open, `.piko--open`: the full portrait beside the chat), `PreparePracticeHint`, `WarmPracticeVoice`, `ShowPracticeHint`, `Speak` / `PrepareToSpeak` (a training step in the scene: voice and entrance, no bubble; silent while Piko's language is Turkish, the voice is English), `ReloadKey`, `SetLanguage`, `SetProject`, `SetActiveArea`, `NotifyHotspotVisited`, `AskAbout`, `Attach`, event `PracticeHintDismissed`.
 - `GeminiClient` (`GeminiClient.cs`): `GeminiClient(Func<PikoAiConfig> config, Func<PikoLanguage> language, Action<string> status = null, HttpMessageHandler handler = null)`; `Task<string> Generate(requestJson, token)` posts one `generateContent` body and returns the reply text; `Busy`. `PikoPortrait` and the training request box use it; the key and model come from `PikoAiConfig`, the handler is for tests.
+- `DpapiSecretStore : ISecretStore` (`DpapiSecretStore.cs`): Windows DPAPI secret store (`Read`, `Write`, `Delete`) for `"gemini"` and `"claude"` keys under `%LOCALAPPDATA%\Cengaverler\Secrets\<provider>.key` using entropy `Cengaverler/<provider>-key/v1` and `AtomicFile.WriteAllBytes`.
 - `PikoPracticeVoice : MonoBehaviour` (`PikoPracticeVoice.cs`): `SetHint`, `Prepare`, `Warm`, `Resample`.
 - `WindowsFileDialog` (`WindowsFileDialog.cs`): `Open`, `OpenPhoto`, `OpenSceneEngine`, `OpenVideo`.
 - `YoutubeVideoHost : IDisposable` (`YoutubeVideoHost.cs`): `TryRead`, `Update`, `Dispose`.
@@ -58,16 +59,17 @@ Piko assistant and Windows native adapters
 - Removing a library device (`LibraryPlacer.Remove`) lists the trainings with steps on it or its hotspots, removes those steps (`TrainingTargets.Remove`) and also drops in-memory formatVersion 1 `bedTrainings`/`bedExams` on that bed, so validation and saving keep working; "Delete information point" removes the steps that visit it and its confirmation says how many (`DesktopTrainingUI.StepsDropped`).
 - Room devices are controllable only while the running training uses them, plus any `hygiene` (hand-rub) device (`CanControlRoomDevice` -> `TrainingRunner.CanUse`, `DesktopEquipmentUI.cs`), and procedural `DeviceControl` / `BedControl` components are attached only when `practice == true` (`ProceduralEquipment.cs`; `BedDetail.cs`).
 - `EquipmentAudio` synthesizes all 24 `AudioClip`s in memory at 44100 Hz using fixed seed `7` with no audio files (`EquipmentAudio.cs`). `EquipmentDisplay` renders 512×320 displays locally with an embedded 5×7 font (`EquipmentDisplay.cs`).
-- At most one scene-engine build/revise process runs at a time (`DesktopPhotoScene.cs`); `CheckEngine` times out after 30 s (`DesktopPhotoScene.cs`); `WORKPLACE_TEST_ENGINE=ready` skips engine probing and source backfill (`DesktopStudioHost.cs`; `DesktopPhotoScene.cs`).
+- At most one scene-engine build/revise process runs at a time (`DesktopPhotoScene.cs`); `CheckEngine` times out after 30 s (`DesktopPhotoScene.cs`); `WORKPLACE_TEST_ENGINE=ready` skips engine probing and source backfill (`DesktopStudioHost.cs`; `DesktopPhotoScene.cs`). `DesktopPhotoScene` passes `StudioPaths` env vars (`StudioPaths.PassTo`) to both `status` and `run`/`revise` processes and uses `sceneJob.JobFolder` returned by the engine (`DesktopPhotoScene.cs`).
 - `PikoPortrait` allows only one in-flight chat request (its `sending` flag, switching the Send button to an enabled `btn--secondary` Stop button with `.piko-stop-square` that cancels the request, removes the thinking bubble, and keeps the user question); `GeminiClient` refuses a second call while one runs (`InvalidOperationException`, thrown at once, released on every path), retries once after 1300 ms on HTTP 503/429/500, and falls back to `PikoAiConfig.FallbackModel` after 1200 ms on 429/500/502/503/504/404. A call without a key throws `InvalidOperationException` before any request; the key goes only into the `x-goog-api-key` header and into no text.
 - `PikoPracticeVoice` is Windows-only, caps WAV responses from `VoiceServer` at 64 MiB, caches at most 16 prepared clips, and falls back to one-shot `SpeakOnce` if `--serve` fails.
 - `DesktopBootstrap.WantsToQuit` blocks quit while `dirty && !allowQuit` (`DesktopBootstrap.cs`), and `OnDestroy` restores render pipelines, ambient lighting, and `WindowsFileDrop`, and disposes temporary staging/processes (`DesktopBootstrap.cs`).
 - `SceneForge` always restores original renderer materials and `_ForgeCut = 1e6f` in `Restore()`/`OnDestroy()` (`SceneForge.cs`). `NursingDaylight` restores URP `shadowDistance` and camera clear flags in `Dispose()` (`NursingDaylight.cs`).
 
 ## Side Effects
-Concrete roots: `DataRoot` = `StudioPaths.DataRoot` (`%LOCALAPPDATA%\Cengaverler\WorkplaceStudio` or `WORKPLACE_STUDIO_DATA`), `Projects` = `StudioPaths.Projects` (`<DataRoot>\Projects` or `WORKPLACE_STUDIO_PROJECTS`).
+Concrete roots: `DataRoot` = `StudioPaths.DataRoot` (`WORKPLACE_STUDIO_DATA`, else `<Workspace>\studio`, else `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`), `Projects` = `StudioPaths.Projects` (`WORKPLACE_STUDIO_PROJECTS`, else `<DataRoot>\Projects`).
 
 File-system writes:
+- WRITE: `DpapiSecretStore.cs` | writes DPAPI-encrypted key via `AtomicFile.WriteAllBytes`, or deletes on empty/`Delete` (called via `PikoAiConfig`) | `%LOCALAPPDATA%\Cengaverler\Secrets\<provider>.key` (`gemini.key`, `claude.key`)
 - WRITE: `DesktopBootstrap.cs` | `SceneTrash.Purge` deletes trashed scenes older than 30 days on a background task | `<Projects>\.trash\<name>@<stamp>`
 - WRITE: `DesktopBootstrap.cs` | `ProjectStore.Save` writes `project.json` (+ `project.previous.json`), `assets\<sha256>.glb`, and staged videos (also called by `DesktopHudTour.cs`) | open `<project>` or `<Projects>\<32-hex guid>\`
 - WRITE: `DesktopHotspotVideo.cs` | `HotspotVideo.StageLocal` creates temp staging folder and copies chosen local video | `%TEMP%\WorkplaceStudio-video-<guid>\assets\video-<sha256><ext>`
@@ -81,25 +83,25 @@ File-system writes:
 - WRITE: `DesktopPhotoScene.cs` | `File.WriteAllText` writes `{"root": "<engineRoot>"}` | `<ParentOfProjects>\scene-engine.json` (default `<DataRoot>\scene-engine.json`)
 - WRITE: `DesktopPhotoScene.cs` | `File.WriteAllText` writes UTF-8 revision prompt text | `%TEMP%\workplace-scene-request-<guid>.txt`
 - WRITE: `DesktopPhotoScene.cs` | `File.WriteAllText` writes UTF-8 build/rebuild prompt text | `%TEMP%\workplace-scene-request-<guid>.txt`
-- WRITE: `DesktopPhotoScene.cs` | `process.Start()` launches Python scene engine (`run`/`revise`), which writes job artifacts and a new project folder | `<engineRoot>\output\...` and `<Projects>\<generated-id>\`
+- WRITE: `DesktopPhotoScene.cs` | `process.Start()` launches Python scene engine (`run`/`revise`), which writes job artifacts and a new project folder | `<Workspace>\engine\...` (or `<engineRoot>\output\...`) and `<Projects>\<generated-id>\`
 - WRITE: `DesktopPhotoScene.cs` | `SceneSource.SaveFromJob` copies job photos, stage shots 1..7, `scene.py`, and writes `build.json` | `<sceneJob.StudioFolder>\source\`
 - WRITE: `DesktopPhotoScene.cs` | `Directory.CreateDirectory` creates `--scene-tour` output folder | `<--scene-tour shots>`
 - WRITE: `DesktopPhotoScene.cs` | `ScreenCapture.CaptureScreenshot` saves scene-tour PNG screenshots | `<--scene-tour shots>\<name>.png`
 - WRITE: `DesktopPhotoScene.cs` | `File.Delete` removes temporary engine prompt text file | `%TEMP%\workplace-scene-request-<guid>.txt`
 - WRITE: `DesktopScenePreview.cs` | `settings.Save` writes `showPoints` change via Core `StudioSettings.Save` | `<DataRoot>\studio-settings.json`
 - WRITE: `DesktopStudioHost.cs` | `settings.Save` writes `studio-settings.json` via Core `StudioSettings.Save` | `<DataRoot>\studio-settings.json`
-- WRITE: `DesktopStudioHost.cs` | `SourceLocator.Backfill` (background task) copies missing source files from `<engineRoot>\output\...` | `<Projects>\<id>\source\`
+- WRITE: `DesktopStudioHost.cs` | `SourceLocator.Backfill` (background task) copies missing source files from `<Workspace>\engine\...` or `<engineRoot>\output\...` | `<Projects>\<id>\source\`
 - WRITE: `DesktopStudioHost.cs` | `recent.Save` writes `recent.json` via Core `RecentScenes.Save` | `<DataRoot>\recent.json`
 - WRITE: `DesktopStudioHost.cs` | `ThumbnailCapture.Capture` encodes and atomically writes 1600×1000 JPEG thumbnail (`Studio/ThumbnailCapture.cs`) | `<project>\thumbnail.jpg` or `<DataRoot>\Thumbnails\<environmentId>.jpg`
 - WRITE: `DesktopBootstrap.cs`, `DesktopHudTour.cs` | `LibraryExport.Add` exports a recognized device GLB and thumbnail PNG via `Core.LibraryIndex.Add` and `DeviceThumbnail.Render`; `DeviceThumbnailTour` writes `<kind>.png` | `<DataRoot>\Library\<sha256>.glb`, `<sha256>.png` and `<DataRoot>\Library\library.json` (plus `done.txt` / `<kind>.png` in HUD tours)
 
 Process launches:
-- PROCESS: `DesktopPhotoScene.cs` | `<engineRoot>\.venv\Scripts\python.exe -m web.engine status` | `<engineRoot>`
-- PROCESS: `DesktopPhotoScene.cs` | `<engineRoot>\.venv\Scripts\python.exe -m web.engine run|revise ...` (env `PYTHONIOENCODING=utf-8`, `PYTHONUNBUFFERED=1`) | `<engineRoot>`
+- PROCESS: `DesktopPhotoScene.cs` | `<engineRoot>\.venv\Scripts\python.exe -m web.engine status` (env via `StudioPaths.PassTo`) | `<engineRoot>`
+- PROCESS: `DesktopPhotoScene.cs` | `<engineRoot>\.venv\Scripts\python.exe -m web.engine run|revise ...` (env `PYTHONIOENCODING=utf-8`, `PYTHONUNBUFFERED=1`, plus `StudioPaths.PassTo`) | `<engineRoot>`
 - PROCESS: `DesktopPhotoScene.cs` | `taskkill /PID <pid> /T /F` (kills engine process tree on cancel/close) | inherited
-- PROCESS: `PikoPracticeVoice.cs` | `<repo>\Builds\PikoVoiceHost\PikoVoiceHost.exe` (Editor) or `<appDir>\PikoVoiceHost.exe` (Standalone), one-shot TTS via stdin/stdout | inherited
-- PROCESS: `PikoPracticeVoice.cs` | `<PikoVoiceHost.exe> --serve`, persistent TTS server | inherited
-- PROCESS: `YoutubeVideoHost.cs` | `<Application.dataPath>\..\HotspotVideoHost\HotspotVideoHost.exe <parentHWND> <videoId> <Application.identifier>` | inherited
+- PROCESS: `PikoPracticeVoice.cs` | `<Workspace>\builds\hosts\PikoVoiceHost\PikoVoiceHost.exe` (Editor, if present), else `<repo>\Builds\PikoVoiceHost\PikoVoiceHost.exe` (Editor) or `<appDir>\PikoVoiceHost.exe` (Standalone), one-shot TTS via stdin/stdout (env via `StudioPaths.PassTo`) | inherited
+- PROCESS: `PikoPracticeVoice.cs` | `<PikoVoiceHost.exe> --serve`, persistent TTS server (env via `StudioPaths.PassTo`) | inherited
+- PROCESS: `YoutubeVideoHost.cs` | `<Application.dataPath>\..\HotspotVideoHost\HotspotVideoHost.exe <parentHWND> <videoId> <Application.identifier>` (env via `StudioPaths.PassTo`) | inherited
 - PROCESS: `DesktopHotspotVideo.cs` | `Application.OpenURL("https://www.youtube.com/watch?v=" + id)` (opens system browser) | OS default
 
 Network calls:
@@ -108,10 +110,10 @@ Network calls:
 - Delegated network: `YoutubeVideoHost.cs` delegates YouTube playback traffic to the external WebView2 `HotspotVideoHost.exe`.
 
 Other external interactions:
-- Environment reads: `WORKPLACE_SCENE_ENGINE` (`DesktopPhotoScene.cs`), `WORKPLACE_TEST_ENGINE` (`DesktopStudioHost.cs`), plus `StudioPaths` (`WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`) via `DesktopBootstrap.cs`.
+- Environment reads: `WORKPLACE_SCENE_ENGINE` (`DesktopPhotoScene.cs`), `WORKPLACE_TEST_ENGINE` (`DesktopStudioHost.cs`), plus `StudioPaths` (`BITIRME_WORKSPACE`, `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`) via `DesktopBootstrap.cs`.
 - CLI flags read: `--fps-log` (`DesktopBootstrap.cs`), `--hud-tour` / `--hud-tour-only` / `--splat-project` (`DesktopHudTour.cs`), `--scene-tour` (`DesktopPhotoScene.cs`), `--theme light|dark` (`Studio/StudioTheme.cs`).
 - Background thread & GPU resources: `SplatCloud` (`SplatCloud.cs`) runs a background thread named `"Splat sort"`, allocates four `GraphicsBuffer`s freed in `OnDestroy` (counted in `LiveBuffers`), and logs one summary line.
-- Win32 P/Invoke: `WindowsFileDialog.cs` (`comdlg32.dll` `GetOpenFileNameW`/`CommDlgExtendedError`, `user32.dll` `GetActiveWindow`); `YoutubeVideoHost.cs` (`user32.dll` `GetActiveWindow`/`GetClientRect`); `Studio/StudioTheme.cs` (`advapi32.dll` `RegGetValueW`).
+- Win32 P/Invoke: `DpapiSecretStore.cs` (`crypt32.dll` `CryptProtectData`/`CryptUnprotectData`, `kernel32.dll` `LocalFree`); `WindowsFileDialog.cs` (`comdlg32.dll` `GetOpenFileNameW`/`CommDlgExtendedError`, `user32.dll` `GetActiveWindow`); `YoutubeVideoHost.cs` (`user32.dll` `GetActiveWindow`/`GetClientRect`); `Studio/StudioTheme.cs` (`advapi32.dll` `RegGetValueW`).
 - Windows Registry (read-only): `StudioTheme.WindowsUsesLightTheme` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme`. No `PlayerPrefs` access.
 
 ## Verification

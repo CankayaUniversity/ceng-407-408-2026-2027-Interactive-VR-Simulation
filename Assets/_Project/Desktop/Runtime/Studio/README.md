@@ -65,14 +65,14 @@ Scene-screen HUD and imaging
 - `WindowsFileDrop` hooks `WndProc` only under `UNITY_STANDALONE_WIN && !UNITY_EDITOR`, queues dropped paths on `ConcurrentQueue<string[]>` for main-thread delivery in `Poll()`, calls `DragFinish` in `finally`, and restores `GWLP_WNDPROC` in `Disable()` (`WindowsFileDrop.cs`).
 
 ## Side Effects
-Concrete roots: `DataRoot` = `StudioPaths.DataRoot` (`%LOCALAPPDATA%\Cengaverler\WorkplaceStudio` or `WORKPLACE_STUDIO_DATA`), `Projects` = `StudioPaths.Projects` (`<DataRoot>\Projects` or `WORKPLACE_STUDIO_PROJECTS`).
+Concrete roots: `DataRoot` = `StudioPaths.DataRoot` (`WORKPLACE_STUDIO_DATA`, else `<Workspace>\studio`, else `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`), `Projects` = `StudioPaths.Projects` (`WORKPLACE_STUDIO_PROJECTS`, else `<DataRoot>\Projects`).
 
 File-system writes:
 - WRITE: `ScenesLibrary.cs` | `ProjectStore.Rename` rewrites scene title into manifest (+ `project.previous.json` backup) via Core | `<Projects>\<id>\project.json`
 - WRITE: `ScenesLibrary.cs` | `SceneTrash.Move` moves deleted user scene folder into trash via Core | `<Projects>\.trash\<name>@<yyyyMMddTHHmmssZ>[-n]`
 - WRITE: `ScenesLibrary.cs` | `SceneTrash.Restore` moves trashed scene folder back on Undo via Core | `<Projects>\<name>` (or `<name>-restored[-n]`)
 - WRITE: `ScenesLibrary.cs` | `host.Recent.Save` writes updated recent list after delete/restore via Core | `<DataRoot>\recent.json`
-- WRITE: `SettingsWindow.cs` | `PikoAiConfig.StoreKey` writes or clears plaintext Gemini API key via Core | `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json`
+- WRITE: `SettingsWindow.cs` | `PikoAiConfig.StoreKey` writes or deletes the DPAPI-encrypted Gemini API key via `PikoAiConfig.Secrets` (`DpapiSecretStore`) | `%LOCALAPPDATA%\Cengaverler\Secrets\gemini.key`
 - WRITE: `ThumbnailCapture.cs` | `pixels.EncodeToJPG(85)` encodes 1600×1000 capture and passes bytes to `WriteBytes` | `<project>\thumbnail.jpg` or `<DataRoot>\Thumbnails\<environmentId>.jpg` (path supplied by caller, e.g. `../DesktopStudioHost.cs`)
 - WRITE: `ThumbnailCapture.cs` | `Directory.CreateDirectory` creates parent directory of `jpgPath` | parent folder of `jpgPath`
 - WRITE: `ThumbnailCapture.cs` | `File.WriteAllBytes` writes temporary JPEG bytes | `<folder>\.<name>.<guid>.tmp`

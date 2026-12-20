@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
@@ -31,6 +32,7 @@ namespace WorkplaceStudio.Desktop
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true
             };
+            StudioPaths.PassTo(start);
             process = new Process { StartInfo = start };
             process.OutputDataReceived += (_, evt) => { if (evt.Data != null) messages.Enqueue(evt.Data); };
             try { process.Start(); process.BeginOutputReadLine(); }

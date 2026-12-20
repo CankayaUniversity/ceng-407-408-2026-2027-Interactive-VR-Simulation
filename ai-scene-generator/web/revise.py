@@ -14,6 +14,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import paths
 from . import atelier
 
 HERE = Path(__file__).resolve().parent
@@ -79,14 +80,14 @@ def _save_photo(source: Path, target: Path) -> None:
 
 
 def prepare(job_id: str, project_dir: Path, new_photos: list[Path], request_text: str,
-            jobs_root: Path = atelier.JOBS) -> Path:
+            jobs_root: Path | None = None) -> Path:
     """Seeds the job folder from the saved scene; the new photos come after the scene's own."""
     project_dir = Path(project_dir).resolve()
     photos = source_photos(project_dir)
     if not photos:
         raise ValueError("This scene has no source photo.")
     project = json.loads((project_dir / "project.json").read_text(encoding="utf-8"))
-    work = Path(jobs_root) / job_id
+    work = Path(jobs_root if jobs_root is not None else paths.engine_dir("jobs")) / job_id
     (work / "stages").mkdir(parents=True, exist_ok=True)
     for n, photo in enumerate(photos + [Path(p) for p in new_photos], start=1):
         _save_photo(photo, work / ("photo.jpg" if n == 1 else f"photo-{n}.jpg"))

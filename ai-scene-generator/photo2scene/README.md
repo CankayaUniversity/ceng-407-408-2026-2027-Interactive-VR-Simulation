@@ -9,11 +9,12 @@ GLB files (no trimesh/Blender) and validates each project with `../tools/check_p
 project to the Studio projects folder. Callers: `../app.py`, `../cli.py`, `../web/jobs.py`, `../blender/to_studio.py`.
 
 ## Interface
-- `__init__.py`: `ROOT` = the `ai-scene-generator` folder. Importing the package sets `HF_HOME`,
-  `HF_HUB_DISABLE_TELEMETRY` and `GRADIO_ANALYTICS_ENABLED` (setdefault). Import it before transformers/gradio.
+- `__init__.py`: `ROOT` = the `ai-scene-generator` folder. Importing the package sets `HF_HOME` (`paths.models_dir() / "hf"`),
+  `HF_HUB_DISABLE_TELEMETRY`, `GRADIO_ANALYTICS_ENABLED`, `OLLAMA_MODELS` (`paths.models_dir() / "ollama"`), and
+  `OLLAMA_HOST` (setdefault). Import it before transformers/gradio.
 - `pipeline.py`
-  - `STUDIO_PROJECTS` = `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects` (falls back to `~` when
-    `LOCALAPPDATA` is unset); `OUTPUT` = `ROOT/output`.
+  - Uses `paths.engine_dir("scenes")` (`<ws>/engine/scenes`, else `ROOT/output`) and `paths.studio_projects()`
+    (`WORKPLACE_STUDIO_PROJECTS`, else `<ws>/studio/Projects`, else `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects`).
   - `run(photo_path, title="", depth_kind="indoor", use_ai_hotspots=True, max_hotspots=6, hfov=None,
     navigation="spectator", export_to_studio=True, log=print, context="", style="photo") -> dict`
     with keys `out_dir, glb, project, studio_dir, title, summary, objects, hotspots, preview, depth_preview`.
@@ -26,8 +27,8 @@ project to the Studio projects folder. Callers: `../app.py`, `../cli.py`, `../we
   max_texture=2048, name=...)` (unlit, double-sided, embedded JPEG).
 - `pano.py`: `is_panorama(image)` (2:1 ± 0.05), `render_view`, `PanoMesh`, `build_pano_mesh`,
   `suggest_pano_hotspots` (VLM on 4 views).
-- `vlm.py`: `OLLAMA_URL`, `DEFAULT_MODEL="qwen2.5vl:3b"`, `available()`, `suggest_hotspots(image, ...)`,
-  `to_turkish(objects)`, `release()`.
+- `vlm.py`: `OLLAMA_URL`, `DEFAULT_MODEL="qwen2.5vl:3b"`, `ollama_up()`, `ensure_ollama()`, `available()`,
+  `suggest_hotspots(image, ...)`, `to_turkish(objects)`, `release()`.
 - `lowpoly.py`: `CATEGORIES`, `SPECS`, `BUILDERS`, `classify`, `Palette`, `box`, `cyl`, `floor_box`, `caster`,
   `rot_x`, `common_materials`, `build_scene(image, mesh, depth, objects, panorama, log, theme)`, `resolve`,
   `assemble`, `write_glb(groups, palette, path, name)`.
@@ -58,35 +59,36 @@ project to the Studio projects folder. Callers: `../app.py`, `../cli.py`, `../we
   `vlm.release`, `imagegen.unload`).
 
 ## Side Effects
-File-system writes (`ROOT` = `ai-scene-generator/`):
-- WRITE: `photo2scene/pipeline.py:182` | mkdir | `ai-scene-generator/output/<env_id>/assets/` (text path)
-- WRITE: `photo2scene/pipeline.py:184` | temporary low-poly GLB | `output/<env_id>/assets/scene.tmp.glb`
-- WRITE: `photo2scene/pipeline.py:188` | rename of the temp GLB to its hash | `output/<env_id>/assets/<sha256>.glb`
-- WRITE: `photo2scene/pipeline.py:128` | `project.json` (via `_write_project`, called at 190 and 336) | `output/<env_id>/project.json`
-- WRITE: `photo2scene/pipeline.py:193` | `ai_report.json` (text, plan, objects, seconds) | `output/<env_id>/ai_report.json`
-- WRITE: `photo2scene/pipeline.py:272` | mkdir | `output/<env_id>/assets/` (photo path)
-- WRITE: `photo2scene/pipeline.py:284,297` | mkdir of a renamed folder (cockpit / home theme with no user title) | `output/ai-ucak-kokpiti-ai-<6hex>/assets/` or `output/ai-oturma-odasi-ai-<6hex>/assets/`
-- DELETE: `photo2scene/pipeline.py:285-286,298-299` | `rmdir` of the first, still empty folder | `output/<old env_id>/assets/` and `output/<old env_id>/`
-- WRITE: `photo2scene/pipeline.py:301` (lowpoly) or `:303` (`mesh.write_glb`, texture 2048, panorama 4096) | temporary GLB | `output/<env_id>/assets/scene.tmp.glb`
-- WRITE: `photo2scene/pipeline.py:307` | rename to hash name | `output/<env_id>/assets/<sha256>.glb`
-- WRITE: `photo2scene/pipeline.py:338` | `ai_report.json` (photo name, summary, fov, depth model, objects) | `output/<env_id>/ai_report.json`
-- WRITE: `photo2scene/pipeline.py:360` | JPEG with numbered hotspot boxes | `output/<env_id>/hotspots_preview.jpg`
-- WRITE: `photo2scene/pipeline.py:363` | grayscale depth PNG | `output/<env_id>/depth_preview.png`
-- WRITE: `photo2scene/pipeline.py:142` | mkdir (only when `export_to_studio`) | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/assets/`
-- WRITE: `photo2scene/pipeline.py:143` | GLB copy (old GLBs in that folder are never removed) | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/assets/<sha256>.glb`
-- WRITE: `photo2scene/pipeline.py:144` | `project.json` copy | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/project.json`
+File-system writes (`ROOT` = `ai-scene-generator/`; `<scenes>` = `paths.engine_dir("scenes")`; `<studio_projects>` = `paths.studio_projects()`):
+- WRITE: `photo2scene/pipeline.py:180` | mkdir | `<scenes>/<env_id>/assets/` (text path)
+- WRITE: `photo2scene/pipeline.py:182` | temporary low-poly GLB | `<scenes>/<env_id>/assets/scene.tmp.glb`
+- WRITE: `photo2scene/pipeline.py:186` | rename of the temp GLB to its hash | `<scenes>/<env_id>/assets/<sha256>.glb`
+- WRITE: `photo2scene/pipeline.py:126` | `project.json` (via `_write_project`, called at 188 and 335) | `<scenes>/<env_id>/project.json`
+- WRITE: `photo2scene/pipeline.py:191` | `ai_report.json` (text, plan, objects, seconds) | `<scenes>/<env_id>/ai_report.json`
+- WRITE: `photo2scene/pipeline.py:271` | mkdir | `<scenes>/<env_id>/assets/` (photo path)
+- WRITE: `photo2scene/pipeline.py:283,296` | mkdir of a renamed folder (cockpit / home theme with no user title) | `<scenes>/ai-ucak-kokpiti-ai-<6hex>/assets/` or `<scenes>/ai-oturma-odasi-ai-<6hex>/assets/`
+- DELETE: `photo2scene/pipeline.py:284-285,297-298` | `rmdir` of the first, still empty folder | `<scenes>/<old env_id>/assets/` and `<scenes>/<old env_id>/`
+- WRITE: `photo2scene/pipeline.py:300` (lowpoly) or `:302` (`mesh.write_glb`, texture 2048, panorama 4096) | temporary GLB | `<scenes>/<env_id>/assets/scene.tmp.glb`
+- WRITE: `photo2scene/pipeline.py:306` | rename to hash name | `<scenes>/<env_id>/assets/<sha256>.glb`
+- WRITE: `photo2scene/pipeline.py:337` | `ai_report.json` (photo name, summary, fov, depth model, objects) | `<scenes>/<env_id>/ai_report.json`
+- WRITE: `photo2scene/pipeline.py:359` | JPEG with numbered hotspot boxes | `<scenes>/<env_id>/hotspots_preview.jpg`
+- WRITE: `photo2scene/pipeline.py:362` | grayscale depth PNG | `<scenes>/<env_id>/depth_preview.png`
+- WRITE: `photo2scene/pipeline.py:140` | mkdir (only when `export_to_studio`) | `<studio_projects>/<env_id>/assets/`
+- WRITE: `photo2scene/pipeline.py:141` | GLB copy (old GLBs in that folder are never removed) | `<studio_projects>/<env_id>/assets/<sha256>.glb`
+- WRITE: `photo2scene/pipeline.py:142` | `project.json` copy | `<studio_projects>/<env_id>/project.json`
 - WRITE: `photo2scene/mesh.py:202-205` | binary GLB 2.0 | caller path (`pipeline.py` passes `scene.tmp.glb`)
 - WRITE: `photo2scene/lowpoly.py:1242-1245` | binary GLB 2.0, overwrite, no mkdir | caller path (`pipeline.py` passes `scene.tmp.glb`)
-- Model cache (download on a cache miss): `depth.py:22-23` `from_pretrained("depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-Base-hf")` and `imagegen.py:18` `from_pretrained("stabilityai/sdxl-turbo", variant="fp16")` | `ai-scene-generator/models/hf/` (`HF_HOME` set at `__init__.py:7`). `__init__.py` does not set `HF_HUB_OFFLINE`; the `.cmd` launchers and `web/engine.py:35` do.
+- Model cache (download on a cache miss): `depth.py:22-23` `from_pretrained("depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-Base-hf")` and `imagegen.py:18` `from_pretrained("stabilityai/sdxl-turbo", variant="fp16")` | `paths.models_dir() / "hf"` (`HF_HOME` set at `__init__.py:14`). `__init__.py` does not set `HF_HUB_OFFLINE`; the `.cmd` launchers and `web/engine.py:37` do.
 - No writes in `cockpit.py`, `depth.py`, `pano.py`, `vlm.py`, `textscene.py`, `imagegen.py` (in-memory JPEG buffers only).
 
 Other side effects:
-- Env: `__init__.py:7-9` sets `HF_HOME`, `HF_HUB_DISABLE_TELEMETRY=1`, `GRADIO_ANALYTICS_ENABLED=False` (setdefault); `pipeline.py:19` reads `LOCALAPPDATA`.
-- Network (Ollama, loopback only): `vlm.py:85` GET `http://127.0.0.1:11434/api/tags`; `vlm.py:164` POST `/api/chat` (image + JSON schema, `keep_alive` 2m, timeout 300 s); `vlm.py:116` POST `/api/chat` (Turkish translation); `vlm.py:133` POST `/api/generate` with `keep_alive: 0` (unload); `textscene.py:80` POST `/api/chat` (scene plan).
+- Env: `__init__.py:14-18` sets `HF_HOME`, `HF_HUB_DISABLE_TELEMETRY=1`, `GRADIO_ANALYTICS_ENABLED=False`, `OLLAMA_MODELS`, `OLLAMA_HOST=127.0.0.1:11434` (setdefault); `pipeline.py` reads `BITIRME_WORKSPACE`, `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` via `paths.py`.
+- Network (Ollama, loopback only): `vlm.py:88` GET `http://127.0.0.1:11434/api/tags` (`ollama_up`); `vlm.py:109` GET `/api/tags` (`available`); `vlm.py:187` POST `/api/chat` (image + JSON schema, `keep_alive` 2m, timeout 300 s); `vlm.py:139` POST `/api/chat` (Turkish translation); `vlm.py:156` POST `/api/generate` with `keep_alive: 0` (unload); `textscene.py:80` POST `/api/chat` (scene plan).
+- Subprocess: `vlm.py:101` (`ensure_ollama`) starts `ROOT/ollama/ollama.exe serve` detached when Ollama is not running.
 - GPU: `depth.py:21-25` CUDA fp16 when available; `imagegen.py:20-21` CPU offload + VAE tiling; `torch.cuda.empty_cache()` in the `unload()` functions.
 - Module singletons: `depth.py:_cache`, `imagegen.py:_pipe` (reset after each call), `imagegen.py:47` monkeypatches Conv2d padding for seamless panoramas.
-- `sys.path`: `pipeline.py:134` inserts `ROOT/tools` to import `check_project`.
-- No subprocesses and no threads.
+- `sys.path`: `__init__.py:8` inserts `ROOT`; `pipeline.py:132` inserts `ROOT/tools` to import `check_project`.
+- No threads.
 
 ## Verification
 - Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_revise`

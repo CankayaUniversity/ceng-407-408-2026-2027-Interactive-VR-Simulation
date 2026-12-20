@@ -10,7 +10,7 @@ nothing runs until a menu item is chosen.
 ## Interface
 - `CockpitSetupUtility.ReplacePlaceholder()`: menu `Simulation/Replace Placeholder With Modular Cockpit` (`CockpitSetupUtility.cs:23-220`).
 - `OperatingRoomSetupUtility.SetupOperatingRoomScene()`: menu `Simulation/Setup Operating Room Environment` (`OperatingRoomSetupUtility.cs:35-181`).
-- `WebGLBuildTool.BuildWebGLDevelopment()`: menu `Simulation/Build WebGL (Development)` (`WebGLBuildTool.cs:14-49`).
+- `WebGLBuildTool.BuildWebGLDevelopment()`: menu `Simulation/Build WebGL (Development)`; batch-mode argument `-workplaceWebGLFolder <path>` overrides the default `Builds/WebGL` output folder (`WebGLBuildTool.cs:15-55`).
 - Uses: `CockpitInspectionManager`, `CockpitHotspotPin`, `CockpitUIOverlay` from [Interaction](../Interaction/README.md); `MedicalDeviceHotspot`, `DeviceHowItWorksOrb` from [Interactables](../Interactables/README.md); `MedicalDeviceUIController` from [UI](../UI/README.md); `DesktopPlayerController`, `DesktopRayInteractor` from [Player](../Player/README.md).
 
 ## Invariants
@@ -32,9 +32,9 @@ nothing runs until a menu item is chosen.
 - WRITE: `OperatingRoomSetupUtility.cs:95`, `:98` | updates shader/texture/smoothness and saves | the same four `.mat` files
 - WRITE: `OperatingRoomSetupUtility.cs:177` | saves the rebuilt scene (room instance with mesh colliders, device hotspots and orbs, UI panel, player pose) | `<root>\Assets\_Project\Scenes\02_TrainingLab.unity`
 - WRITE: `OperatingRoomSetupUtility.cs:178` | `AssetDatabase.SaveAssets` | dirty assets under `<root>\Assets\`
-- WRITE: `WebGLBuildTool.cs:22` | creates the build folder (relative to the process working directory, which is the project root in the Editor) | `<root>\Builds\WebGL\`
-- WRITE: `WebGLBuildTool.cs:37` | `BuildPipeline.BuildPlayer` WebGL with `BuildOptions.Development` | `<root>\Builds\WebGL\`
-- Process launch: `EditorUtility.RevealInFinder(buildPath)` opens Explorer on success (`WebGLBuildTool.cs:43`).
+- WRITE: `WebGLBuildTool.cs:28` | creates the build folder (`<root>\Builds\WebGL\` by default, or full path from `-workplaceWebGLFolder`) | `<buildPath>`
+- WRITE: `WebGLBuildTool.cs:43` | `BuildPipeline.BuildPlayer` WebGL with `BuildOptions.Development` | `<buildPath>`
+- Process launch: `EditorUtility.RevealInFinder(buildPath)` opens Explorer on success (`WebGLBuildTool.cs:49`).
 - Scene mutation: destroys and recreates named GameObjects in the open scene (`CockpitSetupUtility.cs:36-66`; `OperatingRoomSetupUtility.cs:114-122`); disables and re-enables the player's `CharacterController` to move it (`OperatingRoomSetupUtility.cs:497-509`).
 - Logging: `Debug.Log` / `LogWarning` / `LogError` to the Editor log.
 - No network, registry or PlayerPrefs access.

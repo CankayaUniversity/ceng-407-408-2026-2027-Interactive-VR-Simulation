@@ -191,7 +191,7 @@ Select **Chat** beside Piko. The message field shows a blinking caret while it h
 3. Restart Dryrun. If you run the scene in Unity, restart the Unity Editor as well so the app inherits the new variable.
 4. In the nursing room, open **Chat** and ask `How do the patient monitor and infusion pump differ?` to test an online reply.
 
-The app also reads `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\piko-ai.json` if a local configuration already exists. Its configured key takes priority over the environment variable. The default model is `gemini-3.5-flash`, with `gemini-3.5-flash-lite` as a fallback for eligible server errors. When Piko uses Gemini, it sends the conversation and the current environment's hotspot titles and descriptions to Google. Local navigation commands, device practice, training, and the bed exam work without a Gemini key.
+The app also reads `%LOCALAPPDATA%\Cengaverler\Secrets\gemini.key` (DPAPI-encrypted, saved from Settings) and migrates any plain-text key from `piko-ai.json` under the Studio data folder once; a stored key takes priority over the environment variable. The default model is `gemini-3.5-flash`, with `gemini-3.5-flash-lite` as a fallback for eligible server errors. When Piko uses Gemini, it sends the conversation and the current environment's hotspot titles and descriptions to Google. Local navigation commands, device practice, training, and the bed exam work without a Gemini key.
 
 ## Project scope and verification
 

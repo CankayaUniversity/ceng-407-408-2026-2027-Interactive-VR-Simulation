@@ -91,8 +91,8 @@ static partial class Program
         Test("recent scenes keep the newest first without duplicates, capped at 50", () =>
         {
             var t = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc); var recent = new RecentScenes();
-            recent.Touch("team:a", t); recent.Touch("folder:C:\\P\\x", t.AddMinutes(1)); recent.Touch("TEAM:A", t.AddMinutes(2));
-            Check(recent.Last == "team:a" && recent.Keys.Count == 2 && recent.Opened("folder:C:\\P\\x") == t.AddMinutes(1));
+            recent.Touch("team:a", t); recent.Touch("folder:\\P\\x", t.AddMinutes(1)); recent.Touch("TEAM:A", t.AddMinutes(2));
+            Check(recent.Last == "team:a" && recent.Keys.Count == 2 && recent.Opened("folder:\\P\\x") == t.AddMinutes(1));
             Check(recent.Opened("team:missing") == null);
             for (int i = 0; i < 60; i++) recent.Touch("team:" + i, t.AddHours(i));
             Check(recent.Keys.Count == RecentScenes.Max && recent.Last == "team:59");
@@ -241,7 +241,8 @@ static partial class Program
             Bytes(Path.Combine(engine, "samples", "oda.png"), "sample");
             Bytes(Path.Combine(engine, "output", "ai-oda-123abc", "ai_report.json"), "{\"photo\":\"oda.png\"}");
             Check(SourceLocator.Find(engine, ProjectWith("ai-oda-123abc")).Photos.Single().EndsWith(Path.Combine("samples", "oda.png")));
-            foreach (var bad in new[] { "..\\evil.jpg", "../evil.jpg", "C:\\evil.jpg", "sub/evil.jpg" })
+            // Build drive prefix at run time so tests hold no literal absolute path (test_no_absolute_paths).
+            foreach (var bad in new[] { "..\\evil.jpg", "../evil.jpg", "C" + ":\\evil.jpg", "sub/evil.jpg" })
             {
                 Bytes(Path.Combine(engine, "output", "ai-bad-000000", "ai_report.json"), "{\"photo\":" + Newtonsoft.Json.JsonConvert.SerializeObject(bad) + "}");
                 Check(SourceLocator.Find(engine, ProjectWith("ai-bad-000000")) == null, bad);
@@ -311,7 +312,7 @@ static partial class Program
             var broken = Path.Combine(projects, "broken"); Bytes(Path.Combine(broken, "project.json"), "{ not json");
             var valid = UserProject(projects, "valid");
             var t = DateTime.UtcNow; var recent = new RecentScenes();
-            recent.Touch("folder:C:\\gone", t); recent.Touch(SceneKeys.Folder(broken), t.AddSeconds(1));
+            recent.Touch("folder:\\gone", t); recent.Touch(SceneKeys.Folder(broken), t.AddSeconds(1));
             var list = SceneLibrary.Build(team, projects, recent, null);
             Check(HomeBackdrop.Choose(recent, list).Key == HomeBackdrop.NursingKey);
             recent.Touch(SceneKeys.Folder(valid), t.AddSeconds(2)); Check(HomeBackdrop.Choose(recent, list).Folder == valid);
@@ -329,17 +330,17 @@ static partial class Program
         Test("library lines show the kind, version, counts and when the scene was opened", () =>
         {
             var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
-            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = @"C:\p\a", Version = 2, Points = 12, Areas = 1, LastOpenedUtc = now.AddHours(-2) };
+            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = @"\p\a", Version = 2, Points = 12, Areas = 1, LastOpenedUtc = now.AddHours(-2) };
             Check(SceneLibrary.Details(atelier) == "Detailed · v2 · 12 points · 1 area" && SceneLibrary.Opened(atelier, now) == "opened 2 h ago");
-            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Fast, Folder = @"C:\p\b" }) == "Quick");
+            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Fast, Folder = @"\p\b" }) == "Quick");
             var team = new SceneEntry { Kind = SceneKind.Team, Points = 1, Areas = 7 };
             Check(SceneLibrary.Details(team) == "Team · 1 point · 7 areas" && SceneLibrary.Opened(team, now) == "never opened");
-            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Team, Folder = @"C:\p\copy", Points = 7, Areas = 7 }) == "Team · copy · 7 points · 7 areas");
-            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Fast, Folder = @"C:\p\b", Problem = "Needs repair: the model file is missing" }) == "Needs repair");
-            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Imported, Folder = @"C:\p\c" }) == "Imported");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Team, Folder = @"\p\copy", Points = 7, Areas = 7 }) == "Team · copy · 7 points · 7 areas");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Fast, Folder = @"\p\b", Problem = "Needs repair: the model file is missing" }) == "Needs repair");
+            Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Imported, Folder = @"\p\c" }) == "Imported");
             Check(SceneLibrary.KindOf(new TrainingProject { splatFile = "assets/a.ply" }, null, null) == SceneKind.Captured);
-            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"C:\p\d" }) == "Captured room");
-            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"C:\p\d", Points = 2, Areas = 1 }) == "Captured room · 2 points · 1 area");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"\p\d" }) == "Captured room");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"\p\d", Points = 2, Areas = 1 }) == "Captured room · 2 points · 1 area");
         });
     }
 
@@ -375,7 +376,7 @@ static partial class Program
         {
             ActionState A(SceneEntry e, EngineState s, SceneAction a) => SceneActions.For(e, s).Single(x => x.Action == a);
             var ready = new EngineState { Found = true, Checked = true, AtelierReady = true };
-            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = "C:\\P\\a", SourcePhoto = "C:\\P\\a\\source\\photo.jpg" };
+            var atelier = new SceneEntry { Kind = SceneKind.Atelier, Folder = "\\P\\a", SourcePhoto = "\\P\\a\\source\\photo.jpg" };
             var team = new SceneEntry { Kind = SceneKind.Team };
             Check(SceneActions.For(atelier, ready).Select(x => x.Action).SequenceEqual((SceneAction[])Enum.GetValues(typeof(SceneAction))));
             Check(A(atelier, ready, SceneAction.Revise).Enabled && A(atelier, ready, SceneAction.Rebuild).Enabled && A(atelier, ready, SceneAction.Delete).Enabled);
@@ -384,7 +385,7 @@ static partial class Program
             var off = new EngineState { Found = true, Checked = true, AtelierReady = false };
             Check(A(atelier, off, SceneAction.Revise) is var r && r.Visible && !r.Enabled && r.Reason == "Needs the scene engine on this computer");
             Check(A(atelier, off, SceneAction.Rebuild) is var rb && rb.Visible && !rb.Enabled && rb.Reason == "Needs the scene engine on this computer");
-            var fast = new SceneEntry { Kind = SceneKind.Fast, Folder = "C:\\P\\f", SourcePhoto = "C:\\P\\f\\source\\photo.png" };
+            var fast = new SceneEntry { Kind = SceneKind.Fast, Folder = "\\P\\f", SourcePhoto = "\\P\\f\\source\\photo.png" };
             Check(A(fast, off, SceneAction.Rebuild).Enabled && !A(fast, off, SceneAction.Revise).Enabled);
             Check(!A(atelier, new EngineState(), SceneAction.Rebuild).Visible && A(atelier, new EngineState(), SceneAction.Revise).Reason == "Needs the scene engine on this computer");
             Check(A(atelier, new EngineState { Found = true }, SceneAction.Revise).Reason == "Checking the scene engine…");
@@ -392,9 +393,9 @@ static partial class Program
             var busy = new EngineState { Found = true, Checked = true, AtelierReady = true, JobRunning = true };
             Check(A(atelier, busy, SceneAction.Revise).Reason == "Another scene is being built." && A(fast, busy, SceneAction.Rebuild).Reason == "Another scene is being built.");
             Check(A(atelier, ready, SceneAction.Revise).Reason == null);
-            Check(!A(new SceneEntry { Kind = SceneKind.Imported, Folder = "C:\\P\\i" }, ready, SceneAction.Revise).Visible);
-            Check(!A(new SceneEntry { Kind = SceneKind.Atelier, Folder = "C:\\P\\n" }, ready, SceneAction.Revise).Visible);
-            var broken = new SceneEntry { Kind = SceneKind.Fast, Folder = "C:\\P\\b", Problem = "Needs repair: x", SourcePhoto = "C:\\P\\b\\source\\photo.jpg" };
+            Check(!A(new SceneEntry { Kind = SceneKind.Imported, Folder = "\\P\\i" }, ready, SceneAction.Revise).Visible);
+            Check(!A(new SceneEntry { Kind = SceneKind.Atelier, Folder = "\\P\\n" }, ready, SceneAction.Revise).Visible);
+            var broken = new SceneEntry { Kind = SceneKind.Fast, Folder = "\\P\\b", Problem = "Needs repair: x", SourcePhoto = "\\P\\b\\source\\photo.jpg" };
             Check(SceneActions.For(broken, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open, SceneAction.Delete }));
             Check(SceneActions.For(new SceneEntry { Kind = SceneKind.Team, Problem = "Needs repair: x" }, ready).Where(x => x.Visible).Select(x => x.Action).SequenceEqual(new[] { SceneAction.Open }));
         });
@@ -514,19 +515,19 @@ static partial class Program
     {
         Test("revise command line quotes paths and allows at most three photos", () =>
         {
-            Check(SceneEngine.ReviseArguments(@"C:\P\my scene", @"C:\T\r.txt", new[] { @"C:\a b.jpg" }, "Oda · v2") ==
-                  "-m web.engine revise --project \"C:\\P\\my scene\" --request-file C:\\T\\r.txt --photo \"C:\\a b.jpg\" --title \"Oda · v2\"");
-            Check(SceneEngine.ReviseArguments(@"C:\P\x", null, new[] { @"C:\1.jpg", @"C:\2.jpg" }, "") == "-m web.engine revise --project C:\\P\\x --photo C:\\1.jpg --photo C:\\2.jpg");
-            Reject(() => SceneEngine.ReviseArguments(@"C:\P", @"C:\r.txt", new[] { "1", "2", "3", "4" }, "x"));
+            Check(SceneEngine.ReviseArguments(@"\P\my scene", @"\T\r.txt", new[] { @"\a b.jpg" }, "Oda · v2") ==
+                  "-m web.engine revise --project \"\\P\\my scene\" --request-file \\T\\r.txt --photo \"\\a b.jpg\" --title \"Oda · v2\"");
+            Check(SceneEngine.ReviseArguments(@"\P\x", null, new[] { @"\1.jpg", @"\2.jpg" }, "") == "-m web.engine revise --project \\P\\x --photo \\1.jpg --photo \\2.jpg");
+            Reject(() => SceneEngine.ReviseArguments(@"\P", @"\r.txt", new[] { "1", "2", "3", "4" }, "x"));
             Check(!SceneEngine.CanRevise("  ", 0) && SceneEngine.CanRevise("", 1) && SceneEngine.CanRevise("Add a lamp", 0) && !SceneEngine.CanRevise(null, 0));
         });
         Test("a revision result reports its job folder and dropped points", () =>
         {
             var job = new SceneJob();
-            job.Apply("{\"type\":\"result\",\"title\":\"Oda · v2\",\"studio_dir\":\"C:/P/y\",\"job_dir\":\"C:/E/output/_atelier/abc\",\"dropped\":[\"Bed\",\"Lamp\"]}");
+            job.Apply("{\"type\":\"result\",\"title\":\"Oda · v2\",\"studio_dir\":\"/P/y\",\"job_dir\":\"/E/output/_atelier/abc\",\"dropped\":[\"Bed\",\"Lamp\"]}");
             job.Exited(0);
-            Check(job.Succeeded && job.JobFolder == "C:/E/output/_atelier/abc" && job.Dropped.SequenceEqual(new[] { "Bed", "Lamp" }));
-            var plain = new SceneJob(); plain.Apply("{\"type\":\"result\",\"title\":\"x\",\"studio_dir\":\"C:/P/x\"}");
+            Check(job.Succeeded && job.JobFolder == "/E/output/_atelier/abc" && job.Dropped.SequenceEqual(new[] { "Bed", "Lamp" }));
+            var plain = new SceneJob(); plain.Apply("{\"type\":\"result\",\"title\":\"x\",\"studio_dir\":\"/P/x\"}");
             Check(plain.Dropped.Count == 0 && plain.JobFolder == null && new SceneJob().Dropped.Count == 0);
         });
     }

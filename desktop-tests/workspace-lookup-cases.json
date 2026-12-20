@@ -1,0 +1,85 @@
+{
+  "note": "Shared by tests/test_paths.py, desktop-tests and desktop-tools/Test-WorkspaceLookup.ps1. {root} = a temporary folder holding `tree` (a name ending in / is a folder, any other name an empty file). {default} = %LOCALAPPDATA%\\Cengaverler\\WorkplaceStudio. A null expectation means no workspace. rule = which lookup rule found the workspace: env, marker or none. env values are set after the three variables are cleared.",
+  "cases": [
+    {
+      "name": "no marker, no variables: current locations",
+      "env": {}, "tree": ["repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": null, "studioData": "{default}", "studioProjects": "{default}/Projects", "rule": "none" }
+    },
+    {
+      "name": "marker in a workspace folder beside the repo",
+      "env": {}, "tree": ["workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "Editor: start is the project folder",
+      "env": {}, "tree": ["workspace/.bitirme-workspace", "repo/Assets/"], "start": "{root}/repo",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "start folder itself holds the marker",
+      "env": {}, "tree": ["workspace/.bitirme-workspace"], "start": "{root}/workspace",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "marker elsewhere, not above the start folder",
+      "env": {}, "tree": ["other/workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": null, "studioData": "{default}", "studioProjects": "{default}/Projects", "rule": "none" }
+    },
+    {
+      "name": "BITIRME_WORKSPACE wins over a marker",
+      "env": { "BITIRME_WORKSPACE": "{root}/chosen" }, "tree": ["workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/chosen", "studioData": "{root}/chosen/studio", "studioProjects": "{root}/chosen/studio/Projects", "rule": "env" }
+    },
+    {
+      "name": "BITIRME_WORKSPACE needs no marker",
+      "env": { "BITIRME_WORKSPACE": "{root}/chosen" }, "tree": ["repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/chosen", "studioData": "{root}/chosen/studio", "studioProjects": "{root}/chosen/studio/Projects", "rule": "env" }
+    },
+    {
+      "name": "WORKPLACE_STUDIO_DATA moves data and projects, not the workspace",
+      "env": { "WORKPLACE_STUDIO_DATA": "{root}/data" }, "tree": ["workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/data", "studioProjects": "{root}/data/Projects", "rule": "marker" }
+    },
+    {
+      "name": "WORKPLACE_STUDIO_DATA without a workspace",
+      "env": { "WORKPLACE_STUDIO_DATA": "{root}/data" }, "tree": ["repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": null, "studioData": "{root}/data", "studioProjects": "{root}/data/Projects", "rule": "none" }
+    },
+    {
+      "name": "WORKPLACE_STUDIO_PROJECTS wins over the data root",
+      "env": { "WORKPLACE_STUDIO_DATA": "{root}/data", "WORKPLACE_STUDIO_PROJECTS": "{root}/projects" }, "tree": ["repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": null, "studioData": "{root}/data", "studioProjects": "{root}/projects", "rule": "none" }
+    },
+    {
+      "name": "blank variables count as unset",
+      "env": { "BITIRME_WORKSPACE": "  ", "WORKPLACE_STUDIO_DATA": "", "WORKPLACE_STUDIO_PROJECTS": " " }, "tree": ["workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "spaces and Turkish letters in every folder name",
+      "env": {}, "tree": ["Öğrenci Çalışması/workspace/.bitirme-workspace", "Öğrenci Çalışması/depo ışık/ai-scene-generator/"], "start": "{root}/Öğrenci Çalışması/depo ışık/ai-scene-generator",
+      "expect": { "workspace": "{root}/Öğrenci Çalışması/workspace", "studioData": "{root}/Öğrenci Çalışması/workspace/studio", "studioProjects": "{root}/Öğrenci Çalışması/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "start folder does not exist: the walk goes up from it",
+      "env": {}, "tree": ["workspace/.bitirme-workspace"], "start": "{root}/missing/deeper",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "trailing slash on the start folder",
+      "env": {}, "tree": ["workspace/.bitirme-workspace", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator/",
+      "expect": { "workspace": "{root}/workspace", "studioData": "{root}/workspace/studio", "studioProjects": "{root}/workspace/studio/Projects", "rule": "marker" }
+    },
+    {
+      "name": "trailing slash on BITIRME_WORKSPACE",
+      "env": { "BITIRME_WORKSPACE": "{root}/chosen/" }, "tree": ["repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": "{root}/chosen", "studioData": "{root}/chosen/studio", "studioProjects": "{root}/chosen/studio/Projects", "rule": "env" }
+    },
+    {
+      "name": "a folder named .bitirme-workspace is not a marker",
+      "env": {}, "tree": ["workspace/.bitirme-workspace/", "repo/ai-scene-generator/"], "start": "{root}/repo/ai-scene-generator",
+      "expect": { "workspace": null, "studioData": "{default}", "studioProjects": "{default}/Projects", "rule": "none" }
+    }
+  ]
+}

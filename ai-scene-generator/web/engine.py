@@ -20,22 +20,26 @@ import argparse
 import io
 import json
 import os
-import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "output"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-# The same environment Baslat_Sahne_Atolyesi.cmd sets: local models only, no telemetry.
-os.environ.setdefault("HF_HOME", str(ROOT / "models" / "hf"))
+import paths  # noqa: E402
+
+_models = paths.models_dir()
+# Local models only, no telemetry.
+os.environ.setdefault("HF_HOME", str(_models / "hf"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
-os.environ.setdefault("OLLAMA_MODELS", str(ROOT / "models" / "ollama"))
+os.environ.setdefault("OLLAMA_MODELS", str(_models / "ollama"))
 os.environ.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
+
+from photo2scene.vlm import ensure_ollama, ollama_up  # noqa: E402
 
 _out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n")  # UTF-8 whatever the console code page
 sys.stdout = sys.stderr  # pipeline prints must not mix with the event stream
@@ -59,36 +63,14 @@ def with_paths(event: dict) -> dict:
         if parts[:2] == ["api", "projects"] and len(parts) >= 4:
             env_id = parts[2]
             if parts[3] == "file" and len(parts) == 5:
-                path = OUTPUT / env_id / parts[4]
+                path = paths.engine_dir("scenes") / env_id / parts[4]
             elif parts[3] == "project.json":
-                path = OUTPUT / env_id / "project.json"
+                path = paths.engine_dir("scenes") / env_id / "project.json"
         elif parts[:2] == ["api", "atelier"] and len(parts) == 5 and parts[3] == "stages":
-            path = OUTPUT / "_atelier" / parts[2] / "stages" / parts[4]
+            path = paths.engine_dir("jobs") / parts[2] / "stages" / parts[4]
         if path is not None:
             extra[key[:-3] + "path"] = str(path)
     return {**event, **extra}
-
-
-def _ollama_up() -> bool:
-    try:
-        urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2).close()
-        return True
-    except Exception:
-        return False
-
-
-def ensure_ollama() -> None:
-    """Fast mode names objects with a local vision model; start the bundled Ollama when it is not running."""
-    exe = ROOT / "ollama" / "ollama.exe"
-    if _ollama_up() or not exe.is_file():
-        return
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-    subprocess.Popen([str(exe), "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
-    for _ in range(20):
-        if _ollama_up():
-            return
-        time.sleep(0.5)
 
 
 def status() -> dict:
@@ -97,7 +79,7 @@ def status() -> dict:
     director.probe()
     ai = director.status()
     return {"type": "status", "atelier": atelier.status(), "ai": ai["status"], "provider": ai["provider"],
-            "model": ai["model"], "localVision": _ollama_up()}
+            "model": ai["model"], "localVision": ollama_up()}
 
 
 def _request(args) -> str | None:
@@ -232,6 +214,7 @@ def main(argv=None) -> int:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code else 0
+    print(paths.describe(), file=sys.stderr)
     if args.command == "status":
         send(status())
         return 0

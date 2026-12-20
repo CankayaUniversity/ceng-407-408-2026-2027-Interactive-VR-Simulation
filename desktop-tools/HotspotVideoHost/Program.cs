@@ -69,8 +69,10 @@ namespace WorkplaceStudio.Videos
             _ = Task.Run(ReadCommands);
             try
             {
-                var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Cengaverler", "WorkplaceStudio", "YouTube");
+                // Studio passes its data folder; started alone, the host keeps the old default.
+                var root = Environment.GetEnvironmentVariable("WORKPLACE_STUDIO_DATA");
+                if (string.IsNullOrWhiteSpace(root)) root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cengaverler", "WorkplaceStudio");
+                var data = Path.Combine(root.Trim(), "YouTube");
                 var environment = await CoreWebView2Environment.CreateAsync(null, data);
                 if (IsDisposed) return;
                 await browser.EnsureCoreWebView2Async(environment);

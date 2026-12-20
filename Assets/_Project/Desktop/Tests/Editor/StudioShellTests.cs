@@ -590,12 +590,23 @@ namespace WorkplaceStudio.Tests
         }
 
         // The real engine's venv, whose launcher the stand-in engine borrows; the test is skipped without one.
-        static string EngineVenv()
+        internal static string EngineVenv()
         {
             var realEngine = SceneEngine.Locate(Environment.GetEnvironmentVariable(SceneEngine.Variable), null, new[] { Directory.GetParent(Application.dataPath).FullName });
             var venv = realEngine != null ? Path.Combine(realEngine, ".venv") : null;
             if (venv == null || !File.Exists(Path.Combine(venv, "pyvenv.cfg"))) Assert.Ignore("No scene engine with a Python venv on this computer.");
             return venv;
+        }
+
+        internal static void WriteStubEngine(string engine, string venv, string script)
+        {
+            Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
+            Directory.CreateDirectory(Path.Combine(engine, "web"));
+            File.Copy(Path.Combine(venv, "Scripts", "python.exe"), Path.Combine(engine, ".venv", "Scripts", "python.exe"));
+            File.Copy(Path.Combine(venv, "pyvenv.cfg"), Path.Combine(engine, ".venv", "pyvenv.cfg"));
+            File.WriteAllText(Path.Combine(engine, "web", "__init__.py"), "");
+            File.WriteAllText(Path.Combine(engine, "web", "engine.py"), script);
+            Environment.SetEnvironmentVariable(SceneEngine.Variable, engine);
         }
 
         // "Ward": an Atelier copy of the nursing room with a source photo (and `record` as its build.json), and the
@@ -614,14 +625,7 @@ namespace WorkplaceStudio.Tests
             Object.DestroyImmediate(picture);
             if (record != null) SceneSource.Write(folder, record);
 
-            var engine = Path.Combine(Path.GetDirectoryName(projects), "engine");
-            Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
-            Directory.CreateDirectory(Path.Combine(engine, "web"));
-            File.Copy(Path.Combine(venv, "Scripts", "python.exe"), Path.Combine(engine, ".venv", "Scripts", "python.exe"));
-            File.Copy(Path.Combine(venv, "pyvenv.cfg"), Path.Combine(engine, ".venv", "pyvenv.cfg"));
-            File.WriteAllText(Path.Combine(engine, "web", "__init__.py"), "");
-            File.WriteAllText(Path.Combine(engine, "web", "engine.py"), StubEngine);
-            Environment.SetEnvironmentVariable(SceneEngine.Variable, engine);
+            WriteStubEngine(Path.Combine(Path.GetDirectoryName(projects), "engine"), venv, StubEngine);
             return folder;
         }
 

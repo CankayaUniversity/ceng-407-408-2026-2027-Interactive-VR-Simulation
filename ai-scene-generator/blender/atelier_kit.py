@@ -29,7 +29,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 _ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-WORKDIR = os.path.abspath(_ARGS[0]) if _ARGS else os.path.join(HERE, "out", "atelier")
+if _ARGS:
+    WORKDIR = os.path.abspath(_ARGS[0])
+else:
+    _ROOT = os.path.dirname(HERE)
+    if _ROOT not in sys.path:
+        sys.path.insert(0, _ROOT)
+    import paths  # noqa: E402
+    WORKDIR = str(paths.engine_dir("blender") / "atelier")
 STAGE = int(_ARGS[1]) if len(_ARGS) > 1 else 7
 STAGE_NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"]
 

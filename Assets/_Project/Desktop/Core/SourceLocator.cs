@@ -37,9 +37,20 @@ namespace WorkplaceStudio.Core
             return SceneSource.Photo(projectFolder) != null;
         }
 
+        static IEnumerable<string> Candidates(params string[] paths) => paths.Where(p => p != null);
+
         static SceneJobSources FindAtelier(string engineRoot, string prefix, string modelSha256)
         {
-            var jobs = Path.Combine(engineRoot, "output", "_atelier");
+            foreach (var jobs in Candidates(StudioPaths.EngineDir("jobs"), Path.Combine(engineRoot, "output", "_atelier")))
+            {
+                var found = FindAtelierIn(jobs, prefix, modelSha256);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        static SceneJobSources FindAtelierIn(string jobs, string prefix, string modelSha256)
+        {
             if (!Directory.Exists(jobs)) return null;
             var candidates = Directory.GetDirectories(jobs)
                 .Where(job => Path.GetFileName(job).StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(job, "out", "scene.glb")))
@@ -69,13 +80,17 @@ namespace WorkplaceStudio.Core
 
         static SceneJobSources FindFast(string engineRoot, string environmentId)
         {
-            var report = Path.Combine(engineRoot, "output", environmentId, "ai_report.json");
-            if (!File.Exists(report) || new FileInfo(report).Length > 1024 * 1024) return null;
+            var scenes = StudioPaths.EngineDir("scenes");
+            var report = Candidates(scenes != null ? Path.Combine(scenes, environmentId, "ai_report.json") : null,
+                Path.Combine(engineRoot, "output", environmentId, "ai_report.json")).FirstOrDefault(File.Exists);
+            if (report == null || new FileInfo(report).Length > 1024 * 1024) return null;
             var json = JObject.Parse(File.ReadAllText(report));
             if (json["photo"]?.Type != JTokenType.String) return null;
             var name = (string)json["photo"];
             if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || name.Contains("..") || Path.GetFileName(name) != name) return null;
-            var photo = new[] { Path.Combine(engineRoot, "output", "_uploads", name), Path.Combine(engineRoot, "samples", name) }.FirstOrDefault(File.Exists);
+            var uploads = StudioPaths.EngineDir("uploads");
+            var photo = Candidates(uploads != null ? Path.Combine(uploads, name) : null,
+                Path.Combine(engineRoot, "output", "_uploads", name), Path.Combine(engineRoot, "samples", name)).FirstOrDefault(File.Exists);
             if (photo == null) return null;
             var request = json["request"]?.Type == JTokenType.String ? ((string)json["request"]).Trim() : "";
             return new SceneJobSources { Mode = "fast", Request = request, Photos = new[] { photo } };

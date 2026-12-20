@@ -119,9 +119,7 @@ namespace WorkplaceStudio.Core
         public string apiKey = "";
         public string model = DefaultModel;
 
-        public static string ConfigFilePath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Cengaverler", "WorkplaceStudio", "piko-ai.json");
+        public static string ConfigFilePath => Path.Combine(StudioPaths.DataRoot, "piko-ai.json");
 
         public static string NormalizeModel(string value, out bool migrated)
         {

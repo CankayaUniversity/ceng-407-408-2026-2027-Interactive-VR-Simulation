@@ -20,10 +20,10 @@ Small command-line helpers. `check_project.py` is the Python copy of the Workpla
   100 hotspots, unique ids, acyclic `parentZoneId`, zone calibration `reviewed`, `navigationMode` in
   `walking|seated|spectator`, safe relative `modelFile`, `sha256(glb) == modelSha256`, camera FOV 10-120 and
   position != target [`check_project.py:check`, `camera`].
-- `draw_pins.py` needs `C:/Windows/Fonts/arialbd.ttf` and `arial.ttf` [`draw_pins.py:14-15`].
+- `draw_pins.py` needs `arialbd.ttf` and `arial.ttf` under `%WINDIR%/Fonts` (or on the system font search path) [`draw_pins.py:14-16`].
 
 ## Side Effects
-- WRITE: `tools/draw_pins.py:32` | pin-annotated JPEG (q88), one per shot | `<out_dir>/<basename(prefix)>_<zone_id>_pins.jpg`; `out_dir` = argv[2], default the folder of `<prefix>`
+- WRITE: `tools/draw_pins.py:33` | pin-annotated JPEG (q88), one per shot | `<out_dir>/<basename(prefix)>_<zone_id>_pins.jpg`; `out_dir` = argv[2], default the folder of `<prefix>`
 - `check_project.py` only reads (`<folder>/project.json` and the GLB); no writes, network or subprocesses.
 
 ## Verification

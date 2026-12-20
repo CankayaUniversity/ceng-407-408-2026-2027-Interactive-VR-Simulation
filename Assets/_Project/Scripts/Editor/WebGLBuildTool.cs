@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -15,7 +16,12 @@ namespace Simulation.Editor
         public static void BuildWebGLDevelopment()
         {
             string projectRoot = Directory.GetCurrentDirectory();
-            string buildPath = Path.Combine(projectRoot, OutputRelativeFolder);
+            string[] arguments = Environment.GetCommandLineArgs();
+            int folderIndex = Array.IndexOf(arguments, "-workplaceWebGLFolder");
+            string overrideFolder = folderIndex >= 0 && folderIndex + 1 < arguments.Length ? arguments[folderIndex + 1] : null;
+            string buildPath = string.IsNullOrWhiteSpace(overrideFolder)
+                ? Path.Combine(projectRoot, OutputRelativeFolder)
+                : Path.GetFullPath(overrideFolder);
 
             if (!Directory.Exists(buildPath))
             {

@@ -35,8 +35,8 @@ points `three` at the vendored copy in `../vendor/three` (no CDN). `app.js` driv
 Browser storage and downloads (nothing is written to the server's disk from here, except the uploaded photo
 that `server.py` saves):
 - WRITE: `web/static/js/audio.js:58` | sound on/off (`'on'`/`'off'`) | browser `localStorage` key `atolye.sound` (read at `audio.js:11`)
-- WRITE: `web/static/js/app.js:591` | GLB download link `<a href="/api/projects/{id}/model" download>` | user's Downloads folder, file name `<env_id>.glb` from the server
-- WRITE: `web/static/js/app.js:600` | Studio project path (`studio_dir`, or the text `ai3d/output/{id}`) | system clipboard (`navigator.clipboard.writeText`)
+- WRITE: `web/static/js/app.js:593` | GLB download link `<a href="/api/projects/{id}/model" download>` | user's Downloads folder, file name `<env_id>.glb` from the server
+- WRITE: `web/static/js/app.js:602` | Studio project path (`studio_dir`, else `<outputDir>/{id}` from `/api/health`, or `{id}`) | system clipboard (`navigator.clipboard.writeText`)
 
 HTTP calls to `web/server.py` (all same origin, `127.0.0.1:7862`):
 - GET `/api/health` `app.js:108` (re-polled every 2.5 s while `checking`, 4 s after an error)

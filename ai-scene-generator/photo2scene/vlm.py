@@ -3,6 +3,9 @@ import base64
 import io
 import json
 import re
+import subprocess
+import time
+import urllib.request
 
 import requests
 from PIL import Image
@@ -78,6 +81,29 @@ def _iou(a, b):
     inter = ix * iy
     union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
     return inter / union if union > 0 else 0.0
+
+
+def ollama_up() -> bool:
+    try:
+        urllib.request.urlopen(f"{OLLAMA_URL}/api/tags", timeout=2).close()
+        return True
+    except Exception:
+        return False
+
+
+def ensure_ollama() -> None:
+    """Fast mode names objects with a local vision model; start the bundled Ollama when it is not running."""
+    from . import ROOT
+    exe = ROOT / "ollama" / "ollama.exe"
+    if ollama_up() or not exe.is_file():
+        return
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    subprocess.Popen([str(exe), "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
+    for _ in range(20):
+        if ollama_up():
+            return
+        time.sleep(0.5)
 
 
 def available(model: str = DEFAULT_MODEL) -> bool:

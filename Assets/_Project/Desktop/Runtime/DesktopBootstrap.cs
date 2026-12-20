@@ -49,6 +49,8 @@ namespace WorkplaceStudio.Desktop
 
         void Awake()
         {
+            StudioPaths.Configure(Directory.GetParent(Application.dataPath)?.FullName);
+            Debug.Log(StudioPaths.Describe());
             previousPipeline = GraphicsSettings.defaultRenderPipeline; previousQualityPipeline = QualitySettings.renderPipeline;
             var desktopPipeline = Resources.Load<RenderPipelineAsset>("DesktopPipeline");
             if (desktopPipeline != null) { GraphicsSettings.defaultRenderPipeline = desktopPipeline; QualitySettings.renderPipeline = desktopPipeline; }

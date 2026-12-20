@@ -12,7 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from photo2scene.pipeline import OUTPUT, _check_and_export, _pose, _sha256, _write_project  # noqa: E402
+import paths  # noqa: E402
+from photo2scene.pipeline import _check_and_export, _pose, _sha256, _write_project  # noqa: E402
 
 
 
@@ -138,7 +139,7 @@ def build(glb, env_id, title, objects, overview, export=True, log=print,
                           "hotspots": spots}, env_id)
     zones, hotspots = scene["editor"]["zones"], scene["editor"]["hotspots"]
     glb = Path(glb)
-    out_dir = OUTPUT / env_id
+    out_dir = paths.engine_dir("scenes") / env_id
     if out_dir.exists():
         shutil.rmtree(out_dir)
     (out_dir / "assets").mkdir(parents=True)
@@ -164,7 +165,7 @@ def from_hotspots_json(path, glb, env_id, export=True, log=print):
 
 def main(scene="living_room", export=True):
     cfg = SCENES[scene]
-    build(ROOT / "blender" / "out" / cfg["glb"], cfg["env_id"], cfg["title"], cfg["objects"], cfg["overview"], export)
+    build(paths.engine_dir("blender") / cfg["glb"], cfg["env_id"], cfg["title"], cfg["objects"], cfg["overview"], export)
 
 
 if __name__ == "__main__":

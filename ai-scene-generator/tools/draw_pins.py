@@ -11,8 +11,9 @@ from PIL import Image, ImageDraw, ImageFont
 prefix = sys.argv[1]
 out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(prefix)
 data = json.load(open(prefix + ".json", encoding="utf-8"))
-font = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 17)
-small = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 15)
+_FONTS = os.path.join(os.environ.get("WINDIR", ""), "Fonts") if os.environ.get("WINDIR") else ""
+font = ImageFont.truetype(os.path.join(_FONTS, "arialbd.ttf") if _FONTS else "arialbd.ttf", 17)
+small = ImageFont.truetype(os.path.join(_FONTS, "arial.ttf") if _FONTS else "arial.ttf", 15)
 for zid, shot in data["shots"].items():
     im = Image.open(shot["png"]).convert("RGB")
     d = ImageDraw.Draw(im, "RGBA")

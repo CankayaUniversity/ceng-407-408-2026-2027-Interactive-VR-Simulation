@@ -41,6 +41,7 @@ const state = {
   startedAt: 0,
   timer: 0,
   speeds: [1, 2, 0.5],
+  outputDir: '',
 };
 
 // ------------------------------------------------------------------ boot
@@ -106,6 +107,7 @@ function renderAtelier(a) {
 async function health() {
   try {
     const h = await (await fetch('/api/health')).json();
+    state.outputDir = h.outputDir || '';
     const cc = $('#chip-ai');
     cc.dataset.state = h.ai;
     const who = h.provider === 'claude' ? 'Claude' : 'Gemini';
@@ -580,6 +582,7 @@ function renderDossier() {
   const thumbs = state.source === 'job'
     ? `<div class="thumbs"><button data-img="${r.depth_url}"><img src="${r.depth_url}" alt=""><span>${r.mode === 'atelier' ? 'BİÇİM (I)' : 'DERİNLİK'}</span></button>
        <button data-img="${r.preview_url}"><img src="${r.preview_url}" alt=""><span>${r.mode === 'atelier' ? 'KAMERA (VII)' : 'NESNE KUTULARI'}</span></button></div>` : '';
+  const sceneDir = state.outputDir ? `${state.outputDir}/${p.id}` : p.id;
   $('#dossier').innerHTML = `
     <h2>${escapeHtml(p.title)}</h2>
     ${r.summary ? `<p class="summary">${escapeHtml(r.summary)}</p>` : ''}
@@ -592,11 +595,11 @@ function renderDossier() {
       <a class="act" href="/api/projects/${p.id}/project.json" target="_blank" rel="noopener">PROJECT.JSON</a>
       <button class="act" id="copy-studio">STUDIO YOLU</button>
     </div>
-    <div class="studio-path">${r.studio_dir ? `Workplace Studio → Saved projects: ${escapeHtml(r.studio_dir)}` : 'Workplace Studio: ai3d/output/' + escapeHtml(p.id)}</div>`;
+    <div class="studio-path">${r.studio_dir ? `Workplace Studio → Saved projects: ${escapeHtml(r.studio_dir)}` : 'Workplace Studio: ' + escapeHtml(sceneDir)}</div>`;
   $$('.hs-list button').forEach((b) => b.addEventListener('click', () => selectHotspot(Number(b.dataset.i))));
   $$('.thumbs button').forEach((b) => b.addEventListener('click', () => openLightbox(b.dataset.img)));
   $('#copy-studio').addEventListener('click', async () => {
-    const text = r.studio_dir || `ai3d/output/${p.id}`;
+    const text = r.studio_dir || sceneDir;
     try { await navigator.clipboard.writeText(text); toast('Proje klasörü panoya kopyalandı.'); } catch { toast(text); }
     sound.click();
   });

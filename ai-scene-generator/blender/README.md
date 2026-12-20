@@ -38,8 +38,8 @@ build a scene in seven layers and render each one. `bake.py` bakes a `.blend` in
   the inverse is `(x, -z, y)` [`report_shots.py:b`, `web/revise.py:to_blender`].
 - Importing `living_room` wipes the Blender session (`read_factory_settings(use_empty=True)`) and creates `M`
   [`living_room.py:21`]; every importer starts from an empty scene.
-- `living_room.OUT` = first argv after `--` (not made absolute), else `blender/out`; under Atelier it is the job
-  folder [`living_room.py:17`, `atelier_kit.py:31-36`].
+- `living_room.OUT` = first argv after `--` (not made absolute), else `paths.engine_dir("blender")` (`<ws>/engine/blender` or `blender/out`); under Atelier it is the job
+  folder [`living_room.py:17-25`, `atelier_kit.py:31-39`].
 - The seven layers are always `form, colour, material, light, detail, atmosphere, camera` [`atelier.py:NAMES`,
   `atelier_kit.py:STAGE_NAMES`]. At stage 7 the scene must have a camera, otherwise `SystemExit`
   [`atelier_kit.py:run`].
@@ -54,20 +54,19 @@ build a scene in seven layers and render each one. `bake.py` bakes a `.blend` in
   `default_rng(11)` [`bedroom_detail.py:15`].
 
 ## Side Effects
-File-system writes (`ROOT` = `ai-scene-generator/`; `<work>` = the Atelier job folder
-`output/_atelier/<job_id>/` when run by `web/atelier.py`):
-- WRITE: `blender/living_room.py:18` | `os.makedirs(OUT)`, also on import (bedroom, atelier_kit) | argv after `--`, default `ai-scene-generator/blender/out/`; under Atelier `<work>`
-- WRITE: `blender/living_room.py:623` | `.blend` (main only) | `<OUT>/living_room.blend`, default `blender/out/living_room.blend`
-- WRITE: `blender/living_room.py:624-625` | EEVEE render PNG (main only) | `<OUT>/living_room_v2.png`, default `blender/out/living_room_v2.png`
-- WRITE: `blender/bedroom.py:603` | `.blend` | `<OUT>/bedroom.blend`, default `blender/out/bedroom.blend`
-- WRITE: `blender/bedroom.py:604-605` | EEVEE render PNG | `<OUT>/bedroom_v4.png`, default `blender/out/bedroom_v4.png`
+File-system writes (`ROOT` = `ai-scene-generator/`; `<blender_out>` = `paths.engine_dir("blender")`; `<scenes>` = `paths.engine_dir("scenes")`; `<studio_projects>` = `paths.studio_projects()`; `<work>` = the Atelier job folder `paths.engine_dir("jobs") / <job_id>` when run by `web/atelier.py`):
+- WRITE: `blender/living_room.py:26` | `os.makedirs(OUT)`, also on import (bedroom, atelier_kit) | argv after `--`, default `<blender_out>/` (`<ws>/engine/blender/` or `ai-scene-generator/blender/out/`); under Atelier `<work>`
+- WRITE: `blender/living_room.py:631` | `.blend` (main only) | `<OUT>/living_room.blend`, default `<blender_out>/living_room.blend`
+- WRITE: `blender/living_room.py:632-633` | EEVEE render PNG (main only) | `<OUT>/living_room_v2.png`, default `<blender_out>/living_room_v2.png`
+- WRITE: `blender/bedroom.py:603` | `.blend` | `<OUT>/bedroom.blend`, default `<blender_out>/bedroom.blend`
+- WRITE: `blender/bedroom.py:604-605` | EEVEE render PNG | `<OUT>/bedroom_v4.png`, default `<blender_out>/bedroom_v4.png`
 - WRITE: `blender/bedroom_detail.py:93-95` | in-memory packed images (`EmitScreenPhotos`, `EmitScreenCode`, `EmitNightCity`), saved only inside the `.blend` | none on its own
-- WRITE: `blender/atelier.py:25-26` | append one JSON line per event (`stage`, `retry`, `hotspots`, building) | `<cwd>/events.jsonl` = `<work>/events.jsonl`
-- WRITE: `blender/atelier.py:51` | stage JPEG (q88) from the PNG | `<work>/stages/<n>.jpg`
-- DELETE: `blender/atelier.py:52` | `unlink` of the stage PNG | `<work>/stages/<n>.png`
-- WRITE: `blender/atelier_kit.py:134` | `.blend` (stage 7 only) | `<WORKDIR>/scene.blend`; `WORKDIR` = argv after `--` (abspath), default `ai-scene-generator/blender/out/atelier/`
-- WRITE: `blender/atelier_kit.py:136` | mkdir | `<WORKDIR>/stages/`
-- WRITE: `blender/atelier_kit.py:115-116` | EEVEE 960x720 PNG | `<WORKDIR>/stages/<stage>.png`
+- WRITE: `blender/atelier.py:31-32` | append one JSON line per event (`stage`, `retry`, `hotspots`, building) | `<cwd>/events.jsonl` = `<work>/events.jsonl`
+- WRITE: `blender/atelier.py:57` | stage JPEG (q88) from the PNG | `<work>/stages/<n>.jpg`
+- DELETE: `blender/atelier.py:58` | `unlink` of the stage PNG | `<work>/stages/<n>.png`
+- WRITE: `blender/atelier_kit.py:141` | `.blend` (stage 7 only) | `<WORKDIR>/scene.blend`; `WORKDIR` = argv after `--` (abspath), default `<blender_out>/atelier/`
+- WRITE: `blender/atelier_kit.py:143` | mkdir | `<WORKDIR>/stages/`
+- WRITE: `blender/atelier_kit.py:122-123` | EEVEE 960x720 PNG | `<WORKDIR>/stages/<stage>.png`
 - WRITE: `blender/bake.py:21` | mkdir at import | `dirname(<out.glb>)/textures/` (Atelier: `<work>/out/textures/`)
 - WRITE: `blender/bake.py:179-181` | baked colour and normal JPEGs per group | `dirname(<out.glb>)/textures/<Group>_color.jpg`, `<Group>_normal.jpg`
 - WRITE: `blender/bake.py:257` | baked `.blend` | `<out.glb minus .glb>_baked.blend` (Atelier: `<work>/out/scene_baked.blend`)
@@ -75,14 +74,14 @@ File-system writes (`ROOT` = `ai-scene-generator/`; `<work>` = the Atelier job f
 - WRITE: `blender/report_shots.py:72-73` | EEVEE 1280x800 PNG per pose | `<out_prefix>_<zone_id>.png` (relative prefix resolves against Blender's cwd)
 - WRITE: `blender/report_shots.py:83` | JSON with shots, pins and hotspots | `<out_prefix>.json`
 - WRITE: `blender/verify_glb.py:26-27` | EEVEE 1280x960 PNG | `<png>` (2nd argv after `--`)
-- DELETE: `blender/to_studio.py:142-143` | `shutil.rmtree` of the whole existing project folder | `ai-scene-generator/output/<env_id>/` (fixed ids for `main`; `ai-<slug>-atolye-<6hex>` from Atelier)
-- WRITE: `blender/to_studio.py:144` | mkdir | `output/<env_id>/assets/`
-- WRITE: `blender/to_studio.py:147` | `shutil.copy2` of the input GLB | `output/<env_id>/assets/<sha256>.glb` (source for `main`: `blender/out/living_room.glb` or `blender/out/bedroom.glb`)
-- WRITE: `blender/to_studio.py:149` | `project.json` via `photo2scene/pipeline.py:128` | `output/<env_id>/project.json`
-- WRITE: `blender/to_studio.py:151` | Studio copy via `photo2scene/pipeline.py:142-144` unless `--no-export` | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects/<env_id>/` (`project.json`, `assets/<sha256>.glb`)
+- DELETE: `blender/to_studio.py:143-144` | `shutil.rmtree` of the whole existing project folder | `<scenes>/<env_id>/` (fixed ids for `main`; `ai-<slug>-atolye-<6hex>` from Atelier)
+- WRITE: `blender/to_studio.py:145` | mkdir | `<scenes>/<env_id>/assets/`
+- WRITE: `blender/to_studio.py:148` | `shutil.copy2` of the input GLB | `<scenes>/<env_id>/assets/<sha256>.glb` (source for `main`: `<blender_out>/living_room.glb` or `<blender_out>/bedroom.glb`)
+- WRITE: `blender/to_studio.py:150` | `project.json` via `photo2scene/pipeline.py:126` | `<scenes>/<env_id>/project.json`
+- WRITE: `blender/to_studio.py:152` | Studio copy via `photo2scene/pipeline.py:140-142` unless `--no-export` | `<studio_projects>/<env_id>/` (`project.json`, `assets/<sha256>.glb`)
 
 Other side effects:
-- Subprocess: `blender/atelier.py:37-39` runs `BLENDER -b --factory-startup --python-exit-code 1 --python-expr <sys.path insert> --python <cwd>/scene.py -- <cwd> <n>`, timeout 420 s. `BLENDER` = env `SAHNE_BLENDER`, default `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`.
+- Subprocess: `blender/atelier.py:43-45` runs `BLENDER -b --factory-startup --python-exit-code 1 --python-expr <sys.path insert> --python <cwd>/scene.py -- <cwd> <n>`, timeout 420 s. `BLENDER` = env `SAHNE_BLENDER`, else `%ProgramW6432%` or `%ProgramFiles%` `\Blender Foundation\Blender 5.2\blender.exe`, else `shutil.which("blender") or "blender"` (`atelier.py:20-25`).
 - Blender state: `bake.py:34-47` enables Cycles and sets the compute device (OPTIX, CUDA, else CPU) in preferences; `bake.py:240-242` deletes every object outside the `Baked` collection; `report_shots.py:25`, `verify_glb.py:7` reset the session.
 - `sys.path`: `bedroom.py:18`, `atelier_kit.py:29` insert `blender/`; `to_studio.py:14` inserts `ROOT` and imports `photo2scene.pipeline`.
 - No network calls and no threads.

@@ -15,7 +15,8 @@ Hazırlayan: Mehmet Yiğit İnci (AI ekibi).
    `set OLLAMA_MODELS=%CD%\models\ollama` ve `ollama\ollama.exe pull qwen2.5vl:3b`
 5. Depth Anything V2 ve SDXL-Turbo ilk çalıştırmada `models\hf\` altına iner (internet bir kez gerekir).
 
-`.venv`, `models`, `ollama` ve `output` klasörleri git'e girmez (yaklaşık 18 GB).
+`.venv`, `models`, `ollama` ve `output` klasörleri git'e girmez (yaklaşık 18 GB); çalışma alanı (workspace)
+etkinken üretilen dosyalar ve modeller workspace klasörünün altında tutulur.
 
 ## Kullanım
 
@@ -24,7 +25,8 @@ Hazırlayan: Mehmet Yiğit İnci (AI ekibi).
 - **Komut satırı:**
   - Fotoğraf, low-poly: `.venv\Scripts\python.exe cli.py samples\ev_odasi_21.jpg --lowpoly`
   - Metin: `.venv\Scripts\python.exe cli.py --text "Fabrikada CNC makinesi, iki robot kol, konveyör"`
-- **Studio'da açma:** proje `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\Projects\<id>` klasörüne yazılır;
+- **Studio'da açma:** proje `WORKPLACE_STUDIO_PROJECTS` (yoksa workspace altında `<workspace>\studio\Projects\<id>`,
+  aksi halde `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio\Projects\<id>`) klasörüne yazılır;
   Studio yeniden açılınca **Saved projects** listesinde görünür.
 - **Kontrol:** `.venv\Scripts\python.exe tools\check_project.py <proje klasörü>` — Unity tarafındaki
   `GlbFiles.cs` ve `TrainingValidation.cs` kurallarının Python kopyası; geçmeyen proje dışa aktarılmaz.

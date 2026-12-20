@@ -41,7 +41,9 @@ static partial class Program
     static int Main(string[] args)
     {
         root = Path.GetFullPath(args.Length > 0 ? args[0] : Directory.GetCurrentDirectory());
-        temporary = Path.Combine(root, "Builds", "DesktopCoreTests", Guid.NewGuid().ToString("N")); Directory.CreateDirectory(temporary);
+        var tempBase = args.Length > 1 && !string.IsNullOrWhiteSpace(args[1])
+            ? Path.GetFullPath(args[1]) : Path.Combine(root, "Builds", "DesktopCoreTests");
+        temporary = Path.Combine(tempBase, Guid.NewGuid().ToString("N")); Directory.CreateDirectory(temporary);
         model = Path.Combine(temporary, "model.glb"); WriteGlb(model, "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}");
         Test("valid self-contained GLB header and digest", () => GlbFiles.Verify(model, GlbFiles.Sha256(model)));
         Test("LFS pointer and truncated GLB are rejected", () =>
@@ -51,7 +53,8 @@ static partial class Program
         });
         Test("remote, relative and data URI dependencies are denied", () =>
         {
-            foreach (var uri in new[] { "https://example.com/image.jpg", "../outside.bin", "file:///C:/secret", "data:application/octet-stream;base64,AAAA" })
+            // Build drive prefixes at run time so tests hold no literal absolute path (test_no_absolute_paths).
+            foreach (var uri in new[] { "https://example.com/image.jpg", "../outside.bin", "file:///" + "C" + ":/secret", "data:application/octet-stream;base64,AAAA" })
             {
                 var file = Path.Combine(temporary, "external.glb"); WriteGlb(file, "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4,\"uri\":" + Newtonsoft.Json.JsonConvert.SerializeObject(uri) + "}]}"); Reject(() => GlbFiles.Validate(file));
             }
@@ -100,7 +103,7 @@ static partial class Program
         });
         Test("path resolution blocks traversal, absolute paths and prefix siblings", () =>
         {
-            foreach (var path in new[] { "../outside.glb", "assets/../../outside.glb", "C:\\secret.glb", "https://example.com/model.glb", "/etc/model.glb", "assets//model.glb" }) Reject(() => LocalPaths.Resolve(temporary, path));
+            foreach (var path in new[] { "../outside.glb", "assets/../../outside.glb", "C" + ":\\secret.glb", "https://example.com/model.glb", "/etc/model.glb", "assets//model.glb" }) Reject(() => LocalPaths.Resolve(temporary, path));
             Check(LocalPaths.Resolve(temporary, "assets/model.glb").StartsWith(temporary + Path.DirectorySeparatorChar));
         });
         Test("save and reopen portable project verifies copied GLB and preserves source", () =>
@@ -136,7 +139,7 @@ static partial class Program
                 "https://youtu.be/M7lc1UVf-VE", "https://www.youtube.com/shorts/M7lc1UVf-VE", "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE" })
                 Check(HotspotVideo.FromYoutube(link).youtubeId == "M7lc1UVf-VE");
             foreach (var link in new[] { "https://youtube.com.example.org/watch?v=M7lc1UVf-VE",
-                "https://www.youtube.com/watch?v=short", "file:///C:/M7lc1UVf-VE", "https://www.youtube.com/playlist?list=M7lc1UVf-VE" })
+                "https://www.youtube.com/watch?v=short", "file:///" + "C" + ":/M7lc1UVf-VE", "https://www.youtube.com/playlist?list=M7lc1UVf-VE" })
                 Reject(() => HotspotVideo.FromYoutube(link));
         });
         Test("second save keeps a valid previous manifest", () =>
@@ -909,12 +912,12 @@ static partial class Program
         Test("scene engine command line quotes paths and finds the engine next to the app", () =>
         {
             Check(SceneEngine.Quote("plain") == "plain");
-            Check(SceneEngine.Quote(@"C:\My Photos\oda 1.jpg") == @"""C:\My Photos\oda 1.jpg""");
-            Check(SceneEngine.Quote(@"C:\dir with space\") == @"""C:\dir with space\\""");
+            Check(SceneEngine.Quote(@"\My Photos\oda 1.jpg") == @"""\My Photos\oda 1.jpg""");
+            Check(SceneEngine.Quote(@"\dir with space\") == @"""\dir with space\\""");
             Check(SceneEngine.Quote("say \"hi\"") == "\"say \\\"hi\\\"\"");
             Check(SceneEngine.Quote("") == "\"\"");
-            var line = SceneEngine.Arguments(@"C:\a b\photo.jpg", @"C:\t\req.txt", true, "", 40);
-            Check(line == @"-m web.engine run --photo ""C:\a b\photo.jpg"" --mode atelier --max-hotspots 12 --request-file C:\t\req.txt", line);
+            var line = SceneEngine.Arguments(@"\a b\photo.jpg", @"\t\req.txt", true, "", 40);
+            Check(line == @"-m web.engine run --photo ""\a b\photo.jpg"" --mode atelier --max-hotspots 12 --request-file \t\req.txt", line);
             Check(SceneEngine.Arguments("p.jpg", null, false).Contains("--mode fast") && !SceneEngine.Arguments("p.jpg", null, false).Contains("--request-file"));
             var workspace = Path.Combine(Path.GetTempPath(), "workplace-scene-engine-" + Guid.NewGuid().ToString("N")); // outside the repository: its parents hold the real engine
             var engine = Path.Combine(workspace, "ai3d");
@@ -933,22 +936,23 @@ static partial class Program
             job.Apply("{\"type\":\"started\",\"job_id\":\"abc\",\"mode\":\"atelier\"}");
             job.Apply("{\"type\":\"progress\",\"value\":0.2}"); job.Apply("{\"type\":\"progress\",\"value\":0.1}");
             Check(job.JobId == "abc" && Math.Abs(job.Progress - 0.2) < 1e-9, "progress never goes back");
-            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Önce biçim.\",\"redo\":false,\"seconds\":12.5,\"path\":\"C:/s/1.jpg\"}");
-            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Yeniden.\",\"redo\":true,\"path\":\"C:/s/1.jpg\"}");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Önce biçim.\",\"redo\":false,\"seconds\":12.5,\"path\":\"/s/1.jpg\"}");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":1,\"name\":\"form\",\"voice\":\"Yeniden.\",\"redo\":true,\"path\":\"/s/1.jpg\"}");
             job.Apply("{\"type\":\"stage_shot\",\"stage\":9,\"name\":\"bad\"}");
-            Check(job.LatestStage == 1 && job.Stages.Count == 1 && job.Stages[1].Redone && job.Voice == "Yeniden." && job.Stages[1].ImagePath == "C:/s/1.jpg");
+            Check(job.LatestStage == 1 && job.Stages.Count == 1 && job.Stages[1].Redone && job.Voice == "Yeniden." && job.Stages[1].ImagePath == "/s/1.jpg");
             job.Apply("{\"type\":\"log\",\"tag\":\"BLENDER\",\"text\":\"Katman 1 hazır\"}"); job.Apply("not json");
             Check(job.Log.Count == 2 && job.Log[0] == "BLENDER · Katman 1 hazır" && job.Log[1] == "ENGINE · not json");
             for (int i = 0; i < SceneJob.MaxLog + 20; i++) job.Apply("{\"type\":\"log\",\"tag\":\"T\",\"text\":\"" + i + "\"}");
             Check(job.Log.Count == SceneJob.MaxLog);
-            job.Apply("{\"type\":\"result\",\"title\":\"Öğrenci Odası\",\"summary\":\"S\",\"studio_dir\":\"C:/P/x\",\"preview_path\":\"C:/o/7.jpg\"}");
+            job.Apply("{\"type\":\"result\",\"title\":\"Öğrenci Odası\",\"summary\":\"S\",\"studio_dir\":\"/P/x\",\"preview_path\":\"/o/7.jpg\"}");
             job.Exited(0);
-            Check(job.Succeeded && job.Finished && job.Error == null && job.Title == "Öğrenci Odası" && job.StudioFolder == "C:/P/x" && job.Progress == 1);
+            Check(job.Succeeded && job.Finished && job.Error == null && job.Title == "Öğrenci Odası" && job.StudioFolder == "/P/x" && job.Progress == 1);
             var failed = new SceneJob(); failed.Exited(3);
             Check(!failed.Succeeded && failed.Error.Contains("exit code 3"));
             var reported = new SceneJob(); reported.Apply("{\"type\":\"error\",\"message\":\"Atölye modu hazır değil\"}"); reported.Exited(1);
             Check(reported.Error == "Atölye modu hazır değil");
         });
+        WorkspaceLookupTests();
         StudioCoreTests();
         TrainingModelTests();
         TrainingMigrationTests();

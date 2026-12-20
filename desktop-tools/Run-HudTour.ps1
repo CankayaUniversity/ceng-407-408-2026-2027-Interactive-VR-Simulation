@@ -4,9 +4,9 @@
 #   .\desktop-tools\Run-HudTour.ps1 -Name home-light -Only studio -Theme light
 #   .\desktop-tools\Run-HudTour.ps1 -Name scene-1440 -Only scene
 #   .\desktop-tools\Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit
-#   .\desktop-tools\Run-HudTour.ps1 -Name splat-room -Only splat -SplatProject E:\path\to\project-folder
+#   .\desktop-tools\Run-HudTour.ps1 -Name splat-room -Only splat -SplatProject <folder with project.json>
 # -Theme passes --theme light|dark to force the startup theme instead of following Windows.
-# Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
+# Studio's settings and scenes go to $HudTourDataDir (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
 # so the tour never touches the user's own data. Three of the user's generated scenes are copied in as samples.
 # Every run logs its frame times (--fps-log); the lines are printed at the end.
 # The app opens a window for 1-3 minutes (the full tour takes longer).
@@ -18,21 +18,21 @@ param(
     [int]$Height = 900,
     [string]$Exe = '',
     [string]$SplatProject = '',
-    [string]$SceneEngine = 'E:\Ders\Bitirme\ai3d',
+    [string]$SceneEngine = '',
     [int]$TimeoutSeconds = 360
 )
 $ErrorActionPreference = 'Stop'
 # The cockpit tour flies the training (about 3 minutes) and the exam after it.
 if (($Only -eq 'cockpit' -or $Only -eq 'library') -and -not $PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds = 720 }
-$repoRoot = Split-Path -Parent $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\Dryrun.exe' }
+. (Join-Path $PSScriptRoot 'Workspace.ps1')
+if (-not $Exe) { $Exe = Join-Path $BuildsDir 'WorkplaceStudio-Windows\Dryrun.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Uygulama bulunamadı: $Exe. Önce desktop-tools\Build-Windows.ps1 çalıştırın." }
 
-$data = Join-Path $repoRoot 'Builds\HudTourData'
+$data = $HudTourDataDir
 $projects = Join-Path $data 'Projects'
 if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
 New-Item -ItemType Directory -Path $projects -Force | Out-Null
-$userProjects = Join-Path $env:LOCALAPPDATA 'Cengaverler\WorkplaceStudio\Projects'
+$userProjects = $StudioProjects
 foreach ($sample in @('ai-roma-gladyator-arenasi-atolye-2319bb', 'ai-arena-ee3fe7', 'ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1')) {
     $source = Join-Path $userProjects $sample
     if (Test-Path -LiteralPath (Join-Path $source 'project.json')) { Copy-Item -LiteralPath $source -Destination $projects -Recurse }
@@ -47,7 +47,7 @@ if ($Only -eq 'cockpit' -or $Only -eq 'library') {
 # The samples are copied without source\: Studio finds their photo and layers in the engine's job folders itself
 # (SourceLocator.Backfill) and keeps them in each copy's source\ folder.
 
-$output = Join-Path $repoRoot ('Builds\HudTour\' + $Name)
+$output = Join-Path $HudTourDir $Name
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $log = Join-Path $output 'player.log'
@@ -65,7 +65,7 @@ foreach ($variable in 'WORKPLACE_STUDIO_DATA', 'WORKPLACE_STUDIO_PROJECTS', 'WOR
 try {
     [Environment]::SetEnvironmentVariable('WORKPLACE_STUDIO_DATA', $data, 'Process')
     [Environment]::SetEnvironmentVariable('WORKPLACE_STUDIO_PROJECTS', $projects, 'Process')
-    [Environment]::SetEnvironmentVariable('WORKPLACE_SCENE_ENGINE', $SceneEngine, 'Process')
+    if ($SceneEngine) { [Environment]::SetEnvironmentVariable('WORKPLACE_SCENE_ENGINE', $SceneEngine, 'Process') }
     $process = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru
 }
 finally {

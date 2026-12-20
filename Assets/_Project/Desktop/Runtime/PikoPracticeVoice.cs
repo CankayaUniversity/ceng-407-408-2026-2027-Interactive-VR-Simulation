@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
+using WorkplaceStudio.Core;
 using Process = System.Diagnostics.Process;
 using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 
@@ -151,6 +152,12 @@ namespace WorkplaceStudio.Desktop
         static string FindVoiceHost()
         {
 #if UNITY_EDITOR_WIN
+            var ws = StudioPaths.Workspace;
+            if (ws != null)
+            {
+                var moved = Path.Combine(ws, "builds", "hosts", "PikoVoiceHost", "PikoVoiceHost.exe");
+                if (File.Exists(moved)) return moved;
+            }
             return Path.Combine(Path.GetDirectoryName(Application.dataPath), "Builds", "PikoVoiceHost", "PikoVoiceHost.exe");
 #elif UNITY_STANDALONE_WIN
             return Path.Combine(Path.GetDirectoryName(Application.dataPath), "PikoVoiceHost.exe");
@@ -185,6 +192,7 @@ namespace WorkplaceStudio.Desktop
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
+            StudioPaths.PassTo(start);
             using var process = Process.Start(start);
             using var cancellation = token.Register(() =>
             {
@@ -216,14 +224,16 @@ namespace WorkplaceStudio.Desktop
 
             public static VoiceServer Start(string host)
             {
-                var process = Process.Start(new ProcessStartInfo(host, "--serve")
+                var start = new ProcessStartInfo(host, "--serve")
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardInput = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
-                });
+                };
+                StudioPaths.PassTo(start);
+                var process = Process.Start(start);
                 var server = new VoiceServer(process);
                 process.ErrorDataReceived += (_, line) =>
                 {

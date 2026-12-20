@@ -19,7 +19,8 @@ this folder.
 - The form is borderless, outside the taskbar, and created as a `WS_CHILD` of `parentHwnd` (`Program.cs`). Per-monitor DPI awareness v2 is set.
 
 ## Side Effects
-- WRITE: desktop-tools/HotspotVideoHost/Program.cs | WebView2 user data folder (cookies, cache, YouTube state), created by `CoreWebView2Environment.CreateAsync` | `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/YouTube/`
+- WRITE: desktop-tools/HotspotVideoHost/Program.cs:73-76 | WebView2 user data folder (cookies, cache, YouTube state), created by `CoreWebView2Environment.CreateAsync` | `%WORKPLACE_STUDIO_DATA%/YouTube/` (fallback `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/YouTube/`)
+- Environment read: `WORKPLACE_STUDIO_DATA` (`Program.cs:73`).
 - Network: loads `https://www.youtube.com/iframe_api` and the YouTube embed player for `videoId` (`Program.cs`).
 - Starts the WebView2 runtime processes (msedgewebview2).
 - Background thread reads stdin (`Program.cs`, `:109-123`).

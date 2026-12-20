@@ -1,11 +1,16 @@
+"""Generate the H145 cockpit .blend and FBX files.
+
+Usage: blender -b -P generate_cockpit.py -- <textures_dir> <blend_file> <fbx_file> [<fbx_copy>]
+"""
 import bpy
 import bmesh
 import math
 import os
 import shutil
+import sys
 from mathutils import Vector, Euler, Matrix
 
-TEXTURES_DIR = r"E:\Ders\Simulation\Assets\_Project\Art\Textures\Cockpit"
+TEXTURES_DIR = ""
 
 def get_or_create_mat(name, base_color, roughness=0.5, metallic=0.0, emission_color=None, emission_strength=0.0, alpha=1.0, tex_filename=None):
     mat = bpy.data.materials.get(name)
@@ -143,7 +148,9 @@ def unwrap_mesh(obj):
     bpy.ops.object.mode_set(mode='OBJECT')
     obj.select_set(False)
 
-def build_h145_cockpit():
+def build_h145_cockpit(textures_dir, blend_path, fbx_targets):
+    global TEXTURES_DIR
+    TEXTURES_DIR = textures_dir
     print("[CockpitBuilder] Starting high-fidelity Airbus H145 Cockpit generation...")
     
     # 1. Clear scene
@@ -528,13 +535,11 @@ def build_h145_cockpit():
         unwrap_mesh(o)
         
     # 8. Save Blend File
-    blend_path = r"E:\Ders\Simulation\Assets\Models\Cockpit\Helicopter_Cockpit_Modular.blend"
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print(f"[CockpitBuilder] Saved blend file: {blend_path}")
     
     # 9. Export FBX for Unity (-Z Forward, Y Up)
-    fbx_target_1 = r"E:\Ders\Simulation\Assets\Models\Cockpit\Helicopter_Cockpit_Modular.fbx"
-    fbx_target_2 = r"E:\Ders\Simulation\Assets\_Project\Art\Models\Cockpit\Helicopter_Cockpit_Modular.fbx"
+    fbx_target_1 = fbx_targets[0]
     
     bpy.ops.object.select_all(action='DESELECT')
     root.select_set(True)
@@ -554,8 +559,13 @@ def build_h145_cockpit():
         mesh_smooth_type='FACE',
         embed_textures=True
     )
-    shutil.copyfile(fbx_target_1, fbx_target_2)
-    print(f"[CockpitBuilder] Exported FBX to {fbx_target_1} and {fbx_target_2}")
+    for fbx_copy in fbx_targets[1:]:
+        shutil.copyfile(fbx_target_1, fbx_copy)
+    print(f"[CockpitBuilder] Exported FBX to {', '.join(fbx_targets)}")
 
 if __name__ == "__main__":
-    build_h145_cockpit()
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(args) < 3 or len(args) > 4:
+        print("Usage: blender -b -P generate_cockpit.py -- <textures_dir> <blend_file> <fbx_file> [<fbx_copy>]", file=sys.stderr)
+        raise SystemExit(2)
+    build_h145_cockpit(args[0], args[1], args[2:])

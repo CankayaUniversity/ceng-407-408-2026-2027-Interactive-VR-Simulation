@@ -11,13 +11,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
+import paths
 from . import ROOT
 from . import pano
 from .depth import estimate_depth, horizontal_fov
 from .mesh import build_mesh, write_glb
-
-STUDIO_PROJECTS = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Cengaverler" / "WorkplaceStudio" / "Projects"
-OUTPUT = ROOT / "output"
 
 
 def _slug(text: str) -> str:
@@ -138,7 +136,7 @@ def _check_and_export(out_dir, env_id, model_file, glb_path, export_to_studio, l
 
     studio_dir = None
     if export_to_studio:
-        studio_dir = STUDIO_PROJECTS / env_id
+        studio_dir = paths.studio_projects() / env_id
         (studio_dir / "assets").mkdir(parents=True, exist_ok=True)
         (studio_dir / model_file).write_bytes(glb_path.read_bytes())
         (studio_dir / "project.json").write_text((out_dir / "project.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -178,7 +176,7 @@ def _finish_text(text, title, plan, groups, palette, room, placements, objects, 
     from . import lowpoly
     title = (title or plan.get("title") or "AI Eğitim Sahnesi").strip()[:100]
     env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
-    out_dir = OUTPUT / env_id
+    out_dir = paths.engine_dir("scenes") / env_id
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
     tmp_glb = out_dir / "assets" / "scene.tmp.glb"
     lowpoly.write_glb(groups, palette, str(tmp_glb), name=title)
@@ -268,7 +266,8 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
     user_title = (title or "").strip()
     title = (title or scene_title or "AI Fotoğraf Sahnesi").strip()[:100]
     env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
-    out_dir = OUTPUT / env_id
+    scenes_dir = paths.engine_dir("scenes")
+    out_dir = scenes_dir / env_id
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
     tmp_glb = out_dir / "assets" / "scene.tmp.glb"
     placements = None
@@ -280,7 +279,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             if not user_title:  # Qwen's title is English ("Airplane Cockpit")
                 title = "Uçak Kokpiti (AI)"
                 env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
-                old_dir, out_dir = out_dir, OUTPUT / env_id
+                old_dir, out_dir = out_dir, scenes_dir / env_id
                 (out_dir / "assets").mkdir(parents=True, exist_ok=True)
                 old_dir.joinpath("assets").rmdir()
                 old_dir.rmdir()
@@ -293,7 +292,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
             if room.get("theme") == "home" and not user_title:  # Qwen's title is English ("Modern Living Room")
                 title = "Oturma Odası (AI)"
                 env_id = f"ai-{_slug(title)}-{uuid.uuid4().hex[:6]}"
-                old_dir, out_dir = out_dir, OUTPUT / env_id
+                old_dir, out_dir = out_dir, scenes_dir / env_id
                 (out_dir / "assets").mkdir(parents=True, exist_ok=True)
                 old_dir.joinpath("assets").rmdir()
                 old_dir.rmdir()

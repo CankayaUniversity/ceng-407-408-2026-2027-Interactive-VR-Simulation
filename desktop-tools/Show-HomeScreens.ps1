@@ -4,21 +4,23 @@
 #   .\desktop-tools\Show-HomeScreens.ps1 -Match kokpit        only scenes whose folder or id contains "kokpit"
 #   .\desktop-tools\Show-HomeScreens.ps1 -Theme dark
 #   .\desktop-tools\Show-HomeScreens.ps1 -HomeLine 5          the title line 0..5 (see HomeLines); without it the first one is used
-# The app opens and closes once per scene, about 15 s each. Result: Builds\HomeScreens\sheet.png and one picture per scene.
+# The app opens and closes once per scene, about 15 s each. Result: $HomeScreensDir\sheet.png and one picture per scene.
 param(
     [string]$Match = '',
     [ValidateSet('light', 'dark')][string]$Theme = 'light',
-    [string]$Source = (Join-Path $env:LOCALAPPDATA 'Cengaverler\WorkplaceStudio'),
+    [string]$Source = '',
     [ValidateRange(0, 5)][int]$HomeLine = 0,
     [int]$TimeoutSeconds = 90
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot 'Builds\WorkplaceStudio-Windows\Dryrun.exe'
+. (Join-Path $PSScriptRoot 'Workspace.ps1')
+if (-not $Source) { $Source = $StudioData }
+$exe = Join-Path $BuildsDir 'WorkplaceStudio-Windows\Dryrun.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "App not found: $exe. Run desktop-tools\Build-Windows.ps1 first." }
 if (Get-Process Dryrun -ErrorAction SilentlyContinue) { throw 'Dryrun is open. Close it first.' }
 
-$out = Join-Path $repoRoot 'Builds\HomeScreens'
+$out = $HomeScreensDir
 $data = Join-Path $out 'data'
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $data 'Projects') | Out-Null

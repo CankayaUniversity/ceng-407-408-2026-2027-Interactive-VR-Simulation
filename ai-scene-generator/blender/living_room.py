@@ -14,7 +14,15 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(os.path.dirname(__file__), "out")
+_ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if _ARGS:
+    OUT = _ARGS[0]
+else:
+    _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if _ROOT not in sys.path:
+        sys.path.insert(0, _ROOT)
+    import paths  # noqa: E402
+    OUT = str(paths.engine_dir("blender"))
 os.makedirs(OUT, exist_ok=True)
 rng = random.Random(7)
 

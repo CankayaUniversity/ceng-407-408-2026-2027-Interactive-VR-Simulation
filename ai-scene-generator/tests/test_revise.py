@@ -1,6 +1,8 @@
 """Revise: change a saved scene with a request or new photos. Run: .venv\\Scripts\\python.exe -m unittest -v tests.test_revise"""
 import json
+import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from web import atelier, engine, revise  # noqa: E402
+import paths  # noqa: E402
+from web import atelier, engine, jobs, revise  # noqa: E402
 
 sys.path.insert(0, str(atelier.KIT))  # the same way atelier.run imports it
 import to_studio  # noqa: E402
@@ -200,6 +203,67 @@ class ReviseTests(unittest.TestCase):
             self.assertEqual((code, events[-1]["type"]), (1, "error"))
             self.assertIn(message, events[-1]["message"])
             probe.assert_not_called()
+
+    def test_revise_writes_only_inside_workspace(self):
+        ws = self.tmp / "ws"
+        output_root = ROOT / "output"
+
+        def snapshot(folder: Path) -> set[str]:
+            if not folder.exists():
+                return set()
+            return {p.relative_to(folder).as_posix() for p in folder.rglob("*")}
+
+        def minimal_glb() -> bytes:
+            payload = json.dumps({"asset": {"version": "2.0"}, "nodes": []}).encode("utf-8")
+            payload += b" " * ((4 - len(payload) % 4) % 4)
+            header = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(payload) + 8)
+            return header + struct.pack("<II", len(payload), 0x4E4F534A) + payload + struct.pack("<II", 0, 0x004E4942)
+
+        before_output = snapshot(output_root)
+        before_project = snapshot(self.project_dir)
+
+        def fake_drive(work: Path, _brief, _job, _log, _progress):
+            (work / "scene.blend").write_bytes(b"blend")
+            Image.new("RGB", (32, 24), (80, 90, 100)).save(work / "stages" / "7.jpg")
+            (work / "hotspots.json").write_text(json.dumps({
+                "title": "Oda",
+                "summary": "",
+                "overview": {"eye": [0.0, -3.0, 1.5], "target": [0.0, 0.0, 1.0]},
+                "hotspots": [{"id": "hotspot-1", "title": "Bed", "description": "A bed.",
+                              "position": [1.0, 0.0, 0.5], "eye": [1.0, -2.0, 1.6]}],
+            }), encoding="utf-8")
+            return {"num_turns": 1, "duration_ms": 1000}
+
+        def fake_bake(cmd, **_kwargs):
+            Path(cmd[-1]).write_bytes(minimal_glb())
+            return mock.Mock(returncode=0, stdout="", stderr="")
+
+        with mock.patch.dict(os.environ, {"BITIRME_WORKSPACE": str(ws)}, clear=False):
+            os.environ.pop("WORKPLACE_STUDIO_DATA", None)
+            os.environ.pop("WORKPLACE_STUDIO_PROJECTS", None)
+
+            prep_dir = revise.prepare("prep12345678", self.project_dir, [self.extra_photo], "Add a chair")
+            self.assertEqual(prep_dir, paths.engine_dir("jobs") / "prep12345678")
+            self.assertIn(ws.resolve(), prep_dir.resolve().parents)
+
+            job = jobs.Job(self.project_dir / "source" / "photo.jpg", "Add a lamp",
+                           {"mode": "atelier", "revise": True, "project": str(self.project_dir),
+                            "photos": [str(self.extra_photo)]})
+            with mock.patch.object(atelier, "drive_claude", side_effect=fake_drive), \
+                    mock.patch.object(atelier.subprocess, "run", side_effect=fake_bake):
+                result = revise.run(job, lambda *_args: None, lambda *_args: None)
+
+        self.assertEqual(snapshot(output_root), before_output)
+        self.assertEqual(snapshot(self.project_dir), before_project)
+        self.assertIn(ws.resolve(), Path(result["job_dir"]).resolve().parents)
+        self.assertIn(ws.resolve(), Path(result["studio_dir"]).resolve().parents)
+        self.assertTrue((ws / "engine" / "scenes" / result["env_id"] / "project.json").is_file())
+        self.assertTrue((ws / "studio" / "Projects" / result["env_id"] / "project.json").is_file())
+        ws_files = [p for p in ws.rglob("*") if p.is_file()]
+        self.assertTrue(ws_files)
+        allowed = (ws / "engine" / "jobs", ws / "engine" / "scenes", ws / "studio" / "Projects")
+        for f in ws_files:
+            self.assertTrue(any(root in f.parents for root in allowed), f)
 
 
 if __name__ == "__main__":

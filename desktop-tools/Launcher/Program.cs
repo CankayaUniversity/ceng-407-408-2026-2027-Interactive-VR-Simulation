@@ -17,7 +17,7 @@ namespace WorkplaceStudio.Launcher
         const string AppExe = "Dryrun.exe";
         const string DataFolder = "Dryrun_Data";
         const string LauncherBuildFolder = "WorkplaceStudio-Windows-Latest";
-        const string DefaultUnity = @"C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe";
+        static readonly string DefaultUnity = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe");
         static readonly string[] SourceExtensions =
             { ".cs", ".csproj", ".uss", ".tss", ".uxml", ".json", ".unity", ".prefab", ".mat", ".shader", ".asmdef", ".glb", ".png", ".jpg" };
 
@@ -29,14 +29,19 @@ namespace WorkplaceStudio.Launcher
             try
             {
                 bool allowBuild = !args.Any(a => string.Equals(a, "--no-build", StringComparison.OrdinalIgnoreCase));
-                var root = FindProjectRoot(AppDomain.CurrentDomain.BaseDirectory);
+                var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                var linkedRoot = ReadRepoPath(baseDirectory);
+                var root = linkedRoot ?? FindProjectRoot(baseDirectory);
                 if (root == null)
                 {
                     Error("Proje klasörü bulunamadı.\nBu dosyayı Dryrun proje klasörünün içinde çalıştırın.");
                     return 1;
                 }
 
-                var latest = FindLatestBuild(Path.Combine(root, "Builds"));
+                var buildsDirectory = linkedRoot != null
+                    ? Path.GetFullPath(baseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    : Path.Combine(root, "Builds");
+                var latest = FindLatestBuild(buildsDirectory);
                 var changed = LatestSourceChange(root);
                 bool stale = latest == null || (changed != null && changed.LastWriteTimeUtc > BuildTimeUtc(latest));
                 string buildProblem = null;
@@ -46,6 +51,7 @@ namespace WorkplaceStudio.Launcher
                 {
                     // Diagnostics only: report the decision without opening or building anything.
                     Console.WriteLine("root=" + root);
+                    Console.WriteLine("builds=" + buildsDirectory);
                     Console.WriteLine("latest=" + (latest?.FullName ?? "(none)") + " " + (latest != null ? BuildTimeUtc(latest).ToLocalTime().ToString("s") : ""));
                     Console.WriteLine("changed=" + (changed?.FullName ?? "(none)") + " " + changed?.LastWriteTime.ToString("s"));
                     Console.WriteLine("stale=" + stale + " canBuild=" + canBuild + " problem=" + (buildProblem ?? "-"));
@@ -58,7 +64,7 @@ namespace WorkplaceStudio.Launcher
                     if (answer == DialogResult.Cancel) return 0;
                     if (answer == DialogResult.Yes)
                     {
-                        var built = Build(root);
+                        var built = Build(root, buildsDirectory);
                         if (built != null) latest = built;
                         else if (latest == null) return 1;
                         else if (!Confirm("Derleme tamamlanamadı. Son derlenen sürüm açılsın mı?")) return 1;
@@ -85,6 +91,20 @@ namespace WorkplaceStudio.Launcher
                 Error("Başlatılamadı: " + error.Message);
                 return 1;
             }
+        }
+
+        static string ReadRepoPath(string baseDirectory)
+        {
+            var marker = Path.Combine(baseDirectory, "repo-path.txt");
+            if (!File.Exists(marker)) return null;
+            var candidate = File.ReadAllText(marker, Encoding.UTF8).Trim();
+            if (string.IsNullOrEmpty(candidate)) return null;
+            try
+            {
+                var full = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return Directory.Exists(Path.Combine(full, "Assets", "_Project")) ? full : null;
+            }
+            catch { return null; }
         }
 
         static string FindProjectRoot(string start)
@@ -190,9 +210,9 @@ namespace WorkplaceStudio.Launcher
             return MessageBox.Show(message, Caption, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         }
 
-        static FileInfo Build(string root)
+        static FileInfo Build(string root, string buildsDirectory)
         {
-            var output = Path.Combine(root, "Builds", LauncherBuildFolder);
+            var output = Path.Combine(buildsDirectory, LauncherBuildFolder);
             // A running copy locks its files, so the build could not replace them.
             while (RunningFrom(output))
                 if (MessageBox.Show("Bu klasördeki Dryrun şu anda açık:\n" + output + "\n\nDerlemeden önce kapatın, sonra Yeniden Dene'ye basın.",

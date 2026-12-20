@@ -25,9 +25,14 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+import paths  # noqa: E402
+
 KIT = ROOT / "blender"
-JOBS = ROOT / "output" / "_atelier"
-BLENDER = os.environ.get("SAHNE_BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+_PF = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
+_DEFAULT_BLENDER = str(Path(_PF) / "Blender Foundation" / "Blender 5.2" / "blender.exe") if _PF else (shutil.which("blender") or "blender")
+BLENDER = os.environ.get("SAHNE_BLENDER", _DEFAULT_BLENDER)
 NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"]
 TR = {"form": "BİÇİM", "colour": "RENK", "material": "MALZEME", "light": "IŞIK", "detail": "AYRINTI",
       "atmosphere": "ATMOSFER", "camera": "KAMERA"}
@@ -110,7 +115,7 @@ def palette(photo: Path, n: int = 5) -> list[str]:
 
 
 def prepare(job_id: str, photo: Path, request_text: str) -> Path:
-    work = JOBS / job_id
+    work = paths.engine_dir("jobs") / job_id
     (work / "stages").mkdir(parents=True, exist_ok=True)
     image = Image.open(photo).convert("RGB")
     image.thumbnail((1600, 1600), Image.LANCZOS)
