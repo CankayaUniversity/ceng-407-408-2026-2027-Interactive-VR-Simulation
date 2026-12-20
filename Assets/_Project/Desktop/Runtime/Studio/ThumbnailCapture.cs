@@ -25,6 +25,7 @@ namespace WorkplaceStudio.Desktop
                 var camera = holder.AddComponent<Camera>();
                 camera.CopyFrom(like);
                 camera.enabled = false; camera.rect = new Rect(0, 0, 1, 1);
+                camera.cullingMask &= ~(1 << HomeTitle.Layer);
                 // The same placement as DesktopNavigation.Apply: eye at the pose, pitch kept within 85 degrees.
                 var eye = Coordinates.ToUnity(overview.position);
                 var direction = Coordinates.ToUnity(overview.target) - eye;
@@ -94,7 +95,7 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        static void Render(Camera camera, RenderTexture target)
+        internal static void Render(Camera camera, RenderTexture target)
         {
             camera.targetTexture = target;
             var request = new RenderPipeline.StandardRequest { destination = target };

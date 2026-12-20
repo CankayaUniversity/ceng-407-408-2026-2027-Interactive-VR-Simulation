@@ -76,7 +76,10 @@
 /* Top bar: Dryrun mark and name on the left; glass pill (Scenes, Create) and settings circle on the right. */
 .studio-topbar { position: absolute; left: 0; top: 0; right: 0; height: 56px; flex-direction: row; align-items: center; padding: 0 28px; background-color: var(--page); color: var(--text); border-bottom-width: 1px; border-bottom-color: var(--hairline); }
 .topbar-brand { flex-direction: row; align-items: center; flex-shrink: 0; color: var(--text); }
-.topbar-name { margin-left: 10px; font-size: 20px; color: var(--text); white-space: nowrap; }
+/* Over the home screen the scene behind the name decides its colour, not the theme. */
+#studio.studio--home .studio-topbar .topbar-brand { color: rgb(17, 24, 39); }
+#studio.studio--home .studio-topbar--on-dark .topbar-brand, #studio.studio--home.studio--library .topbar-brand { color: rgb(238, 240, 245); }
+.topbar-name { margin-left: 10px; font-size: 20px; white-space: nowrap; }
 .topbar-spacer { flex-grow: 1; }
 .nav-pill { flex-direction: row; align-items: center; height: 40px; padding: 4px; border-width: 1px; border-color: var(--hairline); border-radius: 20px; background-color: var(--glass); }
 .topbar-settings { width: 40px; height: 40px; min-height: 0; margin: 0 0 0 8px; padding: 0; align-items: center; justify-content: center; border-width: 1px; border-color: var(--hairline); border-radius: 20px; background-color: var(--glass); color: var(--text-2); transition-property: background-color, border-color, color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
@@ -155,29 +158,27 @@
 .home-fog { overflow: hidden; }
 .home-fog-layer { position: absolute; left: -20%; top: -20%; right: -20%; bottom: -20%; }
 
-/* Headline block: two lines that rise from under their masks (line height 0.92 comes from HomeScreen), the motto
-   and the actions. */
-.home-hero { position: absolute; left: 64px; top: 22%; align-items: flex-start; }
-.headline-mask { overflow: hidden; }
-.headline-line { -unity-font-style: bold; margin: 0; padding: 0; color: var(--text); letter-spacing: -1.1px; white-space: nowrap; translate: 0 105%; }
-.home-motto { margin: 22px 0 0 0; padding: 0; max-width: 760px; color: var(--text-2); font-size: 15px; opacity: 0; }
-.home-actions { flex-direction: row; align-items: center; margin-top: 30px; opacity: 0; translate: 0 8px; }
+/* Under the title that stands in the scene (HomeTitle): the motto and the actions, with no panel behind them. */
+.home-hero { position: absolute; left: 64px; top: 40%; align-items: flex-start; }
+.home-motto { margin: 0; padding: 0; max-width: 760px; color: rgb(17, 24, 39); font-size: 17px; opacity: 0; }   /* the scene behind it decides its colour, not the theme */
+.home-motto--on-dark { color: rgb(255, 255, 255); }
+.home-actions { flex-direction: row; align-items: center; margin-top: 18px; opacity: 0; translate: 0 8px; }
 #home-open { margin-left: 12px; }
-.home-hero--in .headline-line { translate: 0 0; transition-property: translate; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
-.home-hero--in .headline-mask--second .headline-line { transition-delay: 0.12s; }
-.home-hero--in .home-motto { opacity: 1; transition-property: opacity; transition-duration: 0.8s; transition-delay: 0.5s; }
+/* The veil is faint, so the small text on it takes the full ink. */
+#studio .home-strip-hint, #studio .scene-meta--strip { color: var(--text); }
+.home-hero--in .home-motto { opacity: 1; transition-property: opacity, color; transition-duration: 0.8s; transition-delay: 0.5s; }
 .home-hero--in .home-actions { opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.8s; transition-delay: 0.6s; transition-timing-function: ease-out-cubic; }
-.home-hero--reset .headline-line, .home-hero--reset .home-motto, .home-hero--reset .home-actions { transition-duration: 0s; transition-delay: 0s; }
+.home-hero--reset .home-motto, .home-hero--reset .home-actions { transition-duration: 0s; transition-delay: 0s; }
 
-.home-continue { flex-direction: row; align-items: center; margin: 0 0 0 26px; padding: 2px; min-height: 0; border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 8px; background-color: rgba(0, 0, 0, 0); }
-.home-continue:hover, .home-continue:active { background-color: rgba(0, 0, 0, 0); border-color: rgba(0, 0, 0, 0); }
-.home-continue:focus, .home-continue:focus:hover { background-color: rgba(0, 0, 0, 0); border-color: var(--accent); }
-.home-continue-thumb { width: 54px; height: 36px; margin-right: 12px; flex-shrink: 0; }
+.home-continue { flex-direction: row; align-items: center; height: 44px; margin: 0 0 0 12px; padding: 0 14px 0 5px; min-height: 0; border-width: 1px; border-color: var(--hairline); border-radius: 8px; background-color: var(--raised); }
+.home-continue:hover, .home-continue:active { background-color: var(--raised); border-color: var(--dashed); }
+.home-continue:focus, .home-continue:focus:hover { padding: 0 13px 0 4px; border-width: 2px; background-color: var(--raised); border-color: var(--accent); }
+.home-continue-thumb { width: 50px; height: 34px; margin-right: 10px; flex-shrink: 0; overflow: hidden; border-width: 2px; border-color: var(--card); border-radius: 6px; }
 .home-continue-line { flex-direction: row; align-items: center; }
 .home-continue-label { margin: 0; padding: 0; color: var(--text); font-size: 14px; -unity-font-style: bold; }
 .home-continue-arrow { margin: 0 0 0 6px; padding: 0; color: var(--text); font-size: 14px; transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
 .home-continue:hover .home-continue-arrow, .home-continue:focus .home-continue-arrow { translate: 4px 0; }
-.home-continue-scene { margin: 2px 0 0 0; padding: 0; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.home-continue-scene { margin: 0; padding: 0; max-width: 210px; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 13px; white-space: nowrap; }
 
 /* Scene strip: full width from 64 px left to 24 px right (ScenesLibrary keeps Piko's bottom-right column free while closed). */
 /* The scenes sheet has the library's size (from just below the top bar down to the strip's bottom margin) and takes no
@@ -192,9 +193,9 @@
 /* The row keeps its own height inside the scroll view (which would squeeze it, and the strip is measured from it); the
    4 px above keep a scene's hover lift and focus border inside the view. */
 .home-strip-row { flex-direction: row; flex-shrink: 0; padding-top: 4px; }
-.scenes-all-tile { width: 232px; min-height: 140px; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 16px; border-width: 1px; border-color: var(--hairline); border-radius: 12px; background-color: var(--card); transition-property: background-color, border-color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
+.scenes-all-tile { width: 232px; height: 140px; min-height: 0; align-self: flex-start; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 16px; border-width: 1px; border-color: var(--hairline); border-radius: 12px; background-color: var(--glass); transition-property: background-color, border-color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
 .scenes-all-tile:hover { background-color: var(--raised); border-color: var(--dashed); }
-.scenes-all-tile:focus { background-color: var(--card); border-width: 2px; border-color: var(--accent); padding: 15px; }
+.scenes-all-tile:focus { background-color: var(--glass); border-width: 2px; border-color: var(--accent); padding: 15px; }
 .scenes-all-tile:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 15px; }
 .scenes-all-tile:active { background-color: var(--raised); opacity: 0.9; }
 .scenes-all-icon { color: var(--text-2); }
@@ -203,7 +204,7 @@
 #studio.reduce-motion .scenes-all-tile { transition-duration: 0s; }
 
 .scene-item { width: 232px; flex-shrink: 0; margin: 0 18px 0 0; }
-.scene-frame { height: 140px; overflow: hidden; border-radius: 12px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: var(--deepest); transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
+.scene-frame { height: 140px; overflow: hidden; border-radius: 12px; border-width: 2px; border-color: var(--card); background-color: var(--deepest); transition-property: translate; transition-duration: 0.25s; transition-timing-function: ease-out-cubic; }
 .scene-item:hover .scene-frame { translate: 0 -2px; }
 .scenes-sheet--open .scene-frame { border-color: rgb(11, 13, 20); } /* the shade's colour: no light ring around a picture */
 .scene-item:focus .scene-frame, .scenes-sheet--open .scene-item:focus .scene-frame { border-width: 2px; border-color: var(--accent); }
@@ -529,9 +530,8 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .point-label-title { margin: 0; padding: 0; color: var(--scrim-text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Reduce motion: the headline block and the strip appear in place. */
-.home-screen--still .headline-line, .home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .scenes-sheet { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
+.home-screen--still .home-motto, .home-screen--still .home-actions, .home-screen--still .scenes-sheet { translate: 0 0; transition-duration: 0s; transition-delay: 0s; }
 .home-screen--still .home-motto, .home-screen--still .home-actions { opacity: 1; }
-.home-screen--still .headline-mask--second .headline-line { transition-delay: 0s; }
 .home-screen--still .scene-layer { transition-duration: 0s; }
 .home-screen--still .home-hero { transition-duration: 0s; }
 

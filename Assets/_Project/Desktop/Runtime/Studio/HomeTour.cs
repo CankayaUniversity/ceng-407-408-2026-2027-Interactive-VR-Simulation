@@ -11,14 +11,14 @@ namespace WorkplaceStudio.Desktop
     // The home screen's tour (spec "Nokta turu"). For each of the scene's first six points, in document order, the
     // camera glides to the point (2.6 s), the point's card shows, stays 5.2 s and hides, and the camera glides back to
     // the overview (2.6 s) before the next point; after the last one it starts over. Points land right of the middle
-    // (x 58%, y 46%), clear of the headline. Pointing at the scene or at the card pauses it: a glide under way still
-    // ends, and the card stays open. A scene without points turns slowly around its overview instead (±8°, a 40 s sine).
+    // (x 72%, y 46%), clear of the title and the buttons. Pointing at the scene or at the card pauses it: a glide under way still
+    // ends, and the card stays open. A scene without points turns slowly around its home view instead (±3°, a 40 s sine).
     // With the tour off in Settings or reduce motion on, the camera stays at the overview and no card shows.
     public sealed class HomeTour
     {
         public const int MaxPoints = 6;
-        public const float PointX = .58f, PointY = .46f;
-        const float TurnDegrees = 8, TurnSeconds = 40;
+        public const float PointX = .72f, PointY = .46f;
+        const float TurnDegrees = 3, TurnSeconds = 40;
         // How long a card waits for the blurred picture of the scene before it shows on the plain fill.
         const float PictureWait = .3f;
 
@@ -27,6 +27,9 @@ namespace WorkplaceStudio.Desktop
         readonly IStudioHost host;
         readonly PointCard card;
         readonly Func<bool> clear;
+        readonly Func<Pose> home;
+        readonly Func<Vector3?> pivot;
+        readonly Action<Pose, bool> moving;
         readonly IVisualElementScheduledItem tick;
         readonly List<Hotspot> points = new List<Hotspot>();
         TrainingProject project;
@@ -42,12 +45,17 @@ namespace WorkplaceStudio.Desktop
         // The card of the current point is on screen (the HUD tour waits for it).
         public bool CardShown => Running && step == Step.Holding && card.Shown;
 
-        // `clear` says when the scene may be toured: the home screen is visible and its fog has gone.
-        public HomeTour(IStudioHost host, PointCard card, Func<bool> clear = null)
+        // `clear` says when the scene may be toured: the home screen is visible and its fog has gone. `home` is the view
+        // between two points (the overview without it). `moving` hears each glide: its end, then true on arrival. A scene without
+        // points turns around `pivot` (what the view looks at without it), which so keeps its place on the screen.
+        public HomeTour(IStudioHost host, PointCard card, Func<bool> clear = null, Func<Pose> home = null, Action<Pose, bool> moving = null, Func<Vector3?> pivot = null)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.card = card ?? throw new ArgumentNullException(nameof(card));
             this.clear = clear ?? (() => true);
+            this.home = home ?? (() => project?.overview);
+            this.moving = moving;
+            this.pivot = pivot ?? (() => null);
             card.AskPiko += Ask;
             tick = host.Root.schedule.Execute(Tick).Every(0);
             tick.Pause();
@@ -126,17 +134,20 @@ namespace WorkplaceStudio.Desktop
         void Settle()
         {
             step = Step.Still;
-            if (project.overview != null) host.Navigation.Apply(project.overview);
+            if (home() != null) host.Navigation.Apply(home());
         }
 
         void Turn()
         {
-            var overview = project.overview;
+            var overview = home();
             if (overview == null) return;
             float degrees = TurnDegrees * Mathf.Sin(2 * Mathf.PI * turned / TurnSeconds);
             var eye = Coordinates.ToUnity(overview.position); var target = Coordinates.ToUnity(overview.target);
-            var turnedEye = target + Quaternion.AngleAxis(degrees, Vector3.up) * (eye - target);
-            host.Navigation.Apply(new Pose { position = Coordinates.ToSource(turnedEye), target = overview.target.ToArray(), fovDegrees = overview.fovDegrees });
+            var turn = Quaternion.AngleAxis(degrees, Vector3.up); var centre = pivot() ?? target;
+            host.Navigation.Apply(new Pose
+            {
+                position = Coordinates.ToSource(centre + turn * (eye - centre)), target = Coordinates.ToSource(centre + turn * (target - centre)), fovDegrees = overview.fovDegrees
+            });
         }
 
         void GlideToPoint()
@@ -149,8 +160,8 @@ namespace WorkplaceStudio.Desktop
         void GlideToOverview()
         {
             step = Step.ToOverview;
-            if (project.overview == null) { step = Step.AtOverview; return; }
-            Glide(() => project.overview, () => step = Step.AtOverview);
+            if (home() == null) { step = Step.AtOverview; return; }
+            Glide(home, () => step = Step.AtOverview);
         }
 
         // A glide that is cancelled (Esc, say) while the tour runs starts again; one from an older tour does nothing.
@@ -158,17 +169,20 @@ namespace WorkplaceStudio.Desktop
         {
             int mine = token;
             gliding = true;
-            host.Glide(pose(), StudioTheme.CameraSeconds, result =>
+            var end = pose();
+            moving?.Invoke(end, false);
+            host.Glide(end, StudioTheme.CameraSeconds, result =>
             {
                 if (mine != token || !Running) return;
                 gliding = false;
+                if (result == DesktopMoveResult.Completed) moving?.Invoke(end, true);
                 if (result == DesktopMoveResult.Completed) arrived();
                 else Glide(pose, arrived);
             });
         }
 
         // The pose ActivateHotspot uses (from the point's area camera toward it), turned so the point lands at
-        // (58%, 46%) of the view.
+        // (72%, 46%) of the view.
         Pose PointPose(Hotspot spot)
         {
             var area = project.editor?.zones?.Find(zone => zone.id == spot.zoneId);

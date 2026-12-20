@@ -220,13 +220,9 @@ namespace WorkplaceStudio.Tests
             yield return LoadStudio();
             yield return WaitUntil(() => ui.Query(className: "scene-item").ToList().Any(e => e.name == "nursing-skills-room") && FogGone(), 60f);
 
-            var lines = ui.Query<Label>(className: "headline-line").ToList();
-            Assert.That(lines.Select(l => l.text).ToArray(), Is.EqualTo(new[] { "Rehearse the shift", "before the shift" }));
-            Assert.That(StudioTheme.HeadlineSize(800f), Is.EqualTo(56f));
-            Assert.That(StudioTheme.HeadlineSize(1920f), Is.EqualTo(56f));
-            Assert.That(lines[0].resolvedStyle.fontSize, Is.EqualTo(56f).Within(.5f));
+            Assert.That(Resources.FindObjectsOfTypeAll<MeshRenderer>().Any(r => r.name == "Home title" && r.gameObject.activeInHierarchy), Is.True, "No title stands in the scene.");
             Assert.That(ui.Q(className: "home-hero").resolvedStyle.left, Is.EqualTo(64f).Within(.5f));
-            Assert.That(ui.Q<Label>(className: "home-motto").text, Is.EqualTo("Build a walkable training room from photos of the real one"));
+            Assert.That(ui.Q<Label>(className: "home-motto").text, Is.EqualTo("Practice in a walkable copy of the real room."));
 
             var createButton = ui.Q<Button>("home-new");
             Assert.That(createButton, Is.Not.Null);
@@ -237,7 +233,7 @@ namespace WorkplaceStudio.Tests
             var openButton = ui.Q<Button>("home-open");
             Assert.That(openButton, Is.Not.Null);
             Assert.That(openButton.text, Is.EqualTo("Open scene"));
-            Assert.That(openButton.ClassListContains("btn") && openButton.ClassListContains("btn--tertiary") && openButton.ClassListContains("btn--home"), Is.True);
+            Assert.That(openButton.ClassListContains("btn") && openButton.ClassListContains("btn--secondary") && openButton.ClassListContains("btn--home"), Is.True);
             Assert.That(StudioButtons.CurrentIcon(openButton), Is.Null);
 
             Press(openButton);

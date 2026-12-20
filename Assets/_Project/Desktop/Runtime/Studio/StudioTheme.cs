@@ -106,9 +106,6 @@ namespace WorkplaceStudio.Desktop
 
         public const float TopBarHeight = 56f;
 
-        // Fixed 56 px display size for the home headline.
-        public static float HeadlineSize(float windowWidth) => 56f;
-
         const string BodyFont = "Fonts/Inter";
         // A font asset is used only when it can draw these glyphs.
         const string Probe = "Dryrun";

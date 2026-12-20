@@ -161,10 +161,9 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-button:hover { background-color: var(--scrim); border-color: rgba(0, 0, 0, 0); }
 .piko-button:focus, .piko-button:focus:hover { background-color: var(--scrim); border-color: var(--accent); padding: 0; }
 .piko-image { width: 128px; height: 156px; }
-.piko-controls { flex-direction: row; justify-content: center; align-items: center; padding: 3px 4px 3px 10px; border-radius: 18px; background-color: var(--scrim); border-width: 1px; border-color: var(--hairline); }
-.piko-controls Label { font-size: 13px; margin-right: 6px; color: var(--scrim-text); }
-.piko-controls Button { min-height: 24px; padding: 2px 10px; margin: 0 1px; font-size: 13px; border-radius: 14px; }
-.piko-controls Button:focus, .piko-controls Button:focus:hover { padding: 1px 9px; border-width: 2px; border-color: var(--accent); }
+.piko-controls { flex-direction: row; justify-content: center; }
+.piko-controls Button { min-height: 32px; min-width: 72px; padding: 4px 18px; margin: 0; font-size: 14px; border-radius: 16px; border-color: var(--hairline); background-color: var(--glass); color: var(--text); }
+.piko-controls Button:focus, .piko-controls Button:focus:hover { padding: 3px 17px; border-width: 2px; border-color: var(--accent); }
 .piko-chat-panel { width: 356px; height: 430px; margin-right: 12px; background-color: var(--card); border-radius: 12px; border-width: 1px; border-color: var(--hairline); flex-direction: column; overflow: hidden; }
 .piko-chat-header { flex-direction: row; align-items: center; padding: 10px 12px; background-color: var(--card); border-bottom-width: 1px; border-bottom-color: var(--hairline); flex-shrink: 0; }
 .piko-chat-title-group { flex-grow: 1; flex-direction: column; }

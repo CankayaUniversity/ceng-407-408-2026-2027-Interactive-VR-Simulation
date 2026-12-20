@@ -10,23 +10,24 @@ using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
-    // The home screen (spec "Ana sayfa"): the live scene behind the curtain, the headline block on the left and the
+    // The home screen (spec "Ana sayfa"): the live scene with the title standing in it (HomeTitle), the buttons under it and the
     // scene strip at the bottom; the fog covers the scene while it loads and the camera comes down onto the overview as
     // it parts. Then the tour shows the scene's points (HomeTour, PointCard). The scene itself is the host's: the home
     // screen only asks it to enter one.
     public sealed class HomeScreen
     {
-        // Space kept between the headline block and the strip, and the smallest headline in a very small window.
-        const float HeroGap = 32, MinHeadline = 40;
+        // Space kept between the buttons and the strip and between the title and the motto; the left margin.
+        const float HeroGap = 32, TitleGap = 26, TitleLeft = 64;
+        const string TitleText = "Glide into\nyour craft.";
         // How far above the overview the camera starts when the fog parts.
         const float DescentMetres = 1.5f;
         static readonly string[] Roman = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
         readonly IStudioHost host;
-        readonly VisualElement screen, hero, secondMask, sceneHit;
+        readonly VisualElement screen, hero, sceneHit;
         readonly List<VisualElement> unpicked = new List<VisualElement>();
-        readonly Label[] lines;
         readonly Button newScene, continueButton;
+        readonly Label motto;
         readonly Image continueThumb;
         readonly Label continueScene;
         readonly SceneImages images = new SceneImages();
@@ -38,15 +39,20 @@ namespace WorkplaceStudio.Desktop
         Texture2D still;
         Image stillImage;
         SceneEntry continueEntry;
-        // The headline's line height per pixel of font size, measured once (again only if the font changes): measured
-        // anew at every size, its rounding made the size flip between two values and the layout never settle.
-        float headlineSize, lineRatio;
+        // The title in the scene, its place on the screen (UI pixels) and the view of the scene it was made for.
+        readonly HomeTitle title = new HomeTitle(TitleText);
+        Rect titleArea, mottoArea;
+        float titleAspect;
+        Pose waiting;
+        Pose framed; TrainingProject framedFor;
         bool opened, refreshPending;
 
         public bool Visible { get; private set; }
         public bool FogGone => fog == null;
         public bool FogParting => fog != null && fog.Parting;
         public HomeTour Tour { get; }
+        // The title that stands in the scene.
+        public HomeTitle Title => title;
         // The strip, which opens into the library of every scene.
         public ScenesLibrary Library => library;
 
@@ -57,17 +63,14 @@ namespace WorkplaceStudio.Desktop
             screen.style.display = DisplayStyle.None;
             screen.Add(new Curtain());
 
-            // The headline block: two lines that rise from under their masks, the motto and the two actions.
+            // Under the title that stands in the scene (HomeTitle): the motto and the actions.
             hero = Box("home-hero"); screen.Add(hero);
-            var firstMask = Box("headline-mask"); hero.Add(firstMask);
-            secondMask = Box("headline-mask"); secondMask.AddToClassList("headline-mask--second"); hero.Add(secondMask);
-            lines = new[] { Headline("Rehearse the shift", firstMask), Headline("before the shift", secondMask) };
-            hero.Add(Text("Build a walkable training room from photos of the real one", "home-motto"));
+            motto = Text("Practice in a walkable copy of the real room.", "home-motto"); hero.Add(motto);
             var actions = Box("home-actions"); hero.Add(actions);
             newScene = StudioButtons.Make("Create scene", "primary", () => { if (Visible) host.ShowCreate(newScene); }, StudioIconKind.Create, "home-new");
             newScene.tooltip = "Create scene (Ctrl+N)";
             newScene.AddToClassList("btn--home"); actions.Add(newScene);
-            var openScene = StudioButtons.Make("Open scene", "tertiary", () => { if (Visible) host.GoHome(true); }, name: "home-open");
+            var openScene = StudioButtons.Make("Open scene", "secondary", () => { if (Visible) host.GoHome(true); }, name: "home-open");
             openScene.AddToClassList("btn--home"); actions.Add(openScene);
             continueButton = new Button(Continue) { name = "home-continue" };
             continueButton.AddToClassList("home-continue"); actions.Add(continueButton);
@@ -94,13 +97,13 @@ namespace WorkplaceStudio.Desktop
             hero.pickingMode = PickingMode.Position; library.Strip.pickingMode = PickingMode.Position;
             card = new PointCard(screen, KeepOut);
             // The tour waits while the library or an iris window (Create, Settings) covers the scene.
-            Tour = new HomeTour(host, card, () => Visible && FogGone && !library.IsOpen && !host.Shell.WindowOpen);
+            Tour = new HomeTour(host, card, () => Visible && FogGone && !library.IsOpen && !host.Shell.WindowOpen, HomePose,
+                (pose, arrived) => { if (arrived) title.Arrived(); else Stand(pose); }, () => title.Centre);
             host.Shell.WindowToggled += WindowToggled;
             sceneHit.RegisterCallback<PointerEnterEvent>(_ => Tour.Pause(true));
             sceneHit.RegisterCallback<PointerLeaveEvent>(_ => Tour.Pause(false));
 
             screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
-            lines[0].RegisterCallback<GeometryChangedEvent>(_ => Layout());
             hero.RegisterCallback<GeometryChangedEvent>(_ => Layout());
             library.Sheet.RegisterCallback<GeometryChangedEvent>(_ => Layout());
             host.Shell.Home.Add(screen);
@@ -144,10 +147,10 @@ namespace WorkplaceStudio.Desktop
             if (!Visible && !immediately) return;
             Visible = false;
             TakeClicks(false);
-            Tour.Stop();
+            Tour.Stop(); title.Clear(); waiting = null;
             library.Leave();
             host.Root.RemoveFromClassList("studio--home");
-            host.Shell.TopBar.RemoveFromClassList("studio-topbar--waiting");
+            host.Shell.TopBar.RemoveFromClassList("studio-topbar--waiting"); host.Shell.TopBar.RemoveFromClassList("studio-topbar--on-dark");
             jobTick.Pause();
             if (immediately) { screen.style.display = DisplayStyle.None; RemoveStill(); return; }
             screen.AddToClassList("home-screen--leaving");
@@ -220,13 +223,16 @@ namespace WorkplaceStudio.Desktop
         {
             var current = fog;
             if (current == null || current.Parting) return;
+            var pose = HomePose();   // found while the fog still covers the scene
             float wait = Mathf.Max(0, StudioTheme.FogDelaySeconds - current.Age);
             screen.schedule.Execute(() =>
             {
                 if (fog != current) return;
                 bool still = host.Settings?.reduceMotion == true;
+                if (still && pose != null) host.Navigation.Apply(pose);
+                Stand(pose);
                 current.Part(still);
-                if (!still) Descend();
+                if (!still) Descend(pose);
             }).ExecuteLater((long)(wait * 1000));
         }
 
@@ -238,11 +244,14 @@ namespace WorkplaceStudio.Desktop
         {
             fog?.RemoveFromHierarchy();
             fog = null;
+            var pose = HomePose();
+            if (pose == null) return;
+            host.Navigation.Apply(pose); Stand(pose);
         }
 
         public void Dispose()
         {
-            Tour.Stop();
+            Tour.Stop(); title.Dispose();
             jobTick.Pause();
             RemoveStill();
             images.Dispose();
@@ -265,9 +274,8 @@ namespace WorkplaceStudio.Desktop
             Forget(host.EnterScene(continueEntry, EnterMode.Open, from));
         }
 
-        void Descend()
+        void Descend(Pose overview)
         {
-            var overview = host.BackdropProject?.overview;
             if (overview == null) return;
             host.Navigation.Apply(new Pose
             {
@@ -316,6 +324,7 @@ namespace WorkplaceStudio.Desktop
         void LibraryToggled(bool open)
         {
             screen.EnableInClassList("home-screen--library", open);
+            title.Show(!open);
             if (open) Tour.Stop();
             else if (Visible) Tour.Start();
         }
@@ -334,7 +343,7 @@ namespace WorkplaceStudio.Desktop
             if (newScene.text != text) newScene.text = text;
         }
 
-        // The headline lines rise again each time the home screen is shown.
+        // The headline rises again each time the home screen is shown.
         void Rise()
         {
             hero.AddToClassList("home-hero--shown"); library.Sheet.AddToClassList("scenes-sheet--shown");
@@ -346,37 +355,48 @@ namespace WorkplaceStudio.Desktop
             }).ExecuteLater(30);
         }
 
-        // The headline is 7.4% of the window width (56-118 px) with a line height of 0.92: the second line's mask moves
-        // up by however much the font's own line is taller than that. The block stands at 22% of the window height, or
-        // higher when the strip would cover it; in a very small window the headline shrinks as well.
+        // The title and the block under it: the title starts at 16% of the window height, or higher when the strip would
+        // cover the buttons; in a small window its letters shrink.
         void Layout()
         {
             float width = screen.layout.width, height = screen.layout.height;
             if (!Measured(width) || !Measured(height)) return;
-            float previous = headlineSize;
-            float size = Mathf.Round(StudioTheme.HeadlineSize(width)), top = Mathf.Round(height * .22f);
-            float line = lines[0].layout.height, block = secondMask.layout.yMax, heroHeight = hero.layout.height, stripTop = library.Place(height);
-            if (previous > 0 && Measured(line))
-            {
-                float ratio = line / previous;
-                if (lineRatio <= 0 || Mathf.Abs(ratio - lineRatio) > .03f * lineRatio) lineRatio = ratio;
-            }
-            if (lineRatio > 0 && Measured(block) && Measured(heroHeight) && Measured(stripTop))
-            {
-                float perPixel = lineRatio + .92f;          // height of the two headline lines per pixel of font size
-                float rest = heroHeight - block;            // the motto and the actions below them
-                float bottom = stripTop - HeroGap, highest = StudioTheme.TopBarHeight + 24;
-                if (top + rest + perPixel * size > bottom)
-                {
-                    top = Mathf.Max(highest, Mathf.Round(bottom - rest - perPixel * size));
-                    if (top + rest + perPixel * size > bottom) size = Mathf.Max(MinHeadline, Mathf.Floor((bottom - top - rest) / perPixel));
-                }
-            }
-            if (size != headlineSize) { headlineSize = size; foreach (var label in lines) label.style.fontSize = size; }
+            float heroHeight = hero.layout.height, stripTop = library.Place(height);
+            if (!Measured(heroHeight) || !Measured(stripTop)) return;
+            int lines = title.Text.Split('\n').Length;
+            float lowest = stripTop - HeroGap - heroHeight - TitleGap, highest = StudioTheme.TopBarHeight + 16;
+            float size = Mathf.Clamp(height * .098f, 44, 132);
+            size = Mathf.Min(size, width * .4f / Mathf.Max(1, title.WidthPerSize()));
+            size = Mathf.Max(24, Mathf.Min(size, (lowest - highest) / (lines * HomeTitle.LineHeight)));
+            float tall = lines * HomeTitle.LineHeight * size, from = Mathf.Max(highest, Mathf.Min(height * .16f, lowest - tall));
+            float top = Mathf.Round(from + tall + TitleGap);
             if (hero.resolvedStyle.top != top) hero.style.top = top;
-            if (lineRatio <= 0) return;
-            float margin = Mathf.Round(size * .92f - lineRatio * size);
-            if (secondMask.resolvedStyle.marginTop != margin) secondMask.style.marginTop = margin;
+            var area = new Rect(TitleLeft / width, 1 - (from + tall) / height, title.WidthPerSize() * size / width, tall / height);
+            var line = motto.layout;
+            if (Measured(line.width)) mottoArea = new Rect(TitleLeft / width, 1 - (top + line.yMax) / height, line.width / width, line.height / height);
+            if (area == titleArea) return;
+            titleArea = area; titleAspect = width / height;
+            if (waiting != null) { var pose = waiting; waiting = null; Stand(pose); }
+            else title.Resize(area, width / height);
+        }
+
+        // The view of the scene behind the home screen, found once for each scene.
+        Pose HomePose()
+        {
+            var project = host.BackdropProject;
+            if (project != framedFor) { framedFor = project; framed = HomeFraming.For(project, host.Navigation?.View); }
+            return framed;
+        }
+
+        void Stand(Pose pose)
+        {
+            if (!Visible || pose == null) return;
+            if (titleArea.height <= 0) { waiting = pose; return; }   // the screen has no size yet: Layout stands it
+            // Sizes as last measured: a screen that was just shown again has none until its next layout.
+            var picture = HomeFraming.Picture(pose, host.Navigation.View, titleAspect);
+            title.StandAt(pose, titleArea, titleAspect, host.Navigation.View, picture);
+            motto.EnableInClassList("home-motto--on-dark", !HomeFraming.Bright(picture, mottoArea));
+            host.Shell.TopBar.EnableInClassList("studio-topbar--on-dark", !HomeFraming.Bright(picture, new Rect(.015f, .95f, .06f, .03f)));
         }
 
         static bool Measured(float value) => !float.IsNaN(value) && value > 0;
@@ -391,13 +411,6 @@ namespace WorkplaceStudio.Desktop
         {
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList(className); return label;
-        }
-
-        static Label Headline(string text, VisualElement mask)
-        {
-            var line = Text(text, "headline-line");
-            StudioTheme.ApplyDisplay(line);
-            mask.Add(line); return line;
         }
     }
 }

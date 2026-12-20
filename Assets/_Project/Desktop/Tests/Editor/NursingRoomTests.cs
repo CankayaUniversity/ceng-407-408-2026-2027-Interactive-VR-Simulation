@@ -72,7 +72,7 @@ namespace WorkplaceStudio.Tests
                 target.Focus();
                 using (var evt = NavigationSubmitEvent.GetPooled()) target.SendEvent(evt);
             }
-            Submit(ui.Query<Button>().ToList().Single(b => b.text == "Chat"));
+            Submit(ui.Query<Button>().ToList().Single(b => b.text == "Ask"));
             yield return null;
             ui.Q<TextField>(className: "piko-input").value = "Bu odadaki hasta monitörü ile infüzyon pompasının işlevleri nasıl farklı?";
             var send = ui.Q<Button>(className: "piko-send");

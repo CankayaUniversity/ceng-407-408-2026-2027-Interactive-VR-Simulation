@@ -70,29 +70,18 @@ namespace WorkplaceStudio.Core
         static float Clamp(float value, float min, float max) => max < min ? min : value < min ? min : value > max ? max : value;
     }
 
-    // The curtain between the live scene and the home text (spec: legibility rule A). x from the left, y from the top.
+    // The veil over the live scene on the home screen: faint behind the strip and the top bar, nothing elsewhere; the
+    // headline block has its own glass panel (owner, 2026-12-20). .62 is the least that keeps the small text at 4.5:1.
+    // y from the top.
     public static class CurtainShade
     {
-        static readonly float[][] Left = { new[] { 0f, .93f }, new[] { .34f, .80f }, new[] { .56f, .25f }, new[] { .70f, 0f } };
-        static readonly float[][] Bottom = { new[] { 0f, .98f }, new[] { .26f, .82f }, new[] { .50f, 0f } };
-        static readonly float[][] Top = { new[] { 0f, .70f }, new[] { .14f, 0f } };
-
-        public static float Alpha(float x, float y)
+        public static float Alpha(float y)
         {
-            var left = Curve(Left, x); var bottom = Curve(Bottom, 1 - y); var top = Curve(Top, y);
-            return 1 - (1 - left) * (1 - bottom) * (1 - top);
+            var strip = .62f * Smooth((y - .648f) / .278f);
+            var top = .22f * Smooth(1 - y / .08f);
+            return 1 - (1 - strip) * (1 - top);
         }
 
-        static float Curve(float[][] points, float at)
-        {
-            if (at <= points[0][0]) return points[0][1];
-            for (int i = 1; i < points.Length; i++)
-                if (at <= points[i][0])
-                {
-                    var t = (at - points[i - 1][0]) / (points[i][0] - points[i - 1][0]);
-                    return points[i - 1][1] + (points[i][1] - points[i - 1][1]) * t;
-                }
-            return points[points.Length - 1][1];
-        }
+        static float Smooth(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
     }
 }

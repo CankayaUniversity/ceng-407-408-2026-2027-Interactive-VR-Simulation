@@ -14,6 +14,7 @@ Unity Editor `6000.6.7f1` is expected at
 - `Prepare-DesktopContent.ps1 [-ProjectRoot <path>]`: copies SHA-256-verified GLBs listed in `Assets/_Project/Desktop/Resources/DesktopCatalogue.json`, plus `web-editor/public/guides/piko/piko.glb`, into `Assets/StreamingAssets/WorkplaceStudio/` (`Prepare-DesktopContent.ps1`).
 - `Get-PikoVoice.ps1`: downloads and unpacks sherpa-onnx v2.0.3 (win-x64) and the Kokoro multi-lang v1.0 model (about 365 MB). It needs `python` on PATH (`Get-PikoVoice.ps1`).
 - `Run-HudTour.ps1 -Name <id> [-Only studio|thumbnails|scene|cockpit|library|device-thumbnails|panels] [-Theme light|dark] [-Width 1440] [-Height 900] [-Exe <path>] [-SceneEngine E:\Ders\Bitirme\ai3d] [-TimeoutSeconds 360]`: runs the built app (`Builds/WorkplaceStudio-Windows/Dryrun.exe` by default) with `--hud-tour <out> --fps-log` (and `--theme <Theme>` when set) on isolated data, then lists the PNG screenshots and `Frame time:` log lines (`Run-HudTour.ps1`).
+- `Show-HomeScreens.ps1 [-Match <pattern>] [-Theme light|dark] [-Source <path>] [-TimeoutSeconds 90]`: captures the home-screen opening descent and first tour stop across every catalogue scene and `<Source>\Projects\` user scene (default `%LOCALAPPDATA%\Cengaverler\WorkplaceStudio`), stitching them into `Builds/HomeScreens/sheet.png` to inspect `HomeFraming` and `HomeTitle`; paired with the `.claude/skills/home-title/SKILL.md` workflow (`Show-HomeScreens.ps1`).
 - `Test-Core.ps1 [-ProjectRoot <path>]`: `dotnet run --project desktop-tests/DesktopCoreTests.csproj -- <root>` (`Test-Core.ps1`).
 - `Test-Unity.ps1 [-UnityEditor <path>] [-Filter WorkplaceStudio.Tests]`: Unity EditMode tests. It excludes category `LiveGemini` unless `PIKO_TEST_LIVE_CHAT=1`, and builds PikoVoiceHost first when `WORKPLACE_TEST_PIKO_VOICE=1` (`Test-Unity.ps1`).
 - `export-content.mjs`: transpiles `web-editor/src/features/environments/registry.ts` with `web-editor`'s `typescript` package and writes the desktop catalogue (`export-content.mjs:1-54`).
@@ -33,6 +34,7 @@ Unity Editor `6000.6.7f1` is expected at
 - `prepare-unity-assets.mjs` only creates missing files: `.meta`, renderer/pipeline assets and the scene are never overwritten (`:11`, `:27`, `:38`).
 - `create-nursing-room.py` replaces any catalogue entry with `environmentId == 'nursing-skills-room'` and inserts the new project first.
 - `Run-HudTour.ps1` isolates app data with `WORKPLACE_STUDIO_DATA` / `WORKPLACE_STUDIO_PROJECTS`, set at process scope only and restored after launch. For `-Only cockpit` and `-Only library`, it also copies the `-v2` Pist 27 scene and defaults `-TimeoutSeconds` to `720`. A run passes only if the app writes `done.txt` before the timeout.
+- `Show-HomeScreens.ps1` requires `Builds/WorkplaceStudio-Windows/Dryrun.exe` and aborts if `Dryrun` is running. It reads `Assets/_Project/Desktop/Resources/DesktopCatalogue.json` and `<Source>/Projects/*/project.json`, isolates data via process-scoped `WORKPLACE_STUDIO_DATA` / `WORKPLACE_STUDIO_PROJECTS` without modifying `<Source>`, and kills each 1920×1080 `--hud-tour-only studio` run once `studio-01-home.png` appears (or at `TimeoutSeconds`).
 - `Test-Unity.ps1` deletes the previous results XML before running, so a stale report cannot pass.
 
 ## Side Effects
@@ -56,6 +58,11 @@ Unity Editor `6000.6.7f1` is expected at
 - WRITE: desktop-tools/Run-HudTour.ps1 | New-Item run output folder | `Builds/HudTour/<Name>/`
 - WRITE: desktop-tools/Run-HudTour.ps1 | app writes PNG screenshots, `done.txt` and the `-logFile` `player.log` | `Builds/HudTour/<Name>/`
 - WRITE: desktop-tools/Run-HudTour.ps1 | app settings and scenes redirected by env vars during the tour (`SourceLocator.Backfill` fills each copy's `source/`) | `Builds/HudTourData/` and `Builds/HudTourData/Projects/`
+- WRITE: desktop-tools/Show-HomeScreens.ps1 | Remove-Item -Recurse -Force of previous output | `Builds/HomeScreens/` (deleted)
+- WRITE: desktop-tools/Show-HomeScreens.ps1 | New-Item + Copy-Item of `<Source>/Projects/*` | `Builds/HomeScreens/data/Projects/`
+- WRITE: desktop-tools/Show-HomeScreens.ps1 | `[IO.File]::WriteAllText` per-scene `recent.json` (`key`, `openedUtc`) | `Builds/HomeScreens/data/recent.json`
+- WRITE: desktop-tools/Show-HomeScreens.ps1 | `Dryrun.exe` (`--hud-tour`, `-logFile`) writes tour shots and log | `Builds/HomeScreens/tour-<name>/` (`studio-00-descent.png`, `studio-01-home.png`, `player.log`)
+- WRITE: desktop-tools/Show-HomeScreens.ps1 | `System.Drawing.Bitmap` stitches `800×450` descent + home pairs into one contact sheet | `Builds/HomeScreens/sheet.png`
 - WRITE: desktop-tools/Test-Core.ps1 | `dotnet run` build output of the test project, plus whatever the tests write (outside this folder) | `desktop-tests/bin/`, `desktop-tests/obj/`
 - WRITE: desktop-tools/Test-Unity.ps1 | `dotnet build` of PikoVoiceHost (only if `WORKPLACE_TEST_PIKO_VOICE=1`) | `Builds/PikoVoiceHost/` (plus `desktop-tools/PikoVoiceHost/obj/`)
 - WRITE: desktop-tools/Test-Unity.ps1 | New-Item results and log folders | `Builds/DesktopTests/`, `Logs/`
@@ -74,9 +81,9 @@ Unity Editor `6000.6.7f1` is expected at
 - WRITE: desktop-tools/create-nursing-room.py:262 | project JSON (zones, hotspots, equipment, bed exercises, model SHA-256) | `desktop-content/nursing-room/project-template.json`
 - WRITE: desktop-tools/create-nursing-room.py:265 | rewrites the catalogue in place with the nursing-room entry first | `Assets/_Project/Desktop/Resources/DesktopCatalogue.json`
 - Reads: `create-nursing-room.py:151` imports `desktop-content/nursing-room/source/patient-monitor.glb` and `infusion-pump.glb`; `:12` resets the Blender session to factory settings.
-- Process launches: Unity.exe batchmode build (`Build-Windows.ps1`) and tests (`Test-Unity.ps1`), hidden and waited; `dotnet` (`Build-Launcher.ps1`, `Test-Core.ps1`, `Test-Unity.ps1`); `python` (`Get-PikoVoice.ps1`); the built `Dryrun.exe` (`Run-HudTour.ps1`), force-stopped on timeout.
+- Process launches: Unity.exe batchmode build (`Build-Windows.ps1`) and tests (`Test-Unity.ps1`), hidden and waited; `dotnet` (`Build-Launcher.ps1`, `Test-Core.ps1`, `Test-Unity.ps1`); `python` (`Get-PikoVoice.ps1`); the built `Dryrun.exe` (`Run-HudTour.ps1`, `Show-HomeScreens.ps1`), force-stopped on timeout (or once `studio-01-home.png` exists in `Show-HomeScreens.ps1`).
 - Network: `Get-PikoVoice.ps1` downloads from `github.com/k2-fsa/sherpa-onnx/releases`.
-- Env vars read: `WORKPLACE_TEST_PIKO_VOICE`, `PIKO_TEST_LIVE_CHAT` (`Test-Unity.ps1`). Set for the child process only: `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`, `WORKPLACE_SCENE_ENGINE` (`Run-HudTour.ps1`).
+- Env vars read: `WORKPLACE_TEST_PIKO_VOICE`, `PIKO_TEST_LIVE_CHAT` (`Test-Unity.ps1`). Set for the child process only: `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS`, `WORKPLACE_SCENE_ENGINE` (`Run-HudTour.ps1`); `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` (`Show-HomeScreens.ps1`).
 
 ## Verification
 - Run: `powershell -File desktop-tools/Test-Core.ps1`

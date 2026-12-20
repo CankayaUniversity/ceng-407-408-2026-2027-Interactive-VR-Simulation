@@ -36,9 +36,9 @@ namespace WorkplaceStudio.Desktop
         PikoAiConfig config;
         readonly PikoLearningState learningState = new PikoLearningState();
         readonly List<PikoChatMessage> history = new List<PikoChatMessage>();
-        bool waving, minimized, chatOpen, sending;
+        bool waving, chatOpen, sending;
         PikoLanguage language = PikoLanguage.English;
-        Button minimizeButton, dismissButton, clearButton, closeButton;
+        Button dismissButton, clearButton, closeButton;
         Label chatTitle, welcomeBubble;
         public event Action PracticeHintDismissed;
 
@@ -66,16 +66,8 @@ namespace WorkplaceStudio.Desktop
             portrait = button; avatarColumn.Add(button);
 
             var controls = new VisualElement(); controls.AddToClassList("piko-controls");
-            controls.Add(new Label("Piko"));
             chatToggle = new Button(() => ToggleChat(!chatOpen));
             controls.Add(chatToggle);
-            minimizeButton = new Button(() =>
-            {
-                minimized = !minimized;
-                portrait.style.display = minimized ? DisplayStyle.None : DisplayStyle.Flex;
-                UpdatePortraitPlayback();
-            }) { text = "− / +" };
-            controls.Add(minimizeButton);
             avatarColumn.Add(controls);
             container.Add(avatarColumn);
             BuildPracticeHelp();
@@ -141,14 +133,10 @@ namespace WorkplaceStudio.Desktop
         public void Speak(string text) => ShowPracticeHint(CanSay ? text : null);
         public void PrepareToSpeak(string text) { if (CanSay) PreparePracticeHint(text); }
 
-        bool PortraitActive => !minimized || practiceHelp.ClassListContains("visible");
-
         void UpdatePortraitPlayback()
         {
-            if (portraitCamera != null) portraitCamera.enabled = PortraitActive;
-            if (animationPlayer == null) return;
-            if (!PortraitActive) animationPlayer.Stop();
-            else if (!animationPlayer.isPlaying) Idle();
+            if (portraitCamera != null) portraitCamera.enabled = true;
+            if (animationPlayer != null && !animationPlayer.isPlaying) Idle();
         }
 
         void BuildChatPanel()
@@ -261,8 +249,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (container == null) return;
             portrait.tooltip = T("talk");
-            chatToggle.text = T("chat"); chatToggle.tooltip = T("toggleChat");
-            minimizeButton.tooltip = T("minimize");
+            chatToggle.text = T("ask"); chatToggle.tooltip = T("toggleChat");
             dismissButton.tooltip = T("dismissHint");
             chatTitle.text = T("chatTitle");
             clearButton.text = T("clear"); clearButton.tooltip = T("clearTip");
@@ -539,7 +526,7 @@ namespace WorkplaceStudio.Desktop
         }
         void Wave()
         {
-            if (animationPlayer == null || waving || !PortraitActive) return;
+            if (animationPlayer == null || waving) return;
             waving = true; animationPlayer["Wave"].wrapMode = WrapMode.Once; animationPlayer.Play("Wave");
         }
         void OnDestroy()

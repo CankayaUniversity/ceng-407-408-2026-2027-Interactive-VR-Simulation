@@ -4,12 +4,12 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // The curtain between the live scene and the home text (spec: legibility rule A): page colour that fades over
-    // the left, the bottom and the top of the window. USS has no gradients, so it is a small texture stretched
+    // The veil between the live scene and the home strip: page colour that fades in at the bottom and the top of the
+    // window (CurtainShade). USS has no gradients, so it is a small texture stretched
     // over the window with bilinear filtering.
     public sealed class Curtain : Image
     {
-        const int Width = 320, Height = 180;
+        const int Width = 2, Height = 180;
         static Texture2D shade;
         static bool shadeDark;
 
@@ -48,14 +48,12 @@ namespace WorkplaceStudio.Desktop
             {
                 // Texture rows start at the bottom; CurtainShade measures y from the top.
                 float y = 1f - (row + .5f) / Height;
-                for (int column = 0; column < Width; column++)
-                {
-                    float alpha = CurtainShade.Alpha((column + .5f) / Width, y);
-                    // In linear colour space blending happens in linear light; this keeps the darkness of the spec's
-                    // values, which describe blending in sRGB like the prototype.
-                    if (linear) alpha = 1f - Mathf.Pow(1f - alpha, 2.2f);
-                    pixels[row * Width + column] = new Color32(page.r, page.g, page.b, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255));
-                }
+                float alpha = CurtainShade.Alpha(y);
+                // In linear colour space blending happens in linear light; this keeps the darkness of the spec's
+                // values, which describe blending in sRGB like the prototype.
+                if (linear) alpha = 1f - Mathf.Pow(1f - alpha, 2.2f);
+                var pixel = new Color32(page.r, page.g, page.b, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255));
+                for (int column = 0; column < Width; column++) pixels[row * Width + column] = pixel;
             }
             shade = new Texture2D(Width, Height, TextureFormat.RGBA32, false) { name = "Studio curtain", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
             shade.SetPixels32(pixels);

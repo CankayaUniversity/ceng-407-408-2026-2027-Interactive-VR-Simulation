@@ -60,7 +60,7 @@ Scene screen / Studio UI logic
 - `SceneVersions.Next / Rebuilt / BaseOf / VersionOf` (`SceneVersions.cs`).
 - `PointClusters.Group`, `MarkerCluster`, `PointMoveKind`, `PointMove.Choose`, `ClusterApproach.For`, `PointOrder.For` (`ScenePoints.cs`).
 - `Easing`, `CloseUpPose` (`For`, `Framed`, `Project`, `InFrame`) (`StudioCamera.cs`).
-- `ScreenPoint`, `ScreenSize`, `ScreenRect`, `CardKind`, `CardSlot`, `CardPlacement.Place / Dock`, `CurtainShade.Alpha` (`StudioLayout.cs`).
+- `ScreenPoint`, `ScreenSize`, `ScreenRect`, `CardKind`, `CardSlot`, `CardPlacement.Place / Dock`, `CurtainShade.Alpha(y)` (top bar `0.22` and bottom strip `0.62` veil only, `0` in the middle) (`StudioLayout.cs`).
 
 Piko assistant
 - `PikoAiConfig` (`Load`, `StoreKey`, `StoredKey`, `HasStoredKey`, `KeyFromEnvironment`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
