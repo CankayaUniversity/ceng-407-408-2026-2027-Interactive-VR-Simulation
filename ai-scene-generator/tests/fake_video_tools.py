@@ -262,6 +262,10 @@ def _run_colmap(argv: list[str]) -> int:
         Path(opts["--database_path"]).touch()
         return 0
 
+    if sub == "view_graph_calibrator":
+        _require(opts, ("--database_path",))
+        return int(os.environ.get("FAKE_CALIBRATOR_RC", "0") or "0")
+
     if sub == "global_mapper":
         return _run_global_mapper(opts)
 

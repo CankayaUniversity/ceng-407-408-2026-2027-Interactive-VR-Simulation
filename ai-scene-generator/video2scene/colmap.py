@@ -1,7 +1,7 @@
 """COLMAP sparse reconstruction pipeline for sequential walk-through frames.
 
-Builds sequential + keyframe match pairs and runs feature extraction (with retry on crash), pair matching, global
-SfM mapping, placement verification, and image undistortion.
+Builds sequential + keyframe match pairs and runs feature extraction (with retry on crash), pair matching, focal length
+calibration, global SfM mapping, placement verification, and image undistortion.
 """
 from __future__ import annotations
 
@@ -86,7 +86,14 @@ def run(tools: Tools, frames_dir: Path, work: Path, on_progress, log) -> dict:
         raise _step_error("matches_importer", match_log)
     on_progress(0.18)
 
-    # 3. Global mapper.
+    # 3. Focal length. The phone video has no EXIF, so the database holds a guessed focal length (1.2 x width) that is
+    # far too long; the global mapper starts from it. Estimate the focal length from the matches first. A failure
+    # here only leaves the guess in place.
+    calib_log = work / "view_graph_calibrator.log"
+    if tool_runner.run(tools.colmap + ["view_graph_calibrator", "--database_path", str(db)], calib_log, env=env) != 0:
+        log("COLMAP view_graph_calibrator failed; the guessed focal length stays.")
+
+    # 4. Global mapper.
     on_progress(0.18)
     sparse = work / "sparse"
     sparse.mkdir(parents=True, exist_ok=True)
@@ -116,13 +123,13 @@ def run(tools: Tools, frames_dir: Path, work: Path, on_progress, log) -> dict:
         raise VideoError(f"The camera path could not be found. {_LOW_PLACED}")
     placed, best = max(models, key=lambda item: item[0])
 
-    # 4. Placement ratio check.
+    # 5. Placement ratio check.
     if total == 0 or placed / total < 0.70:
         pct = round(100 * placed / total) if total else 0
         raise VideoError(f"Only {pct} % of the video could be placed. {_LOW_PLACED}")
     log(f"COLMAP placed {placed}/{total} frames in {best.name}.")
 
-    # 5. Image undistortion.
+    # 6. Image undistortion.
     on_progress(0.96)
     dataset = work / "dataset"
     undist_log = work / "image_undistorter.log"

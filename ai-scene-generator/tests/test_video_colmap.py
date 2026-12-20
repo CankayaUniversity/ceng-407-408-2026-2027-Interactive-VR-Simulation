@@ -97,6 +97,21 @@ class ColmapTests(unittest.TestCase):
                     colmap.run(_tools(), frames_dir, root / "work3", lambda _p: None, lambda _m: None)
             self.assertEqual(int((state3 / "calls_feature_extractor").read_text(encoding="utf-8")), 3)
 
+    def test_focal_calibration_runs_before_mapper_and_may_fail(self):
+        for rc in ("0", "1"):
+            with tempfile.TemporaryDirectory(prefix="vid-colmap-calib-") as tmp:
+                root = Path(tmp)
+                frames_dir = root / "frames"
+                _write_frames(frames_dir, 30)
+                state = root / "state"
+                logs: list[str] = []
+                with mock.patch.dict(os.environ, {"FAKE_STATE": str(state), "FAKE_CALIBRATOR_RC": rc}, clear=False):
+                    out = colmap.run(_tools(), frames_dir, root / "work", lambda _p: None, logs.append)
+                self.assertEqual(out["placed"], 30)
+                calls = [line.split()[0] for line in (state / "log.txt").read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(calls.index("view_graph_calibrator") + 1, calls.index("global_mapper"))
+                self.assertEqual(any("view_graph_calibrator failed" in m for m in logs), rc == "1")
+
     def test_low_placed_ratio_raises(self):
         with tempfile.TemporaryDirectory(prefix="vid-colmap-low-") as tmp:
             root = Path(tmp)
