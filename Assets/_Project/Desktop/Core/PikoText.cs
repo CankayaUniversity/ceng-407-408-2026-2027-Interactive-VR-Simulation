@@ -23,6 +23,7 @@ namespace WorkplaceStudio.Core
             ["closeChat"] = new[] { "Close the chat", "Sohbeti kapat" },
             ["inputTip"] = new[] { "Type a question, or say 'quiz me' to test yourself", "Sorunuzu yazın veya 'bana quiz yap' diyerek kendinizi test edin" },
             ["send"] = new[] { "Send", "Gönder" },
+            ["stop"] = new[] { "Stop", "Durdur" },
             ["home"] = new[] { "Home", "Ana Menü (Dashboard)" },
             ["progress"] = new[] { "Explored: {0}/{1} points ({2} more for the quiz)", "Keşif: {0}/{1} nokta (Quiz için {2} kaldı)" },
             ["progressReady"] = new[] { "Explored: {0}/{1} points · Quiz ready ✓", "Keşif: {0}/{1} nokta · Quiz Hazır ✓" },

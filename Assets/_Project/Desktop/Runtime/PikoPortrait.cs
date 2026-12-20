@@ -16,7 +16,7 @@ namespace WorkplaceStudio.Desktop
     {
         const string ExpectedHash = "fd2338c12af77d767f769fdf0c06beba1b3279df78ceb6c36dbda2c5f82383ac";
         GeminiClient gemini;
-        VisualElement container, avatar, chatPanel, practiceHelp;
+        VisualElement container, avatar, chatPanel, practiceHelp, stopSquare;
         Button capsule;
         Image face;
         Label capsuleText;
@@ -44,7 +44,7 @@ namespace WorkplaceStudio.Desktop
         bool waving, chatOpen, sending;
         PikoLanguage language = PikoLanguage.English;
         Button dismissButton, clearButton, closeButton;
-        Label chatTitle, welcomeBubble;
+        Label chatTitle, welcomeBubble, activeThinkingBubble;
         public event Action PracticeHintDismissed;
 
         public void Initialize(VisualElement anchor, Action<string> message, Action onReleasePointer = null, Action<string> onNavigateHotspot = null)
@@ -183,7 +183,9 @@ namespace WorkplaceStudio.Desktop
                     SendFromInput();
                 }
             }, TrickleDown.TrickleDown);
-            sendButton = new Button(SendFromInput);
+            stopSquare = new VisualElement { pickingMode = PickingMode.Ignore };
+            stopSquare.AddToClassList("piko-stop-square");
+            sendButton = new Button(OnSendButtonPressed);
             sendButton.AddToClassList("primary"); sendButton.AddToClassList("piko-send");
             inputRow.Add(inputField); inputRow.Add(sendButton);
             chatPanel.Add(inputRow);
@@ -230,11 +232,60 @@ namespace WorkplaceStudio.Desktop
             welcomeBubble = AddBubble("assistant", T("welcome"));
         }
 
+        internal void UseClient(GeminiClient client) => gemini = client;
+        internal void UseConfig(PikoAiConfig value) => config = value;
+
+        internal void OpenChat()
+        {
+            if (container != null) container.style.display = DisplayStyle.Flex;
+            if (!chatOpen) ToggleChat(true);
+        }
+
+        void OnSendButtonPressed()
+        {
+            if (sending) StopRequest();
+            else SendFromInput();
+        }
+
+        void ShowSending(bool active)
+        {
+            sending = active;
+            if (sendButton == null) return;
+            sendButton.EnableInClassList("primary", !active);
+            sendButton.EnableInClassList("btn--secondary", active);
+            sendButton.SetEnabled(true);
+            sendButton.text = T(active ? "stop" : "send");
+            sendButton.style.minWidth = active && language == PikoLanguage.Turkish ? 92f : StyleKeyword.Null;
+            if (stopSquare == null) return;
+            if (active)
+            {
+                if (stopSquare.parent != sendButton) sendButton.Insert(0, stopSquare);
+            }
+            else if (stopSquare.parent == sendButton)
+            {
+                stopSquare.RemoveFromHierarchy();
+            }
+        }
+
+        void StopRequest()
+        {
+            var cts = requestCancellation;
+            requestCancellation = null;
+            cts?.Cancel();
+            if (activeThinkingBubble != null && activeThinkingBubble.parent == messagesScroll)
+                messagesScroll.Remove(activeThinkingBubble);
+            activeThinkingBubble = null;
+            ShowSending(false);
+            inputField?.Focus();
+        }
+
         void ResetConversation()
         {
-            requestCancellation?.Cancel();
-            sending = false;
-            sendButton?.SetEnabled(true);
+            var cts = requestCancellation;
+            requestCancellation = null;
+            cts?.Cancel();
+            activeThinkingBubble = null;
+            ShowSending(false);
             history.Clear();
             messagesScroll.Clear();
             AddWelcomeMessage();
@@ -262,7 +313,7 @@ namespace WorkplaceStudio.Desktop
             clearButton.text = T("clear"); clearButton.tooltip = T("clearTip");
             closeButton.tooltip = T("closeChat");
             inputField.tooltip = T("inputTip");
-            sendButton.text = T("send");
+            ShowSending(sending);
             if (welcomeBubble != null && history.Count == 0) welcomeBubble.text = T("welcome");
             UpdateProgressBadge();
         }
@@ -408,20 +459,18 @@ namespace WorkplaceStudio.Desktop
                 }
             }
 
-            sending = true;
-            sendButton?.SetEnabled(false);
-            var thinkingBubble = AddBubble("assistant", T("thinking"));
+            ShowSending(true);
+            var thinkingBubble = activeThinkingBubble = AddBubble("assistant", T("thinking"));
 
             requestCancellation?.Cancel();
-            requestCancellation?.Dispose();
-            requestCancellation = new CancellationTokenSource();
-            var token = requestCancellation.Token;
+            var cts = requestCancellation = new CancellationTokenSource();
+            var token = cts.Token;
 
             try
             {
                 string payloadJson = PikoGeminiPayload.BuildRequestJson(learningState, history, language);
                 string rawReply = await gemini.Generate(payloadJson, token);
-                if (token.IsCancellationRequested) return;
+                token.ThrowIfCancellationRequested();
                 string cleanReply = PikoGeminiPayload.ExtractGotoHotspot(rawReply, out string gotoTarget);
                 if (string.IsNullOrWhiteSpace(cleanReply)) cleanReply = T("taking");
                 thinkingBubble.text = cleanReply;
@@ -438,7 +487,7 @@ namespace WorkplaceStudio.Desktop
                     }
                 }
             }
-            catch (OperationCanceledException)
+            catch (Exception error) when (error is OperationCanceledException || token.IsCancellationRequested)
             {
                 if (thinkingBubble.parent == messagesScroll) messagesScroll.Remove(thinkingBubble);
             }
@@ -452,8 +501,13 @@ namespace WorkplaceStudio.Desktop
             }
             finally
             {
-                sending = false;
-                sendButton?.SetEnabled(true);
+                if (requestCancellation == cts)
+                {
+                    requestCancellation = null;
+                    if (activeThinkingBubble == thinkingBubble) activeThinkingBubble = null;
+                    ShowSending(false);
+                }
+                cts.Dispose();
                 messagesScroll?.schedule.Execute(() =>
                 {
                     if (messagesScroll.verticalScroller != null)
@@ -553,7 +607,9 @@ namespace WorkplaceStudio.Desktop
         }
         void OnDestroy()
         {
-            requestCancellation?.Cancel(); requestCancellation?.Dispose();
+            var cts = requestCancellation;
+            requestCancellation = null;
+            cts?.Cancel();
             cancellation?.Cancel(); cancellation?.Dispose(); importer?.Dispose();
             if (texture != null) { texture.Release(); Destroy(texture); }
             if (modelRoot != null) Destroy(modelRoot); if (cameraRoot != null) Destroy(cameraRoot);

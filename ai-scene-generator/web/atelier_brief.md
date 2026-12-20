@@ -47,9 +47,7 @@ Later layers may only add or repaint; never delete what an earlier layer made.
 For each layer n = 1..7:
 1. Write or extend `scene.py` so that layer's function is complete (later functions can be `pass` until you get
    there).
-2. Run `python atelier.py stage <n> --voice "<one Turkish sentence>"`. The voice line is the painter's quiet
-   inner monologue for this layer, about THIS scene (name concrete things), 1-2 sentences, max 200 characters,
-   literary and slightly melancholic. Never mention AI, code or Blender in it.
+2. {voice}
 3. If it prints BLENDER FAILED, fix `scene.py` and run the same stage again.
 4. Read `stages/<n>.jpg`, compare it with `photo.jpg`, and fix anything clearly wrong (proportions, missing big
    objects, wrong colours) before the next layer. Re-running a stage is fine.

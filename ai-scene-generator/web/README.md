@@ -81,7 +81,8 @@ How an atelier job runs (`atelier.py`, `atelier_brief.md`, `blender/atelier.py`,
    `atmosphere`, `camera`) on top of the shared kit (`living_room.py`, `bedroom_detail.py`). After each layer it
    runs `python atelier.py stage <n> --voice "..."`, which builds layers 1..n in headless Blender and renders
    `stages/<n>.jpg` (clay override for layer 1, preview light and camera until the scene has its own). Claude reads
-   the render, compares it with the photo and fixes the layer if needed.
+   the render, compares it with the photo and fixes the layer if needed. A build started by Studio (`engine.py`)
+   asks for one plain English sentence (`voice="en"`), while the web page keeps Turkish (`voice="tr"`).
 4. The server follows `events.jsonl`: each finished layer reaches the browser as a `stage_shot {stage, name,
    voice, url}` event, so the trainer watches the real Blender render of every layer with Claude's line for it.
 5. Claude writes `hotspots.json` (title, summary, overview camera, 6-12 hotspots with zone cameras), validated by
@@ -178,11 +179,11 @@ Fonts are Oswald, Spectral and IBM Plex Mono (Google Fonts, OFL). three.js r187 
   `with_paths`, `ensure_ollama`, `status`, `run`, `revise_scene`. Exit 0 = project produced, 1 = error, 2 = bad args.
 - `jobs.py`: `Job(photo, request_text, options)` with `emit`, `finish`, `stream(start)`; `JobQueue` with `submit`;
   `run_job(job)`, `run_atelier_job(job)`; `PROGRESS_MARKS`, `TAGS`.
-- `atelier.py`: `JOBS`, `BLENDER`, `TIMEOUT`, `claude_exe()`, `probe()`, `status()`, `slug`, `palette(photo)`,
-  `prepare(job_id, photo, request_text)`, `write_launcher(work)`, `brief(request_text)`, `run(job, log, progress)`,
+- `atelier.py`: `JOBS`, `BLENDER`, `TIMEOUT`, `VOICE_TR`, `VOICE_EN`, `claude_exe()`, `probe()`, `status()`, `slug`, `palette(photo)`,
+  `prepare(job_id, photo, request_text)`, `write_launcher(work)`, `brief(request_text, voice="tr")`, `run(job, log, progress)`,
   `drive_claude(...)`, `bake_and_export(work, job, log, progress, export=True)`.
 - `revise.py`: `MAX_NEW_PHOTOS=3`, `CARRIED`, `to_blender`, `current_points(project)`, `source_photos(project_dir)`,
-  `prepare(job_id, project_dir, new_photos, request_text, jobs_root=atelier.JOBS)`, `brief`, `carry_over(previous,
+  `prepare(job_id, project_dir, new_photos, request_text, jobs_root=atelier.JOBS)`, `brief(request_text, has_scene, voice="tr")`, `carry_over(previous,
   revised) -> (merged, dropped)`, `run(job, log, progress)`.
 - `director.py`: `PROVIDERS`, `GEMINI_MODELS`, `CLAUDE_MODEL`, `choice()`, `check_key(provider, key)`, `probe()`,
   `status()`, `available()`, `analyse(photo_path, request_text)`, `polish_hotspots(...)`, `local_plan(...)`,

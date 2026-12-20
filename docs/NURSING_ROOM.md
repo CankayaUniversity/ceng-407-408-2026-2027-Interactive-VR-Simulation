@@ -9,7 +9,7 @@ Open **Nursing Skills Room** from the **Scenes** list. Right-click for
 WASD walking, Shift for faster walking, Esc to release the cursor. While
 walking, aim at equipment and press **E** to inspect it. With the cursor released, click the equipment, a dot or an item under **List**
 in Preview (or in Scene Explorer in Editor). Preview opens the point or device
-card beside it with its **Training** button for the practice room. Editor opens
+card beside it with its **Practice controls** button for the practice room. Editor opens
 the right-hand Inspector and shows numbered pins for placement and editing.
 Device controls are available in the practice room or during a running scene
 training or exam that uses that device.
@@ -71,7 +71,7 @@ The room has a physical floor/walls and walking uses a 1.65 m eye height,
 ## Individual equipment training
 
 For individual practice, open an equipment hotspot in Preview and select
-**Training** on the point card. A separate room with a floor and
+**Practice controls** on the point card. A separate room with a floor and
 walls shows only the selected device and its working controls. The bed room is walkable like the
 main room: right-click to capture the mouse, walk with WASD (Shift for faster) around the bed in
 the middle, aim the centre dot at a handset arrow and press **E** (or left-click) to press it; Esc
@@ -220,7 +220,7 @@ you can walk to the spot. Click to place the device.
 
 The new device gets an equipment ID (`pump-02`, …), a saved view taken from
 your current eye, and a hotspot on top of the device. In Preview its
-**Training** button opens the device's practice room, and the device can also
+**Practice controls** button opens the device's practice room, and the device can also
 be targeted by steps in `TrainingEditor`. It works independently of the room's
 own devices.
 
@@ -260,7 +260,7 @@ In the project file a library device is stored like this:
 The room's bed lesson is a scene training now (`project.trainings`), and the
 room offers it on entry. **Close** hides its start card; **Training** on the
 control bar lists the trainings and brings a card back. A scene without
-trainings offers a tour of its points instead. The start card shows the title and the step count, **Let's begin**, and **Exam**
+trainings offers a tour of its points instead. The start card shows the title and the step count, **Start training**, and **Take exam**
 when the training has exam steps. Starting resets the bed to its parked state
 (brake locked, backrest 15°). Use the handset to reach the backrest angle the
 step asks for. The step card names the action in Training mode; the exam shows

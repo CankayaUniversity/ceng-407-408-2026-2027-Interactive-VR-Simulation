@@ -155,7 +155,7 @@ def run(args) -> int:
             director.probe()
     options = {"title": (args.title or "").strip()[:100], "max_hotspots": max(1, min(12, args.max_hotspots)),
                "walking": args.walking, "use_ai": not args.no_ai, "mode": args.mode,
-               "outdoor": None if args.outdoor == "auto" else args.outdoor == "true"}
+               "outdoor": None if args.outdoor == "auto" else args.outdoor == "true", "voice": "en"}
     request = _request(args)
     if request is None:
         return 1
@@ -202,7 +202,7 @@ def revise_scene(args) -> int:
                                           "(run `claude` in a terminal, then /login)."})
         return 1
     options = {"title": (args.title or "").strip()[:100], "mode": "atelier", "revise": True,
-               "project": str(project), "photos": [str(p) for p in photos]}
+               "project": str(project), "photos": [str(p) for p in photos], "voice": "en"}
     job = jobs.Job(sources[0], request, options)
     return _drive(job, {"type": "started", "job_id": job.id, "mode": "atelier", "revise": True,
                         "project": str(project), "photo": str(sources[0]), "t": round(time.time(), 2)})

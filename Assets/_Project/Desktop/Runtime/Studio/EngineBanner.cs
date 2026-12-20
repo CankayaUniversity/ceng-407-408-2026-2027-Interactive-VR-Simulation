@@ -15,9 +15,7 @@ namespace WorkplaceStudio.Desktop
             var text = new Label("The scene engine was not found.") { pickingMode = PickingMode.Ignore };
             text.AddToClassList("engine-banner-text"); main.Add(text);
             var actions = new VisualElement(); actions.AddToClassList("engine-banner-actions"); banner.Add(actions);
-            actions.Add(StudioButtons.Make("How to install", "tertiary", () =>
-                host?.Notice("Install the scene engine",
-                    "Put the scene engine folder (ai3d) on this computer, then choose it in Settings under Engine folder: Change… . Detailed mode also needs Claude Code signed in and Blender installed.")));
+            actions.Add(StudioButtons.Make("How to install", "tertiary", () => EngineInstallGuide.Show(host)));
             if (openSettings != null) actions.Add(StudioButtons.Make("Open Settings", "tertiary", openSettings));
             return banner;
         }

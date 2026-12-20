@@ -291,7 +291,7 @@ namespace WorkplaceStudio.Tests
             var stage = ui.Q(className: "stage");
             var card = ui.Q(className: "cockpit-start");
             Assert.That(UiTestHelpers.IsShown(card), Is.True, "No start card.");
-            foreach (var text in new[] { "Takeoff training", "12 steps", "Let's begin", "Exam" })
+            foreach (var text in new[] { "Takeoff training", "12 steps", "Start training", "Take exam" })
                 Assert.That(HasText(card, text), Is.True, text);
             Assert.That(card.worldBound.center.x, Is.GreaterThan(stage.worldBound.center.x), "The card is not on the right half.");
             AssertClearOfPiko(card);
@@ -309,7 +309,7 @@ namespace WorkplaceStudio.Tests
             yield return null;
             yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
-            Press(Visible("Exam"));
+            Press(Visible("Take exam"));
             yield return Until(() => LessonOf() != null, 5f, () => "The exam did not start.");
             Assert.That(LessonOf().Exam, Is.True);
             Press(Visible("Leave exam"));
@@ -318,7 +318,7 @@ namespace WorkplaceStudio.Tests
             yield return null;
             yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Until(() => LessonOf() != null && !LessonOf().Exam, 5f, () => "The training did not start from the menu.");
             Press(Visible("Leave training"));
             yield return Until(() => LessonOf() == null, 5f);
@@ -328,7 +328,7 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "home-screen")), 10f, () => "The home screen did not come back.");
             yield return EnterCockpit(noNeedles);
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f);
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Until(() => LessonCard() != null && HasText(LessonCard(), "Speed 0 kt · Altitude 0 ft"), 5f, () => "No readout without needles.");
             AssertNoLanguageSwitch();
             Press(Visible("Leave training"));
@@ -370,7 +370,7 @@ namespace WorkplaceStudio.Tests
             var hap = ui.Q(className: "scene-hap");
             var home = view.transform.position;
             bool points = host.Settings.showPoints;
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");
@@ -443,7 +443,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenCockpit();
             var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");
@@ -514,7 +514,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenCockpit();
             var view = host.Navigation.View;
-            Press(Visible("Exam"));
+            Press(Visible("Take exam"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson != null && lesson.Exam, Is.True, "No exam.");
@@ -554,8 +554,8 @@ namespace WorkplaceStudio.Tests
             yield return OpenCockpit(TestCockpitBake.New, projects => new StudioSettings { pikoLanguage = "tr" }.Save(StudioPaths.SettingsFile));
             var card = ui.Q(className: "cockpit-start");
             Assert.That(UiTestHelpers.IsShown(card), Is.True);
-            foreach (var text in new[] { "Kalkış eğitimi", "Başlayalım", "Sınav" }) Assert.That(HasText(card, text), Is.True, text);
-            Press(Visible("Başlayalım"));
+            foreach (var text in new[] { "Kalkış eğitimi", "Eğitime başla", "Sınava gir" }) Assert.That(HasText(card, text), Is.True, text);
+            Press(Visible("Eğitime başla"));
             yield return Until(() => LessonCard() != null && HasText(LessonCard(), "Park frenini çek"), 5f, () => "The lesson is not in Turkish.");
         }
 
@@ -570,7 +570,7 @@ namespace WorkplaceStudio.Tests
             yield return OpenCockpit();
             var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
             var view = host.Navigation.View;
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");
@@ -662,7 +662,7 @@ namespace WorkplaceStudio.Tests
             bool points = host.Settings.showPoints;
             Assert.That(view.farClipPlane, Is.EqualTo(200f));
 
-            Press(Visible("Exam"));
+            Press(Visible("Take exam"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson != null && lesson.Exam, Is.True, "No exam.");
@@ -743,7 +743,7 @@ namespace WorkplaceStudio.Tests
             var fog = (On: RenderSettings.fog, Mode: RenderSettings.fogMode, Start: RenderSettings.fogStartDistance, End: RenderSettings.fogEndDistance, Colour: RenderSettings.fogColor);
             var clear = (Flags: view.clearFlags, Colour: view.backgroundColor);
 
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");
@@ -804,7 +804,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenCockpit();
             var rig = UnityEngine.Object.FindAnyObjectByType<CockpitRig>();
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Settle(1.2f);
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");

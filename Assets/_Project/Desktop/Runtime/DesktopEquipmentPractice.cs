@@ -69,7 +69,7 @@ namespace WorkplaceStudio.Desktop
             var device = environment.Equipment.Definitions.FirstOrDefault(item => item.id == id);
             if (device == null) return;
             if (PracticeTasks.For(device.kind) != null)
-                details.Add(Button("Training", () => _ = OpenEquipmentPractice(spot, device), "primary"));
+                details.Add(Button(TrainingCards.Get(TrainingLanguage, "practice"), () => _ = OpenEquipmentPractice(spot, device), "primary"));
             else if (device.kind == CockpitChecklist.Kind)
                 details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
         }

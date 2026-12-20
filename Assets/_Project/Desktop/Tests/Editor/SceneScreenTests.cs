@@ -951,8 +951,8 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-training"));
             yield return null;
             yield return ChooseMenuRow(lesson.title.en);
-            yield return Until(() => Visible("Let's begin") != null, 5f, () => "No start card for the training.");
-            Press(Visible("Let's begin"));
+            yield return Until(() => Visible("Start training") != null, 5f, () => "No start card for the training.");
+            Press(Visible("Start training"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the training.");
             yield return Until(() => Visible("Leave training") != null, 5f, () => "The training did not start.");
             Press(Visible("Leave training"));
@@ -961,8 +961,8 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-training"));
             yield return null;
             yield return ChooseMenuRow(lesson.title.en);
-            yield return Until(() => Visible("Exam") != null, 5f, () => "No exam on the start card.");
-            Press(Visible("Exam"));
+            yield return Until(() => Visible("Take exam") != null, 5f, () => "No exam on the start card.");
+            Press(Visible("Take exam"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the exam.");
             yield return Until(() => Visible("Leave exam") != null, 5f, () => "The exam did not start.");
             Press(Visible("Leave exam"));

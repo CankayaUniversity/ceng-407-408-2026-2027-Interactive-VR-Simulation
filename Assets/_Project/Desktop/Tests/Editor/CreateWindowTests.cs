@@ -237,6 +237,97 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        [Test] public void HowToInstallShowsTheRealSteps()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1280, 720);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                var banner = EngineBanner.Build(stub);
+                stub.Shell.Windows.Add(banner);
+
+                var howToInstall = banner.Query<Button>().ToList().First(b => b.text == "How to install");
+                howToInstall.Focus();
+                PressButton(howToInstall);
+
+                var overlay = stub.Shell.Overlay.Q(className: "install-overlay");
+                Assert.That(overlay, Is.Not.Null);
+                Assert.That(overlay.Q<Label>(className: "install-title")?.text, Is.EqualTo("Install the scene engine"));
+
+                var steps = overlay.Query(className: "install-step").ToList();
+                Assert.That(steps.Count, Is.EqualTo(4));
+                var stepTexts = steps.Select(s => s.Query<Label>().ToList().Last().text).ToList();
+                Assert.That(stepTexts[0], Does.StartWith("Open a terminal in the ai-scene-generator folder and run:"));
+                Assert.That(stepTexts[1], Does.StartWith("Quick mode:").And.Contain("qwen2.5vl:3b"));
+                Assert.That(stepTexts[2], Does.StartWith("Detailed mode:").And.Contain("Blender 5.2"));
+                Assert.That(stepTexts[3], Does.StartWith("In Settings, under Default mode for new scenes,").And.Contain(@"web\engine.py"));
+
+                var commands = overlay.Query<TextField>(className: "install-command").ToList();
+                Assert.That(commands.Count, Is.EqualTo(3));
+                Assert.That(commands.All(c => c.isReadOnly && c.multiline), Is.True);
+                Assert.That(commands.Select(c => c.value).ToArray(), Is.EqualTo(EngineInstallGuide.Commands));
+
+                Assert.That(EngineInstallGuide.Show(stub), Is.SameAs(overlay));
+                Assert.That(stub.Shell.Overlay.Query(className: "install-overlay").ToList().Count, Is.EqualTo(1));
+
+                Assert.That(stub.Shell.HandleEscape(), Is.True);
+                Assert.That(stub.Shell.Overlay.Q(className: "install-overlay"), Is.Null);
+                Assert.That(stub.Shell.HandleEscape(), Is.False);
+                Assert.That(editorWin.rootVisualElement.panel.focusController?.focusedElement, Is.SameAs(howToInstall));
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
+        [Test] public void BuildingVoiceLineShowsForDetailedAndHidesWhenEmptyOrQuick()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                const string line = "Placing the ceiling lights above the bed and warming them a little.";
+                var stub = new StubHost(editorWin.rootVisualElement);
+                stub.Job = new SceneJob
+                {
+                    Mode = "atelier", Title = "Nursing room", Progress = 0.25,
+                    Started = DateTime.Now, LatestStage = 1, Voice = line
+                };
+                stub.JobRunning = true;
+
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                var updateBuilding = typeof(CreateWindow).GetMethod("UpdateBuilding", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var voiceRow = window.Q(className: "create-voice");
+                var voiceDot = window.Q(className: "create-voice-dot");
+                var voiceText = window.Q<Label>(className: "create-voice-text");
+
+                Assert.That(voiceRow.style.display != DisplayStyle.None, Is.True);
+                Assert.That(voiceDot.style.display != DisplayStyle.None, Is.True);
+                Assert.That(voiceText.text, Is.EqualTo(line));
+
+                stub.Job.Voice = "";
+                updateBuilding.Invoke(window, new object[] { stub.Job });
+                Assert.That(voiceDot.style.display == DisplayStyle.None, Is.True);
+                Assert.That(voiceText.text, Is.Empty);
+
+                stub.Job.Mode = "fast";
+                stub.Job.Voice = line;
+                updateBuilding.Invoke(window, new object[] { stub.Job });
+                Assert.That(voiceRow.style.display == DisplayStyle.None, Is.True);
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
         string WriteTestJpg(string name)
         {
             var path = Path.Combine(dataFolder, name);

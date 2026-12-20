@@ -16,8 +16,10 @@ namespace WorkplaceStudio.Desktop
         {
             ["step"] = ("{0} step", "{0} adım"),
             ["steps"] = ("{0} steps", "{0} adım"),
-            ["begin"] = ("Let's begin", "Başlayalım"),
+            ["begin"] = ("Start training", "Eğitime başla"),
             ["exam"] = ("Exam", "Sınav"),
+            ["takeExam"] = ("Take exam", "Sınava gir"),
+            ["practice"] = ("Practice controls", "Kontrolleri dene"),
             ["close"] = ("Close", "Kapat"),
             ["progress"] = ("{0}/{1}", "{0}/{1}"),
             ["mistakes"] = ("Mistakes: {0}", "Hata: {0}"),
@@ -52,7 +54,7 @@ namespace WorkplaceStudio.Desktop
             return Texts.ContainsKey("mistake-" + code) ? Get(language, "mistake-" + code) : Get(language, "mistake");
         }
 
-        // Title, step count, Let's begin, and Exam only when the training has exam steps. Close only when given.
+        // Title, step count, Start training, and Take exam only when the training has exam steps. Close only when given.
         public static VisualElement Start(Training training, PikoLanguage language, Action<TrainingMode> begin, Action close = null)
         {
             var card = Card("cockpit-start");
@@ -61,7 +63,7 @@ namespace WorkplaceStudio.Desktop
             card.Add(Text(Format(language, stepCount == 1 ? "step" : "steps", stepCount), "cockpit-subtitle"));
             var buttons = Row(card);
             buttons.Add(Press(Get(language, "begin"), () => begin(TrainingMode.Training), "cockpit-begin"));
-            if (TrainingRun.HasExamSteps(training)) buttons.Add(Press(Get(language, "exam"), () => begin(TrainingMode.Exam), "cockpit-plain"));
+            if (TrainingRun.HasExamSteps(training)) buttons.Add(Press(Get(language, "takeExam"), () => begin(TrainingMode.Exam), "cockpit-plain"));
             if (close != null) { var closing = Press(Get(language, "close"), close, "cockpit-plain"); closing.style.marginLeft = 8; buttons.Add(closing); }
             return card;
         }

@@ -14,7 +14,7 @@ turundan (`desktop-tools/Run-HudTour.ps1`) geliyor.
 
 ![Studio ana ekranı](assets/release-2026-12-14/01-studio-home.jpg)
 
-**Pist 27 · v2, başlangıç kartı:** Let's begin eğitimi, Exam sınavı açar.
+**Pist 27 · v2, başlangıç kartı:** Start training eğitimi, Take exam düğmesi sınavı açar.
 
 ![Kokpitte başlangıç kartı](assets/release-2026-12-14/02-cockpit-start.jpg)
 
@@ -69,7 +69,7 @@ turundan (`desktop-tools/Run-HudTour.ps1`) geliyor.
 
 1. `desktop-tools/Build-Windows.ps1` ile build alın.
 2. `Builds\WorkplaceStudio-Windows\WorkplaceStudio.exe` uygulamasını açın.
-3. Pist 27 · v2 sahnesini açıp Let's begin (eğitim) ya da Exam (sınav) düğmesine
+3. Pist 27 · v2 sahnesini açıp Start training (eğitim) ya da Take exam (sınav) düğmesine
    basın.
 
 Kokpit dersi için Studio'nun tanıdığı bir kokpit sahnesi gerekir. Pist 27 · v2 yerel

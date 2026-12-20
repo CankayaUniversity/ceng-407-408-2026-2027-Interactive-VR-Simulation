@@ -30,12 +30,14 @@ namespace WorkplaceStudio.Desktop
 
         readonly IStudioHost host;
         readonly IVisualElementScheduledItem poll;
-        string photo, invalidFile, buildingImageKey;
+        string photo, invalidFile, buildingImageKey, voiceText = "";
         Texture2D preview, buildingTexture;
         bool atelier, buildingShown;
-        VisualElement form, building, engineMissing, errorRow, dropArea, tray, validThumb, invalidThumb, foot, otherSources, quickRow, quickFill;
+        VisualElement form, building, engineMissing, errorRow, dropArea, tray, validThumb, invalidThumb, foot, otherSources, quickRow, quickFill, voiceRow, voiceDot;
         Image previewImage;
         Label errorText, invalidCaption, trayHint, countLabel, reason, modeHint, buildSub;
+        FadingLabel voiceLabel;
+        IVisualElementScheduledItem voiceSwap;
         TextField request;
         Button start;
         Button[] modes;
@@ -214,6 +216,13 @@ namespace WorkplaceStudio.Desktop
             qTrack.Add(quickFill); quickRow.Add(qTrack);
             layerList.Add(quickRow);
 
+            voiceRow = Box("create-voice"); voiceRow.pickingMode = PickingMode.Ignore;
+            voiceDot = Box("create-voice-dot"); voiceDot.pickingMode = PickingMode.Ignore;
+            voiceDot.style.display = DisplayStyle.None;
+            voiceRow.Add(voiceDot);
+            voiceLabel = new FadingLabel(voiceRow, "create-voice-text");
+            building.Add(voiceRow);
+
             building.Add(Text("You can close this window. Dryrun keeps building and tells you when the room is ready.", "create-build-note"));
             var actions = Box("create-build-actions"); building.Add(actions);
             actions.Add(StudioButtons.Make("Hide", "secondary", Close));
@@ -237,6 +246,7 @@ namespace WorkplaceStudio.Desktop
             poll.Pause();
             Footer.style.display = DisplayStyle.None;
             DisposeBuildingTexture();
+            ResetVoice();
         }
 
         void ShowBuilding(bool show)
@@ -249,6 +259,7 @@ namespace WorkplaceStudio.Desktop
             {
                 SetTitle("Create a scene");
                 DisposeBuildingTexture();
+                ResetVoice();
                 UpdatePicture();
             }
             LayoutFooter();
@@ -297,7 +308,56 @@ namespace WorkplaceStudio.Desktop
                     row.Fill.style.width = Length.Percent(frac * 100f);
                 }
             }
+            if (voiceRow != null) voiceRow.style.display = quick ? DisplayStyle.None : DisplayStyle.Flex;
+            if (quick) ResetVoice();
+            else ShowVoice(job.Voice);
             UpdateBuildingPicture(job);
+        }
+
+        void ShowVoice(string text)
+        {
+            if (voiceLabel == null) return;
+            text = (text ?? "").Trim();
+            if (text == voiceText) return;
+            voiceSwap?.Pause();
+            voiceSwap = null;
+            if (text.Length == 0)
+            {
+                voiceText = "";
+                voiceDot.style.display = DisplayStyle.None;
+                voiceLabel.SetText("");
+                voiceLabel.Hide();
+                return;
+            }
+            bool first = voiceText.Length == 0;
+            voiceText = text;
+            voiceDot.style.display = DisplayStyle.Flex;
+            if (first || host.Settings?.reduceMotion == true)
+            {
+                voiceLabel.Show(text, 3600f);
+                return;
+            }
+            voiceLabel.Hide();
+            string wanted = text;
+            voiceSwap = schedule.Execute(() =>
+            {
+                voiceSwap = null;
+                if (voiceText == wanted && buildingShown) voiceLabel.Show(wanted, 3600f);
+            });
+            voiceSwap.ExecuteLater(800);
+        }
+
+        void ResetVoice()
+        {
+            voiceSwap?.Pause();
+            voiceSwap = null;
+            voiceText = "";
+            if (voiceDot != null) voiceDot.style.display = DisplayStyle.None;
+            if (voiceLabel != null)
+            {
+                voiceLabel.SetText("");
+                voiceLabel.Hide();
+            }
         }
 
         string BuildingTitle(SceneJob job)

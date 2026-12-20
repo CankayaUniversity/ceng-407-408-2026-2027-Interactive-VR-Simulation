@@ -50,6 +50,15 @@ namespace WorkplaceStudio.Desktop
             StartSceneTourIfRequested();
         }
 
+        sealed class WaitingHandler : System.Net.Http.HttpMessageHandler
+        {
+            protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken token)
+            {
+                await Task.Delay(-1, token);
+                return null;
+            }
+        }
+
         IEnumerator ThumbnailTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
         {
             yield return wait(120f, () => !LoadRunning);
@@ -266,7 +275,7 @@ namespace WorkplaceStudio.Desktop
             yield return wait(2f, null);
 
             // Exam: one wrong control, two steps, then the rest quickly.
-            if (!press(TrainingCards.Get(TrainingLanguage, "exam"), trainingStartCard)) { Debug.LogWarning("HUD tour: no exam button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no exam"); yield break; }
+            if (!press(TrainingCards.Get(TrainingLanguage, "takeExam"), trainingStartCard)) { Debug.LogWarning("HUD tour: no exam button"); File.WriteAllText(Path.Combine(folder, "done.txt"), "no exam"); yield break; }
             yield return wait(3f, () => cockpitLesson != null);
             yield return wait(2f, null);
             UseCockpitControl("Throttle");
@@ -667,6 +676,9 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(120f, () => shown.IsCompleted);
                     home.Tour.Pause(false);
                     yield return Wait(40f, () => home.Tour.CardShown);
+                    // Piko's answer never comes in the tour (a handler that waits), so the "Stop" state stays on screen without the network or a key.
+                    var hanging = new PikoAiConfig { apiKey = "tour" };
+                    piko?.UseConfig(hanging); piko?.UseClient(new GeminiClient(() => hanging, () => PikoLanguage.English, null, new WaitingHandler()));
                     if (home.Tour.CardShown && Press("Ask Piko about this"))
                     {
                         yield return Wait(30f, () => project != null && navigation.Ready && !busy && !navigation.Moving);
@@ -751,6 +763,35 @@ namespace WorkplaceStudio.Desktop
                 }
                 else Debug.LogWarning("HUD tour: no scene in the library has Revise on");
                 shell.HandleEscape();
+
+                // The "?" popover, the install guide and Create's building view with the layer line (a made-up job, no engine).
+                GoHome(false);
+                yield return Wait(10f, () => home.Visible);
+                var helpButton = shell.TopBar.Q<Button>("topbar-help");
+                helpButton.Focus();
+                using (var evt = NavigationSubmitEvent.GetPooled()) helpButton.SendEvent(evt);
+                yield return Wait(.8f);
+                yield return Shot("studio-12-help");
+                shell.HandleEscape();
+                yield return Wait(.5f);
+                EngineInstallGuide.Show(this);
+                yield return Wait(.8f);
+                yield return Shot("studio-13-install");
+                shell.HandleEscape();
+                yield return Wait(.5f);
+                sceneJob = new SceneJob { Mode = "atelier", Title = "Nursing room", Progress = .4, LatestStage = 2, Started = DateTime.Now.AddMinutes(-5),
+                    Voice = "Placing the ceiling lights above the bed and warming them a little." };
+                sceneJob.Stages[1] = new SceneStage { Number = 1, Name = "form", Seconds = 83 };
+                sceneJob.Stages[2] = new SceneStage { Number = 2, Name = "colour", Seconds = 61, ImagePath = Path.Combine(StudioPaths.Thumbnails, "nursing-skills-room.jpg") };
+                var buildLink = shell.TopBar.Q<Button>("topbar-create");
+                buildLink.Focus();
+                using (var evt = NavigationSubmitEvent.GetPooled()) buildLink.SendEvent(evt);
+                yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);
+                yield return Wait(2.5f);
+                yield return Shot("studio-14-building");
+                shell.HandleEscape();
+                yield return Wait(1f);
+                sceneJob = null;
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;
             }
@@ -798,7 +839,7 @@ namespace WorkplaceStudio.Desktop
             {
                 yield return Wait(2.5f);
                 yield return Shot("03-hotspot");
-                if (Press("Training", details))
+                if (Press(TrainingCards.Get(TrainingLanguage, "practice"), details))
                 {
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
@@ -823,7 +864,7 @@ namespace WorkplaceStudio.Desktop
             if (PressPoint("Bed controls"))
             {
                 yield return Wait(2.5f);
-                if (Press("Training", details))
+                if (Press(TrainingCards.Get(TrainingLanguage, "practice"), details))
                 {
                     yield return Wait(15f, () => equipmentPractice != null && !busy);
                     yield return Wait(1.5f);
@@ -873,7 +914,7 @@ namespace WorkplaceStudio.Desktop
                 if (!PressPoint(hotspot)) yield break;
                 yield return Wait(2.5f);
                 yield return Shot(prefix + "-room");
-                if (!Press("Training", details)) yield break;
+                if (!Press(TrainingCards.Get(TrainingLanguage, "practice"), details)) yield break;
                 yield return Wait(15f, () => equipmentPractice != null && !busy);
                 yield return Wait(1.5f);
                 yield return Shot(prefix + "-training");
@@ -963,7 +1004,7 @@ namespace WorkplaceStudio.Desktop
                 {
                     yield return Wait(2.5f);
                     yield return Shot("11g-library-pump-hotspot");
-                    if (Press("Training", details))
+                    if (Press(TrainingCards.Get(TrainingLanguage, "practice"), details))
                     {
                         yield return Wait(15f, () => equipmentPractice != null && !busy);
                         yield return Wait(1.5f);

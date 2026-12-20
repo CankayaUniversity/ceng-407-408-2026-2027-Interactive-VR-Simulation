@@ -134,8 +134,8 @@ namespace WorkplaceStudio.Tests
         [Test] public void ExamEntryHiddenWithoutExamSteps()
         {
             List<string> Buttons(Training training) => TrainingCards.Start(training, PikoLanguage.English, _ => { }).Query<Button>().ToList().Select(b => b.text).ToList();
-            Assert.That(Buttons(BedTraining(exam: true)), Is.EqualTo(new[] { "Let's begin", "Exam" }));
-            Assert.That(Buttons(BedTraining(exam: false)), Is.EqualTo(new[] { "Let's begin" }));
+            Assert.That(Buttons(BedTraining(exam: true)), Is.EqualTo(new[] { "Start training", "Take exam" }));
+            Assert.That(Buttons(BedTraining(exam: false)), Is.EqualTo(new[] { "Start training" }));
             var (runner, _) = Open(BedTraining(exam: false));
             Assert.Throws<System.InvalidOperationException>(() => runner.Start("sit-up", TrainingMode.Exam));
             Assert.That(runner.Active, Is.False);
@@ -174,7 +174,7 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-training"));
             yield return null;
             yield return ChooseMenuRow("Point tour");
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
             var goToPoint = typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -291,7 +291,7 @@ namespace WorkplaceStudio.Tests
             VisualElement Card() => ui.Q(className: "cockpit-start");
             yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "No start card.");
             Assert.That(HasText(Card(), "Tour of the scene") && HasText(Card(), project.editor.hotspots.Count + " steps"), Is.True);
-            Assert.That(Visible("Exam"), Is.Null, "A tour has no exam.");
+            Assert.That(Visible("Take exam"), Is.Null, "A tour has no exam.");
             Press(Visible("Close"));
             yield return Settle();
             Assert.That(Card(), Is.Null, "The card does not close.");
@@ -299,7 +299,7 @@ namespace WorkplaceStudio.Tests
             yield return null;
             yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
             yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
-            Press(Visible("Let's begin"));
+            Press(Visible("Start training"));
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(PointOrder.For(project.editor)[0].id));
             Assert.That(project.trainings, Is.Empty, "The tour was written into the project.");
@@ -318,7 +318,7 @@ namespace WorkplaceStudio.Tests
         {
             yield return OpenCockpit();
             Assert.That(Runner.Default?.id, Is.EqualTo(CockpitTraining.Id));
-            foreach (var (button, mode) in new[] { ("Let's begin", TrainingMode.Training), ("Exam", TrainingMode.Exam) })
+            foreach (var (button, mode) in new[] { ("Start training", TrainingMode.Training), ("Take exam", TrainingMode.Exam) })
             {
                 yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card before " + mode);
                 Press(Visible(button));

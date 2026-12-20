@@ -81,8 +81,8 @@ namespace WorkplaceStudio.Tests
             var bubbles = ui.Q<ScrollView>(className: "piko-messages").contentContainer;
             Assert.That(bubbles.Query<Label>(className: "piko-msg-user").ToList(), Has.Count.EqualTo(1));
             float deadline = Time.realtimeSinceStartup + 205f;
-            while (!send.enabledSelf && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(send.enabledSelf, Is.True, "The request did not finish.");
+            while (send.ClassListContains("btn--secondary") && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(send.ClassListContains("btn--secondary"), Is.False, "The request did not finish.");
             var last = bubbles.Children().OfType<Label>().Last();
             Assert.That(last.ClassListContains("piko-msg-assistant"), Is.True, last.text);
             Assert.That(last.text.Trim().Length, Is.GreaterThan(10));
@@ -156,7 +156,7 @@ namespace WorkplaceStudio.Tests
             {
                 for (int angle = 30; angle <= targetAngle; angle += 15) session.Execute("bed-01", EquipmentAction.RaiseBackrest, out _);
             }
-            yield return StartBedTraining("Let's begin");
+            yield return StartBedTraining("Start training");
             Assert.That(host.Runner.Mode, Is.EqualTo(TrainingMode.Training));
             RaiseBackrestToTarget();
             yield return null;
@@ -164,7 +164,7 @@ namespace WorkplaceStudio.Tests
             Submit(FindButton("Finish"));
             Assert.That(host.Runner.Active, Is.False);
             Assert.That(ui.Q(className: "cockpit-result"), Is.Null);
-            yield return StartBedTraining("Exam");
+            yield return StartBedTraining("Take exam");
             Assert.That(host.Runner.Mode, Is.EqualTo(TrainingMode.Exam));
             RaiseBackrestToTarget();
             yield return null;
@@ -380,7 +380,7 @@ namespace WorkplaceStudio.Tests
             IEnumerator EnterEquipmentTraining(string id)
             {
                 var practiceFrom = Details() == sceneCard ? sceneCard.Q(className: "point-card-details") : inspector;
-                Submit(practiceFrom.Query<Button>().ToList().Single(b => b.text == "Training"));
+                Submit(practiceFrom.Query<Button>().ToList().Single(b => b.text == "Practice controls"));
                 float until = Time.realtimeSinceStartup + 10f;
                 while (!ui.ClassListContains("equipment-practice-active") && Time.realtimeSinceStartup < until)
                     yield return null;
@@ -678,7 +678,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(roomPiko == null || !roomPiko.gameObject.activeInHierarchy, Is.True);
             yield return Settle(.15f);
             Assert.That(roomPiko == null, Is.True, "Leaving the room removes its 3D Piko.");
-            Assert.That(Details().Query<Button>().ToList().First(b => b.text == "Training").enabledSelf, Is.True);
+            Assert.That(Details().Query<Button>().ToList().First(b => b.text == "Practice controls").enabledSelf, Is.True);
 
             // Enter again after choosing a view manually. Only automatic close-ups
             // should be unwound when returning from training.

@@ -32,6 +32,17 @@ NAMES = ["form", "colour", "material", "light", "detail", "atmosphere", "camera"
 TR = {"form": "BİÇİM", "colour": "RENK", "material": "MALZEME", "light": "IŞIK", "detail": "AYRINTI",
       "atmosphere": "ATMOSFER", "camera": "KAMERA"}
 TIMEOUT = int(os.environ.get("SAHNE_ATELIER_TIMEOUT", str(60 * 60)))
+VOICE_TR = (
+    'Run `python atelier.py stage <n> --voice "<one Turkish sentence>"`. The voice line is the painter\'s quiet\n'
+    '   inner monologue for this layer, about THIS scene (name concrete things), 1-2 sentences, max 200 characters,\n'
+    '   literary and slightly melancholic. Never mention AI, code or Blender in it.'
+)
+VOICE_EN = (
+    'Run python atelier.py stage <n> --voice "<one plain English sentence>". The voice line says, in the present '
+    'tense and in plain words, what this layer adds to THIS scene (name the concrete things), for example '
+    '"Placing the ceiling lights above the bed and warming them a little." One sentence, at most 120 characters, '
+    'no poetry, never mention AI, code or Blender.'
+)
 
 
 def claude_exe() -> str | None:
@@ -116,9 +127,10 @@ def write_launcher(work: Path) -> None:
         f'import runpy, sys\nsys.argv[0] = {real!r}\nrunpy.run_path({real!r}, run_name="__main__")\n', encoding="utf-8")
 
 
-def brief(request_text: str) -> str:
+def brief(request_text: str, voice: str = "tr") -> str:
     text = (HERE / "atelier_brief.md").read_text(encoding="utf-8")
-    return text.format(kit=KIT.as_posix(), request=request_text.strip() or "(no request: model what the photo shows)")
+    return text.format(kit=KIT.as_posix(), request=request_text.strip() or "(no request: model what the photo shows)",
+                       voice=VOICE_EN if voice == "en" else VOICE_TR)
 
 
 def _short_tool(block: dict) -> str | None:
@@ -144,7 +156,7 @@ def run(job, log, progress) -> dict:
     work = prepare(job.id, job.photo, job.request_text)
     job.emit("analysis", title_tr=job.options.get("title", ""), summary_tr="", context_en="", outdoor=False,
              focus_objects_en=[], palette=palette(work / "photo.jpg"), voices={}, source="atelier", model="Claude Code")
-    final = drive_claude(work, brief(job.request_text), job, log, progress)
+    final = drive_claude(work, brief(job.request_text, job.options.get("voice", "tr")), job, log, progress)
     r = bake_and_export(work, job, log, progress)
     return {"env_id": r["env_id"], "title": r["title"], "summary": r["summary"], "studio_dir": r["studio_dir"],
             "turns": final.get("num_turns"), "minutes": round(final.get("duration_ms", 0) / 60000, 1),

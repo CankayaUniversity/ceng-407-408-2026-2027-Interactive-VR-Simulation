@@ -101,9 +101,9 @@ def prepare(job_id: str, project_dir: Path, new_photos: list[Path], request_text
     return work
 
 
-def brief(request_text: str, has_scene: bool) -> str:
+def brief(request_text: str, has_scene: bool, voice: str = "tr") -> str:
     text = (HERE / "atelier_revise_brief.md").read_text(encoding="utf-8")
-    return atelier.brief(request_text) + "\n\n" + text.format(scene=SCENE_KEPT if has_scene else SCENE_REBUILT)
+    return atelier.brief(request_text, voice=voice) + "\n\n" + text.format(scene=SCENE_KEPT if has_scene else SCENE_REBUILT)
 
 
 def carry_over(previous: dict, revised: dict) -> tuple[dict, list[str]]:
@@ -135,7 +135,8 @@ def run(job, log, progress) -> dict:
     job.emit("analysis", title_tr=job.options.get("title", ""), summary_tr="", context_en="", outdoor=False,
              focus_objects_en=[], palette=atelier.palette(work / "photo.jpg"), voices={}, source="atelier",
              model="Claude Code")
-    final = atelier.drive_claude(work, brief(job.request_text, (work / "scene.py").is_file()), job, log, progress)
+    final = atelier.drive_claude(work, brief(job.request_text, (work / "scene.py").is_file(),
+                                             job.options.get("voice", "tr")), job, log, progress)
     r = atelier.bake_and_export(work, job, log, progress, export=False)
     out_dir = Path(r["out_dir"])
     merged, dropped = carry_over(previous, json.loads((out_dir / "project.json").read_text(encoding="utf-8")))

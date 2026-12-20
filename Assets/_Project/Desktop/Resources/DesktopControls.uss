@@ -187,7 +187,9 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-msg-system { background-color: var(--raised); color: var(--text-2); font-size: 13px; margin: 4px 8px; }
 .piko-input-row { flex-direction: row; align-items: center; padding: 8px; background-color: var(--card); border-top-width: 1px; border-top-color: var(--hairline); flex-shrink: 0; }
 .piko-input { flex-grow: 1; flex-shrink: 1; margin: 2px 6px 2px 0; }
-.piko-send { min-height: 32px; padding: 6px 14px; flex-shrink: 0; }
+.piko-send { min-height: 32px; padding: 6px 14px; flex-direction: row; align-items: center; flex-shrink: 0; }
+.piko-send.btn--secondary { min-width: 78px; -unity-text-align: middle-right; }
+.piko-stop-square { width: 10px; height: 10px; margin-right: 8px; flex-shrink: 0; background-color: var(--text); }
 .piko-practice-help {
     position: absolute;
     right: 18px;
@@ -216,10 +218,10 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
     background-color: var(--panel-card);
 }
 .piko-practice-header { flex-direction: row; justify-content: space-between; align-items: center; }
-#piko-practice-title { color: var(--scrim-text); -unity-font-style: bold; font-size: 16px; }
+#piko-practice-title { color: var(--on-panel); -unity-font-style: bold; font-size: 16px; }
 .piko-practice-dismiss { min-height: 26px; min-width: 26px; margin: 0; padding: 0; }
 .piko-practice-dismiss:focus, .piko-practice-dismiss:focus:hover { padding: 0; border-width: 2px; border-color: var(--accent); }
-.piko-practice-message { margin-top: 7px; white-space: normal; color: var(--scrim-text); font-size: 16px; }
+.piko-practice-message { margin-top: 7px; white-space: normal; color: var(--on-panel); font-size: 16px; }
 .piko-control-highlight {
     position: absolute;
     border-radius: 12px;

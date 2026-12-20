@@ -92,6 +92,17 @@
     --glass: rgba(11, 13, 20, 0.64);
 }
 
+/* Light glass lets the scene through, so the weak colours of the light set (text-3, positive, negative) take darker values inside the
+   panels: every text on them reaches 4.5:1 over a black and over a white scene. */
+#studio.theme-light .scene-drawer, #studio.theme-light .scene-hap, #studio.theme-light .scene-help, #studio.theme-light .scene-cursor-chip,
+#studio.theme-light .scene-screen-title, #studio.theme-light .scene-cluster, #studio.theme-light .scene-cluster-list, #studio.theme-light .scene-dot-label,
+#studio.theme-light .point-label, #studio.theme-light .point-card, #studio.theme-light .training-card, #studio.theme-light .cockpit-card,
+#studio.theme-light .piko-practice-card, #studio.theme-light .stage-help, #studio.theme-light .equipment-badge {
+    --text-3: #4b5565;
+    --positive: #14532d;
+    --negative: #991b1b;
+}
+
 /* Layers the screens draw into; empty layers let clicks through. */
 .studio-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
@@ -116,6 +127,7 @@
 .topbar-settings .studio-icon { color: var(--text-2); transition-property: color; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
 .topbar-settings:hover .studio-icon, .topbar-settings:focus .studio-icon { color: var(--text); }
 #studio.reduce-motion .topbar-settings, #studio.reduce-motion .topbar-settings .studio-icon { transition-duration: 0s; }
+.topbar-help { font-size: 16px; -unity-font-style: bold; }
 
 /* Toast: bottom centre, fades in; its action (for example Undo) uses --text. */
 .studio-toast-row { position: absolute; left: 0; right: 0; bottom: 32px; align-items: center; opacity: 0; translate: 0 12px; transition-property: opacity, translate; transition-duration: 0.3s; transition-timing-function: ease-out-cubic; }
@@ -127,7 +139,6 @@
 .studio-toast-action { margin: 0 0 0 14px; min-height: 0; padding: 6px 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--text); -unity-font-style: bold; }
 .studio-toast-action:hover { background-color: var(--raised); border-width: 0; color: var(--text); }
 .studio-toast-action:focus, .studio-toast-action:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 4px 8px; color: var(--text); }
-.topbar-help { font-size: 16px; -unity-font-style: bold; }
 
 /* Buttons: one system (plan Phase 1) */
 .btn { -unity-font-style: bold; flex-direction: row; align-items: center; justify-content: center; min-height: 0; height: 36px; margin: 0; padding: 0 16px; border-width: 1px; border-color: rgba(0, 0, 0, 0); border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--text); font-size: 15px; white-space: nowrap; transition-property: background-color, border-color, color, opacity; transition-duration: 0.15s; transition-timing-function: ease-out-cubic; }
@@ -301,17 +312,6 @@
 #studio .scenes-sheet .library-close { display: none; color: var(--scrim-text); }
 #studio .scenes-sheet--open .library-close { display: flex; }
 .library-empty { flex-shrink: 0; margin: 12px 0 0 0; padding: 0; color: var(--scrim-text-2); font-size: 14px; }
-
-/* A scene's library lines and controls show only while the sheet is open: Watch build over the picture's bottom right
-   on hover or keyboard focus (and while its menu is open), the ⋯ button beside its name. */
-.scene-meta--library, .scene-opened { display: none; }
-.scenes-sheet--open .scene-meta--library, .scenes-sheet--open .scene-opened { display: flex; }
-.scenes-sheet--open .scene-meta--strip { display: none; }
-.scene-opened { margin: 1px 0 0 0; padding: 0; color: var(--scrim-text-2); font-size: 13px; white-space: nowrap; }
-.item-actions { position: absolute; right: 8px; bottom: 8px; flex-direction: row; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
-/* The closed strip shows only Revise; the open library shows every button on the picture. */
-.item-action { display: none; }
-.item-action--revise, .scenes-sheet--open .item-action { display: flex; }
 /* Light theme: the library overlay is light too (a light shade, theme ink); texts and buttons on pictures stay as they are. */
 #studio.theme-light .scenes-shade { background-color: rgba(226, 230, 235, 0.92); }
 #studio.theme-light .scenes-sheet--open .scene-frame { border-color: rgb(245, 247, 250); }
@@ -324,6 +324,17 @@
 #studio.theme-light .scenes-sheet--open .scenes-all-tile:hover, #studio.theme-light .scenes-sheet--open .scenes-all-tile:active { background-color: rgba(17, 24, 39, 0.1); border-color: rgb(17, 24, 39); }
 #studio.theme-light .scenes-sheet--open .scenes-all-tile:focus, #studio.theme-light .scenes-sheet--open .scenes-all-tile:focus:hover { border-color: var(--accent); }
 #studio.theme-light .scenes-sheet--open .scenes-all-icon, #studio.theme-light .scenes-sheet--open .scenes-all-title, #studio.theme-light .scenes-sheet--open .scenes-all-count { color: rgb(17, 24, 39); }
+
+/* A scene's library lines and controls show only while the sheet is open: Watch build over the picture's bottom right
+   on hover or keyboard focus (and while its menu is open), the ⋯ button beside its name. */
+.scene-meta--library, .scene-opened { display: none; }
+.scenes-sheet--open .scene-meta--library, .scenes-sheet--open .scene-opened { display: flex; }
+.scenes-sheet--open .scene-meta--strip { display: none; }
+.scene-opened { margin: 1px 0 0 0; padding: 0; color: var(--scrim-text-2); font-size: 13px; white-space: nowrap; }
+.item-actions { position: absolute; right: 8px; bottom: 8px; flex-direction: row; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+/* The closed strip shows only Revise; the open library shows every button on the picture. */
+.item-action { display: none; }
+.item-action--revise, .scenes-sheet--open .item-action { display: flex; }
 .scene-item:hover .item-actions, .scene-item--active .item-actions, .scene-item--menu .item-actions { opacity: 1; }
 .item-action { margin: 0 0 0 6px; min-height: 0; padding: 5px 10px; border-width: 0; border-radius: 8px; background-color: rgba(7, 8, 13, 0.86); color: var(--scrim-text); font-size: 13px; } /* scrim */
 .item-action:hover { border-width: 0; background-color: rgba(7, 8, 13, 0.96); color: var(--scrim-text); } /* scrim */
@@ -399,6 +410,18 @@
 .engine-banner-text { margin: 0; padding: 0; color: var(--text); font-size: 14px; white-space: normal; flex-shrink: 1; }
 .engine-banner-actions { flex-direction: row; align-items: center; flex-shrink: 0; }
 .engine-banner-actions .btn { margin-left: 4px; }
+.install-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: var(--scrim); }
+.install-card { width: 560px; max-width: 94%; max-height: 92%; background-color: var(--card); border-radius: 12px; border-width: 1px; border-color: var(--hairline); padding: 24px 28px; }
+.install-scroll { flex-grow: 0; flex-shrink: 1; min-height: 0; }
+.install-title { margin: 0 0 10px 0; padding: 0; color: var(--text); font-size: 20px; -unity-font-style: bold; }
+.install-text { margin: 0 0 16px 0; padding: 0; color: var(--text-2); font-size: 14px; white-space: normal; }
+.install-step { flex-direction: row; align-items: flex-start; margin-top: 12px; }
+.install-step-num { width: 22px; flex-shrink: 0; margin: 0; padding: 0; color: var(--text); font-size: 14px; }
+.install-step-text { flex-grow: 1; flex-shrink: 1; min-width: 0; margin: 0; padding: 0; color: var(--text); font-size: 14px; white-space: normal; }
+.install-command { margin: 6px 0 0 22px; padding: 8px 12px; border-radius: 8px; background-color: var(--raised); }
+.install-command .unity-base-text-field__input { margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: transparent; color: var(--text); font-size: 13px; white-space: normal; }
+.install-command:focus .unity-base-text-field__input, .install-command .unity-base-text-field__input:focus { border-width: 0; padding: 0; }
+.install-actions { flex-direction: row; justify-content: flex-end; margin-top: 20px; flex-shrink: 0; }
 
 .create-form, .create-building { flex-direction: column; }
 .create-media-block { margin-bottom: 24px; }
@@ -467,6 +490,10 @@
 .create-build-note { margin: 0 0 24px 0; padding: 0; color: var(--text-2); font-size: 14px; white-space: normal; }
 .create-build-actions { flex-direction: row; align-items: center; }
 .create-build-actions .btn--tertiary { margin-left: 12px; }
+.create-voice { position: relative; height: 40px; margin: 0 0 12px 0; }
+.create-voice-dot { position: absolute; left: 0; top: 6px; width: 6px; height: 6px; border-radius: 3px; background-color: var(--accent); }
+.create-voice-text { position: absolute; left: 14px; right: 0; top: 0; font-size: 14px; color: var(--text-2); white-space: normal; max-height: 40px; overflow: hidden; }
+#studio.reduce-motion .create-voice-text { transition-duration: 0s; }
 
 /* Revise (spec "Revise penceresi"): the photo the scene was made from in a highlighted frame, the new ones beside it with a
    ✕ that shows on hover, and "+ Add photo" as an empty tile while there is room. */
