@@ -122,6 +122,15 @@ namespace WorkplaceStudio.Desktop
             finally { if (source != null) Object.Destroy(source); }
         }
 
+        // True when the picture on disk is narrower than a fresh thumbnail (or unreadable).
+        public static bool IsSmall(string path)
+        {
+            var probe = new Texture2D(2, 2);
+            try { return !probe.LoadImage(File.ReadAllBytes(path), true) || probe.width < Width; }
+            catch (Exception) { return false; }
+            finally { Object.Destroy(probe); }
+        }
+
         static Texture2D Shrink(Texture source, int maxWidth)
         {
             var active = RenderTexture.active;

@@ -451,6 +451,7 @@ namespace WorkplaceStudio.Desktop
             {
                 if (!File.Exists(file)) return true;
                 var manifest = folder != null ? Path.Combine(folder, "project.json") : null;
+                if (ThumbnailCapture.IsSmall(file)) return true; // an old 640x400 picture is retaken at 1600x1000 so the Revise and Settings columns are sharp
                 return manifest != null && File.Exists(manifest) && File.GetLastWriteTimeUtc(file) < File.GetLastWriteTimeUtc(manifest);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { return false; }
