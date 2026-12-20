@@ -24,6 +24,9 @@ namespace WorkplaceStudio.Desktop
     // (desktop-tools/Run-HudTour.ps1 -Only library).
     // "--hud-tour-only device-thumbnails" renders the eight built-in devices to <folder>/<kind>.png
     // (desktop-tools/Run-HudTour.ps1 -Only device-thumbnails).
+    // "--hud-tour-only splat --splat-project <folder>" opens a splat project, puts the infusion pump on the floor and
+    // takes the start view, two views from the sides and one looking back, with the frame times of each
+    // (desktop-tools/Run-HudTour.ps1 -Only splat -SplatProject <folder>).
     public sealed partial class DesktopBootstrap
     {
         static string HudTourFolder()
@@ -332,6 +335,49 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
+        // A splat project with one library device on its floor, to show that splats and devices mix. The frame rate is
+        // not capped here, so the logged times are what the cloud costs.
+        IEnumerator SplatTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot)
+        {
+            yield return wait(120f, () => home.FogGone && !LoadRunning);
+            var args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "--splat-project");
+            if (at < 0 || at + 1 >= args.Length) { Debug.LogError("HUD tour: --splat-project <folder> is missing"); yield break; }
+            var directory = Path.GetFullPath(args[at + 1]);
+            TrainingProject saved;
+            try { saved = ProjectStore.Open(directory); if (saved.splatFile == null) throw new InvalidDataException("the project has no splat"); }
+            catch (Exception error) { Debug.LogError("HUD tour: cannot open the splat project: " + error.Message); yield break; }
+            Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0;
+            // Three metres ahead of the start view (the floor is in view from there), on the floor of the model (stored coordinates: y is up).
+            var from = saved.overview.position; var to = saved.overview.target;
+            var ahead = new Vector3(to[0] - from[0], 0, to[2] - from[2]);
+            ahead = ahead.sqrMagnitude < 1e-6f ? new Vector3(0, 0, -1) : ahead.normalized;
+            var pump = DeviceLibrary.Create(DeviceLibrary.Find("pump"), saved.equipment,
+                new DevicePlacement { position = new[] { from[0] + ahead.x * 3f, 0f, from[2] + ahead.z * 3f }, mount = DevicePlacement.Floor }, "Infusion pump");
+            saved.equipment.Add(pump);
+            var opening = Open(saved, LocalPaths.Resolve(directory, saved.modelFile), directory);
+            yield return wait(240f, () => opening.IsCompleted && project != null && navigation.Ready && !busy);
+            if (project == null || environment?.Splat == null) { Debug.LogError("HUD tour: the splat project did not open: " + lastLoadError); yield break; }
+            Debug.Log("HUD tour: splat project open, " + environment.Splat.Count + " splats");
+            yield return wait(1f, null);
+            var eye = navigation.View.transform.position; var fov = navigation.View.fieldOfView;
+            var forward = Vector3.ProjectOnPlane(navigation.View.transform.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, forward);
+            var device = environment.Nodes.TryGetValue(pump.nodeName, out var node) ? node.position : eye + forward * 2f;
+            IEnumerator View(string name, Vector3 position, Vector3 target)
+            {
+                navigation.Apply(new Pose { position = Coordinates.ToSource(position), target = Coordinates.ToSource(target), fovDegrees = fov });
+                yield return wait(5.5f, null);
+                yield return shot("splat-" + name);
+            }
+            var look = device + Vector3.up * .5f;
+            yield return View("1-start", eye, eye + navigation.View.transform.forward);
+            yield return View("2-left", eye - right * 1.5f, look);
+            yield return View("3-right", eye + right * 1.5f, look);
+            yield return View("4-back", device + forward * 1.5f + Vector3.up * (eye.y - device.y), eye);
+            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+        }
+
         IEnumerator DeviceThumbnailTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
         {
             yield return wait(120f, () => !LoadRunning && (environment != null || home.FogGone));
@@ -520,6 +566,11 @@ namespace WorkplaceStudio.Desktop
             if (HudTourOnly() == "panels")
             {
                 yield return PanelsTour(folder, Wait, Shot);
+                yield break;
+            }
+            if (HudTourOnly() == "splat")
+            {
+                yield return SplatTour(folder, Wait, Shot);
                 yield break;
             }
             if (HudTourOnly() == "device-thumbnails")

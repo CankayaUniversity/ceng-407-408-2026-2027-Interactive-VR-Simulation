@@ -32,6 +32,8 @@ Test files in `Assets/_Project/Desktop/Tests/Editor/`
 - `ItemPickerTests.cs` (`ItemPickerTests`): 5 EditMode tests (`PlacingShowsDevicesAndModels`, `AddStepShowsStepsWithTargets`, `OnlyOnePickerOpen`, `EscapeCloses`, `NoOtherAddMenusRemain`) covering `ItemPicker` devices/models/search/remove/limits, step targets, single-panel replacement, Escape closing, and verifying `GenericDropdownMenu` remains only in `DesktopScenePreview.cs`, `DesktopTrainingEditorHost.cs` and `TrainingEditor.cs`, with no `library-grid`.
 - `GeminiClientTests.cs` (`GeminiClientTests`): 5 EditMode `[UnityTest]`s with a stub `HttpMessageHandler` (no network): `PikoStillRetriesThroughClient` (503 then 200 after 1300 ms, same model and key header), `FallbackModelAnswersAfterTwoBusyReplies`, `SecondRequestWhileOneRunsIsRefused` (a second call throws at once and is not sent; the client is free again afterwards), `CancellingFreesTheClient`, `ErrorsNeverCarryTheKey` (also a blank key is refused).
 - `TrainingEditorTests.cs` (`TrainingEditorTests`): EditMode `[Test]` and `[UnityTest]` suite with `InputGateTestWindow`, `HostStub`, and stub `HttpMessageHandler` covering `NothingSavedBeforeAccept` (draft then discard leaves project JSON and dirty unchanged; replace applies; tour/pack training copied only on first accepted edit), `AddMoveRemoveAndExamSwitch` (sole step removal refused, step insertion after open step, move up/down, exam switch, step removal), `DisabledWithoutKeyAndQuestionChoicesEdit`, `PikoStillRetriesThroughClient` (503 then 200 through `GeminiClient` wired into `TrainingEditor`), `DraftShowsStepLeftOutNoteAboveTheSteps` (the "Step N left out" notes sit above the draft steps), and `SecondRequestWhileOneRunsIsRefused` (in-flight draft disables button and refuses concurrent `GeminiClient.Generate`).
+- `SplatRoomFixture.cs` (`SplatRoomFixture`): `WriteProject(projectsFolder, splats = 200000)` builds a synthetic room collider GLB and 3DGS binary little-endian PLY (floor, four walls, 1 m cube) and saves the `"test-splat-room"` project via `ProjectStore.Save`.
+- `SplatCloudTests.cs` (`SplatCloudTests`, `SplatRoomFixtureTests`): 2 PlayMode-entering `[UnityTest]`s (`SplatInFrontHidesSplatBehind`, `SplatSceneLoadsWithCollidersAndNoModelLook`) and 2 EditMode `[Test]`s (`PlyToUnityMirrorsCentreAndCovariance`, `WriteTourProject`) checking splat depth sorting, `LocalSceneLoader` splat/collider loading and `LiveBuffers` release, `SplatCloud.ToUnity`, and tour project creation.
 - `StudioThemeTests.cs` (`StudioThemeTests`): 4 EditMode `[Test]`s verifying `StudioTheme.Apply`/`Toggle`/`Changed` classes and `Dark` state, WCAG contrast of at least 4.5 in the light and dark themes with distinct `Page` colours, construction of every `StudioIconKind` and `ThresholdMark`, and `StudioButtons` text buttons painting icons without child elements, with lock state.
 - `UiTestHelpers.cs` (`UiTestHelpers`): shared `IsShown(VisualElement)` and `ChooseMenuRow(VisualElement, string, string)` picker and dropdown-navigation helper.
 
@@ -49,6 +51,7 @@ How tests are run
 - `ReviseRunsTheEngineAndKeepsTheNewVersion` and `RebuildMakesANewSceneFromTheSourcePhoto` call `EngineVenv()` (`StudioShellTests.cs`) and `Assert.Ignore` if no real scene-engine `.venv\pyvenv.cfg` exists on the machine.
 - `LivePikoChatDisplaysGeminiReply` is tagged `[Category("LiveGemini")]` and calls `Assert.Ignore` unless `PIKO_TEST_LIVE_CHAT == "1"` (`NursingRoomTests.cs`).
 - Physics tests isolate synthetic geometry at distant coordinates: `(-3000, 2, 3000)` (`DesktopNavigationTests.cs`) and `(-7000, 0, 7000)` (`SceneForgeTests.cs`).
+- `SplatCloudTests` destroys all created Unity objects with `Object.DestroyImmediate` in `try`/`finally` and deletes temporary folders under `%TEMP%`; `SplatRoomFixtureTests.WriteTourProject` keeps the generated `"test-splat-room"` project when `SPLAT_ROOM_OUT` is set.
 - Batch-mode UI Toolkit tests reparent `UIDocument.rootVisualElement` into `InputGateTestWindow` (`ShowUtility`) so focus and navigation events dispatch (`NursingRoomTests.cs`; `StudioShellTests.cs`).
 
 ## Side Effects
@@ -83,6 +86,8 @@ File-system writes in `Assets/_Project/Desktop/Tests/Editor/*.cs`:
 - WRITE: `CreateWindowTests.cs` | `WriteTestJpg`, `UnsupportedFileShowsTheErrorRowAndKeepsCreateUsable`, and `LoadStudio` write temporary `.jpg`/`.webp` test files and isolated `<DataRoot>`/`<Projects>` (deleted in `[UnityTearDown]`) | `%TEMP%\WorkplaceStudioCreateTest-<guid>\`
 - WRITE: `SettingsWindowTests.cs` | `LoadStudio` creates isolated `<DataRoot>`/`<Projects>` (deleted in `[UnityTearDown]`) | `%TEMP%\WorkplaceStudioSettingsTest-<guid>\`
 - WRITE: `NavigationTests.cs` | `LoadStudio` creates isolated `<DataRoot>`/`<Projects>` (deleted in `[UnityTearDown]`) | `%TEMP%\WorkplaceStudioNavTest-<guid>\`
+- WRITE: `SplatCloudTests.cs` (`SplatSceneLoadsWithCollidersAndNoModelLook`) | `SplatRoomFixture.WriteProject` writes temporary `"test-splat-room"` project and deletes it in `finally` | `%TEMP%\splat-scene-<guid>\test-splat-room\`
+- WRITE: `SplatCloudTests.cs` (`SplatRoomFixtureTests.WriteTourProject`) | `SplatRoomFixture.WriteProject` writes `"test-splat-room"` (deleted in `finally` unless `SPLAT_ROOM_OUT` is set) | `%SPLAT_ROOM_OUT%\test-splat-room\` or `%TEMP%\splat-tour-test-<guid>\test-splat-room\`
 
 Runner and indirect runtime outputs:
 - `desktop-tools/Test-Unity.ps1` creates/writes `Builds\DesktopTests\editmode-results.xml`, `Logs\desktop-tests.log`, and (when `WORKPLACE_TEST_PIKO_VOICE=1`) builds `Builds\PikoVoiceHost`. Unity Test Runner also writes `<Application.persistentDataPath>\TestResults.xml`.
@@ -100,7 +105,7 @@ Network calls (indirect via Runtime):
 
 Environment variables:
 - Reads/writes: `WORKPLACE_STUDIO_DATA` (`NursingRoomTests.cs`; `StudioShellTests.cs`; `LibraryExportTests.cs`; `CreateWindowTests.cs`; `SettingsWindowTests.cs`; `NavigationTests.cs`), `WORKPLACE_STUDIO_PROJECTS` (`NursingRoomTests.cs`; `StudioShellTests.cs`; `CreateWindowTests.cs`; `SettingsWindowTests.cs`; `NavigationTests.cs`), `WORKPLACE_SCENE_ENGINE` (`StudioShellTests.cs`; `CreateWindowTests.cs`; `SettingsWindowTests.cs`; `NavigationTests.cs`), `WORKPLACE_TEST_ENGINE` (`StudioShellTests.cs`; `CreateWindowTests.cs`; `SettingsWindowTests.cs`; `NavigationTests.cs`).
-- Reads only: `PIKO_TEST_LIVE_CHAT` (`NursingRoomTests.cs`), `WORKPLACE_TEST_PIKO_VOICE` (`NursingRoomTests.cs`).
+- Reads only: `PIKO_TEST_LIVE_CHAT` (`NursingRoomTests.cs`), `WORKPLACE_TEST_PIKO_VOICE` (`NursingRoomTests.cs`), `SPLAT_ROOM_OUT` (`SplatCloudTests.cs`).
 - No `PlayerPrefs` access.
 
 ## Verification

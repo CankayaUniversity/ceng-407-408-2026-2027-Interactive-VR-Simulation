@@ -128,6 +128,14 @@ namespace WorkplaceStudio.Core
             if (project.modelSha256 == null || project.modelSha256.Length != 64 || project.modelSha256.Any(c => !Uri.IsHexDigit(c)))
                 throw new InvalidDataException("The model integrity hash is missing.");
             LocalPaths.ValidateRelative(project.modelFile);
+            if ((project.splatFile == null) != (project.splatSha256 == null))
+                throw new InvalidDataException("A splat needs both its file and its hash.");
+            if (project.splatFile != null)
+            {
+                LocalPaths.ValidateRelative(project.splatFile);
+                if (!GlbFiles.IsSha256(project.splatSha256)) throw new InvalidDataException("The splat integrity hash is invalid.");
+                if (!project.splatFile.EndsWith(".ply", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The splat file must be a .ply file.");
+            }
         }
 
         // Catalogue null: action/value rules are skipped (callers without a pack registry); all other rules apply.

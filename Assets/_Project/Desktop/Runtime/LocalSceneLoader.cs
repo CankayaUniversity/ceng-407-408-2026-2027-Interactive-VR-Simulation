@@ -35,6 +35,8 @@ namespace WorkplaceStudio.Desktop
         public IReadOnlyDictionary<string, Transform> Nodes => nodes;
         readonly Dictionary<string, Transform> nodes;
         public EquipmentRig Equipment { get; internal set; }
+        // The visible look of a splat project; the model's own parts only collide then. Null for every other scene.
+        public SplatCloud Splat { get; internal set; }
         // Set when the model is recognized as the cockpit (see CockpitRecognition); null for every other scene.
         public CockpitRig Cockpit { get; internal set; }
         readonly GltfImport importer;
@@ -81,10 +83,22 @@ namespace WorkplaceStudio.Desktop
 
     public static class LocalSceneLoader
     {
+        // Checks the hash and reads the splats off the main thread; the cloud is mirrored like the model.
+        static Task<SplatCloudData> ReadSplat(string file, string sha256, CancellationToken cancellation) => Task.Run(() =>
+        {
+            SplatPly.Verify(file, sha256);
+            cancellation.ThrowIfCancellationRequested();
+            var data = SplatPly.Read(file);
+            SplatCloud.ToUnity(data);
+            return data;
+        }, cancellation);
+
         public static async Task<LoadedScene> Load(string path, TrainingProject project, CancellationToken cancellation)
         {
             GlbFiles.Verify(path, project.modelSha256);
             cancellation.ThrowIfCancellationRequested();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var splat = project.splatFile == null ? null : ReadSplat(ProjectStore.SplatSource(path, project), project.splatSha256, cancellation);
             var root = new GameObject("Environment - " + project.environmentId);
             root.SetActive(false);
             var logger = new CollectingLogger();
@@ -97,6 +111,7 @@ namespace WorkplaceStudio.Desktop
                 if (!await importer.InstantiateMainSceneAsync(instantiator, cancellation)) throw new InvalidDataException("Could not instantiate the GLB scene.");
                 if (logger.Items != null && logger.Items.Any(item => item.Type == LogType.Error)) throw new InvalidDataException("The model could not be opened because some geometry or materials failed to load.");
                 cancellation.ThrowIfCancellationRequested();
+                var modelParts = splat == null ? null : root.GetComponentsInChildren<Renderer>(true);
                 // Devices the model does not contain (oxygen, hand rub, waste, blood pressure) are built before colliders are added.
                 ProceduralEquipment.Ensure(root.transform, project.equipment, practice: false);
                 RoomRepairs.Apply(root.transform, NursingPack.IsRoom(root.transform));
@@ -122,7 +137,16 @@ namespace WorkplaceStudio.Desktop
                     if (++count % 32 == 0) await Task.Yield();
                 }
                 cancellation.ThrowIfCancellationRequested();
-                var loaded = new LoadedScene(root, importer, bounds) { ModelFile = path };
+                SplatCloud cloud = null;
+                if (splat != null)
+                {
+                    // The splats are the look; the model only collides. Devices were made after modelParts was taken and stay visible.
+                    foreach (var part in modelParts) part.enabled = false;
+                    var data = await splat;
+                    cancellation.ThrowIfCancellationRequested();
+                    cloud = SplatCloud.Create(root.transform, data); cloud.LoadMilliseconds = watch.Elapsed.TotalMilliseconds;
+                }
+                var loaded = new LoadedScene(root, importer, bounds) { ModelFile = path, Splat = cloud };
                 if (project.equipment.Count > 0) loaded.Equipment = EquipmentRig.Create(root, project.equipment, loaded.Nodes);
                 return loaded;
             }

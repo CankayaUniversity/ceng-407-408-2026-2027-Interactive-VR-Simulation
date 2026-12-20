@@ -60,6 +60,7 @@ namespace WorkplaceStudio.Core
     {
         public int formatVersion = 2;
         public string id, title, environmentId, modelFile, modelSha256;
+        public string splatFile, splatSha256;
         public string navigationMode = "walking";
         public Pose overview = new Pose();
         public EditorDocument editor = new EditorDocument();

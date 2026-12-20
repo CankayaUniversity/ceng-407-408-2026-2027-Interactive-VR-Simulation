@@ -27,19 +27,34 @@ namespace WorkplaceStudio.Core
             TrainingMigration.Upgrade(project);
             TrainingValidation.Project(project);
             GlbFiles.Verify(LocalPaths.Resolve(directory, project.modelFile), project.modelSha256);
+            if (project.splatFile != null)
+            {
+                var splatPath = LocalPaths.Resolve(directory, project.splatFile);
+                if (!File.Exists(splatPath)) throw new FileNotFoundException("The splat file is missing.", splatPath);
+                SplatPly.Validate(splatPath);
+            }
             return project;
         }
         public static void Save(string directory, TrainingProject project, string sourceModel, string pendingVideos = null)
         {
             // Validate and copy first; publish the manifest only after all assets exist.
             TrainingValidation.Project(project); GlbFiles.Verify(sourceModel, project.modelSha256);
+            string sourceSplat = null;
+            if (project.splatFile != null)
+            {
+                sourceSplat = SplatSource(sourceModel, project);
+                SplatPly.Verify(sourceSplat, project.splatSha256);
+            }
             var saved = TrainingJson.Clone(project);
             TrainingMigration.Upgrade(saved); TrainingValidation.Project(saved);
             saved.modelFile = "assets/" + saved.modelSha256.ToLowerInvariant() + ".glb";
+            if (saved.splatFile != null) saved.splatFile = "assets/" + saved.splatSha256.ToLowerInvariant() + ".ply";
             Directory.CreateDirectory(directory);
-            CopyGlb(sourceModel, LocalPaths.Resolve(directory, saved.modelFile), saved.modelSha256);
+            CopyAsset(sourceModel, LocalPaths.Resolve(directory, saved.modelFile), saved.modelSha256, GlbFiles.Verify);
+            if (saved.splatFile != null)
+                CopyAsset(sourceSplat, LocalPaths.Resolve(directory, saved.splatFile), saved.splatSha256, SplatPly.Verify);
             foreach (var sha in saved.equipment.Where(d => d?.librarySha256 != null).Select(d => d.librarySha256).Distinct(StringComparer.OrdinalIgnoreCase))
-                CopyGlb(DeviceModel(sourceModel, sha), LocalPaths.Resolve(directory, "assets/" + sha.ToLowerInvariant() + ".glb"), sha);
+                CopyAsset(DeviceModel(sourceModel, sha), LocalPaths.Resolve(directory, "assets/" + sha.ToLowerInvariant() + ".glb"), sha, GlbFiles.Verify);
             foreach (var spot in saved.editor.hotspots)
             {
                 var video = spot.video;
@@ -83,14 +98,31 @@ namespace WorkplaceStudio.Core
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
-        static void CopyGlb(string source, string destination, string sha256)
+        // The splat of the scene whose model is sceneModel: where the manifest says (the model's own project folder), else beside the model.
+        public static string SplatSource(string sceneModel, TrainingProject project)
+        {
+            var full = Path.GetFullPath(sceneModel); var model = (project.modelFile ?? "").Replace('/', Path.DirectorySeparatorChar);
+            if (full.Length > model.Length && full.EndsWith(model, StringComparison.OrdinalIgnoreCase))
+            {
+                var inProject = LocalPaths.Resolve(full.Substring(0, full.Length - model.Length), project.splatFile);
+                if (File.Exists(inProject)) return inProject;
+            }
+            var folder = Path.GetDirectoryName(full);
+            var byHash = Path.Combine(folder, project.splatSha256.ToLowerInvariant() + ".ply");
+            if (File.Exists(byHash)) return byHash;
+            var byName = Path.Combine(folder, Path.GetFileName(project.splatFile));
+            if (File.Exists(byName)) return byName;
+            throw new FileNotFoundException("The splat file is missing.");
+        }
+        static void CopyAsset(string source, string destination, string sha256, Action<string, string> verify)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            if (File.Exists(destination)) { GlbFiles.Verify(destination, sha256); return; }
-            var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp.glb";
+            if (File.Exists(destination)) { verify(destination, sha256); return; }
+            // Keep the asset extension on the temporary file so Validate's extension check passes before the move.
+            var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp" + Path.GetExtension(destination);
             try
             {
-                File.Copy(source, temporary); GlbFiles.Verify(temporary, sha256);
+                File.Copy(source, temporary); verify(temporary, sha256);
                 File.Move(temporary, destination);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }

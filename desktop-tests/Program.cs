@@ -957,6 +957,7 @@ static partial class Program
         CockpitCoreTests();
         StepCatalogueTests();
         DefaultTrainingTests();
+        SplatPlyTests();
         LibraryDeviceTests();
         LibraryIndexTests();
         TrainingDraftTests();

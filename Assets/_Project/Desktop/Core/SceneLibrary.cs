@@ -120,6 +120,7 @@ namespace WorkplaceStudio.Core
                 entry.Kind = KindOf(project, record, teamIds);
                 entry.Points = project.editor?.hotspots?.Count ?? 0; entry.Areas = project.editor?.zones?.Count ?? 0;
                 if (!File.Exists(LocalPaths.Resolve(folder, project.modelFile))) entry.Problem = "Needs repair: the model file is missing";
+                else if (project.splatFile != null && !File.Exists(LocalPaths.Resolve(folder, project.splatFile))) entry.Problem = "Needs repair: the splat file is missing";
             }
             catch (Exception error)
             {

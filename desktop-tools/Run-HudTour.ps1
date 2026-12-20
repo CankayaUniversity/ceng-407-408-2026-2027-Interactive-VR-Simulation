@@ -4,6 +4,7 @@
 #   .\desktop-tools\Run-HudTour.ps1 -Name home-light -Only studio -Theme light
 #   .\desktop-tools\Run-HudTour.ps1 -Name scene-1440 -Only scene
 #   .\desktop-tools\Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit
+#   .\desktop-tools\Run-HudTour.ps1 -Name splat-room -Only splat -SplatProject E:\path\to\project-folder
 # -Theme passes --theme light|dark to force the startup theme instead of following Windows.
 # Studio's settings and scenes go to Builds\HudTourData (WORKPLACE_STUDIO_DATA / WORKPLACE_STUDIO_PROJECTS),
 # so the tour never touches the user's own data. Three of the user's generated scenes are copied in as samples.
@@ -11,11 +12,12 @@
 # The app opens a window for 1-3 minutes (the full tour takes longer).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Name,
-    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library', 'device-thumbnails', 'panels')][string]$Only = '',
+    [ValidateSet('', 'studio', 'thumbnails', 'scene', 'cockpit', 'library', 'device-thumbnails', 'panels', 'splat')][string]$Only = '',
     [ValidateSet('', 'light', 'dark')][string]$Theme = '',
     [int]$Width = 1440,
     [int]$Height = 900,
     [string]$Exe = '',
+    [string]$SplatProject = '',
     [string]$SceneEngine = 'E:\Ders\Bitirme\ai3d',
     [int]$TimeoutSeconds = 360
 )
@@ -51,6 +53,10 @@ New-Item -ItemType Directory -Path $output -Force | Out-Null
 $log = Join-Path $output 'player.log'
 $arguments = @('--hud-tour', ('"' + $output + '"'), '--fps-log')
 if ($Only) { $arguments += @('--hud-tour-only', $Only) }
+if ($Only -eq 'splat') {
+    if (-not $SplatProject) { throw 'The splat tour needs -SplatProject <folder with project.json>.' }
+    $arguments += @('--splat-project', ('"' + (Resolve-Path -LiteralPath $SplatProject).Path + '"'))
+}
 if ($Theme) { $arguments += @('--theme', $Theme) }
 $arguments += @('-screen-width', $Width, '-screen-height', $Height, '-screen-fullscreen', '0', '-logFile', ('"' + $log + '"'))
 
