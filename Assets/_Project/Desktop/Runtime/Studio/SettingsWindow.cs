@@ -9,7 +9,7 @@ namespace WorkplaceStudio.Desktop
 {
     // Settings (spec "Settings penceresi"), an iris window from the gear: Language, Default mode for new scenes, Piko
     // (the Gemini key), Motion, and About. Every change applies and is saved at once. The key is typed into a masked
-    // field, saved to piko-ai.json and the field emptied; it is never shown or logged.
+    // field, encrypted with Windows DPAPI via ISecretStore (DpapiSecretStore, %LOCALAPPDATA%\Cengaverler\Secrets) and the field emptied; it is never shown or logged.
     public sealed class SettingsWindow : IrisWindow
     {
         public const string About = "Scenes are saved on this computer. Review world scale and training content before use.";
