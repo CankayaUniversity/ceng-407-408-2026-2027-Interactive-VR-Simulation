@@ -9,6 +9,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import paths  # noqa: E402
 from web import keystore  # noqa: E402
 
 ENV_VARS = ("BITIRME_WORKSPACE", "WORKPLACE_STUDIO_DATA", "WORKPLACE_STUDIO_PROJECTS")
@@ -24,6 +25,9 @@ class KeystoreTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         for var in ENV_VARS:
             os.environ.pop(var, None)
+        start = mock.patch.object(paths, "START", self.local)  # never find the real workspace marker from the repo
+        start.start()
+        self.addCleanup(start.stop)
 
     def _secrets_file(self, provider: str) -> Path:
         return self.local / "Cengaverler" / "Secrets" / f"{provider}.key"
