@@ -18,14 +18,6 @@ namespace WorkplaceStudio.Desktop.Editor
     {
         const string ScenePath = "Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity";
         const string DefaultOutputFolder = "WorkplaceStudio-Windows";
-        static readonly string[] IconPaths =
-        {
-            "Assets/_Project/Desktop/Editor/Icons/dryrun-256.png",
-            "Assets/_Project/Desktop/Editor/Icons/dryrun-48.png",
-            "Assets/_Project/Desktop/Editor/Icons/dryrun-32.png",
-            "Assets/_Project/Desktop/Editor/Icons/dryrun-24.png",
-            "Assets/_Project/Desktop/Editor/Icons/dryrun-16.png",
-        };
 
         [MenuItem("Dryrun/Open Desktop Application Scene")]
         public static void OpenScene()
@@ -106,6 +98,8 @@ namespace WorkplaceStudio.Desktop.Editor
                 QualitySettings.renderPipeline = GraphicsSettings.defaultRenderPipeline;
                 PlayerSettings.productName = "Dryrun"; PlayerSettings.companyName = "Cengaverler";
                 PlayerSettings.SetIcons(NamedBuildTarget.Standalone, LoadBuildIcons(), IconKind.Application);
+                if (PlayerSettings.GetIcons(NamedBuildTarget.Standalone, IconKind.Application).All(icon => icon == null))
+                    throw new InvalidOperationException("Unity did not take the application icon. Read the Unity build log.");
                 PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.resizableWindow = true;
                 PlayerSettings.defaultIsNativeResolution = false; PlayerSettings.defaultScreenWidth = 1440; PlayerSettings.defaultScreenHeight = 900;
                 // Keep glTF runtime shader variants in the standalone player. Editor play alone cannot verify stripping.
@@ -177,23 +171,21 @@ namespace WorkplaceStudio.Desktop.Editor
             }
         }
 
-        static Texture2D[] LoadBuildIcons()
+        // Unity takes one entry for each size it names and refuses the whole list otherwise. Windows uses nothing above 256.
+        static Texture2D[] LoadBuildIcons() => PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)
+            .Select(size => size > 256 ? null : LoadBuildIcon("Assets/_Project/Desktop/Editor/Icons/dryrun-" + size + ".png")).ToArray();
+
+        static Texture2D LoadBuildIcon(string path)
         {
-            var icons = new Texture2D[IconPaths.Length];
-            for (int i = 0; i < IconPaths.Length; i++)
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer &&
+                (!importer.isReadable || importer.textureCompression != TextureImporterCompression.Uncompressed))
             {
-                var path = IconPaths[i];
-                if (AssetImporter.GetAtPath(path) is TextureImporter importer &&
-                    (!importer.isReadable || importer.textureCompression != TextureImporterCompression.Uncompressed))
-                {
-                    importer.isReadable = true;
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    importer.SaveAndReimport();
-                }
-                icons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(path)
-                    ?? throw new InvalidOperationException("Application icon is missing: " + path);
+                importer.isReadable = true;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
             }
-            return icons;
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path)
+                ?? throw new InvalidOperationException("Application icon is missing: " + path);
         }
 
         // Piko's natural voice (Kokoro "af_heart" run by sherpa-onnx, Apache 2.0) ships in a PikoVoice folder.

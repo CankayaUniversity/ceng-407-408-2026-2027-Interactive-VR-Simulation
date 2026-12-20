@@ -10,7 +10,7 @@ Piko's offline voice files.
 ## Interface
 - `DesktopBuild.OpenScene()`: menu `Dryrun/Open Desktop Application Scene` (`DesktopBuild.cs`).
 - `DesktopBuild.PrepareContent()`: copies every catalogue model and `piko.glb` into StreamingAssets (`DesktopBuild.cs`).
-- `DesktopBuild.BuildWindows()`: menu `Dryrun/Build Windows Application`; batch-mode argument `-workplaceOutputFolder <name>` (default `WorkplaceStudio-Windows`), builds `Dryrun.exe`, sets `PlayerSettings.productName = "Dryrun"` and Standalone `IconKind.Application` icons from `Editor/Icons/dryrun-{256,48,32,24,16}.png` (`DesktopBuild.cs`).
+- `DesktopBuild.BuildWindows()`: menu `Dryrun/Build Windows Application`; batch-mode argument `-workplaceOutputFolder <name>` (default `WorkplaceStudio-Windows`), builds `Dryrun.exe`, sets `PlayerSettings.productName = "Dryrun"` and Standalone `IconKind.Application` icons from `Editor/Icons/dryrun-{256,128,64,48,32,16}.png` (`DesktopBuild.cs`).
 - Scene built: `Assets/_Project/Desktop/Scenes/WorkplaceDesktop.unity` (`DesktopBuild.cs:19`).
 - Content catalogue read: `Assets/_Project/Desktop/Resources/DesktopCatalogue.json` (`DesktopBuild.cs:37`).
 
@@ -36,7 +36,7 @@ StreamingAssets = `<root>\Assets\StreamingAssets`.
 - WRITE: `DesktopBuild.cs:81-82`, `:218-223` | `dotnet build ... --output` of the helper projects | `<root>\Builds\HotspotVideoHost\`, `<root>\Builds\PikoVoiceHost\` (plus MSBuild `obj\` under `<root>\desktop-tools\<name>\`)
 - WRITE: `DesktopBuild.cs:106`, `:114`, `:135` | appends always-included shaders and saves | `<root>\ProjectSettings\GraphicsSettings.asset` (restored and saved again at `:163-165`)
 - WRITE: `DesktopBuild.cs` | temporary render pipeline, product/company name, Standalone application icons (`PlayerSettings.SetIcons`), window mode and size; saved by `AssetDatabase.SaveAssets` | `<root>\ProjectSettings\GraphicsSettings.asset`, `QualitySettings.asset`, `ProjectSettings.asset` (restored in `finally`)
-- WRITE: `DesktopBuild.cs` | sets `TextureImporter.isReadable = true` and `textureCompression = Uncompressed` (when differing) and reimports | `<root>\Assets\_Project\Desktop\Editor\Icons\dryrun-{256,48,32,24,16}.png`
+- WRITE: `DesktopBuild.cs` | sets `TextureImporter.isReadable = true` and `textureCompression = Uncompressed` (when differing) and reimports | `<root>\Assets\_Project\Desktop\Editor\Icons\dryrun-{256,128,64,48,32,16}.png`
 - WRITE: `DesktopBuild.cs:126` | creates the clear-plastic shader-variant material if it is missing | `<root>\Assets\_Project\Desktop\Resources\ClearPlasticVariant.mat`
 - WRITE: `DesktopBuild.cs:133`, `:135` | resets and saves the existing clear-plastic material | `<root>\Assets\_Project\Desktop\Resources\ClearPlasticVariant.mat`
 - WRITE: `DesktopBuild.cs` | `BuildPipeline.BuildPlayer` (StandaloneWindows64) | `<root>\Builds\<outputFolder>\Dryrun.exe` and the player's data folders
