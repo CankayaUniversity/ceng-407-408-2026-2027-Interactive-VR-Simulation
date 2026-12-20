@@ -141,7 +141,7 @@ Dryrun saves each built scene in `<Projects folder>\<scene id>\` with `project.j
 
 A captured room looks like the real room, because it is built from the frames of the video and not modelled. Everything runs on this computer: Claude is not used and the video is not sent anywhere.
 
-1. Film one room with a phone: 30 to 120 seconds, one slow walk around the room, lights on. Hold the phone steady at chest height, keep the floor in view, and do not turn on the spot.
+1. Film one room with a phone: 30 to 120 seconds, one slow walk around the room, lights on. Hold the phone steady at chest height, keep the floor in view, and do not turn on the spot. Go slowly past plain walls, doors, and curtains: the camera path is lost most easily there.
 2. Open **Create** and choose **Video** at the top, or drop an MP4 or MOV file onto the window.
 3. Optional: type a **Name**. Without one, the room is called `Captured room`.
 4. Click **Create scene**. The build takes about 25 minutes and keeps the graphics card busy.

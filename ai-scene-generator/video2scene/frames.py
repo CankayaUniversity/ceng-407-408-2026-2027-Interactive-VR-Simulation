@@ -1,7 +1,7 @@
 """Frame selection from a walk-through phone video.
 
-Reads the video sequentially, splits the frame stream into equal consecutive segments, and saves the sharpest frame
-from each segment so the resulting image set spans the whole walk evenly.
+Frames are spread by how far the picture moves, not by time: people turn fast past plain walls and doors, and two
+neighbouring frames that show different things break the camera path there. Each share of the walk gives its sharpest frame.
 """
 from __future__ import annotations
 
@@ -19,123 +19,62 @@ _BAD_VIDEO = (
 )
 
 
-def _sharpness(frame: np.ndarray) -> float:
+def _gray(frame: np.ndarray, width: int) -> np.ndarray:
     h, w = frame.shape[:2]
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    small = cv2.resize(gray, (480, max(1, round(h * 480 / w))))
-    return float(cv2.Laplacian(small, cv2.CV_64F).var())
+    small = cv2.resize(frame, (width, max(1, round(h * width / w))), interpolation=cv2.INTER_AREA)
+    return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
 
 
-def _count_frames(video: Path) -> int:
-    cap = cv2.VideoCapture(str(video))
-    if not cap.isOpened():
-        raise VideoError(_BAD_VIDEO)
-    try:
-        n = 0
-        while cap.read()[0]:
-            n += 1
-        return n
-    finally:
-        cap.release()
+def _sharpness(frame: np.ndarray) -> float:
+    return float(cv2.Laplacian(_gray(frame, 480), cv2.CV_64F).var())
 
 
-def _select(cap: cv2.VideoCapture, out_dir: Path, count: int, total: int) -> tuple[list[Path], int, bool]:
-    written: list[Path] = []
-    idx = 0
-
-    if total <= count:
-        while True:
-            ok, frame = cap.read()
+def _scan(cap: cv2.VideoCapture) -> tuple[list[int], list[float], list[float], int]:
+    """(frame numbers, sharpness, movement since the frame before in picture widths) of about 30 frames a second, and the total."""
+    step = max(1, round((cap.get(cv2.CAP_PROP_FPS) or 30) / 30))
+    numbers, sharp, moved, total, before = [], [], [], 0, None
+    while cap.grab():
+        if total % step == 0:
+            ok, frame = cap.retrieve()
             if not ok:
-                return written, idx, False
-            if idx >= total:
-                idx += 1
-                while cap.read()[0]:
-                    idx += 1
-                return written, idx, True
-            path = out_dir / f"f{idx:04d}.jpg"
-            cv2.imwrite(str(path), frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
-            written.append(path)
-            idx += 1
-
-    seg = 0
-    seg_end = ((seg + 1) * total) // count
-    best_score = -1.0
-    best_frame: np.ndarray | None = None
-
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        if idx >= total:
-            best_frame = None
-            idx += 1
-            while cap.read()[0]:
-                idx += 1
-            return written, idx, True
-        score = _sharpness(frame)
-        if best_frame is None or score > best_score:
-            best_score = score
-            best_frame = frame
-        idx += 1
-        if idx == seg_end:
-            path = out_dir / f"f{len(written):04d}.jpg"
-            cv2.imwrite(str(path), best_frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
-            written.append(path)
-            best_frame = None
-            best_score = -1.0
-            seg += 1
-            seg_end = ((seg + 1) * total) // count
-
-    if best_frame is not None:
-        path = out_dir / f"f{len(written):04d}.jpg"
-        cv2.imwrite(str(path), best_frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        written.append(path)
-
-    needs_recount = len(written) < min(count, idx)
-    return written, idx, needs_recount
+                break
+            gray = _gray(frame, 480)
+            tiny = _gray(gray, 120).astype(np.float32)
+            h, w = tiny.shape
+            x, y = (0, 0) if before is None else cv2.phaseCorrelate(before, tiny, cv2.createHanningWindow((w, h), cv2.CV_32F))[0]
+            numbers.append(total)
+            sharp.append(float(cv2.Laplacian(gray, cv2.CV_64F).var()))
+            moved.append(abs(x) / w + abs(y) / h)
+            before = tiny
+        total += 1
+    return numbers, sharp, moved, total
 
 
-def choose(video: Path, out_dir: Path, count: int = 300) -> list[Path]:
-    """Pick up to `count` evenly spaced sharpest frames from `video` into `out_dir`."""
+def _spread(sharp: list[float], moved: list[float], count: int) -> list[int]:
+    """Positions of up to `count` frames: equal shares of movement plus some time, and of each share the sharpest frame."""
+    if len(sharp) <= count:
+        return list(range(len(sharp)))
+    way = np.cumsum(np.asarray(moved) + 0.5 * np.mean(moved) + 1e-6)
+    share = np.minimum((way / way[-1] * count).astype(int), count - 1)
+    return [int(k[np.argmax(np.asarray(sharp)[k])]) for k in np.split(np.arange(len(share)), np.flatnonzero(np.diff(share)) + 1)]
+
+
+def choose(video: Path, out_dir: Path, count: int = 400) -> list[Path]:
+    """Write up to `count` frames of `video` to `out_dir` as f0000.jpg, f0001.jpg, ... and return them."""
     cap = cv2.VideoCapture(str(video))
-    if not cap.isOpened():
+    numbers, sharp, moved, total = _scan(cap)
+    cap.release()
+    if total < _MIN_FRAMES:
         raise VideoError(_BAD_VIDEO)
+    wanted = {numbers[k] for k in _spread(sharp, moved, count)}
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    reported = int(round(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
-    if reported <= 0:
-        cap.release()
-        total = _count_frames(video)
-        if total < _MIN_FRAMES:
-            raise VideoError(_BAD_VIDEO)
-        cap = cv2.VideoCapture(str(video))
-        if not cap.isOpened():
-            raise VideoError(_BAD_VIDEO)
-    else:
-        total = reported
-
-    try:
-        written, actual, needs_recount = _select(cap, out_dir, count, total)
-    finally:
-        cap.release()
-
-    if needs_recount:
-        for p in written:
-            p.unlink(missing_ok=True)
-        if actual < _MIN_FRAMES:
-            raise VideoError(_BAD_VIDEO)
-        cap = cv2.VideoCapture(str(video))
-        if not cap.isOpened():
-            raise VideoError(_BAD_VIDEO)
-        try:
-            written, actual, _ = _select(cap, out_dir, count, actual)
-        finally:
-            cap.release()
-
-    if actual < _MIN_FRAMES:
-        for p in written:
-            p.unlink(missing_ok=True)
-        raise VideoError(_BAD_VIDEO)
-
+    written: list[Path] = []
+    cap = cv2.VideoCapture(str(video))
+    for number in range(max(wanted) + 1):
+        if cap.grab() and number in wanted:
+            path = out_dir / f"f{len(written):04d}.jpg"
+            cv2.imwrite(str(path), cap.retrieve()[1], [cv2.IMWRITE_JPEG_QUALITY, 95])
+            written.append(path)
+    cap.release()
     return written

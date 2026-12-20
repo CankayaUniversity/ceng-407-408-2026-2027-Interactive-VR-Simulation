@@ -41,30 +41,30 @@ def _make_video(path: Path, count: int, every_sharp: int = 3) -> list[np.ndarray
 
 
 class FramesTests(unittest.TestCase):
-    def test_choose_picks_sharp_frames_spread_over_video(self):
+    def test_takes_the_sharpest_frame_and_more_frames_where_the_phone_turns_fast(self):
+        # A wide wall filmed for 4 s: the phone stands almost still, then turns past most of the wall in the third second.
+        rng = np.random.default_rng(4)
+        wall = cv2.resize(rng.integers(30, 225, (30, 400, 3), dtype=np.uint8), (1600, 120), interpolation=cv2.INTER_NEAREST)
+        left = np.cumsum(np.where((np.arange(120) >= 60) & (np.arange(120) < 90), 40, 1))
         with tempfile.TemporaryDirectory(prefix="vid-frames-") as tmp:
-            root = Path(tmp)
-            video = root / "walk.avi"
-            src = _make_video(video, 90, every_sharp=3)
-            out_dir = root / "out"
-
-            picked = frames.choose(video, out_dir, count=30)
-            self.assertEqual(len(picked), 30)
-            self.assertEqual([p.name for p in picked], [f"f{i:04d}.jpg" for i in range(30)])
-
-            matched_indices: list[int] = []
-            for seg_idx, path in enumerate(picked):
-                img = cv2.imread(str(path))
-                self.assertGreater(frames._sharpness(img), 20.0)
-                seg_start, seg_end = seg_idx * 3, (seg_idx + 1) * 3
-                best_idx = min(
-                    range(seg_start, seg_end),
-                    key=lambda k: float(np.mean((img.astype(np.float32) - src[k].astype(np.float32)) ** 2)),
-                )
-                self.assertEqual(best_idx % 3, 0)
-                matched_indices.append(best_idx)
-
-            self.assertEqual(matched_indices, list(range(0, 90, 3)))
+            video = Path(tmp) / "walk.avi"
+            writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 30.0, (160, 120))
+            for i, x in enumerate(left):
+                view = wall[:, x:x + 160]
+                writer.write(view if i % 2 == 0 else cv2.GaussianBlur(view, (21, 21), 8.0))
+            writer.release()
+            picked = frames.choose(video, Path(tmp) / "out", count=30)
+            self.assertEqual([p.name for p in picked], [f"f{i:04d}.jpg" for i in range(len(picked))])
+            self.assertGreaterEqual(len(picked), 20)
+            at = []
+            for path in picked:
+                image = cv2.imread(str(path)).astype(np.float32)
+                at.append(int(np.argmin([np.mean((image - wall[:, x:x + 160]) ** 2) for x in left])))
+            self.assertTrue(all(i % 2 == 0 for i in at), at)
+            fast = sum(60 <= i < 90 for i in at)
+            self.assertGreater(fast, len(at) / 3, at)  # a quarter of the time
+            self.assertLess(at[0], 30)
+            self.assertGreater(at[-1], 89)
 
     def test_fewer_frames_than_count_keeps_all(self):
         with tempfile.TemporaryDirectory(prefix="vid-short-") as tmp:

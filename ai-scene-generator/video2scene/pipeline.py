@@ -24,7 +24,7 @@ from . import brush, colmap, colmapio, light, room
 from .frames import choose
 from .tools import Tools, VideoError, find, kill_all
 
-FRAMES, STEPS = 300, 15000
+FRAMES, STEPS = 400, 15000
 STAGES = ("choosing frames", "finding the camera path", "building the room", "cleaning up", "making the scene")
 VOICES = ("Picking the sharpest frame from every part of the walk.",
           "Working out where the phone was for every frame.",

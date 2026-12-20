@@ -9,10 +9,10 @@ five steps and streams JSON events to `send`). Caller: `../web/engine.py` (`--mo
 ## Interface
 - `__init__.py`: package docstring; entry point is `pipeline.run`.
 - `pipeline.py`:
-  - `FRAMES = 300`, `STEPS = 15000`, `STAGES = ("choosing frames", "finding the camera path", "building the room", "cleaning up", "making the scene")`, `VOICES`, `ENDS = (0.03, 0.30, 0.90, 0.96, 1.0)`.
+  - `FRAMES = 400`, `STEPS = 15000`, `STAGES = ("choosing frames", "finding the camera path", "building the room", "cleaning up", "making the scene")`, `VOICES`, `ENDS = (0.03, 0.30, 0.90, 0.96, 1.0)`.
   - `run(video, title, send, tools=None, jobs_dir=None, projects_dir=None, steps=15000) -> int`: runs all five steps, emits `started`, `voice`, `log`, `progress`, `stage_shot`, and `result` or `error` through `send`. Returns `0` when a room is written, `1` on error.
   - `topdown(xy, path, line=None, size=640)`: renders top-down point density JPEG (Viridis) with optional camera walk overlay.
-- `frames.py`: `choose(video, out_dir, count=300) -> list[Path]`: divides `video` into `count` consecutive segments and writes the sharpest frame (Laplacian variance) from each segment as `f<nnnn>.jpg` (q95); raises `VideoError` if unreadable or fewer than `_MIN_FRAMES = 30` frames.
+- `frames.py`: `choose(video, out_dir, count=400) -> list[Path]`: looks at about 30 frames a second (`_scan`: sharpness and movement), divides the walk into `count` shares of equal movement plus some time (`_spread`), and writes the sharpest frame of each share as `f<nnnn>.jpg` (q95); raises `VideoError` if the video is unreadable or shorter than `_MIN_FRAMES = 30` frames. Equal time is not enough: in the test video the phone turned fast past a plain wall, a door, and a curtain, and three neighbouring pairs of frames shared nothing.
 - `colmap.py`: `pairs(names, key_every=7)` (local offsets `_OFFSETS` plus all keyframe pairs); `run(tools, frames_dir, work, on_progress, log) -> dict` (`model`, `dataset`, `placed`, `total`) runs `feature_extractor` (single `OPENCV` camera, max size `1440`, `--SiftExtraction.max_num_features 6000`, up to 3 attempts on crash), `matches_importer` (guided matching), `global_mapper`, checks `placed / total >= 0.70`, and runs `image_undistorter` (COLMAP format, max size `1440`).
 - `colmapio.py`: binary readers for COLMAP `images.bin` and `points3D.bin`: `count_images`, `read_images`, `read_points`, `rotation(q)`, `centres(images)`.
 - `light.py`: `correct(dataset, log)`: solves an IRLS (`_IRLS_ROUNDS = 8`) sparse linear system over shared COLMAP 3D points (`track_length >= 4`, `error < 1.0`, capped at `70000`) for per-frame log-brightness gain (clamped to `[-0.7, 0.7]`) and rewrites `dataset/images/*.jpg` (q97) in place.
@@ -37,10 +37,10 @@ five steps and streams JSON events to `send`). Caller: `../web/engine.py` (`--mo
 ## Side Effects
 File-system reads and writes (`<jobs>` = `paths.engine_dir("jobs")`, `<work> = <jobs>/video-<job_id>`, `<projects>` = `paths.studio_projects()`, `<tools>` = `paths.tools_dir()`):
 - READ: `video2scene/tools.py:45-55` | checks `colmap/bin/colmap.exe`, `colmap/plugins/`, and `brush/brush_app.exe` under `<tools>`
-- READ: `video2scene/frames.py:97` | reads input `video` frames via `cv2.VideoCapture`
+- READ: `video2scene/frames.py` (`_scan`, `choose`) | reads input `video` frames via `cv2.VideoCapture`
 - DELETE: `video2scene/pipeline.py:86-88` | `rmtree` of any prior `<jobs>/video-*` folders
 - WRITE: `video2scene/pipeline.py:89` | mkdir | `<work>/shots/`
-- WRITE: `video2scene/frames.py:101,55,78,86` | mkdir and JPEG frames (q95) | `<work>/frames/f<nnnn>.jpg`
+- WRITE: `video2scene/frames.py` (`choose`) | mkdir and JPEG frames (q95) | `<work>/frames/f<nnnn>.jpg`
 - WRITE: `video2scene/pipeline.py:109` | 6-frame contact sheet JPEG (q90) | `<work>/shots/1.jpg`
 - WRITE: `video2scene/colmap.py:43,51,71,74,90,98,125,127` | COLMAP database, match pairs, sparse model, undistorted dataset, logs | `<work>/colmap/` (`db.db`, `pairs.txt`, `sparse/`, `dataset/`, `*.log`)
 - WRITE: `video2scene/pipeline.py:116` | top-down point-cloud + camera path JPEG (q90) | `<work>/shots/2.jpg`

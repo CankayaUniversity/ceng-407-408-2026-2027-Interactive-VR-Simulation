@@ -95,7 +95,7 @@ def run(tools: Tools, frames_dir: Path, work: Path, on_progress, log) -> dict:
     t0 = time.monotonic()
 
     def map_tick() -> None:
-        on_progress(0.18 + 0.78 * min(1.0, (time.monotonic() - t0) / 330.0))
+        on_progress(0.18 + 0.78 * min(1.0, (time.monotonic() - t0) / 380.0))
 
     map_cmd = tools.colmap + [
         "global_mapper",
