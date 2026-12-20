@@ -539,6 +539,8 @@ static partial class Program
         {
             Check(SceneEngine.VideoArguments(@"\V\my room.mp4", "Student room") ==
                   "-m web.engine run --mode video --video \"\\V\\my room.mp4\" --title \"Student room\"");
+            Check(SceneEngine.VideoArguments(@"\V\my room.mp4", "Student room", true) ==
+                  "-m web.engine run --mode video --video \"\\V\\my room.mp4\" --title \"Student room\" --finish");
             Check(SceneEngine.VideoArguments(@"\V\my room.mp4", "   ") ==
                   "-m web.engine run --mode video --video \"\\V\\my room.mp4\"");
             Check(SceneEngine.VideoArguments(@"\V\room.mov", null) ==
@@ -554,6 +556,33 @@ static partial class Program
             job.Exited(0);
             Check(job.Finished && job.Succeeded && job.Stages.Count == 5 && job.LatestStage == 5);
             Check(job.Voice == "Cleaning up the room" && job.StudioFolder == "/P/room" && job.JobFolder == null && job.Progress == 1);
+        });
+        Test("a finishing video job records nine stages while photo jobs cap at seven", () =>
+        {
+            Check(SceneEngine.VideoNames(false).Length == 5 && SceneEngine.VideoNames(true).Length == 9);
+            var ends = SceneEngine.VideoEnds(true);
+            Check(ends.Length == 9 && ends[ends.Length - 1] == 1);
+            for (int i = 1; i < ends.Length; i++) Check(ends[i] > ends[i - 1]);
+
+            var job = new SceneJob { Mode = "video" };
+            job.Apply("{\"type\":\"started\",\"job_id\":\"a\",\"mode\":\"video\",\"finish\":true}");
+            var names = SceneEngine.VideoNames(true);
+            for (int n = 1; n <= 9; n++)
+                job.Apply("{\"type\":\"stage_shot\",\"stage\":" + n + ",\"name\":\"" + names[n - 1] + "\",\"seconds\":" + (n * 10) + "}");
+            Check(job.Finish && job.Stages.Count == 9 && job.LatestStage == 9);
+
+            var photo = new SceneJob { Mode = "atelier" };
+            photo.Apply("{\"type\":\"stage_shot\",\"stage\":7,\"name\":\"Camera\",\"seconds\":10}");
+            photo.Apply("{\"type\":\"stage_shot\",\"stage\":8,\"name\":\"Extra\",\"seconds\":10}");
+            Check(photo.Stages.Count == 1 && photo.LatestStage == 7);
+
+            var skipped = new SceneJob { Mode = "video" };
+            skipped.Apply("{\"type\":\"started\",\"job_id\":\"b\",\"mode\":\"video\",\"finish\":true}");
+            skipped.Apply("{\"type\":\"stage_shot\",\"stage\":5,\"name\":\"Making the scene\",\"seconds\":10}");
+            skipped.Apply("{\"type\":\"stage_skip\",\"stage\":6,\"name\":\"Colour\"}");
+            Check(skipped.Stages[6].Skipped && skipped.LatestStage == 6 && !skipped.Stages[5].Skipped);
+            skipped.Apply("{\"type\":\"stage_skip\",\"stage\":10,\"name\":\"Extra\"}");
+            Check(skipped.Stages.Count == 2);
         });
     }
 

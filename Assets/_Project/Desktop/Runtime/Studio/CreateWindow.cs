@@ -19,7 +19,7 @@ namespace WorkplaceStudio.Desktop
         public const string NoVideo = "Add a video to start.";
         public const string NoVideoTools = "The video tools are not installed.";
         public const string AtelierNotReady = "Detailed needs Claude Code signed in on this computer (run claude, then /login). Quick works without it.";
-        const int PreviewWidth = 960, PreviewHeight = 600, VideoMinutes = 25;
+        const int PreviewWidth = 960, PreviewHeight = 600, VideoMinutes = 25, FinishMinutes = 5;
         const float NarrowHeight = 800f;
         static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png" };
 
@@ -34,15 +34,15 @@ namespace WorkplaceStudio.Desktop
         readonly IVisualElementScheduledItem poll;
         string photo, invalidFile, video, invalidVideo, buildingImageKey, voiceText = "";
         Texture2D preview, buildingTexture;
-        bool atelier, videoMode, buildingShown;
+        bool atelier, videoMode, buildingShown, finishWithClaude = true;
         VisualElement form, building, engineMissing, errorRow, dropArea, tray, validWrap, validThumb, invalidThumb, photoFieldBlock, videoFieldBlock, photoModeBlock, videoModeBlock, foot, otherSources, quickRow, quickFill, voiceRow, voiceDot;
         StudioIcon dropIcon, videoTileIcon;
         Image previewImage;
-        Label errorText, dropTitle, validCaption, invalidCaption, trayHint, countLabel, reason, modeHint, buildSub;
+        Label errorText, dropTitle, validCaption, invalidCaption, trayHint, countLabel, reason, modeHint, videoHint, buildSub;
         FadingLabel voiceLabel;
         IVisualElementScheduledItem voiceSwap;
         TextField request, videoName;
-        Button start, dropButton, removeButton;
+        Button start, dropButton, removeButton, finishToggle;
         Button[] kindTabs, modes;
         LayerRow[] layerRows;
 
@@ -225,7 +225,15 @@ namespace WorkplaceStudio.Desktop
 
             videoModeBlock = Box("create-mode-block"); form.Add(videoModeBlock);
             videoModeBlock.Add(Text("Built on this computer", "create-label"));
-            videoModeBlock.Add(Text("Your graphics card builds the room from the video. Claude is not used, and the video stays here.", "create-mode-hint"));
+            finishToggle = new Button(ToggleFinish) { name = "create-finish" };
+            finishToggle.AddToClassList("settings-toggle");
+            finishToggle.EnableInClassList("settings-toggle--on", finishWithClaude);
+            finishToggle.Add(Text("Finish with Claude", "settings-toggle-text"));
+            var track = Box("settings-switch"); track.pickingMode = PickingMode.Ignore;
+            var knob = Box("settings-switch-knob"); knob.pickingMode = PickingMode.Ignore;
+            track.Add(knob); finishToggle.Add(track);
+            videoModeBlock.Add(finishToggle);
+            videoHint = Text("", "create-mode-hint"); videoModeBlock.Add(videoHint);
 
             foot = Box("create-foot"); form.Add(foot);
             reason = Text("", "create-reason"); foot.Add(reason);
@@ -248,15 +256,16 @@ namespace WorkplaceStudio.Desktop
             building = Box("create-building"); building.style.display = DisplayStyle.None; content.Add(building);
             buildSub = Text("", "create-build-sub"); building.Add(buildSub);
             var layerList = Box("create-layer-list"); building.Add(layerList);
-            layerRows = new LayerRow[SceneEngine.StageNames.Length];
-            for (int i = 0; i < SceneEngine.StageNames.Length; i++)
+            int maxRows = Math.Max(SceneEngine.StageNames.Length, SceneEngine.VideoNames(true).Length);
+            layerRows = new LayerRow[maxRows];
+            for (int i = 0; i < maxRows; i++)
             {
                 var row = new LayerRow
                 {
                     Root = Box("create-layer-row"),
                     Dot = Box("create-layer-dot"),
                     Check = new StudioIcon(StudioIconKind.Check, 16),
-                    Name = Text(SceneEngine.StageNames[i], "create-layer-name"),
+                    Name = Text(i < SceneEngine.StageNames.Length ? SceneEngine.StageNames[i] : "", "create-layer-name"),
                     Time = Text("", "create-layer-time"),
                     Track = Box("create-layer-track"),
                     Fill = Box("create-layer-fill")
@@ -334,7 +343,7 @@ namespace WorkplaceStudio.Desktop
             SetTitle(BuildingTitle(job));
             bool quick = job.Mode == "fast";
             bool videoJob = job.Mode == "video";
-            int totalMinutes = quick ? 1 : videoJob ? VideoMinutes : 15;
+            int totalMinutes = quick ? 1 : videoJob ? VideoMinutes + (job.Finish ? FinishMinutes : 0) : 15;
             int elapsedMinutes = Math.Max(0, (int)Math.Floor((DateTime.Now - job.Started).TotalMinutes));
             string remaining = elapsedMinutes >= totalMinutes ? "taking longer than usual" : $"about {Math.Max(1, totalMinutes - elapsedMinutes)} min left";
             string modeLabel = quick ? "Quick mode" : videoJob ? "Video" : "Detailed mode";
@@ -346,7 +355,8 @@ namespace WorkplaceStudio.Desktop
             quickRow.style.display = quick ? DisplayStyle.Flex : DisplayStyle.None;
             if (quick) quickFill.style.width = Length.Percent(Mathf.Clamp01((float)job.Progress) * 100f);
 
-            var names = videoJob ? SceneEngine.VideoStageNames : SceneEngine.StageNames;
+            var names = videoJob ? SceneEngine.VideoNames(job.Finish) : SceneEngine.StageNames;
+            var ends = videoJob ? SceneEngine.VideoEnds(job.Finish) : null;
             int stageCount = names.Length;
             int current = videoJob ? Math.Min(stageCount, job.LatestStage + 1) : (job.Finished ? stageCount + 1 : job.LatestStage + 1);
             for (int i = 0; i < layerRows.Length; i++)
@@ -358,26 +368,28 @@ namespace WorkplaceStudio.Desktop
                 if (!showRow) continue;
                 row.Name.text = names[i];
                 bool hasStage = job.Stages.TryGetValue(stageNumber, out var stage);
-                bool done = hasStage && (stageNumber < current || (videoJob && stageNumber == stageCount));
+                bool skipped = hasStage && stage.Skipped;
+                bool done = hasStage && !skipped && (stageNumber < current || (videoJob && stageNumber == stageCount));
                 bool isCurrent = !job.Finished && stageNumber == current && !hasStage;
                 row.Root.EnableInClassList("create-layer-row--done", done);
                 row.Root.EnableInClassList("create-layer-row--current", isCurrent);
                 row.Check.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
                 row.Dot.style.display = isCurrent ? DisplayStyle.Flex : DisplayStyle.None;
-                row.Time.style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+                row.Time.style.display = done || skipped ? DisplayStyle.Flex : DisplayStyle.None;
                 if (done)
                 {
                     int sec = Math.Max(0, Mathf.RoundToInt((float)stage.Seconds));
                     row.Time.text = $"{sec / 60}:{sec % 60:00}";
                 }
+                else if (skipped) row.Time.text = "Skipped";
                 row.Track.style.display = isCurrent ? DisplayStyle.Flex : DisplayStyle.None;
                 if (isCurrent)
                 {
                     float frac;
                     if (videoJob)
                     {
-                        double startAt = current > 1 ? SceneEngine.VideoStageEnds[current - 2] : 0;
-                        double endAt = SceneEngine.VideoStageEnds[current - 1];
+                        double startAt = current > 1 ? ends[current - 2] : 0;
+                        double endAt = ends[current - 1];
                         frac = endAt > startAt ? Mathf.Clamp01((float)((job.Progress - startAt) / (endAt - startAt))) : 1f;
                     }
                     else
@@ -446,9 +458,10 @@ namespace WorkplaceStudio.Desktop
             return "Building a scene";
         }
 
-        static string StageCaption(bool video, int number, string fact = null)
+        static string StageCaption(SceneJob job, int number, string fact = null)
         {
-            var names = video ? SceneEngine.VideoStageNames : SceneEngine.StageNames;
+            bool video = job.Mode == "video";
+            var names = video ? SceneEngine.VideoNames(job.Finish) : SceneEngine.StageNames;
             if (number < 1 || number > names.Length) return video ? "Reading the video" : "Reading the photo";
             return video ? $"Step {number} of {names.Length} · {(string.IsNullOrEmpty(fact) ? names[number - 1] : fact)}" : $"Layer {number} of {names.Length} · {names[number - 1]}";
         }
@@ -471,12 +484,12 @@ namespace WorkplaceStudio.Desktop
                         buildingImageKey = key;
                     }
                 }
-                ShowPicture(buildingTexture ?? preview, StageCaption(videoJob, latest.Number, latest.Caption), "");
+                ShowPicture(buildingTexture ?? preview, StageCaption(job, latest.Number, latest.Caption), "");
                 return;
             }
             if (videoJob)
             {
-                ShowPicture(latest != null ? buildingTexture : null, latest != null ? StageCaption(true, latest.Number) : "Reading the video", "");
+                ShowPicture(latest != null ? buildingTexture : null, latest != null ? StageCaption(job, latest.Number) : "Reading the video", "");
                 return;
             }
             Texture source = preview;
@@ -598,11 +611,30 @@ namespace WorkplaceStudio.Desktop
             UpdateStart();
         }
 
+        void ToggleFinish()
+        {
+            finishWithClaude = !finishWithClaude;
+            finishToggle.EnableInClassList("settings-toggle--on", finishWithClaude);
+            UpdateStart();
+        }
+
+        void UpdateVideoHint(EngineState engine)
+        {
+            if (videoHint == null) return;
+            if (!finishWithClaude)
+                videoHint.text = "Your graphics card builds the room from the video. Claude is not used, and the video stays here.";
+            else if (engine.Checked && !engine.ClaudeReady)
+                videoHint.text = "Claude Code is not signed in on this computer (run claude, then /login), so the room stays as built. Your graphics card builds it, and the video stays here.";
+            else
+                videoHint.text = "Your graphics card builds the room from the video. Then Claude looks at a few pictures of the finished room, never the video, and sets its colour and light, adds training points and plans a start view and a short camera tour. The video stays here.";
+        }
+
         void UpdateStart()
         {
             if (start == null) return;
             var engine = host.Engine ?? new EngineState();
             EngineBanner.Show(engineMissing, engine, videoMode);
+            UpdateVideoHint(engine);
             string why = null;
             if (!engine.Found) why = SceneActions.NeedsEngine + ".";
             else if (engine.JobRunning) why = SceneActions.JobRunning;
@@ -619,7 +651,9 @@ namespace WorkplaceStudio.Desktop
                 else if (atelier && !engine.AtelierReady) why = AtelierNotReady;
             }
             StudioButtons.Lock(start, why != null);
-            reason.text = why ?? (videoMode ? "About 25 minutes. You can leave this screen meanwhile."
+            bool finish = finishWithClaude && engine.ClaudeReady;
+            reason.text = why ?? (videoMode
+                ? (finish ? "About 25 minutes, then a few more with Claude. You can leave this screen meanwhile." : "About 25 minutes. You can leave this screen meanwhile.")
                 : atelier ? "About 15 minutes. You can leave this screen meanwhile." : "About a minute.");
         }
 
@@ -628,7 +662,7 @@ namespace WorkplaceStudio.Desktop
             if (start == null || !start.enabledSelf) return;
             if (videoMode)
             {
-                if (video != null) host.StartVideoJob(video, videoName?.value ?? "");
+                if (video != null) host.StartVideoJob(video, videoName?.value ?? "", finishWithClaude && (host.Engine?.ClaudeReady ?? false));
                 return;
             }
             if (photo != null) host.StartPhotoJob(photo, request?.value ?? "", atelier);

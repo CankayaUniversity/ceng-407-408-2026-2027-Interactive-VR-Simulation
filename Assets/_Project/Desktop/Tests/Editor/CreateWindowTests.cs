@@ -479,6 +479,72 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        [Test] public void VideoJobWithClaudeShowsNineSteps()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                var names = SceneEngine.VideoNames(true);
+                stub.Job = new SceneJob
+                {
+                    Mode = "video", Finish = true, Title = "Student room", Progress = 0.9,
+                    Started = new DateTime(2026, 12, 19, 14, 2, 0), LatestStage = 6
+                };
+                for (int n = 1; n <= 6; n++)
+                    stub.Job.Stages[n] = new SceneStage { Number = n, Name = names[n - 1], Seconds = n * 10 };
+                stub.JobRunning = true;
+
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                Assert.That(window.ShowingBuilding, Is.True);
+                Assert.That(window.Q<Label>(className: "iris-picture-caption").text, Is.EqualTo("Step 6 of 9 · Colour"));
+                Assert.That(HomeScreen.NewSceneText(stub.Job), Is.EqualTo("Building · step 7 of 9"));
+                var rows = window.Query(className: "create-layer-row").ToList().Where(r => r.style.display != DisplayStyle.None).ToList();
+                Assert.That(rows.Count, Is.EqualTo(9));
+                Assert.That(rows.Select(r => r.Q<Label>(className: "create-layer-name").text).ToArray(), Is.EqualTo(names));
+                Assert.That(rows[5].ClassListContains("create-layer-row--done"), Is.True);
+                Assert.That(rows[6].ClassListContains("create-layer-row--current"), Is.True);
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
+        [Test] public void FinishWithClaudeSwitchToggles()
+        {
+            var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();
+            editorWin.ShowUtility();
+            editorWin.position = new Rect(50, 50, 1200, 800);
+            try
+            {
+                var stub = new StubHost(editorWin.rootVisualElement);
+                var window = new CreateWindow(stub);
+                stub.Shell.Windows.Add(window);
+                window.Open(Vector2.zero);
+
+                PressButton(window.Query<Button>(className: "iris-segment").ToList().First(b => b.text == "Video"));
+                var toggle = window.Q<Button>("create-finish");
+                Assert.That(toggle, Is.Not.Null);
+                Assert.That(toggle.ClassListContains("settings-toggle--on"), Is.True);
+
+                PressButton(toggle);
+                Assert.That(toggle.ClassListContains("settings-toggle--on"), Is.False);
+
+                PressButton(toggle);
+                Assert.That(toggle.ClassListContains("settings-toggle--on"), Is.True);
+            }
+            finally
+            {
+                editorWin.Close();
+            }
+        }
+
         string WriteTestJpg(string name)
         {
             var path = Path.Combine(dataFolder, name);
@@ -548,7 +614,7 @@ namespace WorkplaceStudio.Tests
             public StudioSettings Settings { get; } = new StudioSettings { reduceMotion = true };
             public IReadOnlyList<SceneEntry> Scenes { get; } = Array.Empty<SceneEntry>();
             public RecentScenes Recent { get; } = new RecentScenes();
-            public EngineState Engine { get; } = new EngineState { Found = true, Checked = true, AtelierReady = true, VideoTools = true };
+            public EngineState Engine { get; } = new EngineState { Found = true, Checked = true, AtelierReady = true, VideoTools = true, ClaudeReady = true };
             public SceneEntry Backdrop => null;
             public TrainingProject BackdropProject => null;
             public bool JobRunning { get; set; }
@@ -581,7 +647,7 @@ namespace WorkplaceStudio.Tests
             public bool ImportModel() => false;
             public bool OpenProjectFolder() => false;
             public void StartPhotoJob(string photo, string request, bool atelier) { }
-            public void StartVideoJob(string video, string title) { }
+            public void StartVideoJob(string video, string title, bool finish) { }
             public void StartRebuild(SceneEntry scene) { }
             public void ShowRevise(SceneEntry scene, VisualElement from) { }
             public void StartRevision(SceneEntry scene, string request, IReadOnlyList<string> photos) { }

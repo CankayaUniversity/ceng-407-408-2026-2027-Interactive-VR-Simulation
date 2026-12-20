@@ -79,7 +79,7 @@ def status() -> dict:
     atelier.probe()
     director.probe()
     ai = director.status()
-    return {"type": "status", "atelier": atelier.status(), "ai": ai["status"], "provider": ai["provider"],
+    return {"type": "status", "atelier": atelier.status(), "claudeReady": atelier.status().get("claude", False), "ai": ai["status"], "provider": ai["provider"],
             "model": ai["model"], "localVision": ollama_up(), "videoTools": _video_tools()}
 
 
@@ -125,7 +125,13 @@ def _drive(job, started: dict) -> int:
 def run(args) -> int:
     if args.mode == "video":
         from video2scene import pipeline
-        return pipeline.run(Path(args.video).resolve(), args.title or "", send)
+        finish = args.finish
+        if finish:
+            from . import atelier
+            finish, why = atelier.signed_in()
+            if not finish:
+                send({"type": "log", "tag": "CLAUDE", "text": f"Claude Code is not signed in ({why}): the room stays as built."})
+        return pipeline.run(Path(args.video).resolve(), args.title or "", send, finish=finish)
     from . import jobs
 
     photo = Path(args.photo).resolve()
@@ -207,6 +213,7 @@ def main(argv=None) -> int:
     r.add_argument("--photo", default="")
     r.add_argument("--video", default="", help="with --mode video: one phone video of a walk around a room")
     r.add_argument("--mode", choices=("fast", "atelier", "video"), default="atelier")
+    r.add_argument("--finish", action="store_true", help="with --mode video: Claude sets colour, light, points and camera when the room is built")
     r.add_argument("--request", default="")
     r.add_argument("--request-file", default="", help="UTF-8 text file with the request (avoids command-line quoting)")
     r.add_argument("--title", default="")

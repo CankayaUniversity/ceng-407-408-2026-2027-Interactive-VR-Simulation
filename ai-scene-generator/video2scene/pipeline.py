@@ -19,7 +19,7 @@ import numpy as np
 
 import paths
 
-from . import brush, colmap, colmapio, light, room
+from . import brush, colmap, colmapio, finish as finish_, light, room
 from . import shots as shots_
 from .splat2project import read_ply
 from .frames import choose
@@ -33,6 +33,7 @@ VOICES = ("Picking the sharpest frame from every part of the walk.",
           "Straightening the room and giving it real size.",
           "Writing the scene and checking that Studio can open it.")
 ENDS = (0.03, 0.30, 0.90, 0.96, 1.0)  # progress at the end of each step; the room takes most of the time
+FINISH_ENDS = (0.03, 0.27, 0.80, 0.86, 0.90, 0.93, 0.96, 0.98, 1.0)  # the same with Claude's four stages after the room
 MISSING = "COLMAP and Brush are not installed. Run desktop-tools\\Get-VideoTools.ps1 first."
 
 
@@ -42,14 +43,17 @@ def _slug(text: str) -> str:
 
 
 def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Path | None = None,
-        projects_dir: Path | None = None, steps: int = STEPS) -> int:
-    """Exit code: 0 when a room was made (a result event was sent), 1 after an error event."""
+        projects_dir: Path | None = None, steps: int = STEPS, finish: bool = False, ask=None) -> int:
+    """Exit code: 0 when a room was made (a result event was sent), 1 after an error event.
+
+    `finish`: after the room is made, Claude judges pictures of it (finish.py) and sets colour, light, training points and
+    the camera; `ask` is how it is asked (default: Claude Code with the user's login). The room never fails because of it."""
     tools = tools or find()
     jobs_dir = jobs_dir or paths.engine_dir("jobs")
     projects_dir = projects_dir or paths.studio_projects()
     job_id = uuid.uuid4().hex[:12]
     title = title.strip()[:100] or "Captured room"
-    send({"type": "started", "job_id": job_id, "mode": "video", "video": str(video), "t": round(time.time(), 2)})
+    send({"type": "started", "job_id": job_id, "mode": "video", "video": str(video), "finish": finish, "t": round(time.time(), 2)})
     if not video.is_file():
         send({"type": "error", "message": f"Video not found: {video}"})
         return 1
@@ -58,6 +62,7 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
         return 1
 
     last = [0.0]
+    ends, names = (FINISH_ENDS, STAGES + finish_.NAMES) if finish else (ENDS, STAGES)
 
     def progress(value: float) -> None:
         if value >= last[0] + 0.002:
@@ -75,19 +80,24 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
     spent, began = [], [time.monotonic()]
 
     def begin(n: int) -> None:
-        send({"type": "voice", "text": VOICES[n - 1]})
+        send({"type": "voice", "text": (VOICES + finish_.VOICES)[n - 1]})
 
     def picture(n: int, path: Path | None, caption: str = "") -> None:
         """A picture for the build window that is not the end of a step; `caption` is the fact after "Step n of 5 ·"."""
         if path:
             send({"type": "picture", "stage": n, "path": str(path), "caption": caption})
 
-    def stage(n: int, picture: Path, caption: str = "") -> None:
+    def skip(n: int) -> None:
+        began[0] = time.monotonic()
+        spent.append("skipped")
+        send({"type": "stage_skip", "stage": n, "name": names[n - 1]})
+
+    def stage(n: int, picture: Path, caption: str = "", voice: str = "") -> None:
         seconds = round(time.monotonic() - began[0], 1)
         began[0] = time.monotonic()
         spent.append(seconds)
-        progress(ENDS[n - 1])
-        send({"type": "stage_shot", "stage": n, "name": STAGES[n - 1], "voice": "", "redo": False,
+        progress(ends[n - 1])
+        send({"type": "stage_shot", "stage": n, "name": names[n - 1], "voice": voice, "redo": False,
               "seconds": seconds, "path": str(picture), "caption": caption})
 
     try:
@@ -97,7 +107,7 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
         stage(1, shots_.sheet(frames, shots / "1.jpg"), f"{len(frames)} frames chosen")
 
         begin(2)
-        found = colmap.run(tools, work / "frames", work / "colmap", lambda f: progress(ENDS[0] + (ENDS[1] - ENDS[0]) * f), log)
+        found = colmap.run(tools, work / "frames", work / "colmap", lambda f: progress(ends[0] + (ends[1] - ends[0]) * f), log)
         ids, points = colmapio.read_points(found["dataset"] / "sparse" / "points3D.bin")[:2]
         views = colmapio.read_images(found["dataset"] / "sparse" / "images.bin")
         centres = colmapio.centres(views)[1]
@@ -110,7 +120,7 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
         view = shots_.camera(views, found["dataset"] / "sparse" / "cameras.bin", ids, points)  # one viewpoint for every room picture
         live = lambda ply, step: picture(3, shots_.cloud(read_ply(ply), shots / f"live-{step}.jpg", view),
                                          f"Room preview, {step:,} of {steps:,} steps")
-        ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ENDS[1] + (ENDS[2] - ENDS[1]) * f), log, live)
+        ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ends[1] + (ends[2] - ends[1]) * f), log, live)
         images = sorted((found["dataset"] / "images").glob("*.jpg"))
         stage(3, shots_.cloud(read_ply(ply), shots / "3.jpg", view), "Room built")
 
@@ -121,12 +131,15 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
         begin(5)
         env_id = f"video-{_slug(title)}-{job_id[:6]}"
         made = room.write(splats, info, title, env_id, work / "project", images[len(images) // 2])
+        for part in ("frames", "colmap", "brush"):
+            shutil.rmtree(work / part, ignore_errors=True)
+        stage(5, Path(shutil.copy(made / "thumbnail.jpg", shots / "5.jpg")), "Scene ready")  # the room folder moves below
+        if finish:  # in the job folder, so Studio never lists a half-finished room
+            finish_.run(splats, info, made, work / "claude", ask or finish_.claude_ask(work / "claude"), begin,
+                        lambda n, shot, caption, voice: stage(n, shot, caption, voice), log, skip)
         final = projects_dir / env_id
         projects_dir.mkdir(parents=True, exist_ok=True)
         shutil.move(str(made), str(final))
-        for part in ("frames", "colmap", "brush"):
-            shutil.rmtree(work / part, ignore_errors=True)
-        stage(5, final / "thumbnail.jpg", "Scene ready")
     except VideoError as exc:
         log(f"The files stay in {work} until the next video build.", "ERROR")
         send({"type": "error", "message": str(exc)})
@@ -139,7 +152,7 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
     finally:
         kill_all()
 
-    log("Times in seconds: " + ", ".join(f"{name} {s}" for name, s in zip(STAGES, spent)), "TIME")
+    log("Times in seconds: " + ", ".join(f"{name} {s}" for name, s in zip(names, spent)), "TIME")
     send({"type": "result", "env_id": env_id, "title": title, "mode": "video",
           "summary": f"A room captured from a video: {len(splats['x'])} splats.", "studio_dir": str(final),
           "preview_path": str(final / "thumbnail.jpg")})

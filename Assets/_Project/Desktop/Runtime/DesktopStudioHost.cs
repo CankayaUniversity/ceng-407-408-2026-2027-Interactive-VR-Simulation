@@ -40,17 +40,17 @@ namespace WorkplaceStudio.Desktop
         StudioSettings IStudioHost.Settings => settings;
         public IReadOnlyList<SceneEntry> Scenes => scenes;
         public RecentScenes Recent => recent;
-        // Checked, AtelierReady and VideoTools come from the engine's status check (CheckEngine), for the folder found now. With
+        // Checked, AtelierReady, VideoTools and ClaudeReady come from the engine's status check (CheckEngine), for the folder found now. With
         // WORKPLACE_TEST_ENGINE=ready (tests) the engine counts as found and ready and no check runs.
         public EngineState Engine
         {
             get
             {
-                if (TestEngineReady) return new EngineState { Found = true, Checked = true, AtelierReady = true, VideoTools = true, JobRunning = JobRunning, Root = SceneEngineRoot() };
+                if (TestEngineReady) return new EngineState { Found = true, Checked = true, AtelierReady = true, VideoTools = true, ClaudeReady = true, JobRunning = JobRunning, Root = SceneEngineRoot() };
                 var found = SceneEngineRoot();
                 bool checkedNow = found != null && engineChecked && engineCheckedRoot == found;
                 return new EngineState { Found = found != null, Checked = checkedNow, AtelierReady = checkedNow && atelierReady,
-                    VideoTools = checkedNow && videoTools, JobRunning = JobRunning, Root = found, AiDirector = checkedNow ? engineAi : null };
+                    VideoTools = checkedNow && videoTools, ClaudeReady = checkedNow && claudeReady, JobRunning = JobRunning, Root = found, AiDirector = checkedNow ? engineAi : null };
             }
         }
 

@@ -269,7 +269,11 @@ namespace WorkplaceStudio.Desktop
         {
             if (job == null || job.Finished) return "Create scene";
             if (job.Mode == "fast") return "Building · " + Mathf.RoundToInt((float)job.Progress * 100) + "%";
-            if (job.Mode == "video") return $"Building · step {Math.Min(job.LatestStage + 1, SceneEngine.VideoStageNames.Length)} of {SceneEngine.VideoStageNames.Length}";
+            if (job.Mode == "video")
+            {
+                int total = SceneEngine.VideoNames(job.Finish).Length;
+                return $"Building · step {Math.Min(job.LatestStage + 1, total)} of {total}";
+            }
             int stage = job.LatestStage;
             return stage >= 1 && stage <= Roman.Length ? "Building · " + Roman[stage - 1] + " " + SceneEngine.StageNames[stage - 1] : "Building · reading the photo";
         }

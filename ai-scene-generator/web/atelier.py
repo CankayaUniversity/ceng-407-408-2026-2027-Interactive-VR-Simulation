@@ -71,27 +71,34 @@ def _clean_env() -> dict:
 _status = {"state": "checking", "detail": ""}
 
 
-def probe() -> dict:
-    """Is Claude Code installed and logged in? Runs `claude auth status` (no model call)."""
+def signed_in() -> tuple[bool, str]:
+    """(Claude Code is installed and logged in, how it logged in or why not). Runs `claude auth status` (no model call)."""
     exe = claude_exe()
     if not exe:
-        _status.update(state="off", detail="no-cli")
-    elif not Path(BLENDER).is_file():
-        _status.update(state="off", detail="no-blender")
-    else:
+        return False, "no-cli"
+    try:
+        out = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=30, env=_clean_env(),
+                             encoding="utf-8", errors="replace")
         try:
-            out = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=30, env=_clean_env(),
-                                 encoding="utf-8", errors="replace")
-            try:
-                info = json.loads(out.stdout)
-            except ValueError:
-                info = {}
-            logged = bool(info.get("loggedIn"))
-            # authMethod tells whether this is the claude.ai subscription or a billed Console login
-            _status.update(state="ready" if logged else "off", detail="" if logged else "not-logged-in",
-                           auth=str(info.get("authMethod", "")))
-        except Exception as exc:  # noqa: BLE001
-            _status.update(state="off", detail=type(exc).__name__)
+            info = json.loads(out.stdout)
+        except ValueError:
+            info = {}
+        # authMethod tells whether this is the claude.ai subscription or a billed Console login
+        return (True, str(info.get("authMethod", ""))) if info.get("loggedIn") else (False, "not-logged-in")
+    except Exception as exc:  # noqa: BLE001
+        return False, type(exc).__name__
+
+
+def probe() -> dict:
+    """Is Claude Code installed and logged in, and is Blender there? Runs `claude auth status` (no model call).
+    `claude` in the result: signed in, with or without Blender (video rooms need only that)."""
+    logged, why = signed_in()
+    if not logged and why == "no-cli":
+        _status.update(state="off", detail="no-cli", claude=False)
+    elif not Path(BLENDER).is_file():
+        _status.update(state="off", detail="no-blender", claude=logged)
+    else:
+        _status.update(state="ready" if logged else "off", detail="" if logged else why, auth=why if logged else "", claude=logged)
     return dict(_status)
 
 

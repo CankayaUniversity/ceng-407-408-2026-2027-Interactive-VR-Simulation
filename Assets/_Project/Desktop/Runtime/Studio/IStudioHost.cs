@@ -69,7 +69,7 @@ namespace WorkplaceStudio.Desktop
         bool OpenProjectFolder();
         void StartPhotoJob(string photo, string request, bool atelier);
         // Builds a captured room on this computer from one video (no source/ is kept; title is optional).
-        void StartVideoJob(string video, string title);
+        void StartVideoJob(string video, string title, bool finish);
         // Builds the scene again from its source photo, request and mode as a new scene ("… · rebuilt"); the old one stays.
         void StartRebuild(SceneEntry scene);
         // Revise opens as a circle from `from`; StartRevision runs the engine's revise command into a new version

@@ -9,6 +9,7 @@ namespace WorkplaceStudio.Core
     {
         public bool Found, Checked, AtelierReady, JobRunning;
         public bool VideoTools;             // COLMAP and Brush are installed, known after the check
+        public bool ClaudeReady;            // Claude Code is signed in, known after the check
         public string Root;                 // the engine folder, when found
         public string AiDirector;           // the engine's AI director model, or null when it is off (after the check)
 

@@ -34,7 +34,7 @@ namespace WorkplaceStudio.Desktop
         SceneForge forge; VisualElement forgeOverlay; Label forgeNumber, forgeName, forgeVoice;
         // The engine's status check (python -m web.engine status), run once per engine folder; written from a worker
         // thread and read by the screens.
-        volatile bool engineChecking, engineChecked, atelierReady, videoTools;
+        volatile bool engineChecking, engineChecked, atelierReady, videoTools, claudeReady;
         volatile string engineCheckedRoot, engineAi;
         // The status check's process while it runs; leaving play mode or quitting stops it, so its thread never waits.
         volatile Process engineStatusProcess;
@@ -108,7 +108,7 @@ namespace WorkplaceStudio.Desktop
             if (root == null || (!again && engineChecked && engineCheckedRoot == root)) { if (done != null) mainThread.Enqueue(done); return; }
             lock (engineWaiting) { if (done != null) engineWaiting.Add(done); }
             if (engineChecking) return;
-            engineChecking = true; engineChecked = false; atelierReady = false; videoTools = false;
+            engineChecking = true; engineChecked = false; atelierReady = false; videoTools = false; claudeReady = false;
             var info = new ProcessStartInfo(SceneEngine.Python(root), "-m web.engine status")
             {
                 WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
@@ -117,7 +117,7 @@ namespace WorkplaceStudio.Desktop
             StudioPaths.PassTo(info);
             System.Threading.Tasks.Task.Run(() =>
             {
-                bool ready = false, hasVideoTools = false; string ai = null;
+                bool ready = false, hasVideoTools = false, hasClaude = false; string ai = null;
                 try
                 {
                     using var process = new Process { StartInfo = info };
@@ -132,11 +132,12 @@ namespace WorkplaceStudio.Desktop
                     var status = JObject.Parse(text.Trim().Split('\n').Last());
                     ready = (string)status["atelier"]?["state"] == "ready";
                     hasVideoTools = (bool?)status["videoTools"] ?? false;
+                    hasClaude = (bool?)status["claudeReady"] ?? false;
                     if ((string)status["ai"] == "ready") ai = (string)status["model"];
                 }
                 catch (Exception) { }
                 finally { engineStatusProcess = null; }
-                atelierReady = ready; videoTools = hasVideoTools; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
+                atelierReady = ready; videoTools = hasVideoTools; claudeReady = hasClaude; engineAi = ai; engineCheckedRoot = root; engineChecked = true; engineChecking = false;
                 lock (engineWaiting) { foreach (var waiting in engineWaiting) mainThread.Enqueue(waiting); engineWaiting.Clear(); }
                 // Rebuild and Revise wait on this check: the scenes' buttons follow it.
                 mainThread.Enqueue(() => { if (!destroyed) home?.Library.UpdateActions(); });
@@ -185,7 +186,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Video capture writes no source/ folder because Rebuild and Revise work from a photo.
-        public void StartVideoJob(string video, string title)
+        public void StartVideoJob(string video, string title, bool finish)
         {
             if (JobRunning || string.IsNullOrEmpty(video)) return;
             var trimmed = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
@@ -193,7 +194,7 @@ namespace WorkplaceStudio.Desktop
             {
                 sceneHeading = trimmed == null ? "Building a room" : null;
                 scenePhoto = null; sceneRequest = ""; sceneRequestFile = null; sceneSources = null;
-                if (!StartSceneProcess(SceneEngine.VideoArguments(video, trimmed), new SceneJob { Mode = "video", Title = trimmed })) return;
+                if (!StartSceneProcess(SceneEngine.VideoArguments(video, trimmed, finish), new SceneJob { Mode = "video", Title = trimmed, Finish = finish })) return;
                 OpenCreate(root.worldBound.center);
             });
         }

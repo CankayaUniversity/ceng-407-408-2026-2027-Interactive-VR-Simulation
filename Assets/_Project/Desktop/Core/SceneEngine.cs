@@ -16,9 +16,15 @@ namespace WorkplaceStudio.Core
         public static readonly string[] FolderNames = { "ai-scene-generator", "ai3d" };
         public static readonly string[] StageNames = { "Form", "Colour", "Material", "Light", "Detail", "Atmosphere", "Camera" };
         public static readonly string[] VideoStageNames = { "Choosing frames", "Finding the camera path", "Building the room", "Cleaning up", "Making the scene" };
+        public static readonly string[] FinishStageNames = { "Colour", "Light", "Detail", "Camera" };
+        static readonly string[] VideoFinishNames = VideoStageNames.Concat(FinishStageNames).ToArray();
         // The engine's video2scene/pipeline.py reports these progress values at the end of each step.
         public static readonly double[] VideoStageEnds = { .03, .30, .90, .96, 1 };
+        public static readonly double[] VideoFinishEnds = { .03, .27, .80, .86, .90, .93, .96, .98, 1 };
         public static readonly string[] VideoExtensions = { ".mp4", ".mov" };
+
+        public static string[] VideoNames(bool finish) => finish ? VideoFinishNames : VideoStageNames;
+        public static double[] VideoEnds(bool finish) => finish ? VideoFinishEnds : VideoStageEnds;
 
         public static string Python(string root) => Path.Combine(root, ".venv", "Scripts", "python.exe");
 
@@ -62,10 +68,11 @@ namespace WorkplaceStudio.Core
             return string.Join(" ", parts.Select(Quote));
         }
 
-        public static string VideoArguments(string video, string title)
+        public static string VideoArguments(string video, string title, bool finish = false)
         {
             var parts = new List<string> { "-m", "web.engine", "run", "--mode", "video", "--video", video };
             if (!string.IsNullOrWhiteSpace(title)) { parts.Add("--title"); parts.Add(title.Trim()); }
+            if (finish) parts.Add("--finish");
             return string.Join(" ", parts.Select(Quote));
         }
 
@@ -104,7 +111,7 @@ namespace WorkplaceStudio.Core
 
     public sealed class SceneStage
     {
-        public int Number; public string Name, Voice, ImagePath, Caption; public bool Redone; public double Seconds;
+        public int Number; public string Name, Voice, ImagePath, Caption; public bool Redone, Skipped; public double Seconds;
     }
 
     // Everything Studio shows about one running photo-to-scene job, built from the engine's events.
@@ -115,7 +122,7 @@ namespace WorkplaceStudio.Core
         public string JobFolder;                                   // the engine's job folder (Atelier)
         public IReadOnlyList<string> Dropped = new string[0];      // revision: points removed with their objects
         public double Progress;
-        public bool Finished, Succeeded;
+        public bool Finished, Succeeded, Finish;
         public int LatestStage;
         public SceneStage Picture;                                 // video: the newest picture (a step's result or a live preview) with its caption
         public readonly SortedDictionary<int, SceneStage> Stages = new SortedDictionary<int, SceneStage>();
@@ -132,15 +139,23 @@ namespace WorkplaceStudio.Core
             string type = (string)e["type"];
             switch (type)
             {
-                case "started": JobId = (string)e["job_id"]; Mode = (string)e["mode"] ?? Mode; break;
+                case "started": JobId = (string)e["job_id"]; Mode = (string)e["mode"] ?? Mode; Finish = (bool?)e["finish"] ?? Finish; break;
                 case "progress": Progress = Math.Max(Progress, Math.Min(1, (double?)e["value"] ?? 0)); break;
                 case "log": AddLog((string)e["tag"] ?? "", (string)e["text"] ?? ""); break;
                 case "voice": Voice = (string)e["text"] ?? Voice; break;
                 case "analysis": Title = (string)e["title_tr"] ?? Title; Summary = (string)e["summary_tr"] ?? Summary; break;
                 case "picture": SetPicture(e); break;
+                case "stage_skip":  // video: a Claude stage that was not done (a bad answer, or Claude could not be reached)
+                {
+                    int n = (int?)e["stage"] ?? 0; if (n < 1 || n > (Mode == "video" ? 9 : 7)) break;
+                    Stages[n] = new SceneStage { Number = n, Name = (string)e["name"], Voice = "", Skipped = true };
+                    LatestStage = Math.Max(LatestStage, n);
+                    break;
+                }
                 case "stage_shot":
                 {
-                    int n = (int?)e["stage"] ?? 0; if (n < 1 || n > 7) break;
+                    int maxStage = Mode == "video" ? 9 : 7;
+                    int n = (int?)e["stage"] ?? 0; if (n < 1 || n > maxStage) break;
                     Stages[n] = new SceneStage { Number = n, Name = (string)e["name"], Voice = (string)e["voice"] ?? "",
                         ImagePath = (string)e["path"], Redone = (bool?)e["redo"] ?? false, Seconds = (double?)e["seconds"] ?? 0 };
                     LatestStage = n; if (!string.IsNullOrWhiteSpace(Stages[n].Voice)) Voice = Stages[n].Voice;
