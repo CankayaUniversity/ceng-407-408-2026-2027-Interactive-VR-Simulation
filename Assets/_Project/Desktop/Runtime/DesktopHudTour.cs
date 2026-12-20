@@ -587,6 +587,8 @@ namespace WorkplaceStudio.Desktop
                 yield return DeviceThumbnailTour(folder, Wait);
                 yield break;
             }
+            // The tour waits, so the picture below shows the title at rest and not a glide to the first point.
+            home.Tour.Pause(true);
             // The camera coming down onto the overview while the fog parts (about halfway).
             yield return Wait(120f, () => home.FogParting);
             if (home.FogParting)
@@ -602,6 +604,9 @@ namespace WorkplaceStudio.Desktop
             // The tour: the first point's card, 1.5 s after it shows (a pointer resting on the window must not hold
             // the tour).
             home.Tour.Pause(false);
+            // Half way through the glide to the first point: the titles fade, none is cut off or shows twice.
+            yield return Wait(1.3f);
+            yield return Shot("studio-01b-glide");
             yield return Wait(30f, () => home.Tour.CardShown);
             if (home.Tour.CardShown)
             {

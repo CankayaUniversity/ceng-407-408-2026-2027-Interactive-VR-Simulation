@@ -10,7 +10,8 @@ The title on the home screen is a 3D object in the scene. Nothing is set by hand
 1. picks the view (`HomeFraming`): it circles what the overview looks at, draws each view at 96x54, drops views whose
    right side shows too little of the subject, and keeps the one with the calmest left side;
 2. places the letters (`HomeTitle`) above the buttons, in front of the wall, and moves them nearer while anything hides them;
-3. picks ink or white for the motto and the "Dryrun" name from the brightness behind them (`HomeFraming.Bright`).
+3. fades each title (`HomeTitle.Fade`) while the camera glides between stops, so only the one that stands right is seen;
+4. picks ink or white for the motto and the "Dryrun" name from the brightness behind them (`HomeFraming.Bright`).
 
 ## Check every scene
 

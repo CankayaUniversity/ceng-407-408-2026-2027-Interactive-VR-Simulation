@@ -4,6 +4,7 @@ Shader "WorkplaceStudio/SceneText"
     Properties
     {
         _MainTex ("Font atlas", 2D) = "white" {}
+        _Fade ("Fade", Range(0, 1)) = 1
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth test", Float) = 4
     }
     SubShader
@@ -18,6 +19,9 @@ Shader "WorkplaceStudio/SceneText"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+            float _Fade;
+            CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
             Varyings Vert(Attributes input)
@@ -29,7 +33,7 @@ Shader "WorkplaceStudio/SceneText"
             }
             half4 Frag(Varyings input) : SV_Target
             {
-                return half4(input.color.rgb, input.color.a * SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a);
+                return half4(input.color.rgb, input.color.a * _Fade * SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a);
             }
             ENDHLSL
         }

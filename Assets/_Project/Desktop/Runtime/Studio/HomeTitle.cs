@@ -25,6 +25,7 @@ namespace WorkplaceStudio.Desktop
         GameObject standing, leaving;
         static readonly int DepthTest = Shader.PropertyToID("_ZTest");
         Pose at; Rect area;
+        Camera view;
         float nearer = 1;
         string text;
         bool visible = true;
@@ -57,7 +58,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (material == null || pose == null || area.height <= 0) return;
             Arrived(); leaving = standing; standing = null;
-            at = pose; this.area = area; nearer = 1;
+            at = pose; this.area = area; nearer = 1; view = like;
             standing = Build(pose, area, aspect);
             // Parts of a scene that nothing can walk into (a cockpit's frame) have no collider, so the title may have been
             // put behind one. The small pictures tell: compared with one that ignores depth, hardly any of it may be missing.
@@ -70,6 +71,7 @@ namespace WorkplaceStudio.Desktop
                 nearer *= .6f;
                 Object.DestroyImmediate(standing); standing = Build(pose, area, aspect);
             }
+            standing.GetComponent<Fade>().Live = true;
         }
 
         public void Arrived() { if (leaving != null) Object.Destroy(leaving); leaving = null; }
@@ -80,6 +82,7 @@ namespace WorkplaceStudio.Desktop
             if (standing == null || at == null) return;
             Object.Destroy(standing); this.area = area;
             standing = Build(at, area, aspect);
+            standing.GetComponent<Fade>().Live = true;
         }
 
         public void Clear()
@@ -123,6 +126,7 @@ namespace WorkplaceStudio.Desktop
             var renderer = holder.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material; renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; renderer.receiveShadows = false;
             holder.AddComponent<MeshOwner>().Owned = mesh;
+            var fade = holder.AddComponent<Fade>(); fade.View = view; fade.Anchor = new Vector2(area.x, area.yMax); fade.Body = renderer;
             holder.SetActive(visible);
             return holder;
         }
@@ -182,6 +186,27 @@ namespace WorkplaceStudio.Desktop
                 widest = Mathf.Max(widest, x / FontSize);
             }
             return widest;
+        }
+
+        // A title is right only where the camera stands that it was made for. While the camera glides to another stop, the
+        // old title would slide out of the view (its first letter cut) and the next one would wait as a second copy, so
+        // each fades with how far its corner is from its place on the screen. Live: not before StandAt has measured it.
+        sealed class Fade : MonoBehaviour
+        {
+            const float Whole = .03f, Gone = .12f;   // in screen heights
+            static readonly int Amount = Shader.PropertyToID("_Fade");
+            public Camera View; public Vector2 Anchor; public Renderer Body; public bool Live;
+            MaterialPropertyBlock block;
+            void LateUpdate()
+            {
+                if (!Live || View == null) return;
+                var now = View.WorldToViewportPoint(transform.position);
+                var wide = new Vector2(View.aspect, 1);
+                float off = now.z <= 0 ? Gone : Vector2.Distance(new Vector2(now.x, now.y) * wide, Anchor * wide);
+                block = block ?? new MaterialPropertyBlock();
+                block.SetFloat(Amount, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Whole, Gone, off)));
+                Body.SetPropertyBlock(block);
+            }
         }
 
         // Frees the mesh with its object.
