@@ -11,8 +11,12 @@ from .tools import Tools, VideoError
 _CKPT_RE = re.compile(r"^room_(\d+)\.ply$")
 
 
-def train(tools: Tools, dataset: Path, out_dir: Path, steps: int, on_progress, log) -> Path:
-    """Train a Gaussian-splat room with Brush and return the final `room_<steps>.ply` path."""
+def train(tools: Tools, dataset: Path, out_dir: Path, steps: int, on_progress, log, on_preview=None) -> Path:
+    """Train a Gaussian-splat room with Brush and return the final `room_<steps>.ply` path.
+
+    `on_preview(ply, step)` gets each in-between checkpoint once it is fully written; the file is deleted afterwards.
+    A failing preview never stops the training.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "brush.log"
     cmd = tools.brush + [
@@ -28,8 +32,26 @@ def train(tools: Tools, dataset: Path, out_dir: Path, steps: int, on_progress, l
     ]
 
     best = [0]
+    sizes: dict[Path, int] = {}
+
+    def preview() -> None:
+        for p in sorted(out_dir.glob("room_*.ply")):
+            step = int(_CKPT_RE.match(p.name).group(1)) if _CKPT_RE.match(p.name) else steps
+            if step >= steps:
+                continue
+            size = p.stat().st_size
+            if sizes.get(p) != size:  # still being written: look again at the next tick
+                sizes[p] = size
+                continue
+            try:
+                on_preview(p, step)
+            except Exception as exc:  # noqa: BLE001
+                log(f"No preview at step {step}: {exc}")
+            p.unlink(missing_ok=True)
 
     def tick() -> None:
+        if on_preview:
+            preview()
         highest = 0
         for p in out_dir.glob("room_*.ply"):
             m = _CKPT_RE.match(p.name)

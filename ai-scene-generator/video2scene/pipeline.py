@@ -15,12 +15,13 @@ import unicodedata
 import uuid
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 import paths
 
 from . import brush, colmap, colmapio, light, room
+from . import shots as shots_
+from .splat2project import read_ply
 from .frames import choose
 from .tools import Tools, VideoError, find, kill_all
 
@@ -38,31 +39,6 @@ MISSING = "COLMAP and Brush are not installed. Run desktop-tools\\Get-VideoTools
 def _slug(text: str) -> str:
     text = unicodedata.normalize("NFKD", text.replace("ı", "i")).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:40] or "room"
-
-
-def topdown(xy: np.ndarray, path: Path, line: np.ndarray | None = None, size: int = 640) -> Path:
-    """Picture of points seen from above (or from the thinnest direction); `line` is the walk drawn on top."""
-    mid = np.median(xy, axis=0)
-    span = max(float(np.percentile(np.abs(xy - mid), 98)), 1e-6)
-    to_px = lambda p: ((p - mid) / span * (size * 0.45) + size / 2).astype(int)
-    image = np.zeros((size, size), np.float32)
-    px = to_px(xy)
-    ok = (px >= 0).all(1) & (px < size).all(1)
-    np.add.at(image, (px[ok, 1], px[ok, 0]), 1)
-    image = cv2.GaussianBlur(image, (0, 0), 1.2)
-    image = np.clip(image / max(float(np.percentile(image[image > 0], 99)) if image.any() else 1, 1e-6), 0, 1)
-    picture = cv2.applyColorMap((image ** 0.6 * 255).astype(np.uint8), cv2.COLORMAP_VIRIDIS)
-    if line is not None and len(line) > 1:
-        cv2.polylines(picture, [to_px(line).reshape(-1, 1, 2)], False, (255, 255, 255), 2, cv2.LINE_AA)
-    cv2.imwrite(str(path), picture, [cv2.IMWRITE_JPEG_QUALITY, 90])
-    return path
-
-
-def _sheet(frames: list[Path], path: Path) -> Path:
-    """Six frames spread over the walk, three by two."""
-    picks = [cv2.resize(cv2.imread(str(frames[round(i * (len(frames) - 1) / 5)])), (270, 480)) for i in range(6)]
-    cv2.imwrite(str(path), np.vstack([np.hstack(picks[:3]), np.hstack(picks[3:])]), [cv2.IMWRITE_JPEG_QUALITY, 90])
-    return path
 
 
 def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Path | None = None,
@@ -101,37 +77,46 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
     def begin(n: int) -> None:
         send({"type": "voice", "text": VOICES[n - 1]})
 
-    def stage(n: int, picture: Path) -> None:
+    def picture(n: int, path: Path | None, caption: str = "") -> None:
+        """A picture for the build window that is not the end of a step; `caption` is the fact after "Step n of 5 ·"."""
+        if path:
+            send({"type": "picture", "stage": n, "path": str(path), "caption": caption})
+
+    def stage(n: int, picture: Path, caption: str = "") -> None:
         seconds = round(time.monotonic() - began[0], 1)
         began[0] = time.monotonic()
         spent.append(seconds)
         progress(ENDS[n - 1])
         send({"type": "stage_shot", "stage": n, "name": STAGES[n - 1], "voice": "", "redo": False,
-              "seconds": seconds, "path": str(picture)})
+              "seconds": seconds, "path": str(picture), "caption": caption})
 
     try:
         begin(1)
+        picture(1, shots_.middle_frame(video, shots / "0.jpg"))
         frames = choose(video, work / "frames", FRAMES)
-        stage(1, _sheet(frames, shots / "1.jpg"))
+        stage(1, shots_.sheet(frames, shots / "1.jpg"), f"{len(frames)} frames chosen")
 
         begin(2)
         found = colmap.run(tools, work / "frames", work / "colmap", lambda f: progress(ENDS[0] + (ENDS[1] - ENDS[0]) * f), log)
-        points = colmapio.read_points(found["dataset"] / "sparse" / "points3D.bin")[1]
-        _, centres = colmapio.centres(colmapio.read_images(found["dataset"] / "sparse" / "images.bin"))
+        ids, points = colmapio.read_points(found["dataset"] / "sparse" / "points3D.bin")[:2]
+        views = colmapio.read_images(found["dataset"] / "sparse" / "images.bin")
+        centres = colmapio.centres(views)[1]
         flat = np.linalg.svd(points - points.mean(0), full_matrices=False)[2][:2]  # the two widest directions
-        stage(2, topdown(points @ flat.T, shots / "2.jpg", centres @ flat.T))
+        stage(2, shots_.route(points @ flat.T, centres @ flat.T, shots / "2.jpg"),
+              f"Camera path: {len(views)} of {len(frames)} frames placed")
 
         begin(3)
         light.correct(found["dataset"], log)
-        ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ENDS[1] + (ENDS[2] - ENDS[1]) * f), log)
+        view = shots_.camera(views, found["dataset"] / "sparse" / "cameras.bin", ids, points)  # one viewpoint for every room picture
+        live = lambda ply, step: picture(3, shots_.cloud(read_ply(ply), shots / f"live-{step}.jpg", view),
+                                         f"Room preview, {step:,} of {steps:,} steps")
+        ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ENDS[1] + (ENDS[2] - ENDS[1]) * f), log, live)
         images = sorted((found["dataset"] / "images").glob("*.jpg"))
-        picture = shots / "3.jpg"
-        shutil.copy(images[len(images) // 2], picture)
-        stage(3, picture)
+        stage(3, shots_.cloud(read_ply(ply), shots / "3.jpg", view), "Room built")
 
         begin(4)
         splats, info = room.clean(ply, found["dataset"] / "sparse", log)
-        stage(4, topdown(np.stack([splats["x"], splats["z"]], 1), shots / "4.jpg"))
+        stage(4, shots_.cloud(splats, shots / "4.jpg", shots_.moved(view, info)), "Room cleaned up")
 
         begin(5)
         env_id = f"video-{_slug(title)}-{job_id[:6]}"
@@ -141,7 +126,7 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
         shutil.move(str(made), str(final))
         for part in ("frames", "colmap", "brush"):
             shutil.rmtree(work / part, ignore_errors=True)
-        stage(5, final / "thumbnail.jpg")
+        stage(5, final / "thumbnail.jpg", "Scene ready")
     except VideoError as exc:
         log(f"The files stay in {work} until the next video build.", "ERROR")
         send({"type": "error", "message": str(exc)})

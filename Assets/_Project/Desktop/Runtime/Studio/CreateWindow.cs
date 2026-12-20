@@ -446,17 +446,18 @@ namespace WorkplaceStudio.Desktop
             return "Building a scene";
         }
 
-        static string StageCaption(bool video, int number)
+        static string StageCaption(bool video, int number, string fact = null)
         {
             var names = video ? SceneEngine.VideoStageNames : SceneEngine.StageNames;
             if (number < 1 || number > names.Length) return video ? "Reading the video" : "Reading the photo";
-            return video ? $"Step {number} of {names.Length} · {names[number - 1]}" : $"Layer {number} of {names.Length} · {names[number - 1]}";
+            return video ? $"Step {number} of {names.Length} · {(string.IsNullOrEmpty(fact) ? names[number - 1] : fact)}" : $"Layer {number} of {names.Length} · {names[number - 1]}";
         }
 
         void UpdateBuildingPicture(SceneJob job)
         {
             bool videoJob = job.Mode == "video";
-            SceneStage latest = job.LatestStage > 0 && job.Stages.TryGetValue(job.LatestStage, out var s) ? s : null;
+            SceneStage latest = videoJob && job.Picture != null ? job.Picture
+                : job.LatestStage > 0 && job.Stages.TryGetValue(job.LatestStage, out var s) ? s : null;
             if (latest?.ImagePath != null && File.Exists(latest.ImagePath))
             {
                 string key = latest.ImagePath + "|" + latest.Redone + "|" + latest.Seconds;
@@ -470,7 +471,7 @@ namespace WorkplaceStudio.Desktop
                         buildingImageKey = key;
                     }
                 }
-                ShowPicture(buildingTexture ?? preview, StageCaption(videoJob, latest.Number), "");
+                ShowPicture(buildingTexture ?? preview, StageCaption(videoJob, latest.Number, latest.Caption), "");
                 return;
             }
             if (videoJob)

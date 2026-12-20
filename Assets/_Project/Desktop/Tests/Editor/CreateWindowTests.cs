@@ -428,6 +428,18 @@ namespace WorkplaceStudio.Tests
             }
         }
 
+        [Test] public void VideoPictureEventsKeepTheNewestPictureAndItsCaption()
+        {
+            var job = new SceneJob();
+            job.Apply("{\"type\":\"started\",\"job_id\":\"a\",\"mode\":\"video\"}");
+            job.Apply("{\"type\":\"picture\",\"stage\":3,\"path\":\"live.jpg\",\"caption\":\"Room preview, 6,000 of 15,000 steps\"}");
+            Assert.That(job.Picture.Caption, Is.EqualTo("Room preview, 6,000 of 15,000 steps"));
+            Assert.That(job.Stages.Count, Is.EqualTo(0), "a preview must not finish the step");
+            job.Apply("{\"type\":\"stage_shot\",\"stage\":3,\"path\":\"built.jpg\",\"caption\":\"Room built\"}");
+            Assert.That((job.Picture.ImagePath, job.Picture.Caption), Is.EqualTo(("built.jpg", "Room built")));
+            Assert.That(job.Stages.ContainsKey(3), Is.True);
+        }
+
         [Test] public void VideoJobShowsFiveSteps()
         {
             var editorWin = ScriptableObject.CreateInstance<InputGateTestWindow>();

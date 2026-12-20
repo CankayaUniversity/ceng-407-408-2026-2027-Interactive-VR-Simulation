@@ -813,6 +813,7 @@ namespace WorkplaceStudio.Desktop
                 sceneJob = new SceneJob { Mode = "video", Title = "Student room", Progress = .5, LatestStage = 2, Started = DateTime.Now.AddMinutes(-5) };
                 sceneJob.Stages[1] = new SceneStage { Number = 1, Name = "Choosing frames", Seconds = 12 };
                 sceneJob.Stages[2] = new SceneStage { Number = 2, Name = "Finding the camera path", Seconds = 341 };
+                sceneJob.Picture = new SceneStage { Number = 3, Caption = "Room preview, 7,500 of 15,000 steps", ImagePath = Path.Combine(StudioPaths.Thumbnails, "nursing-skills-room.jpg") };
                 buildLink.Focus();
                 using (var videoEvt = NavigationSubmitEvent.GetPooled()) buildLink.SendEvent(videoEvt);
                 yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);

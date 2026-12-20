@@ -104,7 +104,7 @@ namespace WorkplaceStudio.Core
 
     public sealed class SceneStage
     {
-        public int Number; public string Name, Voice, ImagePath; public bool Redone; public double Seconds;
+        public int Number; public string Name, Voice, ImagePath, Caption; public bool Redone; public double Seconds;
     }
 
     // Everything Studio shows about one running photo-to-scene job, built from the engine's events.
@@ -117,6 +117,7 @@ namespace WorkplaceStudio.Core
         public double Progress;
         public bool Finished, Succeeded;
         public int LatestStage;
+        public SceneStage Picture;                                 // video: the newest picture (a step's result or a live preview) with its caption
         public readonly SortedDictionary<int, SceneStage> Stages = new SortedDictionary<int, SceneStage>();
         public readonly List<string> Log = new List<string>();
         public DateTime Started = DateTime.Now;
@@ -136,12 +137,14 @@ namespace WorkplaceStudio.Core
                 case "log": AddLog((string)e["tag"] ?? "", (string)e["text"] ?? ""); break;
                 case "voice": Voice = (string)e["text"] ?? Voice; break;
                 case "analysis": Title = (string)e["title_tr"] ?? Title; Summary = (string)e["summary_tr"] ?? Summary; break;
+                case "picture": SetPicture(e); break;
                 case "stage_shot":
                 {
                     int n = (int?)e["stage"] ?? 0; if (n < 1 || n > 7) break;
                     Stages[n] = new SceneStage { Number = n, Name = (string)e["name"], Voice = (string)e["voice"] ?? "",
                         ImagePath = (string)e["path"], Redone = (bool?)e["redo"] ?? false, Seconds = (double?)e["seconds"] ?? 0 };
                     LatestStage = n; if (!string.IsNullOrWhiteSpace(Stages[n].Voice)) Voice = Stages[n].Voice;
+                    if (Mode == "video") SetPicture(e);
                     break;
                 }
                 case "result":
@@ -158,6 +161,12 @@ namespace WorkplaceStudio.Core
         {
             Finished = true;
             if (!Succeeded && Error == null) Error = $"The scene engine stopped (exit code {code}).";
+        }
+
+        void SetPicture(JObject e)
+        {
+            int n = (int?)e["stage"] ?? 0;
+            Picture = new SceneStage { Number = n, ImagePath = (string)e["path"], Caption = (string)e["caption"] ?? "", Seconds = (double?)e["seconds"] ?? 0 };
         }
 
         void AddLog(string tag, string text)

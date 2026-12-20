@@ -52,6 +52,23 @@ def read_images(path: Path) -> dict[int, dict]:
     return out
 
 
+_CAMERA_PARAMS = {0: 3, 1: 4, 2: 4, 3: 5, 4: 8}  # COLMAP camera models SIMPLE_PINHOLE .. OPENCV
+
+
+def read_camera(path: Path, camera_id: int) -> tuple[int, int, float]:
+    """Read `cameras.bin` and return `(width, height, focal length in pixels)` of one camera."""
+    data = path.read_bytes()
+    offset = 8
+    for _ in range(struct.unpack_from("<Q", data, 0)[0]):
+        cid, model, w, h = struct.unpack_from("<IiQQ", data, offset)
+        offset += 24
+        count = _CAMERA_PARAMS[model]
+        if cid == camera_id:
+            return int(w), int(h), float(struct.unpack_from("<d", data, offset)[0])
+        offset += 8 * count
+    raise KeyError(camera_id)
+
+
 def read_points(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Read `points3D.bin` returning `(ids, xyz, error, track_length)`, skipping per-point track entries."""
     data = path.read_bytes()
