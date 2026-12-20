@@ -7,7 +7,7 @@ using System.Text;
 
 namespace WorkplaceStudio.Core
 {
-    public enum SceneKind { Team, Atelier, Fast, Imported }
+    public enum SceneKind { Team, Atelier, Fast, Imported, Captured }
 
     // One scene in the strip and the library: a team scene from the catalogue or a saved project folder.
     public sealed class SceneEntry
@@ -56,6 +56,7 @@ namespace WorkplaceStudio.Core
 
         public static SceneKind KindOf(TrainingProject project, SceneBuildRecord record, ISet<string> teamIds)
         {
+            if (project?.splatFile != null) return SceneKind.Captured;
             if (record?.mode == "atelier") return SceneKind.Atelier;
             if (record?.mode == "fast") return SceneKind.Fast;
             var author = project?.attribution?.author ?? "";
@@ -77,11 +78,13 @@ namespace WorkplaceStudio.Core
         }
 
         // The library's two lines under a scene: "Detailed · v2 · 12 points · 4 areas" (a saved copy of a team scene is
-        // "Team · copy", one that cannot be read "Needs repair") and "opened 2 h ago" or "never opened".
+        // "Team · copy", a splat room without points only "Captured room", one that cannot be read "Needs repair") and
+        // "opened 2 h ago" or "never opened".
         public static string Details(SceneEntry entry)
         {
             if (entry.Problem != null) return "Needs repair";
             var kind = KindText(entry) + (entry.Version > 1 ? " · v" + entry.Version : "");
+            if (entry.Kind == SceneKind.Captured && entry.Points == 0 && entry.Areas == 0) return kind;
             return kind + " · " + Count(entry.Points, "point") + " · " + Count(entry.Areas, "area");
         }
 
@@ -95,6 +98,7 @@ namespace WorkplaceStudio.Core
                 case SceneKind.Team: return entry.IsUserScene ? "Team · copy" : "Team";
                 case SceneKind.Atelier: return "Detailed";
                 case SceneKind.Fast: return "Quick";
+                case SceneKind.Captured: return "Captured room";
                 default: return "Imported";
             }
         }

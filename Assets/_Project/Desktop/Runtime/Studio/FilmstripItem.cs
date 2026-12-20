@@ -272,6 +272,7 @@ namespace WorkplaceStudio.Desktop
         public static string Meta(SceneEntry entry)
         {
             if (entry.Problem != null) return "Needs repair";
+            if (entry.Kind == SceneKind.Captured && entry.Points == 0) return SceneLibrary.KindText(entry);
             return SceneLibrary.KindText(entry) + " · " + entry.Points + (entry.Points == 1 ? " point" : " points");
         }
     }

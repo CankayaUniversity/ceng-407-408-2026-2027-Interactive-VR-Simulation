@@ -280,6 +280,9 @@ static partial class Program
             Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Team, Folder = @"C:\p\copy", Points = 7, Areas = 7 }) == "Team · copy · 7 points · 7 areas");
             Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Fast, Folder = @"C:\p\b", Problem = "Needs repair: the model file is missing" }) == "Needs repair");
             Check(SceneLibrary.KindText(new SceneEntry { Kind = SceneKind.Imported, Folder = @"C:\p\c" }) == "Imported");
+            Check(SceneLibrary.KindOf(new TrainingProject { splatFile = "assets/a.ply" }, null, null) == SceneKind.Captured);
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"C:\p\d" }) == "Captured room");
+            Check(SceneLibrary.Details(new SceneEntry { Kind = SceneKind.Captured, Folder = @"C:\p\d", Points = 2, Areas = 1 }) == "Captured room · 2 points · 1 area");
         });
     }
 
