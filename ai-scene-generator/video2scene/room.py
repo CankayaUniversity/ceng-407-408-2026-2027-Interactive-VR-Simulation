@@ -6,14 +6,14 @@ costs about 5 dB); a tidy subset feeds only the collider and the start view. See
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
 from . import colmapio, splat2project as s2p
 
-HEIGHT = 2.6      # floor to ceiling, metres
+PHONE = 1.5       # how high people hold a phone when they film, metres: gives the room its size (1.52 in a measured room)
+HEIGHT = 2.6      # usual ceiling: splats far above it count as stray
 EYE = 1.6
 MAX_SPLATS = 1_500_000  # measured on a real room: 1.5 M keeps the raw quality, 1.2 M costs 0.5 dB
 
@@ -23,11 +23,13 @@ def clean(ply: Path, sparse_dir: Path, log) -> tuple[dict, dict]:
     images = colmapio.read_images(sparse_dir / "images.bin")
     centres = colmapio.centres(images)[1]
     rot = np.stack([colmapio.rotation(images[i]["q"]) for n, i in sorted((v["name"], k) for k, v in images.items())])
-    up = -rot[:, 1].mean(0)  # COLMAP's camera y axis points down
-    args = SimpleNamespace(up=f"{up[0]},{up[1]},{up[2]}", flip_up=False, min_alpha=s2p.MIN_ALPHA, room_height=HEIGHT,
-                           max_splats=MAX_SPLATS)
-    splats, info = s2p.process(s2p.read_ply(ply), args)
-    log(f"Room: {len(splats['x'])} splats, {int(info['tidy_mask'].sum())} of them tidy. {info['method']}.")
+    # A phone is held with little roll, so up is at right angles to every camera's x axis. The camera y axes (COLMAP's point
+    # down) are several degrees off, because people look down more than up: they only decide where the x axes leave it open.
+    x, down = rot[:, 0], rot[:, 1].mean(0) / np.linalg.norm(rot[:, 1].mean(0))
+    up = np.linalg.eigh(x.T @ x / len(x) + 0.01 * (np.eye(3) - np.outer(down, down)))[1][:, 0]
+    up *= -np.sign(up @ down)
+    splats, info = s2p.process(s2p.read_ply(ply), up, centres, PHONE, HEIGHT, MAX_SPLATS)
+    log(f"Room: {len(splats['x'])} splats, {int(info['tidy_mask'].sum())} of them tidy, scale {info['scale']:.3f}.")
     r, scale, t = np.array(info["R"]), info["scale"], np.array(info["t"])
     info["walk"] = [(scale * (r @ c + t), r @ rot[k][2]) for k, c in enumerate(centres)]  # camera z axis = view direction
     return splats, info
@@ -53,10 +55,10 @@ def write(splats: dict, info: dict, title: str, env_id: str, out_dir: Path, fram
     """Writes the project folder `out_dir` (project.json, assets, thumbnail.jpg) and checks it. Returns `out_dir`."""
     tidy = {k: v[info["tidy_mask"]] for k, v in splats.items()}
     collider = s2p.voxel_collider(tidy, 0.1, HEIGHT)
-    extra = {"alignment": {k: v for k, v in info.items() if k not in ("tidy_mask", "walk")}, "room_height_target": HEIGHT,
+    extra = {"alignment": {k: v for k, v in info.items() if k not in ("tidy_mask", "walk")}, "phone_height": PHONE,
              "sh_degree": 0}
     s2p.write_project(out_dir, title, env_id, splats, collider, _view(info, tidy), extra)
-    s2p.self_check(out_dir, len(splats["x"]), HEIGHT, MAX_SPLATS)
+    s2p.self_check(out_dir, len(splats["x"]), MAX_SPLATS)
     picture = cv2.imread(str(frame))
     h, w = picture.shape[:2]
     kh, kw = min(h, round(w * 0.625)), min(w, round(h * 1.6))  # the thumbnail is 16:10

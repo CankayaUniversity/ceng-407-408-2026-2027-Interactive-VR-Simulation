@@ -582,7 +582,7 @@ namespace WorkplaceStudio.Desktop
             if (showTray)
             {
                 trayHint.text = videoMode
-                    ? "MP4 or MOV, 30 to 120 seconds, one slow walk around the room."
+                    ? "MP4 or MOV, 30 to 120 seconds, one slow walk around the room with the floor in view."
                     : "JPG or PNG photo. Drop it anywhere on this window.";
                 countLabel.style.display = DisplayStyle.Flex;
                 countLabel.text = hasInvalid ? (hasValid ? "1 of 1 usable" : "0 of 1 usable") : "1 of 1";
@@ -590,7 +590,7 @@ namespace WorkplaceStudio.Desktop
             else
             {
                 trayHint.text = videoMode
-                    ? "MP4 or MOV, 30 to 120 seconds, one slow walk around the room."
+                    ? "MP4 or MOV, 30 to 120 seconds, one slow walk around the room with the floor in view."
                     : "JPG or PNG photo. A clear, well-lit view of one room works best.";
                 countLabel.style.display = DisplayStyle.None;
             }

@@ -8,10 +8,13 @@ import hashlib, json, math, re, struct
 from pathlib import Path
 import numpy as np
 
+from .tools import VideoError
+
 SPLAT_FIELDS = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
                 "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
 MAX_TRIANGLES = 200_000
 MIN_ALPHA = 0.005  # Brush MCMC scenes keep ~90 % of splats below alpha 0.2: opacity adds up over many splats
+NO_FLOOR = "The floor could not be found, so the size of the room is not known. Film again and keep the floor in view on the whole walk."
 _NP = {"float": "<f4", "float32": "<f4", "double": "<f8", "uchar": "u1", "uint8": "u1", "char": "i1", "short": "<i2",
        "ushort": "<u2", "int": "<i4", "uint": "<u4", "int32": "<i4", "uint32": "<u4"}
 
@@ -107,70 +110,47 @@ def sigmoid(x):
 
 
 # ---------------------------------------------------------------- alignment
-def weighted_sample(P, w, rng, n=300_000):
-    """Analysis sample drawn in proportion to solidity (alpha * area): wispy transparent splats say little about walls."""
-    i = rng.choice(len(P), min(len(P), n), replace=False, p=w / w.sum())
-    sub = P[i]
-    d = np.linalg.norm(sub - np.median(sub, axis=0), axis=1)
-    return sub[d <= np.quantile(d, 0.9)]
+def find_floor(s, up, walk):
+    """(up, height of the floor along it), from a rough `up` and the places the phone was at.
 
-
-def find_up(P, w, rng):
-    """Up = the direction along which the (opacity weighted) splats pile up in one thin slab: a floor or ceiling.
-    Coarse search over 3000 directions, then refinement by a plane fit to the densest slab."""
-    sub = weighted_sample(P, w, rng, 200_000)
-    n = 3000
-    i = np.arange(n) + 0.5
-    phi, th = np.arccos(1 - i / n), np.pi * (1 + 5 ** 0.5) * i
-    dirs = np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
-    score = np.empty(n)
-    for k, u in enumerate(dirs):
-        h = sub @ u
-        hist, _ = np.histogram(h, bins=100, range=tuple(np.quantile(h, [0.02, 0.98])))
-        score[k] = hist.max()
-    up = dirs[score.argmax()]
-    c = sub.mean(axis=0)
-    for _ in range(3):
-        h = (sub - c) @ up
-        hist, edges = np.histogram(h, bins=200)
-        peak = edges[hist.argmax()]
-        band = np.abs(h - peak) < (edges[-1] - edges[0]) * 0.02
-        if band.sum() < 100:
+    The floor is the lowest level below the phone that flat splats cover widely. The widest level can be a bed or a desk,
+    and a phone video hardly shows the ceiling. The plane of the floor then corrects `up`."""
+    P = np.stack([s["x"], s["y"], s["z"]], 1).astype(np.float64)
+    size = np.exp(np.stack([s["scale_0"], s["scale_1"], s["scale_2"]], 1))
+    normal = quat_to_mat(np.stack([s["rot_0"], s["rot_1"], s["rot_2"], s["rot_3"]], 1).astype(np.float64))[np.arange(len(P)), :, size.argmin(1)]
+    size.sort(axis=1)
+    flat = (size[:, 0] < 0.4 * size[:, 1]) & (sigmoid(s["opacity"]) > 0.3)
+    P, normal, mid, rough = P[flat], normal[flat], np.median(walk, axis=0), up
+    for _ in range(4):
+        across = rot_between(up, np.array([0.0, 1.0, 0.0]))[[0, 2]]
+        reach = np.quantile(np.linalg.norm((walk - mid) @ across.T, axis=1), 0.9)  # the walk gives the unit: no metres yet
+        depth = np.median(walk @ up) - P @ up
+        lying = (np.abs(normal @ up) > 0.9) & (depth > 0) & (depth < 20 * reach)
+        if lying.sum() < 100:
+            raise VideoError(NO_FLOOR)
+        level = np.floor(depth[lying] / (reach / 50))
+        cells = np.floor((P[lying] - mid) @ across.T / (reach / 15))
+        covered = np.bincount(np.unique(np.column_stack([level, cells]), axis=0)[:, 0].astype(int))
+        covered = np.convolve(covered, np.ones(3) / 3, mode="same")
+        k = np.flatnonzero(covered >= 0.4 * covered.max())[-1]
+        while k and covered[k - 1] > covered[k]:
+            k -= 1
+        floor = lying & (np.abs(depth - (k + 0.5) * reach / 50) < 1.5 * reach / 50)
+        plane = np.linalg.eigh(np.cov((P[floor] - P[floor].mean(0)).T))[1][:, 0]
+        plane *= np.sign(plane @ up)
+        if plane @ rough < math.cos(math.radians(8)):  # a strip of floor does not say how the room stands
             break
-        pts = sub[band]
-        _, vv = np.linalg.eigh(np.cov((pts - pts.mean(axis=0)).T))
-        nrm = vv[:, 0]
-        up = nrm if nrm @ up > 0 else -nrm
-    return up / np.linalg.norm(up)
+        up = plane
+    return up, float(np.median(P[floor] @ up))
 
 
-def floor_ceiling(h, w):
-    """Return (floor, ceiling) heights from two dominant histogram peaks, or None."""
-    lo, hi = np.quantile(h, [0.01, 0.99])
-    span = hi - lo
-    if span <= 0:
-        return None
-    hist, edges = np.histogram(h, bins=100, range=(lo, hi), weights=w)
-    hist = np.convolve(hist, np.ones(3) / 3, mode="same")
-    mid = (edges[:-1] + edges[1:]) / 2
-    first = int(hist.argmax())
-    far = np.abs(mid - mid[first]) > 0.35 * span
-    if not far.any():
-        return None
-    second = int(np.where(far, hist, -1).argmax())
-    if hist[second] < 0.15 * hist[first]:
-        return None
-    a, b = sorted([mid[first], mid[second]])
-    # refine to the centre of mass of each peak
-    def refine(p):
-        m = np.abs(h - p) < 0.02 * span
-        return float(np.median(h[m])) if m.sum() > 20 else float(p)
-    return refine(a), refine(b), (hist[first] if mid[first] == a else hist[second]), (hist[second] if mid[second] == b else hist[first])
+def yaw_from_walls(xz, alpha):
+    """Angle that makes wall directions axis-aligned: minimum entropy of both marginals, over the middle of the room.
 
-
-def yaw_from_walls(xz, w):
-    """Angle that makes wall directions axis-aligned: minimum entropy of both marginals."""
-    sub = xz[np.random.default_rng(1).choice(len(xz), min(len(xz), 200_000), replace=False, p=w / w.sum())]
+    Weighted with alpha alone: with the area too, the big soft splats around the room drown the walls."""
+    sub = xz[np.random.default_rng(1).choice(len(xz), min(len(xz), 200_000), replace=False, p=alpha / alpha.sum())]
+    lo, hi = np.quantile(sub, [0.05, 0.95], axis=0)
+    sub, half = sub - (lo + hi) / 2, 0.6 * (hi - lo).max()
     best, best_e = 0.0, 1e9
     for deg in range(0, 90):
         t = math.radians(deg)
@@ -178,7 +158,7 @@ def yaw_from_walls(xz, w):
         u, w = sub[:, 0] * c - sub[:, 1] * s, sub[:, 0] * s + sub[:, 1] * c
         e = 0.0
         for a in (u, w):
-            hist, _ = np.histogram(a, bins=150)
+            hist, _ = np.histogram(a, bins=150, range=(-half, half))
             p = hist[hist > 0] / hist.sum()
             e -= float((p * np.log(p)).sum())
         if e < best_e:
@@ -186,31 +166,14 @@ def yaw_from_walls(xz, w):
     return best
 
 
-def align(s, w, args, rng):
+def align(s, up, walk, phone_height):
+    """(R, scale, t, info) with world = scale * (R p + t): Y up, floor at 0, walls along X and Z, metres."""
     P = np.stack([s["x"], s["y"], s["z"]], axis=1).astype(np.float64)
-    info = {}
-    up = np.array([float(v) for v in args.up.split(",")]) if args.up else find_up(P, w, rng)
-    up = up / np.linalg.norm(up)
-    if args.flip_up:
-        up = -up
-    h = P @ up
-    fc = floor_ceiling(h, w)
-    if fc is None:
-        lo, hi = np.quantile(h, [0.01, 0.99])
-        floor_h, ceil_h, note = lo, hi, "no two clear floor/ceiling peaks: used the 1st and 99th height percentile"
-    else:
-        floor_h, ceil_h, mf, mc = fc
-        note = "floor and ceiling from the two dominant height peaks"
-        # the floor is the heavier peak (furniture and people stand on it); override with --flip-up
-        if not args.up and mc > mf * 1.0:
-            up, h = -up, -h
-            floor_h, ceil_h = -ceil_h, -floor_h
-            note += " (heavier peak taken as floor)"
-    scale = args.room_height / max(ceil_h - floor_h, 1e-9)
-    info.update(method=note, source_room_height=float(ceil_h - floor_h), scale=float(scale), up_source=up.tolist())
+    up, floor = find_floor(s, up, walk)
+    scale = phone_height / (np.median(walk @ up) - floor)
     R_up = rot_between(up, np.array([0.0, 1.0, 0.0]))
     Q = P @ R_up.T
-    yaw = yaw_from_walls(Q[:, [0, 2]], w)
+    yaw = yaw_from_walls(Q[:, [0, 2]], sigmoid(s["opacity"]))
     c, sn = math.cos(yaw), math.sin(yaw)
     R_yaw = np.array([[c, 0, -sn], [0, 1, 0], [sn, 0, c]])  # rotation about +Y
     R = R_yaw @ R_up
@@ -218,36 +181,31 @@ def align(s, w, args, rng):
     lo = np.quantile(Q[:, [0, 2]], 0.02, axis=0)
     hi = np.quantile(Q[:, [0, 2]], 0.98, axis=0)
     centre = (lo + hi) / 2
-    floor_y = float(floor_h)  # height along up equals world y before translation (R_up preserves it)
-    t = np.array([-centre[0], -floor_y, -centre[1]])
-    # world = scale * (R p + t)
-    info["yaw_degrees"] = math.degrees(yaw)
-    return R, scale, t, info
+    t = np.array([-centre[0], -floor, -centre[1]])  # the height along up is world y: R_up preserves it
+    return R, scale, t, {"scale": float(scale), "up_source": up.tolist(), "yaw_degrees": math.degrees(yaw)}
 
 
 # ---------------------------------------------------------------- clean + transform
-def process(s, args):
-    rng = np.random.default_rng(7)
+def process(s, up, walk, phone_height, room_height, max_splats):
     n0 = len(s["x"])
     alpha = sigmoid(s["opacity"])
     finite = np.ones(n0, bool)
     for k in SPLAT_FIELDS:
         finite &= np.isfinite(s[k])
-    ok = finite & (alpha >= args.min_alpha)
+    ok = finite & (alpha >= MIN_ALPHA)
     ok &= (np.exp(s["scale_0"]) < 1e3) & (np.exp(s["scale_1"]) < 1e3) & (np.exp(s["scale_2"]) < 1e3)
     s = {k: v[ok] for k, v in s.items()}
     log(f"read {n0}, kept {len(s['x'])} after finite/alpha filter")
-    sc0 = np.exp(np.stack([s["scale_0"], s["scale_1"], s["scale_2"]], 1))
-    sc0.sort(axis=1)
-    weight = sigmoid(s["opacity"]) * sc0[:, 1] * sc0[:, 2] + 1e-12
-    R, scale, t, info = align(s, weight, args, rng)
+    R, scale, t, info = align(s, up, walk, phone_height)
     P = np.stack([s["x"], s["y"], s["z"]], axis=1).astype(np.float64)
     W = scale * (P @ R.T + t)
+    if (W[:, 1] < -0.3).mean() > 0.2:  # a real room has about 2 % there
+        raise VideoError(NO_FLOOR)
     # far outliers: beyond the 0.5th..99.5th percentile box extended by 40 % of its size
     lo, hi = np.quantile(W, [0.005, 0.995], axis=0)
     pad = 0.4 * (hi - lo)
     inside = np.all((W >= lo - pad) & (W <= hi + pad), axis=1)
-    inside &= (W[:, 1] > -0.3) & (W[:, 1] < args.room_height * 1.25)  # nothing below the floor or far above the ceiling
+    inside &= (W[:, 1] > -0.3) & (W[:, 1] < room_height * 1.25)  # nothing below the floor or far above the ceiling
     log(f"outlier filter: {(~inside).sum()} splats outside the tidy box")
     # draw every splat (big soft splats behind walls carry the picture); the tidy set only feeds collider and start view
     draw = (np.abs(W) < 1e4).all(axis=1)
@@ -261,11 +219,11 @@ def process(s, args):
         s[k] = (s[k] + np.float32(math.log(scale))).astype(np.float32)
     s["x"], s["y"], s["z"] = (W[:, i].astype(np.float32) for i in range(3))
     # limit count: largest alpha * area first
-    if len(W) > args.max_splats:
+    if len(W) > max_splats:
         sc = np.exp(np.stack([s["scale_0"], s["scale_1"], s["scale_2"]], 1))
         sc.sort(axis=1)
         score = sigmoid(s["opacity"]) * sc[:, 1] * sc[:, 2]
-        top = np.argpartition(-score, args.max_splats - 1)[:args.max_splats]
+        top = np.argpartition(-score, max_splats - 1)[:max_splats]
         top.sort()
         s = {k: v[top] for k, v in s.items()}
         inside = inside[top]
@@ -496,7 +454,7 @@ def write_project(out, title, env_id, s, collider, overview, extra):
     return project
 
 
-def self_check(out, expect_count, room_height, max_splats, qt=0.05):
+def self_check(out, expect_count, max_splats):
     out = Path(out)
     p = json.loads((out / "project.json").read_text(encoding="utf-8"))
     ply, glb = out / p["splatFile"], out / p["modelFile"]
@@ -509,13 +467,9 @@ def self_check(out, expect_count, room_height, max_splats, qt=0.05):
         assert np.isfinite(s[k]).all(), f"non-finite {k}"
     q = np.stack([s["rot_0"], s["rot_1"], s["rot_2"], s["rot_3"]], 1)
     assert np.allclose(np.linalg.norm(q, axis=1), 1, atol=1e-3), "quaternions not unit"
-    y = s["y"]
-    lo, hi = np.quantile(y, [qt, 1 - qt])
-    assert lo > -0.35, f"floor not at y=0 (1st percentile {lo:.2f})"
-    assert 0.5 * room_height < hi < 1.8 * room_height, f"height {hi:.2f} not plausible for room height {room_height}"
     verts, tris, gmin, gmax = read_glb_counts(glb)
     assert 0 < tris < MAX_TRIANGLES, f"triangles {tris}"
     ov = p["overview"]
     assert ov["position"][0] > gmin[0] and ov["position"][0] < gmax[0] and ov["position"][2] > gmin[2] and ov["position"][2] < gmax[2], "start camera outside the room"
     return {"splats": n, "triangles": tris, "ply_bytes": ply.stat().st_size, "glb_bytes": glb.stat().st_size,
-            "y_1_99_percentile": [float(lo), float(hi)], "bounds_xz": [[float(s['x'].min()), float(s['x'].max())], [float(s['z'].min()), float(s['z'].max())]]}
+            "bounds_xz": [[float(s['x'].min()), float(s['x'].max())], [float(s['z'].min()), float(s['z'].max())]]}

@@ -141,7 +141,7 @@ Dryrun saves each built scene in `<Projects folder>\<scene id>\` with `project.j
 
 A captured room looks like the real room, because it is built from the frames of the video and not modelled. Everything runs on this computer: Claude is not used and the video is not sent anywhere.
 
-1. Film one room with a phone: 30 to 120 seconds, one slow walk around the room, lights on. Hold the phone steady and do not turn on the spot.
+1. Film one room with a phone: 30 to 120 seconds, one slow walk around the room, lights on. Hold the phone steady at chest height, keep the floor in view, and do not turn on the spot.
 2. Open **Create** and choose **Video** at the top, or drop an MP4 or MOV file onto the window.
 3. Optional: type a **Name**. Without one, the room is called `Captured room`.
 4. Click **Create scene**. The build takes about 25 minutes and keeps the graphics card busy.
@@ -149,7 +149,7 @@ A captured room looks like the real room, because it is built from the frames of
 
 The build has five steps: `Choosing frames`, `Finding the camera path`, `Building the room`, `Cleaning up`, and `Making the scene`. If the camera path cannot be found, film again more slowly and keep the walls and furniture in view.
 
-You can walk in a captured room, add points and trainings to it, rename it, and delete it. **Revise**, **Rebuild**, and **Watch build** are not offered, because they work from a photo. The room keeps its real size only approximately: Dryrun assumes a ceiling height of 2.6 m. Mirrors and large windows can look wrong.
+You can walk in a captured room, add points and trainings to it, rename it, and delete it. **Revise**, **Rebuild**, and **Watch build** are not offered, because they work from a photo. The room keeps its real size only approximately: Dryrun assumes that you held the phone 1.5 m above the floor. Mirrors and large windows can look wrong.
 
 If Create says `The video tools were not found.`, run `desktop-tools\Get-VideoTools.ps1` once ([The scene engine](#the-scene-engine)).
 

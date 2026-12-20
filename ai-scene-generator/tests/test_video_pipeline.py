@@ -74,6 +74,13 @@ class PipelineTests(unittest.TestCase):
         for part in ("frames", "colmap", "brush"):
             self.assertFalse((work / part).exists(), part)
 
+    def test_size_comes_from_the_phone_height(self):
+        # The fake room is in metres and its phone is at 1.5 m. Its bed is wider than its floor and it has no ceiling.
+        self.assertEqual(self.go(), 0)
+        made = json.loads((Path(self.events[-1]["studio_dir"]) / "conversion.json").read_text(encoding="utf-8"))["alignment"]
+        self.assertAlmostEqual(made["scale"], 1.0, delta=0.02)
+        self.assertAlmostEqual(made["t"][1], 0.0, delta=0.03)
+
     def test_empty_title_gets_default_name(self):
         self.assertEqual(self.go(title="  "), 0)
         self.assertEqual(self.events[-1]["title"], "Captured room")

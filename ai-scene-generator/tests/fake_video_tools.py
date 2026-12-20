@@ -320,10 +320,18 @@ def _run_brush(argv: list[str]) -> int:
 
     rng = np.random.default_rng(7)
     xyz = _box_points(3000, rng)
+    thin = np.where(np.isin(np.abs(xyz[:, 0]), 2.0), 0, np.where(np.isin(np.abs(xyz[:, 1]), 1.5), 1, 2))
+    # What real videos do: hardly any ceiling, a bed that covers more than the floor does, soft splats far above the room.
+    ceiling = np.flatnonzero(xyz[:, 2] == 2.6)
+    bed, far = ceiling[: len(ceiling) // 2], ceiling[len(ceiling) // 2:]
+    bed = np.concatenate([bed, np.flatnonzero(thin == 1)])
+    xyz[bed], thin[bed] = np.column_stack([rng.uniform(-1.9, 1.0, len(bed)), rng.uniform(-1.4, 1.4, len(bed)), np.full(len(bed), 0.6)]), 2
+    xyz[far, 2] = rng.uniform(4.0, 12.0, len(far))
     splats = np.zeros((3000, 14), dtype=np.float32)
     splats[:, :3] = xyz.astype(np.float32)
     splats[:, 6] = 2.0
     splats[:, 7:10] = math.log(0.03)
+    splats[np.arange(3000), 7 + thin] = math.log(0.003)
     splats[:, 10] = 1.0
 
     steps_to_write = list(range(export_every, total_steps + 1, export_every))
