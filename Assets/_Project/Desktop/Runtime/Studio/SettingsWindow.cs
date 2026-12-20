@@ -218,7 +218,7 @@ namespace WorkplaceStudio.Desktop
             if (aiDirectorRow == null || aboutAiDirector == null) return;
             string director = !string.IsNullOrEmpty(state.AiDirector)
                 ? state.AiDirector
-                : PikoAiConfig.HasStoredKey(PikoAiConfig.ConfigFilePath) ? "Gemini" : null;
+                : PikoAiConfig.HasStoredKey() ? "Gemini" : null;
             aiDirectorRow.style.display = string.IsNullOrEmpty(director) ? DisplayStyle.None : DisplayStyle.Flex;
             aboutAiDirector.text = director ?? "";
         }
@@ -241,15 +241,17 @@ namespace WorkplaceStudio.Desktop
 
         void RemoveKey()
         {
-            var old = PikoAiConfig.StoredKey(PikoAiConfig.ConfigFilePath);
+            var old = PikoAiConfig.StoredKey();
             if (string.IsNullOrEmpty(old) || !StoreKey("")) return;
+            if (plainCopyLeft) { host.Notice("Key removed, but a copy remains", "Delete piko-ai.json.bak in the Studio data folder yourself."); return; }
             host.Shell.ShowToast("Key removed.", "Undo", () => StoreKey(old), StudioTheme.UndoSeconds);
         }
 
         // Writes the key (empty removes it), empties the field and tells Piko.
+        bool plainCopyLeft;
         bool StoreKey(string value)
         {
-            try { PikoAiConfig.StoreKey(PikoAiConfig.ConfigFilePath, value); }
+            try { plainCopyLeft = !PikoAiConfig.StoreKey(value); }
             catch (Exception error) { host.Notice("Could not save the key", error.Message); return false; }
             key.value = "";
             UpdateSaveKey();
@@ -276,7 +278,7 @@ namespace WorkplaceStudio.Desktop
 
         void ShowKey()
         {
-            bool stored = PikoAiConfig.HasStoredKey(PikoAiConfig.ConfigFilePath);
+            bool stored = PikoAiConfig.HasStoredKey();
             if (keyStatus != null && string.IsNullOrWhiteSpace(key?.value))
                 keyStatus.text = stored ? KeySaved : PikoAiConfig.KeyFromEnvironment() ? KeyFromEnvironment : NoKey;
             if (removeKey != null) removeKey.style.display = stored ? DisplayStyle.Flex : DisplayStyle.None;

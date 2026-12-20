@@ -1,8 +1,8 @@
 """Stores the API keys (Gemini, Claude) entered in the Settings panel, encrypted for the current Windows user.
 
-Each key is kept outside the project folder (%LOCALAPPDATA%\\SahneAtolyesi\\<provider>_key.bin), so it never ends
+Each key is kept outside the workspace (%LOCALAPPDATA%\\Cengaverler\\Secrets\\<provider>.key), so it never ends
 up in git, a zip of the project or a screenshot of the source. The non-secret choices (which provider, which model)
-sit next to them in settings.json. On Windows it is encrypted with DPAPI
+sit in scene-engine-settings.json under the Studio data folder. On Windows it is encrypted with DPAPI
 (CryptProtectData): only the same Windows account on the same machine can decrypt it. Elsewhere it falls back to
 a file readable only by the owner. The key is never logged and never sent back to the browser.
 """
@@ -14,19 +14,49 @@ import os
 import sys
 from pathlib import Path
 
-DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))) / "SahneAtolyesi"
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import paths  # noqa: E402
+
 PROVIDERS = ("gemini", "claude")
-PREFS = DIR / "settings.json"  # non-secret choices only: provider and model
+
+
+def _check_provider(provider: str) -> str:
+    if provider not in PROVIDERS:
+        raise ValueError(provider)
+    return provider
 
 
 def _file(provider: str) -> Path:
-    if provider not in PROVIDERS:
-        raise ValueError(provider)
-    return DIR / f"{provider}_key.bin"
+    return paths.secrets_dir() / f"{_check_provider(provider)}.key"
 
 
 def _entropy(provider: str) -> bytes:
-    return f"SahneAtolyesi/{provider}-key/v1".encode()
+    return f"Cengaverler/{_check_provider(provider)}-key/v1".encode("utf-8")
+
+
+def _legacy_dir() -> Path:
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    base = Path(local) if local else (Path.home() / ".local" / "share")
+    return base / "SahneAtolyesi"
+
+
+def _legacy_file(provider: str) -> Path:
+    return _legacy_dir() / f"{_check_provider(provider)}_key.bin"
+
+
+def _legacy_entropy(provider: str) -> bytes:
+    return f"SahneAtolyesi/{_check_provider(provider)}-key/v1".encode("utf-8")
+
+
+def _migrated_marker(legacy: Path) -> Path:
+    return legacy.with_name(legacy.name + ".migrated")
+
+
+def _prefs_file() -> Path:
+    return paths.studio_data() / "scene-engine-settings.json"
 
 
 class _Blob(ctypes.Structure):
@@ -51,41 +81,92 @@ def _dpapi(data: bytes, protect: bool, entropy: bytes) -> bytes:
         kernel32.LocalFree(out.pbData)
 
 
+def _write_atomic(path: Path, data: bytes, private: bool = False) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # one name per process: two migrating at once must not share it
+    try:
+        tmp.write_bytes(data)
+        if private and sys.platform != "win32":
+            tmp.chmod(0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def save(provider: str, key: str) -> None:
-    DIR.mkdir(parents=True, exist_ok=True)
-    raw, file = key.encode("utf-8"), _file(provider)
-    file.write_bytes(_dpapi(raw, True, _entropy(provider)) if sys.platform == "win32" else raw)
-    if sys.platform != "win32":
-        file.chmod(0o600)
+    file = _file(provider)
+    raw = key.strip().encode("utf-8")
+    payload = _dpapi(raw, True, _entropy(provider)) if sys.platform == "win32" else raw
+    _write_atomic(file, payload, private=True)
+
+
+def _decrypt(raw: bytes, entropy: bytes) -> str | None:
+    data = _dpapi(raw, False, entropy) if sys.platform == "win32" else raw
+    return data.decode("utf-8") or None
 
 
 def load(provider: str) -> str | None:
     file = _file(provider)
-    if not file.is_file():
+    if file.is_file():
+        try:
+            return _decrypt(file.read_bytes(), _entropy(provider))
+        except Exception:  # another user's file or a corrupt one: treat as no key
+            return None
+    legacy = _legacy_file(provider)
+    marker = _migrated_marker(legacy)
+    if not legacy.is_file() or marker.exists():
         return None
     try:
-        raw = file.read_bytes()
-        return (_dpapi(raw, False, _entropy(provider)) if sys.platform == "win32" else raw).decode("utf-8") or None
-    except Exception:  # another user's file or a corrupt one: treat as no key
+        key = _decrypt(legacy.read_bytes(), _legacy_entropy(provider))
+    except Exception:
         return None
+    if not key or not key.strip():
+        return None
+    cleaned = key.strip()
+    try:
+        save(provider, cleaned)
+        marker.touch()
+    except OSError:  # the key still works this time; migration is tried again on the next load
+        pass
+    return cleaned
 
 
 def delete(provider: str) -> None:
     _file(provider).unlink(missing_ok=True)
+    legacy = _legacy_file(provider)
+    if legacy.is_file():
+        _migrated_marker(legacy).touch()
+
+
+def _migrate_prefs() -> None:
+    new = _prefs_file()
+    if new.is_file():
+        return
+    legacy = _legacy_dir() / "settings.json"
+    marker = _migrated_marker(legacy)
+    if not legacy.is_file() or marker.exists():
+        return
+    try:
+        _write_atomic(new, legacy.read_bytes())
+    except Exception:
+        return
+    marker.touch()
 
 
 def load_prefs() -> dict:
+    _migrate_prefs()
     try:
-        data = json.loads(PREFS.read_text(encoding="utf-8"))
+        data = json.loads(_prefs_file().read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
 
 
 def save_prefs(**changes) -> dict:
+    _migrate_prefs()
     prefs = {**load_prefs(), **changes}
-    DIR.mkdir(parents=True, exist_ok=True)
-    PREFS.write_text(json.dumps(prefs, ensure_ascii=False), encoding="utf-8")
+    _write_atomic(_prefs_file(), json.dumps(prefs, ensure_ascii=False).encode("utf-8"))
     return prefs
 
 

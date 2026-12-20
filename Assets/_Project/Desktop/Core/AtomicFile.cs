@@ -8,8 +8,12 @@ namespace WorkplaceStudio.Core
     // flushed to disk, then swapped in. UTF-8 without a byte order mark.
     public static class AtomicFile
     {
-        public static void WriteAllText(string path, string text)
+        public static void WriteAllText(string path, string text) =>
+            WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text ?? ""));
+
+        public static void WriteAllBytes(string path, byte[] bytes)
         {
+            bytes = bytes ?? Array.Empty<byte>();
             var full = Path.GetFullPath(path);
             var folder = Path.GetDirectoryName(full);
             Directory.CreateDirectory(folder);
@@ -18,7 +22,6 @@ namespace WorkplaceStudio.Core
             {
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    var bytes = new UTF8Encoding(false).GetBytes(text ?? "");
                     stream.Write(bytes, 0, bytes.Length); stream.Flush(true);
                 }
                 if (File.Exists(full)) Replace(temporary, full);

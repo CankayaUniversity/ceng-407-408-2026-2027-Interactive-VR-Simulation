@@ -115,6 +115,9 @@ namespace WorkplaceStudio.Core
         public const string DefaultModel = "gemini-3.5-flash";
         public const string FallbackModel = "gemini-3.5-flash-lite";
         public static readonly string[] SupportedModels = { DefaultModel, FallbackModel };
+        const string Provider = "gemini";
+
+        public static ISecretStore Secrets;
 
         public string apiKey = "";
         public string model = DefaultModel;
@@ -132,37 +135,85 @@ namespace WorkplaceStudio.Core
 
         public static PikoAiConfig Load() => Load(ConfigFilePath);
 
-        // The key typed in Settings wins; otherwise GEMINI_API_KEY or PIKO_API_KEY is used. A key from the
-        // environment is only held in memory and never written to the file.
+        // The key in the secret store wins; otherwise GEMINI_API_KEY or PIKO_API_KEY is used. A key from the
+        // environment is only held in memory and never written anywhere.
         public static PikoAiConfig Load(string file)
         {
-            var config = ReadStored(file, out bool hadFile);
+            Migrate(file);
+            var config = ReadModel(file, out bool hadFile);
             config.model = NormalizeModel(config.model, out bool migrated);
             if (hadFile && migrated)
             {
-                try { Write(file, config); } catch { }
+                try { WriteModel(file, config.model); } catch { }
             }
-            if (string.IsNullOrWhiteSpace(config.apiKey))
+            var key = StoredKey();
+            if (string.IsNullOrEmpty(key))
             {
                 var envKey = EnvironmentKey();
-                if (!string.IsNullOrWhiteSpace(envKey)) config.apiKey = envKey.Trim();
+                if (!string.IsNullOrWhiteSpace(envKey)) key = envKey.Trim();
             }
+            config.apiKey = key;
             return config;
         }
 
-        public static bool HasStoredKey(string file) => !string.IsNullOrWhiteSpace(ReadStored(file, out _).apiKey);
+        public static bool HasStoredKey() => StoredKey().Length > 0;
 
-        public static string StoredKey(string file) => ReadStored(file, out _).apiKey;
+        public static string StoredKey() => Secrets?.Read(Provider)?.Trim() ?? "";
 
-        // Saves the key typed in Settings; an empty key removes it. Reads only the file and keeps its model.
-        public static void StoreKey(string file, string key)
+        // Saves the key typed in Settings; an empty key removes it, and with it the plain copies the migration left
+        // (piko-ai.json.bak and an apiKey still in piko-ai.json). Returns false when such a copy could not be removed.
+        public static bool StoreKey(string key)
         {
-            var config = ReadStored(file, out _);
-            config.apiKey = key?.Trim() ?? "";
-            Write(file, config);
+            if (Secrets == null) throw new InvalidOperationException("No secret store is configured.");
+            var trimmed = key?.Trim() ?? "";
+            if (trimmed.Length > 0) { Secrets.Write(Provider, trimmed); return true; }
+            Secrets.Delete(Provider);
+            return ForgetPlainCopies(ConfigFilePath);
+        }
+
+        static bool ForgetPlainCopies(string file)
+        {
+            try
+            {
+                File.Delete(file + ".bak"); // no error when it is not there
+                if (File.Exists(file) && new FileInfo(file).Length <= 64 * 1024)
+                {
+                    var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(File.ReadAllText(file, Encoding.UTF8));
+                    if (!string.IsNullOrWhiteSpace(loaded?.apiKey)) WriteModel(file, loaded.model);
+                }
+                return true;
+            }
+            catch (Exception) { return false; }
         }
 
         public static bool KeyFromEnvironment() => !string.IsNullOrWhiteSpace(EnvironmentKey());
+
+        public static void Migrate(string file)
+        {
+            if (Secrets == null || string.IsNullOrWhiteSpace(file)) return;
+            try
+            {
+                if (!File.Exists(file) || new FileInfo(file).Length > 64 * 1024) return;
+                var rawBytes = File.ReadAllBytes(file);
+                var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(Encoding.UTF8.GetString(rawBytes));
+                var plain = loaded?.apiKey?.Trim();
+                if (string.IsNullOrEmpty(plain)) return;
+                bool hasStored = !string.IsNullOrWhiteSpace(Secrets.Read(Provider));
+                var marker = file + ".migrated";
+                if (!hasStored && File.Exists(marker)) return;
+                if (!hasStored)
+                {
+                    Secrets.Write(Provider, plain);
+                    // The plain key leaves the file only when the store gives it back.
+                    if (Secrets.Read(Provider)?.Trim() != plain) return;
+                    File.WriteAllBytes(marker, Array.Empty<byte>());
+                }
+                var backup = file + ".bak";
+                if (!File.Exists(backup)) AtomicFile.WriteAllBytes(backup, rawBytes);
+                WriteModel(file, loaded.model);
+            }
+            catch (Exception) { } // best effort: a store error (DPAPI) leaves piko-ai.json as it was, so the key is never lost
+        }
 
         static string EnvironmentKey()
         {
@@ -170,25 +221,25 @@ namespace WorkplaceStudio.Core
             return string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("PIKO_API_KEY") : key;
         }
 
-        static PikoAiConfig ReadStored(string file, out bool found)
+        static PikoAiConfig ReadModel(string file, out bool found)
         {
             found = false;
             try
             {
-                if (File.Exists(file) && new FileInfo(file).Length <= 64 * 1024)
+                if (!string.IsNullOrWhiteSpace(file) && File.Exists(file) && new FileInfo(file).Length <= 64 * 1024)
                 {
                     var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(File.ReadAllText(file, Encoding.UTF8));
-                    if (loaded != null) { found = true; loaded.apiKey = loaded.apiKey?.Trim() ?? ""; return loaded; }
+                    if (loaded != null) { found = true; return new PikoAiConfig { model = loaded.model }; }
                 }
             }
             catch { }
             return new PikoAiConfig();
         }
 
-        static void Write(string file, PikoAiConfig config)
+        static void WriteModel(string file, string model)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
-            var stored = new PikoAiConfig { apiKey = config.apiKey?.Trim() ?? "", model = NormalizeModel(config.model, out _) };
+            var stored = new { model = NormalizeModel(model, out _) };
             AtomicFile.WriteAllText(file, JsonConvert.SerializeObject(stored, Formatting.Indented));
         }
     }

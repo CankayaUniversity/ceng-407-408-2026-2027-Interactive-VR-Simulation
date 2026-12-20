@@ -51,6 +51,7 @@ namespace WorkplaceStudio.Desktop
         {
             StudioPaths.Configure(Directory.GetParent(Application.dataPath)?.FullName);
             Debug.Log(StudioPaths.Describe());
+            PikoAiConfig.Secrets = new DpapiSecretStore(Environment.GetEnvironmentVariable("WORKPLACE_SECRETS_DIR")); // unset: the real folder; tests set a temporary one
             previousPipeline = GraphicsSettings.defaultRenderPipeline; previousQualityPipeline = QualitySettings.renderPipeline;
             var desktopPipeline = Resources.Load<RenderPipelineAsset>("DesktopPipeline");
             if (desktopPipeline != null) { GraphicsSettings.defaultRenderPipeline = desktopPipeline; QualitySettings.renderPipeline = desktopPipeline; }

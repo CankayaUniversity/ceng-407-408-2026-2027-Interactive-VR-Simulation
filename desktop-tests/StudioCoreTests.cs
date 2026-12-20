@@ -110,6 +110,8 @@ static partial class Program
             AtomicFile.WriteAllText(file, "one"); AtomicFile.WriteAllText(file, "two");
             Check(File.ReadAllText(file) == "two" && Directory.GetFiles(folder).Length == 1);
             Check(File.ReadAllBytes(file).Length == 3); // UTF-8 without a byte order mark
+            AtomicFile.WriteAllBytes(file, new byte[] { 1, 2, 3, 4 });
+            Check(File.ReadAllBytes(file).SequenceEqual(new byte[] { 1, 2, 3, 4 }) && Directory.GetFiles(folder).Length == 1);
         });
         Test("studio paths follow the data and projects variables", () =>
         {
@@ -567,39 +569,188 @@ static partial class Program
         Test("a key from the environment is never written to piko-ai.json", () =>
         {
             var file = Path.Combine(temporary, "piko", "piko-ai.json");
-            var previous = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-            Environment.SetEnvironmentVariable("GEMINI_API_KEY", "env-key-123");
-            try
+            WithSecrets(store =>
             {
                 Check(PikoAiConfig.KeyFromEnvironment());
-                Check(PikoAiConfig.Load(file).apiKey == "env-key-123" && !PikoAiConfig.HasStoredKey(file) && !File.Exists(file));
-                PikoAiConfig.StoreKey(file, " typed-key ");
-                Check(PikoAiConfig.HasStoredKey(file) && File.ReadAllText(file).Contains("\"typed-key\"") && !File.ReadAllText(file).Contains("env-key-123"));
+                Check(PikoAiConfig.Load(file).apiKey == "env-key-123" && !PikoAiConfig.HasStoredKey() && !File.Exists(file));
+                PikoAiConfig.StoreKey(" typed-key ");
+                Check(PikoAiConfig.HasStoredKey() && store.Read("gemini") == "typed-key" && !File.Exists(file));
                 Check(PikoAiConfig.Load(file).apiKey == "typed-key");
-                PikoAiConfig.StoreKey(file, ""); Check(!PikoAiConfig.HasStoredKey(file) && PikoAiConfig.Load(file).apiKey == "env-key-123");
+                PikoAiConfig.StoreKey("");
+                Check(!PikoAiConfig.HasStoredKey() && PikoAiConfig.Load(file).apiKey == "env-key-123");
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
                 File.WriteAllText(file, "{\"apiKey\":\"\",\"model\":\"gemini-2.5-flash\"}");
                 var migrated = PikoAiConfig.Load(file);
                 Check(migrated.apiKey == "env-key-123" && migrated.model == PikoAiConfig.DefaultModel);
-                Check(File.ReadAllText(file).Contains(PikoAiConfig.DefaultModel) && !File.ReadAllText(file).Contains("env-key-123"));
-                File.WriteAllText(file, "{\"apiKey\":\"k\",\"model\":\"gemini-3.5-flash-lite\"}");
-                PikoAiConfig.StoreKey(file, "new"); Check(PikoAiConfig.Load(file).model == PikoAiConfig.FallbackModel);
-            }
-            finally { Environment.SetEnvironmentVariable("GEMINI_API_KEY", previous); }
+                var rewritten = File.ReadAllText(file);
+                Check(rewritten.Contains(PikoAiConfig.DefaultModel) && !rewritten.Contains("apiKey") && !rewritten.Contains("env-key-123"));
+                File.WriteAllText(file, "{\"model\":\"gemini-3.5-flash-lite\"}");
+                PikoAiConfig.StoreKey("new");
+                var reread = PikoAiConfig.Load(file);
+                Check(reread.model == PikoAiConfig.FallbackModel && reread.apiKey == "new");
+                Check(!File.ReadAllText(file).Contains("new"));
+            }, geminiEnv: "env-key-123");
         });
-        Test("stored key returns the file key only", () =>
+        Test("stored key returns the store key only", () =>
         {
-            var file = Path.Combine(temporary, "piko", "stored-key.json");
-            var previous = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-            Environment.SetEnvironmentVariable("GEMINI_API_KEY", "env-key-123");
-            try
+            WithSecrets(_ =>
             {
-                Check(PikoAiConfig.StoredKey(file) == "");
-                PikoAiConfig.StoreKey(file, " saved-key ");
-                Check(PikoAiConfig.StoredKey(file) == "saved-key");
-                PikoAiConfig.StoreKey(file, "");
-                Check(PikoAiConfig.StoredKey(file) == "");
-            }
-            finally { Environment.SetEnvironmentVariable("GEMINI_API_KEY", previous); }
+                Check(PikoAiConfig.StoredKey() == "");
+                PikoAiConfig.StoreKey(" saved-key ");
+                Check(PikoAiConfig.StoredKey() == "saved-key");
+                PikoAiConfig.StoreKey("");
+                Check(PikoAiConfig.StoredKey() == "");
+                PikoAiConfig.Secrets = null;
+                Check(PikoAiConfig.StoredKey() == "" && !PikoAiConfig.HasStoredKey());
+                Reject(() => PikoAiConfig.StoreKey("x"));
+            }, geminiEnv: "env-key-123");
         });
+        Test("migration from piko-ai.json moves plain key to store and backs up old file", () =>
+        {
+            var dir = Path.Combine(temporary, "piko-migrate");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "piko-ai.json");
+            var oldContent = "{\"apiKey\":\" legacy-key \",\"model\":\"gemini-3.5-flash-lite\"}";
+            File.WriteAllText(file, oldContent);
+            WithSecrets(store =>
+            {
+                var config = PikoAiConfig.Load(file);
+                Check(config.apiKey == "legacy-key" && config.model == PikoAiConfig.FallbackModel);
+                Check(store.Read("gemini") == "legacy-key" && PikoAiConfig.StoredKey() == "legacy-key");
+                var rewritten = File.ReadAllText(file);
+                Check(!rewritten.Contains("apiKey") && !rewritten.Contains("legacy-key") && rewritten.Contains(PikoAiConfig.FallbackModel));
+                Check(File.Exists(file + ".bak") && File.ReadAllText(file + ".bak") == oldContent);
+                Check(File.Exists(file + ".migrated"));
+            });
+        });
+        Test("store wins when both store and piko-ai.json hold a key", () =>
+        {
+            var dir = Path.Combine(temporary, "piko-store-wins");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "piko-ai.json");
+            var oldContent = "{\"apiKey\":\"plain-key\",\"model\":\"gemini-3.5-flash-lite\"}";
+            File.WriteAllText(file, oldContent);
+            WithSecrets(store =>
+            {
+                store.Write("gemini", "store-key");
+                var config = PikoAiConfig.Load(file);
+                Check(config.apiKey == "store-key" && config.model == PikoAiConfig.FallbackModel);
+                Check(store.Read("gemini") == "store-key");
+                var rewritten = File.ReadAllText(file);
+                Check(!rewritten.Contains("apiKey") && !rewritten.Contains("plain-key"));
+                Check(File.Exists(file + ".bak") && File.ReadAllText(file + ".bak") == oldContent);
+            });
+        });
+        Test("delete, restart, key stays deleted", () =>
+        {
+            var dir = Path.Combine(temporary, "piko-delete-restart");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "piko-ai.json");
+            File.WriteAllText(file, "{\"apiKey\":\"legacy-key\",\"model\":\"gemini-3.5-flash\"}");
+            WithSecrets(_ =>
+            {
+                Check(PikoAiConfig.Load(file).apiKey == "legacy-key");
+                PikoAiConfig.StoreKey("");
+                var restarted = PikoAiConfig.Load(file);
+                Check(!PikoAiConfig.HasStoredKey() && restarted.apiKey == "");
+                Check(!File.ReadAllText(file).Contains("legacy-key"));
+            });
+        });
+        Test("older build writing a plain key after delete leaves file untouched and ignores key", () =>
+        {
+            var dir = Path.Combine(temporary, "piko-older-build");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "piko-ai.json");
+            File.WriteAllText(file, "{\"apiKey\":\"first-key\",\"model\":\"gemini-3.5-flash\"}");
+            WithSecrets(_ =>
+            {
+                Check(PikoAiConfig.Load(file).apiKey == "first-key");
+                PikoAiConfig.StoreKey("");
+                var olderJson = "{\"apiKey\":\"readded-key\",\"model\":\"gemini-3.5-flash-lite\"}";
+                File.WriteAllText(file, olderJson);
+                var loaded = PikoAiConfig.Load(file);
+                Check(File.ReadAllText(file) == olderJson);
+                Check(!PikoAiConfig.HasStoredKey() && loaded.apiKey == "" && loaded.model == PikoAiConfig.FallbackModel);
+            });
+        });
+        Test("a failing or lossy secret store leaves the plain key in piko-ai.json", () =>
+        {
+            foreach (var mode in new[] { "throw", "drop" })
+            {
+                var dir = Path.Combine(temporary, "piko-store-" + mode);
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, "piko-ai.json");
+                var oldContent = "{\"apiKey\":\"keep-key\",\"model\":\"gemini-3.5-flash\"}";
+                File.WriteAllText(file, oldContent);
+                WithSecrets(store =>
+                {
+                    store.Fail = mode;
+                    PikoAiConfig.Load(file);
+                    Check(File.ReadAllText(file) == oldContent && !File.Exists(file + ".migrated") && !File.Exists(file + ".bak"));
+                    store.Fail = null;
+                    Check(PikoAiConfig.Load(file).apiKey == "keep-key" && store.Read("gemini") == "keep-key");
+                });
+            }
+        });
+        Test("Remove key deletes piko-ai.json.bak and a plain apiKey, and survives a copy it cannot delete", () =>
+        {
+            var file = PikoAiConfig.ConfigFilePath; // under WORKPLACE_STUDIO_DATA, which Main points at a temporary folder
+            Check(file.StartsWith(temporary, StringComparison.OrdinalIgnoreCase));
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var oldContent = "{\"apiKey\":\"fake-remove-key\",\"model\":\"gemini-3.5-flash\"}";
+            File.WriteAllText(file, oldContent);
+            WithSecrets(store =>
+            {
+                PikoAiConfig.Load(file);
+                Check(File.Exists(file + ".bak") && store.Read("gemini") == "fake-remove-key");
+                Check(PikoAiConfig.StoreKey(""));
+                Check(!File.Exists(file + ".bak") && store.Read("gemini") == null && !File.ReadAllText(file).Contains("fake-remove-key"));
+                // An older build left a plain key behind, and the backup cannot be deleted (a folder in its place).
+                File.WriteAllText(file, oldContent);
+                Directory.CreateDirectory(file + ".bak"); File.WriteAllText(Path.Combine(file + ".bak", "x"), "x");
+                Check(!PikoAiConfig.StoreKey(""));
+                Check(Directory.Exists(file + ".bak") && File.ReadAllText(file) == oldContent);
+                Directory.Delete(file + ".bak", true);
+                Check(PikoAiConfig.StoreKey("") && !File.ReadAllText(file).Contains("fake-remove-key"));
+            });
+        });
+    }
+
+    static void WithSecrets(Action<MemorySecrets> body, string geminiEnv = null)
+    {
+        var prevGemini = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        var prevPiko = Environment.GetEnvironmentVariable("PIKO_API_KEY");
+        var store = new MemorySecrets();
+        PikoAiConfig.Secrets = store;
+        Environment.SetEnvironmentVariable("GEMINI_API_KEY", geminiEnv);
+        Environment.SetEnvironmentVariable("PIKO_API_KEY", null);
+        try { body(store); }
+        finally
+        {
+            PikoAiConfig.Secrets = null;
+            Environment.SetEnvironmentVariable("GEMINI_API_KEY", prevGemini);
+            Environment.SetEnvironmentVariable("PIKO_API_KEY", prevPiko);
+        }
+    }
+
+    sealed class MemorySecrets : ISecretStore
+    {
+        readonly Dictionary<string, string> keys = new Dictionary<string, string>();
+        public string Read(string provider) => keys.TryGetValue(CheckProvider(provider), out var value) ? value : null;
+        public string Fail; // "throw": Write fails; "drop": Write keeps nothing
+        public void Write(string provider, string key)
+        {
+            CheckProvider(provider);
+            if (Fail == "throw") throw new InvalidOperationException("store failed");
+            if (Fail == "drop") return;
+            var trimmed = key?.Trim() ?? "";
+            if (trimmed.Length == 0) keys.Remove(provider); else keys[provider] = trimmed;
+        }
+        public void Delete(string provider) => keys.Remove(CheckProvider(provider));
+        static string CheckProvider(string provider)
+        {
+            if (provider != "gemini" && provider != "claude") throw new ArgumentException(provider);
+            return provider;
+        }
     }
 }

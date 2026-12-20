@@ -44,6 +44,8 @@ static partial class Program
         var tempBase = args.Length > 1 && !string.IsNullOrWhiteSpace(args[1])
             ? Path.GetFullPath(args[1]) : Path.Combine(root, "Builds", "DesktopCoreTests");
         temporary = Path.Combine(tempBase, Guid.NewGuid().ToString("N")); Directory.CreateDirectory(temporary);
+        // No test may read or write the owner's real Studio data or keys: every path under StudioPaths.DataRoot lands here.
+        Environment.SetEnvironmentVariable(StudioPaths.DataVariable, Path.Combine(temporary, "studio-data"));
         model = Path.Combine(temporary, "model.glb"); WriteGlb(model, "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}");
         Test("valid self-contained GLB header and digest", () => GlbFiles.Verify(model, GlbFiles.Sha256(model)));
         Test("LFS pointer and truncated GLB are rejected", () =>
