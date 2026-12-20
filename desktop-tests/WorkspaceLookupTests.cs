@@ -44,7 +44,8 @@ static partial class Program
             var caseEntry = entry;
             Test("workspace lookup: " + (string)caseEntry["name"], () =>
             {
-                var caseRoot = Path.Combine(temporary, "lookup-" + Guid.NewGuid().ToString("N"));
+                // In the system temp folder: beside the repository the owner's real workspace marker would be found.
+                var caseRoot = Path.Combine(Path.GetTempPath(), "workplace-lookup-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(caseRoot);
                 foreach (string item in (JArray)caseEntry["tree"])
                 {
@@ -69,6 +70,7 @@ static partial class Program
                     CheckPath(StudioPaths.Projects, Expand((string)expect["studioProjects"]), "studioProjects");
                     Check(StudioPaths.WorkspaceRule == (string)expect["rule"], "rule: " + StudioPaths.WorkspaceRule);
                 });
+                Directory.Delete(caseRoot, true);
             });
         }
 
