@@ -11,7 +11,8 @@ namespace WorkplaceStudio.Desktop
     {
         public const int Rate = 16000;
         const int Frame = Rate / 50;                         // 20 ms
-        const float MinimumLevel = .018f, Above = 3f;
+        const float MinimumLevel = .012f, Above = 2.5f;
+        float loudest, loudestSince;
         const int StartFrames = 8, EndFrames = 40, PreRollFrames = 15, ShortestFrames = 20, LongestFrames = 50 * 10;
 
         AudioClip clip;
@@ -35,8 +36,22 @@ namespace WorkplaceStudio.Desktop
         {
             if (On) return true;
             if (!Available) return false;
-            device = Microphone.devices[0];
+            // The microphone Windows uses by default (a headset when one is chosen in Sound settings) first; one that
+            // gives only silence (muted, switched off) is replaced by the next after two seconds.
+            tried = -1;
+            return Open(null);
+        }
+
+        int tried, silentFrames;
+        public string DeviceName => device ?? "default";
+
+        bool Open(string name)
+        {
+            if (clip != null) { Microphone.End(device); Object.Destroy(clip); clip = null; }
+            device = name;
             clip = Microphone.Start(device, true, 20, Rate);
+            Debug.Log("Piko microphone: listening on " + (device ?? "the Windows default") + " (all: " + string.Join(", ", Microphone.devices) + ")");
+            loudest = 0; loudestSince = Time.realtimeSinceStartup; silentFrames = 0;
             read = 0; Reset();
             // The first second only learns how loud the room is.
             calibrating = 50; floor = 0; recent.Clear();
@@ -122,7 +137,21 @@ namespace WorkplaceStudio.Desktop
                 sum += y * y;
             }
             float level = Mathf.Sqrt((float)(sum / frame.Length));
+            silentFrames = level < 1e-6f ? silentFrames + 1 : -100000;
+            if (silentFrames > 100 && tried + 1 < Microphone.devices.Length)
+            {
+                Debug.Log("Piko microphone: " + (device ?? "the default microphone") + " gives only silence (muted?), trying the next one.");
+                tried++;
+                Open(Microphone.devices[tried]);
+                return null;
+            }
             Level = level;
+            loudest = Mathf.Max(loudest, level);
+            if (Time.realtimeSinceStartup - loudestSince > 5)
+            {
+                Debug.Log("Piko microphone: loudest " + loudest.ToString("0.000") + " in 5 s, speech above " + Mathf.Max(MinimumLevel, floor * Above).ToString("0.000"));
+                loudest = 0; loudestSince = Time.realtimeSinceStartup;
+            }
             floor = RoomLevel(level);
             if (calibrating > 0)
             {
