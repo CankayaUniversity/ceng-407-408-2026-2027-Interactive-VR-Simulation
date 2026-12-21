@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib, json, math, re, struct
 from pathlib import Path
+import cv2
 import numpy as np
 
 from .tools import VideoError
@@ -13,6 +14,10 @@ from .tools import VideoError
 SPLAT_FIELDS = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
                 "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
 MAX_TRIANGLES = 200_000
+LADDER = (0.3, 0.45, 0.7, 1.0, 1.5, 2.5, 4.0, 8.0, 16.0)  # solid thresholds, summed alpha per cube
+WALK_AREA = 1.0  # m2 of floor the walker must reach from the start view: a few steps (hasan-room-4 leaves ~2 beside its bed)
+GROWTH = 1.1  # the floor reached may grow this much when the threshold rises one step: more means haze is still in the way
+DOORWAY, FENCE_OPEN, FENCE_REACH = 0.5, 1.0, 3.0  # m: reach of a fence that closes a doorway; extra reach where the scan is open; most
 MIN_ALPHA = 0.005  # Brush MCMC scenes keep ~90 % of splats below alpha 0.2: opacity adds up over many splats
 NO_FLOOR = "The floor could not be found, so the size of the room is not known. Film again and keep the floor in view on the whole walk."
 _NP = {"float": "<f4", "float32": "<f4", "double": "<f8", "uchar": "u1", "uint8": "u1", "char": "i1", "short": "<i2",
@@ -257,35 +262,64 @@ def greedy_quads(mask):
     return out
 
 
-def voxel_collider(s, voxel, room_height, floor_slab=True):
+def voxel_collider(s, voxel, room_height, view, floor_slab=True):
     """Occupancy grid from accumulated opacity: a cell is solid when the summed alpha of the splats in it reaches a
-    threshold (single Brush splats are mostly very transparent, so alpha per splat cannot be used)."""
+    threshold (single Brush splats are mostly very transparent, so alpha per splat cannot be used). A phone video also
+    leaves faint splats in the air that sum to a solid room at a low threshold (hasan-room-4). The threshold is the
+    lowest one at which the floor the walker reaches from the start view `view` stops growing when it rises (and that
+    fits MAX_TRIANGLES). Whatever the walker meets at 0.8 m or higher is a wall down to the floor, and a fence round
+    the captured space keeps the walker in, also where a plain wall is marked only above the walker (marks up to 0.9 x
+    room height count there; a lamp hanging above is not a pillar). Returns (verts, idxs, view), the view moved to the free spot nearest to it when the
+    walker does not fit where it was."""
     P = np.stack([s["x"], s["y"], s["z"]], 1)
     alpha = sigmoid(s["opacity"])
     inroom = (P[:, 1] > -0.05) & (P[:, 1] < room_height * 1.15)
     P, alpha = P[inroom], alpha[inroom]
-    lo = np.floor(P.min(axis=0) / voxel).astype(int) - 1
+    room = int(math.ceil(FENCE_REACH / voxel)) + 3  # cells of room for the fence round the splats
+    pad = np.array([room, 0, room])
+    lo = np.floor(P.min(axis=0) / voxel).astype(int) - 1 - pad
     idx = np.floor(P / voxel).astype(int) - lo + 1
-    dims = idx.max(axis=0) + 2
+    dims = idx.max(axis=0) + 2 + pad
     mass = np.zeros(dims, np.float64)
     np.add.at(mass, (idx[:, 0], idx[:, 1], idx[:, 2]), alpha)
-    Q = P
-    for thr in (0.3, 0.45, 0.7, 1.0, 1.5, 2.5, 4.0):
+    x, z = view["position"][0], view["position"][2]
+    start = np.array([x, z]) / voxel - lo[[0, 2]] + 1  # in cell units
+    row = lambda m: int(round(m / voxel)) - lo[1] + 1
+    levels = []
+    for thr in LADDER:
         occ = mass >= thr
         nb = np.zeros(dims, np.int32)  # drop isolated cells (floaters): need a face neighbour
         for ax in range(3):
             nb += np.roll(occ, 1, ax) + np.roll(occ, -1, ax)
         occ &= nb >= 1
-        occ[:, :int(round(0.1 / voxel)) - lo[1] + 1, :] = False  # the floor layer is replaced by the slab
+        occ[:, :row(0.1), :] = False  # the floor layer is replaced by the slab
+        occ[:, row(0.1):row(1.8), :] |= occ[:, row(0.8):row(1.8), :].any(axis=1)[:, None, :]
+        fence = _fence(occ[:, row(0.1):row(0.9 * room_height), :].any(axis=1), voxel, start)
+        occ[:, row(0.1):row(1.8), :] |= fence[:, None, :]
+        spot = _walk_spot(occ, lo, voxel, x, z)
+        levels.append((occ, fence, spot))
+        log(f"collider: threshold {thr}, {int(occ.sum())} cells, walker reaches {spot[2].sum() * voxel ** 2 if spot else 0:.1f} m2")
+    reach = [spot[2].sum() * voxel ** 2 if spot else 0 for _, _, spot in levels]
+    # the lowest threshold with room to walk after which the room stops opening up: above it the walls begin to go
+    pick = next((i for i in range(len(levels)) if reach[i] >= WALK_AREA and
+                 (i + 1 == len(levels) or reach[i + 1] <= GROWTH * reach[i])), None)
+    if pick is None:
+        log("collider: the walker fits nowhere near the start view, so the lowest threshold that fits is kept")
+    for i in range(pick or 0, len(levels)):
+        occ, fence, spot = levels[i]
         tris = _faces(occ, lo - 1, voxel)
-        n = len(tris[1]) // 3
-        log(f"collider: threshold {thr}, {int(occ.sum())} cells, {n} triangles")
-        if n + 12 <= MAX_TRIANGLES:
+        if len(tris[1]) // 3 + 12 <= MAX_TRIANGLES:
             break
+    log(f"collider: threshold {LADDER[i]} kept, {len(tris[1]) // 3} triangles")
+    if spot and spot[:2] != (x, z):
+        log(f"collider: start view moved {math.dist(spot[:2], (x, z)):.2f} m to where the walker fits")
+        (px, py, pz), (tx, ty, tz) = view["position"], view["target"]
+        view = {**view, "position": [round(spot[0], 3), py, round(spot[1], 3)],
+                "target": [round(tx + spot[0] - px, 3), ty, round(tz + spot[1] - pz, 3)]}
     verts, idxs = tris
-    footprint = Q.min(axis=0), Q.max(axis=0)
-    if floor_slab:
-        x0, x1, z0, z1 = footprint[0][0], footprint[1][0], footprint[0][2], footprint[1][2]
+    if floor_slab:  # under what the walker reaches and half a metre round it: far splats must not stretch the floor
+        cols = np.argwhere(spot[2] if spot else fence)
+        (x0, z0), (x1, z1) = (cols.min(axis=0) + lo[[0, 2]] - 1) * voxel - 0.5, (cols.max(axis=0) + lo[[0, 2]]) * voxel + 0.5
         base = len(verts) // 3
         v = [x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1, x0, -0.1, z0, x1, -0.1, z0, x1, -0.1, z1, x0, -0.1, z1]
         verts = np.concatenate([verts, np.array(v, np.float32)])
@@ -293,7 +327,55 @@ def voxel_collider(s, voxel, room_height, floor_slab=True):
         bottom = [4, 5, 6, 4, 6, 7]
         sides = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
         idxs = np.concatenate([idxs, (np.array(top + bottom + sides, np.uint32) + base)])
-    return verts.astype(np.float32), idxs.astype(np.uint32)
+    return verts.astype(np.float32), idxs.astype(np.uint32), view
+
+
+def _fence(solid, voxel, start):
+    """Columns of a one-cell wall round the captured space: the solid columns `solid` (bool, x by z) grown by the least
+    reach that puts the cell `start` inside, holes filled so the inside of a closed room stays open. A scan seldom closes
+    its room (doorways, plain white walls leave gaps), and without the fence the walker leaves through them into nothing.
+    Gaps of up to twice the reach close, and up to DOORWAY the fence then stands too near the wall to walk along. A longer
+    reach means the scan is open round the start: the fence stands FENCE_OPEN farther out, so there is floor to walk."""
+    def captured(r):  # `solid` grown by r cells, holes filled
+        grown = np.pad(cv2.dilate(solid.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)), 1)
+        cv2.floodFill(grown, None, (0, 0), 2)  # the outside
+        return (grown != 2)[1:-1, 1:-1]
+    last = int(FENCE_REACH / voxel)
+    reach = next((r for r in range(1, last + 1) if captured(r)[tuple(np.floor(start).astype(int))]), last)
+    inside = captured(min(reach + int(FENCE_OPEN / voxel), last) if reach * voxel > DOORWAY else reach)
+    return cv2.dilate(inside.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~inside
+
+
+def _walk_spot(occ, lo, voxel, x, z):
+    """(x, z, the floor the walker reaches there, as columns) of the spot nearest to (x, z), at most 0.5 m away, where a
+    standing walker fits and reaches WALK_AREA of floor without passing a wall (anything 0.8 to 1.8 m high; beds and desks
+    are lower); None when no spot does. 0.5 m keeps the view. The walker is DesktopNavigation's capsule: radius 0.18 plus 0.02 skin, from 0.2 m
+    (lower things are stepped over) to 1.72 m."""
+    def band(a, b):
+        return occ[:, int(round(a / voxel)) - lo[1] + 1:int(round(b / voxel)) - lo[1] + 1, :].any(axis=1)
+    solid, wall = band(0.2, 1.8), band(0.8, 1.8)
+    c = np.array([x, z]) / voxel - lo[[0, 2]] + 1  # (x, z) in cell units
+    ci = tuple(np.floor(c).astype(int))
+    if wall[ci]:
+        return None
+    side = cv2.connectedComponents((~wall).astype(np.uint8), connectivity=4)[1]
+    blocked = solid.copy()
+    k = int(math.ceil(0.2 / voxel))
+    for di in range(-k, k + 1):
+        for dj in range(-k, k + 1):
+            if math.hypot(max(abs(di) - 0.5, 0), max(abs(dj) - 0.5, 0)) * voxel < 0.2:  # cell nearer than 0.2 m to a centre
+                blocked |= np.roll(solid, (di, dj), axis=(0, 1))
+    labels = cv2.connectedComponents((~blocked).astype(np.uint8), connectivity=4)[1]
+    area = np.bincount(labels.ravel())[labels] * voxel ** 2
+    ok = ~blocked & (area >= WALK_AREA) & (side == side[ci])
+    cells = np.argwhere(ok)
+    d = np.hypot(*(cells + 0.5 - c).T) * voxel
+    if not len(cells) or d.min() > 0.5:
+        return None
+    if ok[ci]:
+        return x, z, labels == labels[ci]
+    i, j = cells[d.argmin()]
+    return float((i + lo[0] - 0.5) * voxel), float((j + lo[2] - 0.5) * voxel), labels == labels[i, j]
 
 
 def _faces(occ, origin_idx, voxel):
