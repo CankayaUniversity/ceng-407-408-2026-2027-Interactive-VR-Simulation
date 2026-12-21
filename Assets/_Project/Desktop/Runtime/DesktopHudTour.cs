@@ -821,6 +821,21 @@ namespace WorkplaceStudio.Desktop
                 yield return Shot("studio-14b-building-video");
                 shell.HandleEscape();
                 yield return Wait(1f);
+                // The same room in the finishing pass: Claude's colour step done, its light step skipped, now placing training points.
+                sceneJob = new SceneJob { Mode = "video", Title = "Student room", Finish = true, Progress = .97, LatestStage = 8, Started = DateTime.Now.AddMinutes(-31),
+                    Voice = "Marking the desk and the window as training points." };
+                var took = new double[] { 12, 341, 1210, 25, 9 };
+                for (var i = 1; i <= 5; i++) sceneJob.Stages[i] = new SceneStage { Number = i, Name = SceneEngine.VideoStageNames[i - 1], Seconds = took[i - 1] };
+                sceneJob.Stages[6] = new SceneStage { Number = 6, Name = "Colour", Seconds = 48, Caption = "Colour: warmer, exposure +0.5, colour strength 1.20",
+                    Voice = "Warming the walls a little and opening the exposure.", ImagePath = Path.Combine(StudioPaths.Thumbnails, "nursing-skills-room.jpg") };
+                sceneJob.Stages[7] = new SceneStage { Number = 7, Name = "Light", Skipped = true };
+                buildLink.Focus();
+                using (var finishEvt = NavigationSubmitEvent.GetPooled()) buildLink.SendEvent(finishEvt);
+                yield return Wait(3f, () => create != null && create.IsOpen && !create.Moving);
+                yield return Wait(2.5f);
+                yield return Shot("studio-14c-finishing-with-claude");
+                shell.HandleEscape();
+                yield return Wait(1f);
                 sceneJob = null;
                 File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
                 yield break;

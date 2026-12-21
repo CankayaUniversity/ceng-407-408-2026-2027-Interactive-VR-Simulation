@@ -21,7 +21,7 @@ Application host and `DesktopBootstrap` partials
 - `CockpitEngine : MonoBehaviour` (`CockpitEngine.cs`): `EngineSource`, `PropDisc`, `Rpm`, `Attach`, `Click`, `Friction`, `Starter`, `GyroSpinUp`, `Silence`.
 - `CockpitGauges` (`CockpitGauges.cs`): `HasNeedles`.
 - `DesktopHotspotVideo.cs`: hotspot video editor fields, local staging/playback, YouTube still thumbnail fetch, and enlarged YouTube playback.
-- `DesktopHudTour.cs`: CLI-driven `--hud-tour` / `--hud-tour-only` (`thumbnails`, `scene`, `studio`, `cockpit`, `library`, `device-thumbnails`, `panels`, `splat`, or full tour) screenshot (including `studio-08b-create-video` and `studio-14b-building-video`) and library-export driver (`ThumbnailTour`, `SceneTour`, `CockpitTour`, `LibraryTour`, `DeviceThumbnailTour`, `PanelsTour`, `SplatTour`, `HudTour`).
+- `DesktopHudTour.cs`: CLI-driven `--hud-tour` / `--hud-tour-only` (`thumbnails`, `scene`, `studio`, `cockpit`, `library`, `device-thumbnails`, `panels`, `splat`, or full tour) screenshot (including `studio-08b-create-video`, `studio-14b-building-video` and `studio-14c-finishing-with-claude`) and library-export driver (`ThumbnailTour`, `SceneTour`, `CockpitTour`, `LibraryTour`, `DeviceThumbnailTour`, `PanelsTour`, `SplatTour`, `HudTour`).
 
 Scene loading, navigation, and input
 - `Coordinates` (`LocalSceneLoader.cs`): `ToUnity`, `ToSource`, `Rotation`; `LoadedScene` with `Root`, `Bounds`, `ModelFile`, `Nodes`, `Equipment`, `Splat`, `Cockpit`, `CreatePractice`, `Pristine`, `Dispose`; `LocalSceneLoader.Load(path, project, cancellation)` (for a project with `splatFile`, the PLY is verified and read on a worker and the model's renderers are switched off after the bounds are taken so devices made later stay visible).
