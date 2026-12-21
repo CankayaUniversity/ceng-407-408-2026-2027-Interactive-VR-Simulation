@@ -13,7 +13,7 @@ namespace WorkplaceStudio.Core
     public static class SceneEngine
     {
         public const string Variable = "WORKPLACE_SCENE_ENGINE";
-        public static readonly string[] FolderNames = { "ai-scene-generator", "ai3d" };
+        public static readonly string[] FolderNames = { "ai-scene-generator" };
         public static readonly string[] StageNames = { "Form", "Colour", "Material", "Light", "Detail", "Atmosphere", "Camera" };
         public static readonly string[] VideoStageNames = { "Choosing frames", "Finding the camera path", "Building the room", "Cleaning up", "Making the scene" };
         public static readonly string[] FinishStageNames = { "Colour", "Light", "Detail", "Camera" };

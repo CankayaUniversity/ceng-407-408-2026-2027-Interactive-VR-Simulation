@@ -922,7 +922,7 @@ static partial class Program
             Check(line == @"-m web.engine run --photo ""\a b\photo.jpg"" --mode atelier --max-hotspots 12 --request-file \t\req.txt", line);
             Check(SceneEngine.Arguments("p.jpg", null, false).Contains("--mode fast") && !SceneEngine.Arguments("p.jpg", null, false).Contains("--request-file"));
             var workspace = Path.Combine(Path.GetTempPath(), "workplace-scene-engine-" + Guid.NewGuid().ToString("N")); // outside the repository: its parents hold the real engine
-            var engine = Path.Combine(workspace, "ai3d");
+            var engine = Path.Combine(workspace, "ai-scene-generator");
             Directory.CreateDirectory(Path.Combine(engine, "web")); Directory.CreateDirectory(Path.Combine(engine, ".venv", "Scripts"));
             var app = Path.Combine(workspace, "WorkplaceStudio-Windows", "WorkplaceStudio-Windows"); Directory.CreateDirectory(app);
             Check(SceneEngine.Locate(null, null, new[] { app }) == null, "a folder without engine.py must not count");

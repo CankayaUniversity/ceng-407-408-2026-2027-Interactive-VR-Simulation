@@ -1,6 +1,6 @@
 """Sahne Atölyesi: local web app (127.0.0.1 only) for the photo -> 3D training scene pipeline.
 
-Run from the ai3d folder:  .venv\\Scripts\\python.exe -m web.server
+Run from the ai-scene-generator folder:  .venv\\Scripts\\python.exe -m web.server
 """
 from __future__ import annotations
 
