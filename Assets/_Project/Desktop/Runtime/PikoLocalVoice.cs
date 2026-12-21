@@ -31,6 +31,27 @@ namespace WorkplaceStudio.Desktop
             cacheFolder = Path.Combine(Application.persistentDataPath, "PikoVoiceCache");
         }
 
+        // Where missing tools are downloaded: beside the project (or the program) when that folder can be written,
+        // else the user's own data folder.
+        public static string InstallRoot()
+        {
+            foreach (var root in roots)
+            {
+                try
+                {
+                    Directory.CreateDirectory(root);
+                    var probe = Path.Combine(root, ".write-test");
+                    File.WriteAllText(probe, "");
+                    File.Delete(probe);
+                    // A folder that already holds some tools keeps the rest beside them.
+                    return root;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return null;
+        }
+
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> found = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
 
         static string Find(string folder, Func<string, bool> match, string name)

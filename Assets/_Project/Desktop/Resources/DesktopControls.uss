@@ -625,3 +625,10 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-scene-mic-base { position: absolute; left: 3.5px; top: 16px; width: 7px; height: 1.5px; background-color: var(--on-panel); }
 .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-head, .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-stem, .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-base { background-color: var(--on-accent); }
 .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-cradle { border-color: var(--on-accent); }
+.voice-setup { position: absolute; left: 20px; bottom: 24px; width: 320px; padding: 12px 14px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.voice-setup-head { flex-direction: row; align-items: center; justify-content: space-between; }
+.voice-setup-title { color: var(--on-panel); font-size: 13px; -unity-font-style: bold; white-space: normal; flex-shrink: 1; }
+.voice-setup-hide { min-width: 24px; min-height: 24px; margin: 0; padding: 0; border-radius: 12px; font-size: 14px; }
+.voice-setup-bar { height: 6px; margin-top: 10px; border-radius: 3px; background-color: var(--hairline); overflow: hidden; }
+.voice-setup-fill { height: 100%; width: 0; border-radius: 3px; background-color: var(--accent); }
+.voice-setup-note { margin-top: 6px; color: var(--text-2); font-size: 11px; white-space: normal; }

@@ -124,6 +124,8 @@ namespace WorkplaceStudio.Desktop
         {
             // The top bar and the screen layers; the window's own close button replaces Exit (WantsToQuit guards unsaved work).
             shell = new StudioShell(root);
+            // Piko's free voice tools are fetched at the first start (a card in the corner shows the progress).
+            PikoVoiceSetup.Begin(shell.Overlay);
             shell.SetLinks(ScenesLink, () => ShowCreate(shell.TopBar.Q("topbar-create")), () => ShowSettings(shell.TopBar.Q("topbar-settings")));
             // The dashboard element now carries only the photo screen; the home screen lives in the shell's Home layer.
             dashboard = Box("dashboard"); dashboard.AddToClassList("studio-below-bar"); root.Insert(0, dashboard);
