@@ -614,3 +614,14 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .crosshair-target { border-width: 2px; border-color: var(--accent); }
 .waste-tag { position: absolute; padding: 4px 10px; border-radius: 12px; border-width: 1px; border-color: var(--accent); background-color: var(--panel-card); }
 .waste-tag-text { color: var(--on-panel); font-size: 13px; -unity-font-style: bold; }
+.piko-scene-mic { min-width: 34px; min-height: 32px; margin: 0 0 0 2px; padding: 0 6px; border-radius: 16px; font-size: 14px; -unity-font-definition: initial; }
+.piko-scene-mic.piko-scene-mic--on, .piko-scene-mic.piko-scene-mic--on:hover { background-color: var(--accent); color: var(--on-accent); }
+.piko-scene-mic.piko-scene-mic--speaking { border-width: 2px; border-color: var(--on-panel); }
+.piko-scene-mic { align-items: center; justify-content: center; }
+.piko-scene-mic-icon { width: 14px; height: 18px; position: relative; }
+.piko-scene-mic-head { position: absolute; left: 4px; top: 0; width: 6px; height: 10px; border-radius: 3px; background-color: var(--on-panel); }
+.piko-scene-mic-cradle { position: absolute; left: 1px; top: 4px; width: 12px; height: 9px; border-width: 0 1.5px 1.5px 1.5px; border-color: var(--on-panel); border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.piko-scene-mic-stem { position: absolute; left: 6.25px; top: 13px; width: 1.5px; height: 3px; background-color: var(--on-panel); }
+.piko-scene-mic-base { position: absolute; left: 3.5px; top: 16px; width: 7px; height: 1.5px; background-color: var(--on-panel); }
+.piko-scene-mic.piko-scene-mic--on .piko-scene-mic-head, .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-stem, .piko-scene-mic.piko-scene-mic--on .piko-scene-mic-base { background-color: var(--on-accent); }
+.piko-scene-mic.piko-scene-mic--on .piko-scene-mic-cradle { border-color: var(--on-accent); }

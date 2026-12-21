@@ -27,7 +27,10 @@ namespace WorkplaceStudio.Desktop
         VisualElement stage, bubble, ask, arrow, chat;
         Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
-        Button askSend, chatToggle, chatClose;
+        Button askSend, chatToggle, chatClose, micToggle;
+        readonly PikoMicrophone mic = new PikoMicrophone();
+        bool hearing, warmed;
+        System.Threading.CancellationTokenSource hearingCancel;
         ScrollView chatList;
         Label pendingAnswer;
         const string ChatOpenKey = "WorkplaceStudio.PikoSceneChat";
@@ -74,6 +77,7 @@ namespace WorkplaceStudio.Desktop
             if (portrait != null) { portrait.ModelLoaded -= Dress; portrait.Asked -= OnAsked; portrait.Answered -= OnAnswered; portrait.SetInScene(false); }
             if (runner != null) { runner.Started -= OnRunStarted; runner.Ended -= OnRunEnded; }
             ReleaseRun();
+            SetMic(false);
             ticker?.Pause(); ticker = null;
             bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy(); chat?.RemoveFromHierarchy();
             bubble = ask = arrow = chat = null; chatList = null; pendingAnswer = null;
@@ -146,14 +150,12 @@ namespace WorkplaceStudio.Desktop
             voice.SetHint(PikoSpeech.ForVoice(text));
         }
 
-        // Turkish (and English without the local voice) is spoken by Gemini when there is a key; else the bubble alone.
+        // Piper speaks every line when it is installed; else the local English voice or Gemini; else the bubble alone.
         void ChooseVoice()
         {
-            // Gemini's voice is the natural one: used whenever there is a key. The local voice is English only and
-            // sounds robotic, so it is the fallback for English without a key.
-            var lang = language();
-            if (!GeminiSpeech.HasKey && PikoPracticeVoice.LocalAvailable) { voice.Remote = null; return; }
-            voice.Remote = (text, token) => GeminiSpeech.Wav(text, lang, token);
+            // One voice for everything Piko says: Piper on this computer (PikoLocalVoice.VoiceFor).
+            voice.Remote = PikoLocalVoice.VoiceFor(language());
+            if (!warmed) { warmed = true; PikoLocalVoice.Warm(); }
         }
 
         void OnRunStarted(TrainingRun started)
@@ -271,7 +273,19 @@ namespace WorkplaceStudio.Desktop
             askSend = new Button(Send) { text = "➤" }; askSend.AddToClassList("primary"); askSend.AddToClassList("piko-scene-ask-send");
             chatToggle = new Button(() => SetChatOpen(!chatOpen)) { text = T("sceneChat"), tooltip = T("sceneChatTip") };
             chatToggle.AddToClassList("piko-scene-chat-toggle");
-            ask.Add(chatToggle); ask.Add(askField); ask.Add(askSend);
+            micToggle = new Button(() => SetMic(!mic.On)) { tooltip = T("sceneMicTip") };
+            micToggle.AddToClassList("piko-scene-mic");
+            // A microphone built of shapes: a capsule in a cradle, on a stand.
+            var micIcon = new VisualElement { pickingMode = PickingMode.Ignore };
+            micIcon.AddToClassList("piko-scene-mic-icon");
+            foreach (var part in new[] { "piko-scene-mic-head", "piko-scene-mic-cradle", "piko-scene-mic-stem", "piko-scene-mic-base" })
+            {
+                var piece = new VisualElement { pickingMode = PickingMode.Ignore };
+                piece.AddToClassList(part);
+                micIcon.Add(piece);
+            }
+            micToggle.Add(micIcon);
+            ask.Add(chatToggle); ask.Add(micToggle); ask.Add(askField); ask.Add(askSend);
             stage.Add(ask);
 
             // The written chat above the ask bar: every question, answer and point Piko read stays here until closed.
@@ -298,6 +312,59 @@ namespace WorkplaceStudio.Desktop
             var text = askField.value?.Trim();
             if (string.IsNullOrEmpty(text) || waitingAnswer) return;
             if (portrait.Ask(text)) askField.value = "";
+        }
+
+        // The microphone button: on, Piko listens and answers aloud each thing said; off, he stops listening.
+        void SetMic(bool on)
+        {
+            if (!on)
+            {
+                mic.Stop(); hearingCancel?.Cancel(); hearingCancel = null; hearing = false;
+                micToggle?.RemoveFromClassList("piko-scene-mic--on"); micToggle?.RemoveFromClassList("piko-scene-mic--speaking");
+                return;
+            }
+            if (Exam) { ShowBubble(null, T("sceneExam")); return; }
+            if (!mic.Start()) { ShowBubble(null, T("sceneMicNone")); AddChat(false, null, T("sceneMicNone")); return; }
+            micToggle?.AddToClassList("piko-scene-mic--on");
+            PikoLocalVoice.ForgetSpokenLanguage();
+            if (PikoLocalVoice.CanListen) PikoLocalVoice.WarmListening();
+            ShowBubble(null, T("sceneMicOn"));
+        }
+
+        void ListenTick()
+        {
+            if (!mic.On) return;
+            if (Exam || !shown || suppressed()) { SetMic(false); return; }
+            mic.Held = hearing || waitingAnswer || (voice != null && voice.Talking);
+            micToggle.EnableInClassList("piko-scene-mic--speaking", mic.Speaking);
+            if (mic.Speaking && bubbleText.text != T("sceneListening")) ShowBubble(null, T("sceneListening"));
+            var heard = mic.Poll();
+            if (heard != null) _ = Hear(heard);
+        }
+
+        async System.Threading.Tasks.Task Hear(byte[] wav)
+        {
+            hearing = true;
+            float heardAt = Time.realtimeSinceStartup;
+            ShowBubble(null, T("sceneHearing"));
+            hearingCancel?.Cancel();
+            var cancel = hearingCancel = new System.Threading.CancellationTokenSource();
+            string text = null;
+            try
+            {
+                text = PikoLocalVoice.CanListen
+                    ? await PikoLocalVoice.Transcribe(wav, language(), cancel.Token)
+                    : await GeminiSpeech.Transcribe(wav, cancel.Token);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception error) { Debug.LogWarning("Piko could not hear: " + error.Message); }
+            finally { if (hearingCancel == cancel) { hearing = false; hearingCancel = null; } }
+            if (cancel.IsCancellationRequested || companion == null || !mic.On) return;
+            text = text?.Trim();
+            Debug.Log("Piko heard: \"" + text + "\" (" + (Time.realtimeSinceStartup - heardAt).ToString("0.0") + " s)");
+            // Room noise heard as speech comes back as nothing: Piko just goes on listening.
+            if (string.IsNullOrEmpty(text) || text.Count(char.IsLetter) < 3) { HideBubble(); return; }
+            if (portrait == null || waitingAnswer || !portrait.Ask(text)) ShowBubble(null, T("sceneMicMissed"));
         }
 
         void SetChatOpen(bool open)
@@ -369,10 +436,11 @@ namespace WorkplaceStudio.Desktop
             }
             // No help in an exam: the ask bar goes, and comes back when it ends.
             ask.style.display = Exam ? DisplayStyle.None : DisplayStyle.Flex;
+            ListenTick();
             bool chatShown = chatOpen && !Exam;
             if ((chat.style.display == DisplayStyle.Flex) != chatShown) ShowChat(chatShown);
             var chatWord = T("sceneChat");
-            if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); chatTitle.text = T("sceneChatTitle"); chatClose.tooltip = T("sceneChatClose"); chatEmpty.text = T("sceneChatEmpty"); }
+            if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); micToggle.tooltip = T("sceneMicTip"); chatTitle.text = T("sceneChatTitle"); chatClose.tooltip = T("sceneChatClose"); chatEmpty.text = T("sceneChatEmpty"); }
             var placeholder = T("sceneAsk");
             if (askField.textEdition.placeholder != placeholder) askField.textEdition.placeholder = placeholder;
             bool talking = voice != null && voice.Talking;

@@ -219,7 +219,9 @@ namespace WorkplaceStudio.Desktop
             // A U-shaped track around the foot and both sides, open towards the headwall. The curtain
             // gathers at the head end of the side opposite the movable rail.
             float halfWidth = Mathf.Abs(Vector3.Dot(bounds.extents, width)), halfLength = Mathf.Abs(Vector3.Dot(bounds.extents, foot));
-            float sideW = halfWidth + SideClearance, footL = halfLength + FootClearance, headL = -(halfLength + HeadOverlap), r = CornerRadius;
+            // The training room's curtain hangs wider, so the handset and the pedals are not crowded behind it.
+            float sideW = halfWidth + SideClearance + (practice ? .3f : 0), footL = halfLength + FootClearance + (practice ? .45f : 0),
+                headL = -(halfLength + HeadOverlap), r = CornerRadius;
             float start = rail != null && Vector3.Dot(rail.localPosition - bounds.center, width) > 0 ? -1 : 1;
             var plan = new List<Vector2> { new Vector2(start * sideW, headL) };
             for (int k = 0; k <= 8; k++)

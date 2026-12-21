@@ -54,3 +54,6 @@ crashlytics-build.properties
 
 # Brainstorm mockups (superpowers visual companion)
 .superpowers/
+
+# Piko local voice tools (Piper, whisper.cpp); downloaded, not committed
+/LocalVoice/

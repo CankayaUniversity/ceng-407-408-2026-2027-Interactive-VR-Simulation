@@ -14,6 +14,8 @@ namespace WorkplaceStudio.Core
         // Gemini's speech models, best first; the lite one is the cheaper fallback.
         public static readonly string[] Models = { "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts" };
         public const string Voice = "Achird";
+        // Changes when the speaking style does, so lines kept from the old style are not reused.
+        public const string StyleVersion = "2";
         public const int SampleRate = 24000;
         // A spoken sentence costs a few seconds and some quota: long answers are cut at a sentence end.
         public const int MaxSpokenCharacters = 600;
@@ -54,6 +56,30 @@ namespace WorkplaceStudio.Core
         }
 
         public static bool LooksTurkish(string text) => !string.IsNullOrEmpty(text) && text.IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) >= 0;
+
+        // generateContent with the learner's recording: only the words come back.
+        public static string BuildTranscribeJson(byte[] wav)
+        {
+            var body = new JObject
+            {
+                ["contents"] = new JArray(new JObject
+                {
+                    ["role"] = "user",
+                    ["parts"] = new JArray(
+                        new JObject { ["inline_data"] = new JObject { ["mime_type"] = "audio/wav", ["data"] = Convert.ToBase64String(wav) } },
+                        new JObject { ["text"] = "Write down exactly what is said in this recording, in the language it is spoken in (usually Turkish or English). Reply with the words only. If nothing is said, reply with nothing." })
+                }),
+                ["generationConfig"] = new JObject { ["temperature"] = 0 }
+            };
+            return body.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
+        public static string ExtractText(string json)
+        {
+            var root = JObject.Parse(json);
+            var parts = root.SelectTokens("$.candidates[0].content.parts[*].text").Select(t => (string)t);
+            return string.Join(" ", parts).Trim();
+        }
 
         // One sentence for the Interactions API: a single speaker, WAV out.
         public static string BuildRequestJson(string model, string text, PikoLanguage language)

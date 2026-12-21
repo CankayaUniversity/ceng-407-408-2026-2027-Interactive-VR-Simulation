@@ -37,7 +37,8 @@ namespace WorkplaceStudio.Desktop
         // Set for Piko in a scene: a sentence is made by this (Gemini's voice) instead of the local English voice.
         internal Func<string, CancellationToken, Task<byte[]>> Remote;
         // Whether a sentence is being said now.
-        public bool Talking => speaker != null && speaker.isPlaying;
+        public bool Talking => streaming || (speaker != null && speaker.isPlaying);
+        bool streaming;
         public string Current => currentHint;
         // Whether the local (English) voice program is installed.
         public static bool LocalAvailable
@@ -114,6 +115,8 @@ namespace WorkplaceStudio.Desktop
             try
             {
                 float started = Time.realtimeSinceStartup;
+                var parts = Remote != null && !prepared.ContainsKey(hint) ? Sentences(hint) : null;
+                if (parts != null && parts.Count > 1) { await SpeakInParts(parts, token, started); return; }
                 if (!prepared.TryGetValue(hint, out var speech) || speech.IsFaulted || speech.IsCanceled)
                 {
                     var remote = Remote;
@@ -154,11 +157,62 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
+        // A long answer is said sentence by sentence: the first plays while the next ones are made, so Piko starts
+        // talking after one sentence's wait instead of the whole answer's.
+        async Task SpeakInParts(List<string> parts, CancellationToken token, float started)
+        {
+            var remote = Remote;
+            int rate = outputRate;
+            var made = new Task<(float[] Samples, int Rate)>[parts.Count];
+            void Make(int i) { if (i < parts.Count && made[i] == null) made[i] = Task.Run(() => FromRemote(remote, parts[i], token, rate), token); }
+            streaming = true;
+            try
+            {
+                Make(0); Make(1);
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    var (samples, sampleRate) = await made[i];
+                    if (token.IsCancellationRequested || this == null) return;
+                    if (i == 0) Debug.Log("Piko voice: " + (Time.realtimeSinceStartup - started).ToString("0.0") + " s to start speaking.");
+                    Make(i + 2);
+                    while (speaker.isPlaying) { await Task.Yield(); if (token.IsCancellationRequested || this == null) return; }
+                    var old = speaker.clip;
+                    speaker.clip = AudioClip.Create("Piko sentence", samples.Length, 1, sampleRate, false);
+                    speaker.clip.SetData(samples, 0);
+                    speaker.Play();
+                    if (old != null) Destroy(old);
+                }
+                while (speaker != null && speaker.isPlaying) { await Task.Yield(); if (token.IsCancellationRequested || this == null) return; }
+            }
+            finally { if (!token.IsCancellationRequested) streaming = false; }
+        }
+
+        // Sentences of at least a few words; a short one joins the next.
+        internal static List<string> Sentences(string text)
+        {
+            var result = new List<string>();
+            var current = new StringBuilder();
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                current.Append(c);
+                bool end = (c == '.' || c == '!' || c == '?' || c == '\n' || c == ';' || c == ':') && (i + 1 >= text.Length || char.IsWhiteSpace(text[i + 1]));
+                if (end && current.ToString().Trim().Length >= 25) { result.Add(current.ToString().Trim()); current.Clear(); }
+            }
+            if (current.ToString().Trim().Length > 0)
+            {
+                if (result.Count > 0 && current.ToString().Trim().Length < 25) result[result.Count - 1] += " " + current.ToString().Trim();
+                else result.Add(current.ToString().Trim());
+            }
+            return result;
+        }
+
         void StopSpeech()
         {
             currentHint = null;
             pending?.Cancel();
             pending = null;
+            streaming = false;
             if (speaker == null) return;
             speaker.Stop();
             var clip = speaker.clip;
@@ -319,24 +373,45 @@ namespace WorkplaceStudio.Desktop
             if (from == to || from <= 0 || to <= 0 || input.Length == 0) return input;
             double ratio = (double)to / from;
             double cutoff = Math.Min(1.0, ratio) * .94;
-            const int Taps = 24;
+            const int Taps = 24, Phases = 1024;
             int reach = (int)Math.Ceiling(Taps / Math.Min(1.0, ratio));
+            int width = 2 * reach;
+            // The filter is worked out once for 1024 positions between two input samples, not for every output sample:
+            // a sentence is converted in a few milliseconds instead of a second or more.
+            var table = new float[(Phases + 1) * width];
+            for (int p = 0; p <= Phases; p++)
+            {
+                double fraction = (double)p / Phases;
+                double total = 0;
+                for (int k = 0; k < width; k++)
+                {
+                    double distance = fraction + reach - 1 - k, x = distance * cutoff, t = distance / reach;
+                    double weight = 0;
+                    if (Math.Abs(t) < 1)
+                    {
+                        double sinc = Math.Abs(x) < 1e-9 ? 1 : Math.Sin(Math.PI * x) / (Math.PI * x);
+                        weight = sinc * (.42 + .5 * Math.Cos(Math.PI * t) + .08 * Math.Cos(2 * Math.PI * t));
+                    }
+                    table[p * width + k] = (float)weight; total += weight;
+                }
+                if (Math.Abs(total) > 1e-9) for (int k = 0; k < width; k++) table[p * width + k] = (float)(table[p * width + k] / total);
+            }
             var output = new float[(int)Math.Round(input.Length * ratio)];
             for (int i = 0; i < output.Length; i++)
             {
                 double centre = i / ratio;
                 int middle = (int)Math.Floor(centre);
+                int row = (int)Math.Round((centre - middle) * Phases) * width;
+                int first = middle - reach + 1;
                 double sum = 0, weights = 0;
-                for (int j = Math.Max(0, middle - reach + 1); j <= Math.Min(input.Length - 1, middle + reach); j++)
+                for (int k = 0; k < width; k++)
                 {
-                    double distance = centre - j, x = distance * cutoff, t = distance / reach;
-                    if (Math.Abs(t) >= 1) continue;
-                    double sinc = Math.Abs(x) < 1e-9 ? 1 : Math.Sin(Math.PI * x) / (Math.PI * x);
-                    double window = .42 + .5 * Math.Cos(Math.PI * t) + .08 * Math.Cos(2 * Math.PI * t);
-                    double weight = sinc * window;
+                    int j = first + k;
+                    if (j < 0 || j >= input.Length) continue;
+                    float weight = table[row + k];
                     sum += input[j] * weight; weights += weight;
                 }
-                output[i] = (float)(weights > 1e-9 ? sum / weights : 0);
+                output[i] = (float)(Math.Abs(weights) > 1e-9 ? sum / weights : 0);
             }
             return output;
         }

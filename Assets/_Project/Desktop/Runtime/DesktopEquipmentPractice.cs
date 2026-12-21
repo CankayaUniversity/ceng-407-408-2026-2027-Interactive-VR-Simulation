@@ -636,12 +636,34 @@ namespace WorkplaceStudio.Desktop
             if (clicked || use) UsePracticeSurface(navigation.View.ViewportPointToRay(new Vector3(.5f, .5f)), -1);
         }
 
+        // The first thing under the pointer, except that the curtain gives way to a bed control right behind it
+        // (a handset key, a pedal, the rail): seen through the closed curtain, those are what the learner aims at.
+        bool PracticeRaycast(EquipmentRig rig, Ray ray, out RaycastHit hit)
+        {
+            var hits = Physics.RaycastAll(ray, navigation.View.farClipPlane, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
+            hit = default;
+            if (hits.Length == 0) return false;
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            hit = hits[0];
+            if (BedControl.Find(hit.transform)?.Action != EquipmentAction.ToggleCurtain || hit.transform.name != "Curtain fabric") return true;
+            for (int i = 1; i < hits.Length; i++)
+            {
+                var behind = hits[i].transform;
+                if (behind.name == "Curtain fabric") continue;
+                var id = rig.FindEquipment(behind);
+                if (id == null) break;
+                bool control = behind.GetComponentInParent<BedHandsetKey>() != null
+                    || (BedControl.Find(behind) is BedControl c && c.Action != EquipmentAction.ToggleCurtain)
+                    || rig.SurfaceAction(behind, id) is EquipmentAction a && a != EquipmentAction.ToggleCurtain;
+                if (control) { hit = hits[i]; return true; }
+            }
+            return true;
+        }
+
         void UsePracticeSurface(Ray ray, int pointerId)
         {
             var rig = equipmentPractice.Rig;
-            if (Physics.Raycast(ray, out var hit, navigation.View.farClipPlane,
-                ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore) &&
-                hit.transform.IsChildOf(equipmentPractice.Root.transform))
+            if (PracticeRaycast(rig, ray, out var hit) && hit.transform.IsChildOf(equipmentPractice.Root.transform))
             {
                 var set = equipmentPractice.InfusionSet;
                 if (set != null && hit.transform == set.transform && pointerId >= 0)

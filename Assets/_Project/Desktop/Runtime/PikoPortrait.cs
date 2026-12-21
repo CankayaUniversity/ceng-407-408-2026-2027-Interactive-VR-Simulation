@@ -126,12 +126,11 @@ namespace WorkplaceStudio.Desktop
         // Speaks the hint in the background now, so it plays at once if it is shown.
         public void PreparePracticeHint(string hint) { UseNaturalVoice(); practiceVoice?.Prepare(hint); }
 
-        // Gemini's natural voice (any language) when there is a key; the local English voice otherwise.
+        // Piko's one voice (Piper when installed), the same as in the room.
         void UseNaturalVoice()
         {
             if (practiceVoice == null) return;
-            var spoken = language;
-            practiceVoice.Remote = GeminiSpeech.HasKey ? (text, token) => GeminiSpeech.Wav(text, spoken, token) : (Func<string, CancellationToken, Task<byte[]>>)null;
+            practiceVoice.Remote = PikoLocalVoice.VoiceFor(language);
         }
         // Loads Piko's voice as the practice begins, so the first hint is not kept waiting.
         public void WarmPracticeVoice() => practiceVoice?.Warm();
@@ -153,7 +152,7 @@ namespace WorkplaceStudio.Desktop
         // A training step in the scene: Piko arrives and says it. No bubble (it shows only in the practice room): the
         // step card has the words. Null stops the speech. Turkish needs Gemini's voice (the local one is English
         // only), so without a key Piko in Turkish leaves the step to the card.
-        bool CanSay => language == PikoLanguage.English || GeminiSpeech.HasKey;
+        bool CanSay => language == PikoLanguage.English || PikoLocalVoice.CanSpeak(PikoLanguage.Turkish) || GeminiSpeech.HasKey;
         public void Speak(string text) => ShowPracticeHint(CanSay ? text : null);
         public void PrepareToSpeak(string text) { if (CanSay) PreparePracticeHint(text); }
 
