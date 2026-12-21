@@ -81,7 +81,7 @@ namespace WorkplaceStudio.Tests
         public void PythonAndCSharpShareEncryptedKeys()
         {
             var projectFolder = Directory.GetParent(Application.dataPath)?.FullName;
-            var engineRoot = SceneEngine.Locate(null, null, new[] { projectFolder });
+            var engineRoot = SceneEngine.Locate(Environment.GetEnvironmentVariable(SceneEngine.Variable), null, new[] { projectFolder });  // a test copy without a .venv names the real engine
             if (engineRoot == null) Assert.Ignore("No scene engine found.");
             var python = SceneEngine.Python(engineRoot);
             var workDir = Path.Combine(projectFolder, "ai-scene-generator");
