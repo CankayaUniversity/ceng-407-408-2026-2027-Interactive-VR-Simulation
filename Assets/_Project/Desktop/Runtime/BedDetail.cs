@@ -48,6 +48,12 @@ namespace WorkplaceStudio.Desktop
         bool initialized;
         Cloth fabric, band;
         MeshCollider curtainCollider;
+        // The closed curtain seen from outside: see-through, so a learner standing outside it still sees the bed.
+        Renderer fabricRenderer;
+        Material solidCloth, sheerCloth;
+        Vector3 enclosureCentre, enclosureWidth, enclosureFoot;
+        float enclosureSide, enclosureHead, enclosureFootEnd;
+        bool sheer;
 
         // Current lift of the bed frame above its lowest position, in the bed's local units.
         public float Lift => lift;
@@ -260,6 +266,11 @@ namespace WorkplaceStudio.Desktop
             float bandBottom = top - MeshBand;
             var cloth = DetailMaterials.Lit(template, new Color(.74f, .87f, .89f), .9f, owned, "Curtain fabric");
             fabric = NewCloth("Curtain fabric", floor + CurtainBottom, bandBottom, cloth);
+            solidCloth = cloth;
+            sheerCloth = DetailMaterials.Clear(template, new Color(.74f, .87f, .89f, .28f), .9f, owned, "Curtain fabric (seen through)");
+            fabricRenderer = Curtain.Find("Curtain fabric").GetComponent<Renderer>();
+            enclosureCentre = centre; enclosureWidth = width; enclosureFoot = foot;
+            enclosureSide = sideW; enclosureHead = headL; enclosureFootEnd = footL;
             band = NewCloth("Curtain mesh band", bandBottom, top - .035f,
                 DetailMaterials.Clear(template, new Color(.94f, .96f, .96f, .5f), .8f, owned, "Curtain mesh band"));
             if (!practice) return;
@@ -395,6 +406,24 @@ namespace WorkplaceStudio.Desktop
             }
             initialized = true;
             return moving;
+        }
+
+        void LateUpdate()
+        {
+            if (fabricRenderer == null || sheerCloth == null) return;
+            var view = Camera.main;
+            bool closed = covered > Gathered + .3f;
+            bool outside = false;
+            if (closed && view != null)
+            {
+                var local = transform.InverseTransformPoint(view.transform.position) - enclosureCentre;
+                float across = Vector3.Dot(local, enclosureWidth), along = Vector3.Dot(local, enclosureFoot);
+                outside = Mathf.Abs(across) > enclosureSide - .05f || along > enclosureFootEnd - .05f || along < enclosureHead;
+            }
+            bool want = closed && outside;
+            if (want == sheer) return;
+            sheer = want;
+            fabricRenderer.sharedMaterial = sheer ? sheerCloth : solidCloth;
         }
 
         void OnDestroy()

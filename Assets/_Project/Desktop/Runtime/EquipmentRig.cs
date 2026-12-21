@@ -80,6 +80,7 @@ namespace WorkplaceStudio.Desktop
                 PumpDetail.Apply(target.transform);
                 PumpKey.BindAll(target.transform);
             }
+            if (d.kind == "monitor") MonitorKeys.BindAll(target.transform);
             var motion = Part(d.motionNode); var auxiliary = Part(d.auxiliaryNode);
             var b = new Binding { Definition = d, Motion = motion, Auxiliary = auxiliary,
                 Rotation = motion != null ? motion.localRotation : Quaternion.identity,
@@ -127,6 +128,9 @@ namespace WorkplaceStudio.Desktop
                     }
                     return b.Motion != null && hit.IsChildOf(b.Motion) ? EquipmentAction.ToggleDoor : (EquipmentAction?)null;
                 case "monitor":
+                    // The keys under the screen; touching the screen also silences an alarm.
+                    var monitorKey = DeviceControl.Find(hit);
+                    if (monitorKey != null) return monitorKey.Action;
                     return b.Display != null && hit.IsChildOf(b.Display.transform) && s.Alarm != null && !s.AlarmSilenced
                         ? EquipmentAction.SilenceAlarm : (EquipmentAction?)null;
                 case "call":

@@ -22,7 +22,8 @@ namespace WorkplaceStudio.Desktop
         string playing;
         Vector3 modelOffset;
 
-        public bool Arrived => (Position - goal).sqrMagnitude < ArriveDistance * ArriveDistance && velocity.sqrMagnitude < .05f;
+        Vector3 heading;
+        public bool Arrived => (Position - heading).sqrMagnitude < ArriveDistance * ArriveDistance && velocity.sqrMagnitude < .05f;
         public bool Following => following;
         public Vector3 Position => transform.position;
         // Where a speech bubble goes: just over Piko's head.
@@ -70,7 +71,7 @@ namespace WorkplaceStudio.Desktop
             toLearner.Normalize();
             var side = Vector3.Cross(Vector3.up, toLearner);
             float top = surfaceTop?.y ?? point.y;
-            var hover = point + toLearner * .45f + side * .35f;
+            var hover = point + toLearner * .2f + side * .5f;
             hover.y = Mathf.Max(top + .25f, point.y + .15f);
             goal = Clear(Inside(hover), point);
         }
@@ -101,7 +102,8 @@ namespace WorkplaceStudio.Desktop
             if (!placed) Place();
             if (following) goal = FollowPoint();
             float dt = Mathf.Min(Time.deltaTime, .05f);
-            var position = Vector3.SmoothDamp(transform.position, goal, ref velocity, following ? .45f : .6f, MaxSpeed, dt);
+            heading = following ? goal : OutOfSight(goal);
+            var position = Vector3.SmoothDamp(transform.position, heading, ref velocity, following ? .45f : .6f, MaxSpeed, dt);
             position = AvoidWalls(transform.position, position);
             bobPhase += dt * 1.6f;
             transform.position = position;
@@ -128,6 +130,20 @@ namespace WorkplaceStudio.Desktop
                     && !Physics.Linecast(eye, spot, Obstacles, QueryTriggerInteraction.Ignore)) return spot;
             }
             return Inside(eye + forward * .5f + Vector3.up * .15f);
+        }
+
+        // Beside a point, never between it and the learner: a hover spot in the middle of a close view moves out to
+        // the side the learner sees it on (the right when in doubt).
+        Vector3 OutOfSight(Vector3 spot)
+        {
+            var eye = view.transform;
+            var local = eye.InverseTransformPoint(spot);
+            if (local.z <= 0 || local.z > 2.2f) return spot;
+            float halfWidth = Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad) * view.aspect * local.z;
+            float edge = halfWidth * .7f + Radius;
+            if (Mathf.Abs(local.x) >= edge) return spot;
+            local.x = local.x < -.05f ? -edge : edge;
+            return Inside(eye.TransformPoint(local));
         }
 
         // A hover point that is in a wall or a cabinet moves up until it is free, and toward the target otherwise.

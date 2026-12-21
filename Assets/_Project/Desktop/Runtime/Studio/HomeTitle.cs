@@ -23,6 +23,8 @@ namespace WorkplaceStudio.Desktop
         readonly Font font;
         readonly Material material;
         GameObject standing, leaving;
+        // Every title still standing, so Clear takes them all away: one left behind stood in the room as stray letters.
+        static readonly List<GameObject> built = new List<GameObject>();
         static readonly int DepthTest = Shader.PropertyToID("_ZTest");
         Pose at; Rect area;
         Camera view;
@@ -38,11 +40,21 @@ namespace WorkplaceStudio.Desktop
         public HomeTitle(string text)
         {
             this.text = text;
+            RemoveStrays();
             font = Resources.Load<Font>("Fonts/Inter-SemiBold");
             var shader = Resources.Load<Shader>("SceneText");
             if (font == null || shader == null) return;
             material = new Material(shader) { name = "Home title", hideFlags = HideFlags.HideAndDontSave };
             Font.textureRebuilt += FontRebuilt;
+        }
+
+        // Titles are kept out of the saved scene, so in the editor one left by an earlier run (a script reload while
+        // playing) outlives it and stood in the next room as stray letters: none may be there before this one.
+        static void RemoveStrays()
+        {
+            foreach (var stray in Resources.FindObjectsOfTypeAll<MeshRenderer>())
+                if (stray != null && stray.name == "Home title" && stray.gameObject.layer == Layer && stray.transform.parent == null)
+                    Object.Destroy(stray.gameObject);
         }
 
         public void Show(bool show)
@@ -90,6 +102,9 @@ namespace WorkplaceStudio.Desktop
             Arrived();
             if (standing != null) Object.Destroy(standing);
             standing = null; at = null;
+            foreach (var stray in built) if (stray != null) Object.Destroy(stray);
+            built.Clear();
+            RemoveStrays();
         }
 
         public void Dispose()
@@ -128,6 +143,8 @@ namespace WorkplaceStudio.Desktop
             holder.AddComponent<MeshOwner>().Owned = mesh;
             var fade = holder.AddComponent<Fade>(); fade.View = view; fade.Anchor = new Vector2(area.x, area.yMax); fade.Body = renderer;
             holder.SetActive(visible);
+            built.RemoveAll(b => b == null);
+            built.Add(holder);
             return holder;
         }
 

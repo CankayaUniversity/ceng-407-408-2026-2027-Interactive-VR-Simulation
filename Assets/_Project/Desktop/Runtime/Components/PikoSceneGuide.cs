@@ -24,10 +24,15 @@ namespace WorkplaceStudio.Desktop
         GameObject body;
         PikoCompanion companion;
         PikoPracticeVoice voice;
-        VisualElement stage, bubble, ask, arrow;
-        Label bubbleTitle, bubbleText, arrowLabel;
+        VisualElement stage, bubble, ask, arrow, chat;
+        Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
-        Button askSend;
+        Button askSend, chatToggle, chatClose;
+        ScrollView chatList;
+        Label pendingAnswer;
+        const string ChatOpenKey = "WorkplaceStudio.PikoSceneChat";
+        const int ChatLimit = 80;
+        bool chatOpen = PlayerPrefs.GetInt(ChatOpenKey, 0) == 1;
         IVisualElementScheduledItem ticker;
         TrainingRun run;
         bool shown, waitingAnswer, wasTalking;
@@ -70,8 +75,8 @@ namespace WorkplaceStudio.Desktop
             if (runner != null) { runner.Started -= OnRunStarted; runner.Ended -= OnRunEnded; }
             ReleaseRun();
             ticker?.Pause(); ticker = null;
-            bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy();
-            bubble = ask = arrow = null;
+            bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy(); chat?.RemoveFromHierarchy();
+            bubble = ask = arrow = chat = null; chatList = null; pendingAnswer = null;
             if (body != null) UnityEngine.Object.Destroy(body);
             body = null; companion = null; voice = null; context = null; shown = false; applied = null;
         }
@@ -92,6 +97,7 @@ namespace WorkplaceStudio.Desktop
             if (applied == on) return;
             applied = on;
             if (ask != null) ask.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            ShowChat(on && chatOpen && !Exam);
             if (!on) { HideBubble(); voice?.SetHint(null); if (arrow != null) arrow.style.display = DisplayStyle.None; }
             portrait?.SetInScene(on);
             if (askField != null) askField.textEdition.placeholder = T("sceneAsk");
@@ -111,6 +117,7 @@ namespace WorkplaceStudio.Desktop
             companion.Visit(position, position);
             companion.Play(PikoCompanion.Pose.Point);
             ShowBubble(spot.title, spot.description);
+            AddChat(false, spot.title, spot.description);
             SayAloud(PikoSpeech.PointWords(spot.title, spot.description));
         }
 
@@ -121,6 +128,7 @@ namespace WorkplaceStudio.Desktop
             if (string.IsNullOrWhiteSpace(text)) { voice?.SetHint(null); return; }
             if (!shown || Exam) return;
             ShowBubble(null, text);
+            AddChat(false, null, text);
             SayAloud(text);
         }
 
@@ -141,8 +149,10 @@ namespace WorkplaceStudio.Desktop
         // Turkish (and English without the local voice) is spoken by Gemini when there is a key; else the bubble alone.
         void ChooseVoice()
         {
+            // Gemini's voice is the natural one: used whenever there is a key. The local voice is English only and
+            // sounds robotic, so it is the fallback for English without a key.
             var lang = language();
-            if (lang == PikoLanguage.English && PikoPracticeVoice.LocalAvailable) { voice.Remote = null; return; }
+            if (!GeminiSpeech.HasKey && PikoPracticeVoice.LocalAvailable) { voice.Remote = null; return; }
             voice.Remote = (text, token) => GeminiSpeech.Wav(text, lang, token);
         }
 
@@ -212,6 +222,8 @@ namespace WorkplaceStudio.Desktop
             waitingAnswer = true;
             companion.Follow();
             ShowBubble(null, T("sceneThinking"));
+            AddChat(true, null, question);
+            pendingAnswer = AddChat(false, null, T("sceneThinking"));
             askSend?.SetEnabled(false);
         }
 
@@ -221,6 +233,9 @@ namespace WorkplaceStudio.Desktop
             waitingAnswer = false;
             askSend?.SetEnabled(true);
             ShowBubble(null, answer);
+            if (pendingAnswer != null && pendingAnswer.parent != null) { pendingAnswer.text = PikoSpeech.ForBubble(answer); ScrollChatToEnd(); }
+            else AddChat(false, null, answer);
+            pendingAnswer = null;
             companion.Play(PikoCompanion.Pose.Wave);
             if (!problem) SayAloud(answer);
         }
@@ -254,8 +269,25 @@ namespace WorkplaceStudio.Desktop
                 else if (evt.keyCode == KeyCode.Escape) { evt.StopPropagation(); askField.Blur(); }
             }, TrickleDown.TrickleDown);
             askSend = new Button(Send) { text = "➤" }; askSend.AddToClassList("primary"); askSend.AddToClassList("piko-scene-ask-send");
-            ask.Add(askField); ask.Add(askSend);
+            chatToggle = new Button(() => SetChatOpen(!chatOpen)) { text = T("sceneChat"), tooltip = T("sceneChatTip") };
+            chatToggle.AddToClassList("piko-scene-chat-toggle");
+            ask.Add(chatToggle); ask.Add(askField); ask.Add(askSend);
             stage.Add(ask);
+
+            // The written chat above the ask bar: every question, answer and point Piko read stays here until closed.
+            chat = new VisualElement(); chat.AddToClassList("piko-scene-chat");
+            chat.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            chat.RegisterCallback<WheelEvent>(evt => evt.StopPropagation());
+            var header = new VisualElement(); header.AddToClassList("piko-scene-chat-header");
+            chatTitle = new Label(T("sceneChatTitle")); chatTitle.AddToClassList("piko-scene-chat-title");
+            chatClose = new Button(() => SetChatOpen(false)) { text = "×", tooltip = T("sceneChatClose") }; chatClose.AddToClassList("piko-scene-chat-close");
+            header.Add(chatTitle); header.Add(chatClose);
+            chatList = new ScrollView(ScrollViewMode.Vertical); chatList.AddToClassList("piko-scene-chat-list");
+            chatEmpty = new Label(T("sceneChatEmpty")); chatEmpty.AddToClassList("piko-scene-chat-empty");
+            chatList.Add(chatEmpty);
+            chat.Add(header); chat.Add(chatList);
+            chat.style.display = DisplayStyle.None;
+            stage.Add(chat);
             ticker = stage.schedule.Execute(Tick).Every(16);
         }
 
@@ -266,6 +298,44 @@ namespace WorkplaceStudio.Desktop
             var text = askField.value?.Trim();
             if (string.IsNullOrEmpty(text) || waitingAnswer) return;
             if (portrait.Ask(text)) askField.value = "";
+        }
+
+        void SetChatOpen(bool open)
+        {
+            chatOpen = open;
+            PlayerPrefs.SetInt(ChatOpenKey, open ? 1 : 0);
+            ShowChat(open && shown && !suppressed() && !Exam);
+            if (open) ScrollChatToEnd();
+        }
+
+        void ShowChat(bool show)
+        {
+            if (chat == null) return;
+            chat.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            chatToggle?.EnableInClassList("piko-scene-chat-toggle--on", show);
+        }
+
+        Label AddChat(bool mine, string title, string text)
+        {
+            if (chatList == null || string.IsNullOrWhiteSpace(text)) return null;
+            chatEmpty.style.display = DisplayStyle.None;
+            var row = new VisualElement(); row.AddToClassList("piko-scene-chat-msg");
+            row.AddToClassList(mine ? "piko-scene-chat-msg--me" : "piko-scene-chat-msg--piko");
+            var who = new Label(mine ? T("sceneYou") : "Piko"); who.AddToClassList("piko-scene-chat-who");
+            row.Add(who);
+            if (!string.IsNullOrWhiteSpace(title)) { var head = new Label(title); head.AddToClassList("piko-scene-chat-head"); row.Add(head); }
+            var body = new Label(mine ? text : PikoSpeech.ForBubble(text)); body.AddToClassList("piko-scene-chat-text");
+            body.selection.isSelectable = true;
+            row.Add(body);
+            chatList.Add(row);
+            while (chatList.contentContainer.childCount > ChatLimit + 1) chatList.contentContainer.RemoveAt(1);
+            ScrollChatToEnd();
+            return body;
+        }
+
+        void ScrollChatToEnd()
+        {
+            chatList?.schedule.Execute(() => { if (chatList != null) chatList.scrollOffset = new Vector2(0, float.MaxValue); }).StartingIn(30);
         }
 
         void ShowBubble(string title, string text)
@@ -299,6 +369,10 @@ namespace WorkplaceStudio.Desktop
             }
             // No help in an exam: the ask bar goes, and comes back when it ends.
             ask.style.display = Exam ? DisplayStyle.None : DisplayStyle.Flex;
+            bool chatShown = chatOpen && !Exam;
+            if ((chat.style.display == DisplayStyle.Flex) != chatShown) ShowChat(chatShown);
+            var chatWord = T("sceneChat");
+            if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); chatTitle.text = T("sceneChatTitle"); chatClose.tooltip = T("sceneChatClose"); chatEmpty.text = T("sceneChatEmpty"); }
             var placeholder = T("sceneAsk");
             if (askField.textEdition.placeholder != placeholder) askField.textEdition.placeholder = placeholder;
             bool talking = voice != null && voice.Talking;
@@ -307,6 +381,21 @@ namespace WorkplaceStudio.Desktop
             wasTalking = talking;
             if (bubble.style.display == DisplayStyle.Flex && !waitingAnswer && Time.unscaledTime > bubbleUntil) HideBubble();
             Place();
+        }
+
+        // The ask bar and the open chat, in stage coordinates: the bubble keeps clear of them.
+        Rect KeepOut()
+        {
+            Rect area = default; bool any = false;
+            foreach (var part in new[] { ask, chat })
+            {
+                if (part == null || part.resolvedStyle.display == DisplayStyle.None) continue;
+                var box = part.layout;
+                if (box.width <= 0 || box.height <= 0) continue;
+                area = any ? Rect.MinMaxRect(Mathf.Min(area.xMin, box.xMin), Mathf.Min(area.yMin, box.yMin), Mathf.Max(area.xMax, box.xMax), Mathf.Max(area.yMax, box.yMax)) : box;
+                any = true;
+            }
+            return area;
         }
 
         // The bubble over Piko's head when he is in view; else docked above the ask bar with an arrow at the edge
@@ -333,8 +422,19 @@ namespace WorkplaceStudio.Desktop
                 Vector2 at = inView
                     ? new Vector2(local.x - width / 2, local.y - height - 14)
                     : new Vector2(size.x - width - 16, size.y - height - 84);
-                bubble.style.left = Mathf.Clamp(at.x, 8, Mathf.Max(8, size.x - width - 8));
-                bubble.style.top = Mathf.Clamp(at.y, 8, Mathf.Max(8, size.y - height - 8));
+                // Docked: above the chat or the ask bar, whichever is higher.
+                var keepOut = KeepOut();
+                if (!inView && keepOut.height > 0) at.y = keepOut.yMin - height - 10;
+                float left = Mathf.Clamp(at.x, 8, Mathf.Max(8, size.x - width - 8));
+                float top = Mathf.Clamp(at.y, 8, Mathf.Max(8, size.y - height - 8));
+                // Over Piko: never over the ask bar or the chat; it moves to their left.
+                if (inView && keepOut.Overlaps(new Rect(left, top, width, height)))
+                    left = Mathf.Max(8, keepOut.xMin - width - 12);
+                bubble.style.left = left;
+                bubble.style.top = top;
+                // With the chat open, the words are already there: no second copy docked above it.
+                bool chatShown = chat != null && chat.style.display == DisplayStyle.Flex;
+                bubble.style.visibility = !inView && chatShown ? Visibility.Hidden : Visibility.Visible;
                 bubble.EnableInClassList("piko-scene-bubble--docked", !inView);
             }
             bool showArrow = !inView && (bubbleOn || !companion.Following);

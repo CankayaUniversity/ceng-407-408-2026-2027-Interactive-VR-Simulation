@@ -124,7 +124,15 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Speaks the hint in the background now, so it plays at once if it is shown.
-        public void PreparePracticeHint(string hint) => practiceVoice?.Prepare(hint);
+        public void PreparePracticeHint(string hint) { UseNaturalVoice(); practiceVoice?.Prepare(hint); }
+
+        // Gemini's natural voice (any language) when there is a key; the local English voice otherwise.
+        void UseNaturalVoice()
+        {
+            if (practiceVoice == null) return;
+            var spoken = language;
+            practiceVoice.Remote = GeminiSpeech.HasKey ? (text, token) => GeminiSpeech.Wav(text, spoken, token) : (Func<string, CancellationToken, Task<byte[]>>)null;
+        }
         // Loads Piko's voice as the practice begins, so the first hint is not kept waiting.
         public void WarmPracticeVoice() => practiceVoice?.Warm();
 
@@ -134,6 +142,7 @@ namespace WorkplaceStudio.Desktop
             bool entering = show && (newArrival || !practiceHelp.ClassListContains("visible") || practiceHint.text != hint);
             if (show) practiceHint.text = hint;
             practiceHelp.EnableInClassList("visible", show);
+            if (show) UseNaturalVoice();
             practiceVoice?.SetHint(show ? hint : null);
             ShowPracticeModel(show);
             if (!show) ClearPracticePresentation();
@@ -142,9 +151,9 @@ namespace WorkplaceStudio.Desktop
         }
 
         // A training step in the scene: Piko arrives and says it. No bubble (it shows only in the practice room): the
-        // step card has the words. Null stops the speech. The voice is English and makes nonsense of Turkish, so with
-        // Piko in Turkish the card alone has the step.
-        bool CanSay => language == PikoLanguage.English;
+        // step card has the words. Null stops the speech. Turkish needs Gemini's voice (the local one is English
+        // only), so without a key Piko in Turkish leaves the step to the card.
+        bool CanSay => language == PikoLanguage.English || GeminiSpeech.HasKey;
         public void Speak(string text) => ShowPracticeHint(CanSay ? text : null);
         public void PrepareToSpeak(string text) { if (CanSay) PreparePracticeHint(text); }
 

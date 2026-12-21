@@ -471,10 +471,10 @@ namespace WorkplaceStudio.Core
 
         internal MonitorPracticeGuide(string id) : base(id, HandHygiene.Before,
             "Check that the monitor is switched on.",
-            "Select Start alarm demo.",
+            "Press the bell key under the screen, or select Start alarm demo.",
             "Find the flashing value. Which value triggered the alarm?",
-            "Silence the alarm: touch the screen or select Silence alarm.",
-            "Reset the monitor to return to normal values.") { }
+            "Silence the alarm: press the red key under the screen, touch the screen or select Silence alarm.",
+            "Reset the monitor to return to normal values: press the circle-arrow key under the screen.") { }
 
         public override string Title => "Recognise and silence a monitor alarm";
         public override string Goal => "Start the alarm demo, identify the abnormal value and silence the alarm.";

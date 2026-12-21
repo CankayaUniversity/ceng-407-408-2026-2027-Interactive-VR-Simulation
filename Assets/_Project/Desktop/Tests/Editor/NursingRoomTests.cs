@@ -380,7 +380,7 @@ namespace WorkplaceStudio.Tests
             IEnumerator EnterEquipmentTraining(string id)
             {
                 var practiceFrom = Details() == sceneCard ? sceneCard.Q(className: "point-card-details") : inspector;
-                Submit(practiceFrom.Query<Button>().ToList().Single(b => b.text == "Practice controls"));
+                Submit(practiceFrom.Query<Button>(className: "practice-mode").ToList().Single(b => b.ClassListContains("primary")));
                 float until = Time.realtimeSinceStartup + 10f;
                 while (!ui.ClassListContains("equipment-practice-active") && Time.realtimeSinceStartup < until)
                     yield return null;
@@ -678,7 +678,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(roomPiko == null || !roomPiko.gameObject.activeInHierarchy, Is.True);
             yield return Settle(.15f);
             Assert.That(roomPiko == null, Is.True, "Leaving the room removes its 3D Piko.");
-            Assert.That(Details().Query<Button>().ToList().First(b => b.text == "Practice controls").enabledSelf, Is.True);
+            Assert.That(Details().Query<Button>(className: "practice-mode").ToList().First(b => b.ClassListContains("primary")).enabledSelf, Is.True);
 
             // Enter again after choosing a view manually. Only automatic close-ups
             // should be unwound when returning from training.

@@ -53,12 +53,15 @@ namespace WorkplaceStudio.Core
             return Regex.Replace(plain, @"\n{3,}", "\n\n").Trim();
         }
 
+        public static bool LooksTurkish(string text) => !string.IsNullOrEmpty(text) && text.IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) >= 0;
+
         // One sentence for the Interactions API: a single speaker, WAV out.
         public static string BuildRequestJson(string model, string text, PikoLanguage language)
         {
-            var style = language == PikoLanguage.Turkish
-                ? "warm, friendly and clear, like a helpful training guide, in Turkish"
-                : "warm, friendly and clear, like a helpful training guide";
+            // Turkish words are spoken as Turkish whatever the setting (an answer can be in either language).
+            bool turkish = language == PikoLanguage.Turkish || LooksTurkish(text);
+            var style = "natural, warm and relaxed, like a friendly nurse educator talking to a student face to face; "
+                + "conversational pace with natural pauses and intonation, never robotic" + (turkish ? "; native Turkish speaker, in Turkish" : "");
             var body = new JObject
             {
                 ["model"] = model,

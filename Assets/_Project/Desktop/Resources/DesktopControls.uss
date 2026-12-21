@@ -285,6 +285,11 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-feedback { margin-top: 10px; color: var(--text-2); }
 .practice-feedback.success { color: var(--positive); -unity-font-style: bold; }
 .practice-mistakes { margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.practice-progress { height: 6px; margin: 2px 0 4px; border-radius: 3px; background-color: var(--raised); overflow: hidden; }
+.practice-progress-fill { height: 100%; border-radius: 3px; background-color: var(--accent); }
+.practice-progress-label { margin-bottom: 6px; font-size: 12px; color: var(--text-2); }
+.practice-actions { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+.practice-actions Button { flex-grow: 1; margin: 4px 4px 0 0; }
 .practice-guide Button { align-self: flex-start; margin-top: 10px; }
 .practice-choices Button { margin-top: 3px; }
 .training-card { position: absolute; top: 54px; left: 12px; width: 306px; max-width: 92%; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
@@ -581,11 +586,31 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-scene-arrow { position: absolute; padding: 4px 10px; border-radius: 14px; background-color: var(--accent); }
 .piko-scene-arrow-label { color: var(--on-accent); -unity-font-style: bold; font-size: 13px; }
 .stage--narrow .piko-scene-ask { width: 220px; }
+.piko-scene-chat-toggle { min-height: 32px; margin: 0 0 0 2px; padding: 0 10px; border-radius: 16px; font-size: 12px; }
+.piko-scene-chat-toggle--on { border-width: 1px; border-color: var(--accent); color: var(--accent); }
+.piko-scene-chat { position: absolute; right: 16px; bottom: 136px; width: 340px; max-height: 46%; flex-direction: column; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); overflow: hidden; }
+.piko-scene-chat-header { flex-direction: row; align-items: center; padding: 8px 8px 6px 14px; border-bottom-width: 1px; border-color: var(--hairline); }
+.piko-scene-chat-title { flex-grow: 1; color: var(--on-panel); -unity-font-style: bold; font-size: 14px; }
+.piko-scene-chat-close { min-width: 28px; min-height: 26px; margin: 0; padding: 0 6px; border-radius: 13px; font-size: 16px; }
+.piko-scene-chat-list { flex-grow: 1; flex-shrink: 1; padding: 6px 8px 10px; }
+.piko-scene-chat-empty { color: var(--on-panel); opacity: .65; font-size: 13px; white-space: normal; margin: 8px 6px; }
+.piko-scene-chat-msg { max-width: 92%; margin: 4px 0; padding: 6px 10px 8px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); }
+.piko-scene-chat-msg--piko { align-self: flex-start; }
+.piko-scene-chat-msg--me { align-self: flex-end; border-color: var(--accent); }
+.piko-scene-chat-who { color: var(--accent); font-size: 11px; -unity-font-style: bold; margin-bottom: 2px; }
+.piko-scene-chat-head { color: var(--on-panel); -unity-font-style: bold; font-size: 13px; white-space: normal; margin-bottom: 2px; }
+.piko-scene-chat-text { color: var(--on-panel); font-size: 13px; white-space: normal; }
+.stage--narrow .piko-scene-chat { width: 220px; }
 
 /* A point's two equipment boxes: the guided practice and the same task as an exam. */
 .practice-modes { flex-direction: row; flex-shrink: 0; }
 .practice-modes Button { flex-grow: 1; flex-basis: 0; margin: 6px 4px; }
+.practice-mode { flex-direction: column; align-items: flex-start; padding: 8px 12px 10px; min-height: 58px; border-radius: 12px; white-space: normal; }
+.practice-mode-title { font-size: 14px; -unity-font-style: bold; margin: 0; padding: 0; }
+.practice-mode-note { font-size: 11px; white-space: normal; opacity: .85; margin: 2px 0 0; padding: 0; -unity-text-align: upper-left; }
 
 /* The result card of a training or exam takes the clicks: the scene behind it is locked. A control the centre dot
    aims at is shown as targeted and is pressed by a click. */
 .crosshair-target { border-width: 2px; border-color: var(--accent); }
+.waste-tag { position: absolute; padding: 4px 10px; border-radius: 12px; border-width: 1px; border-color: var(--accent); background-color: var(--panel-card); }
+.waste-tag-text { color: var(--on-panel); font-size: 13px; -unity-font-style: bold; }

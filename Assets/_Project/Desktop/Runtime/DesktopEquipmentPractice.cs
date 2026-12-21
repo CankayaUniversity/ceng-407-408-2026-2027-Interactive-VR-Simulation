@@ -28,6 +28,7 @@ namespace WorkplaceStudio.Desktop
         // The same room and task as the practice, as an exam: only what is asked, no steps, no Piko hints, no feedback
         // until the task is done; then a result with the mistakes.
         bool practiceExam;
+        Hotspot practiceSpot;
         // At most this many mistakes passes the equipment exam.
         const int PracticeExamMistakesAllowed = 1;
 
@@ -77,18 +78,31 @@ namespace WorkplaceStudio.Desktop
             {
                 // Two boxes: the guided practice, and the same task as an exam.
                 var modes = Box("practice-modes");
-                modes.Add(Button(TrainingCards.Get(TrainingLanguage, "practice"), () => _ = OpenEquipmentPractice(spot, device, false), "primary"));
-                modes.Add(Button(TrainingCards.Get(TrainingLanguage, "exam"), () => _ = OpenEquipmentPractice(spot, device, true)));
+                modes.Add(ModeCard("practiceMode", "practiceModeNote", () => _ = OpenEquipmentPractice(spot, device, false), true));
+                modes.Add(ModeCard("exam", "examModeNote", () => _ = OpenEquipmentPractice(spot, device, true), false));
                 details.Add(modes);
             }
             else if (device.kind == CockpitChecklist.Kind)
                 details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
         }
 
+        // A box with the mode's name and one line on what it is like.
+        Button ModeCard(string title, string note, Action open, bool primary)
+        {
+            var card = new Button(open);
+            card.AddToClassList("practice-mode");
+            if (primary) card.AddToClassList("primary");
+            var name = new Label(TrainingCards.Get(TrainingLanguage, title)); name.AddToClassList("practice-mode-title");
+            var line = new Label(TrainingCards.Get(TrainingLanguage, note)); line.AddToClassList("practice-mode-note");
+            card.Add(name); card.Add(line);
+            return card;
+        }
+
         async Task OpenEquipmentPractice(Hotspot spot, EquipmentDefinition device, bool exam)
         {
             if (busy || editing || Running || equipmentPractice != null) return;
             practiceExam = exam;
+            practiceSpot = spot;
             var areaView = project.editor.zones.Find(area => area.id == spot.zoneId)?.camera;
             var (returnView, returnArea) = CaptureTrainingReturn();
 
@@ -116,8 +130,11 @@ namespace WorkplaceStudio.Desktop
                 prepared.AddProps(direction);
                 // Show the bin labels and the surface of the sorting tray in the same close view.
                 if (prepared.WasteTray != null)
-                    direction = prepared.WasteTray.transform.forward + Vector3.up * .65f;
-                var practiceView = FramePractice(prepared.Bounds, direction, device.kind == "pump" || prepared.WasteTray != null);
+                    direction = prepared.WasteTray.transform.forward + Vector3.up * .95f;
+                // The monitor's keys and the sorting tray's item are small: their close view leaves the hand-rub stand
+                // out (its button stays in the panel) so they show large.
+                bool small = device.kind == "monitor" || prepared.WasteTray != null;
+                var practiceView = FramePractice(small ? prepared.Working : prepared.Bounds, direction, device.kind == "pump" || small);
                 if (prepared.Walkable)
                 {
                     // Start at standing eye height, so capturing the mouse to walk does not jump the view.
@@ -172,7 +189,7 @@ namespace WorkplaceStudio.Desktop
                 contextLabel.text = "";
                 var opening = device.kind == "bed" ? "Right-click to walk around the bed. Aim at a brake pedal, a handset key, the side rail or the curtain and press E, or click it."
                     : device.kind == "pump" ? "Use the pump itself: red power key, click the door, drag the infusion set in, ▲ ▼ and the green start key."
-                    : device.kind == "monitor" ? "Touch the monitor screen to silence an alarm, or use the controls on the right."
+                    : device.kind == "monitor" ? "Use the keys under the screen: red silences, the bell starts the alarm demo, the circle arrow resets, green switches on or off. Touching the screen also silences an alarm."
                     : device.kind == "call" ? "Click the call unit to answer a call, or use the controls on the right."
                     : device.kind == "oxygen" ? "Click the flowmeter to plug it into the green O2 outlet, click the cannula to connect it, use − + to set the flow and click the clear tube to read the ball."
                     : device.kind == "hygiene" ? "Press the lever of the dispenser to take a dose of hand rub, then answer the questions on the right."
@@ -281,6 +298,7 @@ namespace WorkplaceStudio.Desktop
                 if (crosshair != null) crosshair.style.display = DisplayStyle.None;
             }
             root?.RemoveFromClassList("practice-walkable");
+            wasteTag?.RemoveFromHierarchy();
             UsePracticeLighting(false);
             if (practiceGuide != null && !practiceExam)
             {
@@ -323,6 +341,18 @@ namespace WorkplaceStudio.Desktop
             card.Add(heading);
             card.Add(Label(guide.Title, "training-heading"));
             card.Add(Label(guide.Goal, "practice-goal"));
+            // How far along: the step number in practice, only a count in the exam (it does not give the steps away).
+            int total = Mathf.Max(1, guide.Steps.Count), done = guide.Completed ? total : Mathf.Clamp(guide.CurrentStep, 0, total);
+            if (guide.Steps.Count > 1)
+            {
+                var progress = Box("practice-progress");
+                var fill = Box("practice-progress-fill"); fill.style.width = Length.Percent(100f * done / total);
+                progress.Add(fill);
+                card.Add(progress);
+                card.Add(Label(guide.Completed ? "All " + total + " steps done"
+                    : exam ? done + " of " + total + " steps done  ·  Mistakes allowed: " + PracticeExamMistakesAllowed
+                    : "Step " + (done + 1) + " of " + total, "practice-progress-label"));
+            }
             if (exam && !guide.Completed) card.Add(Label("Do it on your own, in the right order. Your mistakes are counted and shown at the end.", "practice-goal"));
             for (int i = 0; i < guide.Steps.Count && !exam; i++)
             {
@@ -349,9 +379,10 @@ namespace WorkplaceStudio.Desktop
                 card.Add(choices);
             }
 
-            // In the exam the stand is there to use, but the button does not say when.
-            if (guide.UsesHandRub && !guide.Completed && equipmentPractice?.HandRubStand != null && !exam)
-                card.Add(PracticeHintControl(Button("Use the hand-rub stand", UseHandRubStand), EquipmentAction.DispenseHandRub));
+            // In practice the button lights up when it is time; in the exam it is always there and does not say when.
+            if (guide.UsesHandRub && !guide.Completed && equipmentPractice?.HandRubStand != null)
+                card.Add(exam ? Button("Use the hand-rub stand", UseHandRubStand)
+                    : PracticeHintControl(Button("Use the hand-rub stand", UseHandRubStand), EquipmentAction.DispenseHandRub));
 
             if (device.kind == "call" && !guide.Completed)
             {
@@ -376,8 +407,12 @@ namespace WorkplaceStudio.Desktop
                     var result = Label((passed ? "Exam · Passed" : "Exam · Not passed") + "  ·  Mistakes: " + guide.Mistakes, "practice-feedback");
                     result.EnableInClassList("success", passed);
                     card.Add(result);
+                    if (!passed) card.Add(Label("Practise the steps with hints, then try the exam again.", "practice-goal"));
                 }
-                card.Add(Button(guide.Completed ? "Take the exam again" : "Restart exam", () => RestartPracticeTask(device, rig)));
+                var examActions = Box("practice-actions");
+                examActions.Add(Button(guide.Completed ? "Take the exam again" : "Restart exam", () => RestartPracticeTask(device, rig), guide.Completed ? "primary" : null));
+                examActions.Add(Button("Switch to practice", () => SwitchPracticeMode(device)));
+                card.Add(examActions);
                 inspector.Add(card);
                 return;
             }
@@ -388,8 +423,22 @@ namespace WorkplaceStudio.Desktop
                 card.Add(feedback);
             }
             card.Add(Label("Mistakes: " + guide.Mistakes, "practice-mistakes"));
-            card.Add(Button(guide.Completed ? "Practise again" : "Restart task", () => RestartPracticeTask(device, rig)));
+            var actions = Box("practice-actions");
+            actions.Add(Button(guide.Completed ? "Practise again" : "Restart task", () => RestartPracticeTask(device, rig)));
+            // Done with the steps: the same task as an exam is one click away.
+            actions.Add(Button(guide.Completed ? "Take the exam" : "Switch to exam", () => SwitchPracticeMode(device), guide.Completed ? "primary" : null));
+            card.Add(actions);
             inspector.Add(card);
+        }
+
+        // From practice to the exam of the same point, or back: the room opens again in the other mode.
+        void SwitchPracticeMode(EquipmentDefinition device)
+        {
+            var spot = practiceSpot;
+            bool toExam = !practiceExam;
+            if (spot == null || busy) return;
+            ReturnFromEquipmentPractice();
+            _ = OpenEquipmentPractice(spot, device, toExam);
         }
 
         void RestartPracticeTask(EquipmentDefinition device, EquipmentRig rig)
@@ -525,6 +574,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (equipmentPractice.Walkable) UpdatePracticeWalking();
             UpdatePracticeHighlight();
+            UpdateWasteTag();
             if (!practiceCallAt.HasValue || Time.realtimeSinceStartup < practiceCallAt.Value) return;
             practiceCallAt = null;
             var device = equipmentPractice.Rig.Definitions[0];
@@ -532,6 +582,38 @@ namespace WorkplaceStudio.Desktop
             if (equipmentPractice.Rig.Session.Read(device.id).CallActive) { RenderInspector(); return; }
             if (equipmentPractice.Rig.Session.Execute(device.id, EquipmentAction.Call, out _))
                 Message("The patient is calling. Answer the call at the unit.");
+        }
+
+        // The name of the item on the sorting tray, just above it: the item is small in the view, so it says what it is.
+        VisualElement wasteTag;
+        Label wasteTagText;
+        void UpdateWasteTag()
+        {
+            var tray = equipmentPractice?.WasteTray;
+            var item = tray != null && !tray.Dragging ? tray.Current : null;
+            if (item == null || stage.panel == null)
+            {
+                if (wasteTag != null) wasteTag.style.display = DisplayStyle.None;
+                return;
+            }
+            if (wasteTag == null)
+            {
+                wasteTag = Box("waste-tag"); wasteTag.pickingMode = PickingMode.Ignore;
+                wasteTagText = Label("", "waste-tag-text"); wasteTagText.pickingMode = PickingMode.Ignore;
+                wasteTag.Add(wasteTagText);
+            }
+            if (wasteTag.parent != stage) stage.Add(wasteTag);
+            var above = tray.Holder.position + Vector3.up * .12f;
+            var view = navigation.View;
+            if (view.WorldToViewportPoint(above).z <= 0) { wasteTag.style.display = DisplayStyle.None; return; }
+            var local = stage.WorldToLocal(RuntimePanelUtils.CameraTransformWorldToPanel(stage.panel, above, view));
+            wasteTagText.text = item.Title + "  ·  drag it to a container";
+            wasteTag.style.display = DisplayStyle.Flex;
+            float width = wasteTag.resolvedStyle.width > 0 ? wasteTag.resolvedStyle.width : 180;
+            float height = wasteTag.resolvedStyle.height > 0 ? wasteTag.resolvedStyle.height : 28;
+            var size = stage.contentRect.size;
+            wasteTag.style.left = Mathf.Clamp(local.x - width / 2, 4, Mathf.Max(4, size.x - width - 4));
+            wasteTag.style.top = Mathf.Clamp(local.y - height - 6, 4, Mathf.Max(4, size.y - height - 4));
         }
 
         // In a walkable room the learner walks with WASD like in the main room and uses
@@ -595,6 +677,7 @@ namespace WorkplaceStudio.Desktop
                     Message(key != null ? key.Role == PumpKeyRole.Start ? "The infusion demo is already running." :
                             key.Role == PumpKeyRole.Pause ? "The infusion demo is not running." : "Use the ▲ ▼ keys to set the rate."
                         : kind == "pump" ? "Use the red power key, the door, the set, ▲ ▼ or the green start key."
+                        : kind == "monitor" ? "Keys under the screen: red silences the alarm, the bell starts the alarm demo, the circle arrow resets, green switches on or off."
                         : kind == "bed" ? "Aim at a red brake pedal, a key on the handset at the footboard, the movable side rail or the curtain."
                         : kind == "oxygen" ? "Use the flowmeter, its − + keys, the clear tube or the nasal cannula."
                         : kind == "hygiene" ? "Press the lever under the dispenser."

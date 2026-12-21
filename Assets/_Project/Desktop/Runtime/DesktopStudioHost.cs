@@ -317,6 +317,7 @@ namespace WorkplaceStudio.Desktop
         {
             project = loadedProject;
             home.Hide(false);
+            home.Title.Clear();   // no home title may stand in the room being worked in
             dashboard.style.display = DisplayStyle.None; workspace.style.display = DisplayStyle.Flex;
             environment.Root.SetActive(true);
             titleLabel.text = project.title;

@@ -122,6 +122,7 @@ namespace WorkplaceStudio.Desktop
                 bounds.Encapsulate(TrainingArm.Create(Root.transform, template, roomAssets, unit, FloorY));
             standToViewer = towardViewer;
             standBounds = Bounds;
+            Working = bounds;
             standTemplate = template;
             if (NeedsHandRub) bounds.Encapsulate(PlaceHandRubStand());
             Bounds = bounds;
@@ -129,6 +130,8 @@ namespace WorkplaceStudio.Desktop
 
         Vector3 standToViewer;
         Bounds standBounds;
+        // The device and the props used on it, without the hand-rub stand: what a close view must show large.
+        internal Bounds Working { get; private set; }
         Material standTemplate;
 
         Bounds PlaceHandRubStand()

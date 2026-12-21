@@ -406,7 +406,7 @@ namespace WorkplaceStudio.Core
             HandRub(),
             new PracticeStepType(MonitorOn, "Check the monitor is on", "Check that the monitor is switched on.")
                 { Confirms = true, State = (s, v, c) => s.Powered, Simulate = (s, v, c) => { s.Powered = true; return null; } },
-            new PracticeStepType(StartAlarm, "Start the alarm demo", "Select Start alarm demo.")
+            new PracticeStepType(StartAlarm, "Start the alarm demo", "Press the bell key under the screen, or select Start alarm demo.")
             {
                 Event = (e, v, c) => e.Action == EquipmentAction.StartAlarmDemo ? StepOutcome.Complete : StepOutcome.None,
                 Simulate = (s, v, c) =>
@@ -428,12 +428,12 @@ namespace WorkplaceStudio.Core
                 },
                 Simulate = (s, v, c) => s.Alarm == null ? NoAlarm("name", c) : null
             },
-            new PracticeStepType(SilenceAlarm, "Silence the alarm", "Silence the alarm: touch the screen or select Silence alarm.")
+            new PracticeStepType(SilenceAlarm, "Silence the alarm", "Silence the alarm: press the red key under the screen, touch the screen or select Silence alarm.")
             {
                 State = (s, v, c) => s.Alarm != null && s.AlarmSilenced,
                 Simulate = (s, v, c) => { if (s.Alarm == null) return NoAlarm("silence", c); s.AlarmSilenced = true; return null; }
             },
-            new PracticeStepType(ResetMonitor, "Reset the monitor", "Reset the monitor to return to normal values.")
+            new PracticeStepType(ResetMonitor, "Reset the monitor", "Reset the monitor to return to normal values: press the circle-arrow key under the screen.")
             {
                 AcceptsReset = true,
                 Event = (e, v, c) => e.Action == EquipmentAction.Reset ? StepOutcome.Complete : StepOutcome.None,

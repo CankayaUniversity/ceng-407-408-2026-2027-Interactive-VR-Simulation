@@ -58,6 +58,7 @@ namespace WorkplaceStudio.Desktop
         Vector3 grabOffset;
         float floor;
 
+        const float ItemScale = 1.8f;
         public bool Dragging { get; private set; }
         public Transform Holder => holder;
         public WasteItem Current => WasteItems.Current(rig.Session.Read(equipmentId));
@@ -70,12 +71,14 @@ namespace WorkplaceStudio.Desktop
             t.SetParent(room, false);
             var front = bins.transform.forward;
             tray.floor = bins.transform.position.y;
-            // Beside the sharps container (the viewer's right), so the trolley hides none of the containers.
-            t.SetPositionAndRotation(bins.transform.position + front * .23f - bins.transform.right * (WasteVisual.Spacing + .48f), Quaternion.LookRotation(front, Vector3.up));
+            // Beside the sharps container (the viewer's right) and a step nearer the learner, so the trolley hides none
+            // of the containers and the item on it shows large.
+            t.SetPositionAndRotation(bins.transform.position + front * .62f - bins.transform.right * (WasteVisual.Spacing + .42f), Quaternion.LookRotation(front, Vector3.up));
             var kit = new PartKit(template, tray.owned);
             var laminate = kit.Lit(new Color(.9f, .91f, .9f), .45f, "Waste trolley top");
             var frame = kit.Lit(new Color(.66f, .69f, .72f), .3f, "Waste trolley frame");
-            var steel = kit.Lit(new Color(.35f, .43f, .49f), .58f, "Waste tray");
+            // A light tray, so the item on it stands out.
+            var steel = kit.Lit(new Color(.78f, .82f, .85f), .4f, "Waste tray");
             kit.Box("Trolley top", t, new Vector3(.5f, .025f, .36f), .006f, laminate, new Vector3(0, TopHeight - .0125f, 0));
             kit.Box("Trolley shelf", t, new Vector3(.46f, .018f, .32f), .006f, laminate, new Vector3(0, .2f, 0));
             foreach (float sx in new[] { -1f, 1f })
@@ -88,6 +91,8 @@ namespace WorkplaceStudio.Desktop
             tray.home = t.TransformPoint(new Vector3(0, TopHeight + .016f, 0));
             tray.holder = kit.Group("Waste item", t, Vector3.zero);
             tray.holder.position = tray.home;
+            // Shown larger than life on the tray, so it is easy to tell what it is from the practice view.
+            tray.holder.localScale = Vector3.one * ItemScale;
             tray.grip = tray.holder.gameObject.AddComponent<BoxCollider>();
             tray.grip.center = new Vector3(0, .03f, 0);
             tray.grip.size = new Vector3(.2f, .07f, .15f);
@@ -164,6 +169,9 @@ namespace WorkplaceStudio.Desktop
             }
             if (grip.enabled != (current != null && !Dragging)) grip.enabled = current != null && !Dragging;
             if (!Dragging) holder.position = Vector3.Lerp(holder.position, home, 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime));
+            // Turns slowly on the tray while it waits, so its shape reads from every side.
+            if (shownItem != null) shownItem.transform.localRotation = Dragging ? shownItem.transform.localRotation
+                : Quaternion.Euler(0, Mathf.Sin(Time.unscaledTime * .6f) * 35f, 0);
         }
 
         void OnDestroy() { foreach (var item in owned.Distinct()) if (item != null) Destroy(item); }
