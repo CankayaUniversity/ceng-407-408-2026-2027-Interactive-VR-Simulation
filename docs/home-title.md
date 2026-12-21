@@ -1,8 +1,3 @@
----
-name: home-title
-description: Check or change the title that stands in the 3D scene on Dryrun's home screen. Use after adding or regenerating a scene, after changing the title text, HomeFraming, HomeTitle or the home layout, or when someone says the home screen looks wrong for a scene (title hidden, subject cut off, empty view).
----
-
 # Home title
 
 The title on the home screen is a 3D object in the scene. Nothing is set by hand per scene: when a scene loads, the app
