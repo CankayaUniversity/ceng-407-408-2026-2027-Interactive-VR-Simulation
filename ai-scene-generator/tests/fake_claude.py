@@ -12,12 +12,17 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from video2scene import shots  # the tests put the engine folder on sys.path first
+
 def busiest(picture: Path) -> tuple[float, float]:
-    """(x, y) of the densest spot of splats in a picture, as Claude would point at something."""
+    """(x, y) of the densest spot of splats in a picture, as Claude would point at something; of equally dense spots, the
+    one nearest the middle (blended dots cover whole walls, and the first full spot is the same corner in every view)."""
     image = cv2.imread(str(picture))
-    mask = (np.abs(image.astype(int) - image[0, 0].astype(int)).sum(2) > 30).astype(np.float32)
+    mask = (np.abs(image.astype(int) - shots.GROUND).sum(2) > 30).astype(np.float32)  # not the empty ground
     density = cv2.boxFilter(mask, -1, (31, 31))
     h, w = density.shape
+    yy, xx = np.mgrid[:h, :w]
+    density -= 1e-4 * np.hypot(xx / w - .5, yy / h - .5)  # smaller than one pixel of the 31 x 31 box: breaks ties only
     density[:int(h * .1)], density[int(h * .9):], density[:, :int(w * .1)], density[:, int(w * .9):] = 0, 0, 0, 0  # not at the edge
     y, x = np.unravel_index(density.argmax(), density.shape)
     return round(x / image.shape[1], 3), round(y / image.shape[0], 3)

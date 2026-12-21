@@ -14,7 +14,8 @@ from . import colmapio
 W, H = 960, 600
 GROUND = (24, 20, 18)       # BGR, dark blue-grey
 ACCENT = (163, 181, 47)     # StudioTheme.DarkAccent
-MAX_DOT = 6                 # widest dot in pixels
+MAX_DOT = 16                # widest dot in pixels, drawn at twice the picture size
+BUDGET = 40_000_000         # most dot pixels one picture draws (a real room needs about 27 M); the strongest dots go first
 SH0 = 0.28209479177387814   # spherical-harmonic constant: colour = 0.5 + SH0 * f_dc
 
 
@@ -90,31 +91,52 @@ def moved(cam: dict, info: dict) -> dict:
     return {**cam, "R": rot, "t": info["scale"] * (cam["t"] - rot @ t)}
 
 
-def cloud(splats: dict, path: Path, cam: dict, limit: int = 600_000) -> Path:
-    """Splat centres in their own colour, seen in perspective from `cam`: far dots first, near ones win."""
-    keep = np.flatnonzero(splats["opacity"] > -3.0)  # logit above -3: alpha 0.05 and up (most splats of a Brush room sit below 0.2)
-    if len(keep) > limit:
-        keep = keep[np.random.default_rng(0).choice(len(keep), limit, replace=False)]
-    xyz = np.stack([splats["x"], splats["y"], splats["z"]], 1)[keep].astype(np.float64) @ cam["R"].T + cam["t"]
-    dc = np.stack([splats[f"f_dc_{i}"] for i in range(3)], 1)[keep]
-    ahead = xyz[:, 2] > 1e-3
-    xyz, dc = xyz[ahead], dc[ahead]
+def cloud(splats: dict, path: Path, cam: dict) -> Path:
+    """The room seen from `cam`: every splat a soft round dot as wide as the splat, in its own colour, blended by its
+    opacity with a weight that favours near dots (McGuire and Bavoil's weighted blended transparency, so no sorting),
+    drawn at twice the size and shrunk. About 1 s for a 1.2 M splat room."""
+    xyz = np.stack([splats["x"], splats["y"], splats["z"]], 1).astype(np.float64) @ cam["R"].T + cam["t"]
+    ahead = np.flatnonzero(xyz[:, 2] > 1e-3)
+    xyz = xyz[ahead]
+    alpha = np.clip(2 / (1 + np.exp(-splats["opacity"][ahead].astype(np.float64))), 0, 0.99)  # doubled: most Brush splats are faint
     fit = min(W / cam["w"], H / cam["h"])  # the picture has the shape of the camera's, at most W x H
-    width, height = round(cam["w"] * fit), round(cam["h"] * fit)
-    px = ((xyz[:, :2] / xyz[:, 2:3] * cam["f"] + [cam["w"] / 2, cam["h"] / 2]) * fit).astype(int)
-    wide = np.exp(np.mean([splats[f"scale_{i}"] for i in range(3)], axis=0)[keep][ahead])  # a splat's size, in the same units as xyz
-    size = np.clip(np.round(cam["f"] * fit * wide / xyz[:, 2]), 1, MAX_DOT).astype(int)  # dot width in pixels
-    order = np.argsort(-xyz[:, 2])
-    px, size, rgb = px[order], size[order], (np.clip(0.5 + SH0 * dc, 0, 1)[order][:, ::-1] * 255).astype(np.uint8)  # BGR
-    px = px - size[:, None] // 2  # the dot is centred on the splat
-    image = np.empty((height, width, 3), np.uint8)
-    image[:] = GROUND
-    for chunk in np.array_split(np.arange(len(px)), 8):  # far to near; inside a chunk the order of sizes does not show
-        for d in range(1, MAX_DOT + 1):
-            at = chunk[size[chunk] == d]
-            for dx in range(d):
-                for dy in range(d):
-                    x, y = px[at, 0] + dx, px[at, 1] + dy
-                    ok = (x >= 0) & (y >= 0) & (x < width) & (y < height)
-                    image[y[ok], x[ok]] = rgb[at][ok]
-    return _save(image, path)
+    width, height, up = round(cam["w"] * fit), round(cam["h"] * fit), 2 * fit
+    wide = np.exp(np.mean([splats[f"scale_{i}"][ahead] for i in range(3)], axis=0))  # a splat's size, in the units of xyz
+    size = np.clip(np.round(2 * cam["f"] * up * wide / xyz[:, 2]), 1, MAX_DOT).astype(np.int32)
+    keep = np.argsort(-(alpha * size ** 2))
+    keep = keep[np.cumsum(size[keep].astype(np.int64) ** 2) <= BUDGET]
+    xyz, alpha, size = xyz[keep], alpha[keep], size[keep]
+    bgr = np.clip(0.5 + SH0 * np.stack([splats[f"f_dc_{i}"][ahead][keep] for i in range(3)], 1), 0, 1)[:, ::-1]
+    z = xyz[:, 2]
+    weight = alpha * np.clip(10 / (1e-5 + (z / 5) ** 2 + (z / 200) ** 6), 1e-2, 3e3)
+    sums = (weight, np.log1p(-alpha), *(weight * bgr[:, k] for k in range(3)))  # weight, log of the light let through, colour
+    w2, h2 = width * 2, height * 2
+    corner = ((xyz[:, :2] / z[:, None] * cam["f"] + [cam["w"] / 2, cam["h"] / 2]) * up).astype(np.int32) - size[:, None] // 2
+    acc = np.zeros((5, w2 * h2))
+    held: list[tuple[np.ndarray, np.ndarray]] = []  # (pixel, splat) pairs, added up a few million at a time
+
+    def add_up() -> None:
+        pixel, who = np.concatenate([h[0] for h in held]), np.concatenate([h[1] for h in held])
+        for row, values in enumerate(sums):
+            acc[row] += np.bincount(pixel, values[who], w2 * h2)
+        held.clear()
+
+    for d in range(1, MAX_DOT + 1):
+        at = np.flatnonzero(size == d).astype(np.int32)
+        if not len(at):
+            continue
+        c = (d - 1) / 2
+        dx, dy = (np.array(v, np.int32) for v in zip(*[(i, j) for i in range(d) for j in range(d)
+                                                       if d <= 2 or (i - c) ** 2 + (j - c) ** 2 <= (d / 2) ** 2]))  # round dots
+        for part in np.array_split(at, len(at) * len(dx) // 4_000_000 + 1):  # a few million dot pixels at a time
+            x, y = (corner[part, 0][:, None] + dx).ravel(), (corner[part, 1][:, None] + dy).ravel()
+            ok = (x >= 0) & (y >= 0) & (x < w2) & (y < h2)
+            held.append(((y * w2 + x)[ok], np.repeat(part, len(dx))[ok]))
+            if sum(len(h[0]) for h in held) >= 4_000_000:
+                add_up()
+    if held:
+        add_up()
+    covered = 1 - np.exp(acc[1])
+    image = acc[2:] / np.maximum(acc[0], 1e-12) * covered + np.array(GROUND, np.float64)[:, None] / 255 * (1 - covered)
+    image = np.clip(image.T.reshape(h2, w2, 3) * 255, 0, 255).astype(np.uint8)
+    return _save(cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA), path)
