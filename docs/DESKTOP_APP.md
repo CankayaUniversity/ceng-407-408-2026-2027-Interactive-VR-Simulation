@@ -292,7 +292,7 @@ How Dryrun finds the scene engine:
 
 1. It checks the `WORKPLACE_SCENE_ENGINE` environment variable.
 2. Next, it reads `scene-engine.json` next to the Projects folder.
-3. Otherwise, it searches upwards from the app folder for `ai-scene-generator` or `ai3d` containing `web\engine.py` and `.venv\Scripts\python.exe`.
+3. Otherwise, it searches upwards from the app folder for `ai-scene-generator` containing `web\engine.py` and `.venv\Scripts\python.exe`. A build in `workspace\builds` is outside the repository, so it relies on step 2.
 
 Check the scene engine from a terminal without changing files:
 

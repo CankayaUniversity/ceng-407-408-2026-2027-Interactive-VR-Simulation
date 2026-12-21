@@ -82,7 +82,7 @@ Dryrun starts `python -m web.engine run|revise|status` from the engine folder's 
 
 Video mode (`--mode video --video <path>`) runs in its own child process through `video2scene/pipeline.py` and emits the same JSON event stream (`started`, `voice`, `log`, `progress`, `stage_shot`, `result`, `error`) as a photo job. It runs five steps (`Choosing frames`, `Finding the camera path`, `Building the room`, `Cleaning up`, `Making the scene`) using local COLMAP and Brush binaries. The result is a project with `formatVersion` 2, a `.ply` splat file (`splatFile`), and a collider `.glb` (`modelFile`). Everything runs on this computer, so nothing leaves the machine.
 
-`SceneEngine.Locate` checks `WORKPLACE_SCENE_ENGINE`, then the saved choice in `scene-engine.json` (next to `Projects`). Otherwise it walks up from the app folder for an `ai-scene-generator` or `ai3d` folder containing `web/engine.py` and `.venv\Scripts\python.exe`. See [`../ai-scene-generator/README.md`](../ai-scene-generator/README.md).
+`SceneEngine.Locate` checks `WORKPLACE_SCENE_ENGINE`, then the saved choice in `scene-engine.json` (next to `Projects`). Otherwise it walks up from the app folder for an `ai-scene-generator` folder containing `web/engine.py` and `.venv\Scripts\python.exe`. See [`../ai-scene-generator/README.md`](../ai-scene-generator/README.md).
 
 ## Helper programs and the Launcher
 
@@ -157,7 +157,7 @@ Baking name contract (`ai-scene-generator/blender/bake_parts.py`, `ai-scene-gene
 - Needles are named `<Gauge>_needle<n>` (longest first), banking symbols `_symbol`, and rotating dials `_card`.
 - Parts stay separate by name suffix; `blender/glb_tree.py` reads the result from the GLB node tree.
 
-Rebaking: `ai-scene-generator/tools/rebake_atelier.py --job <job folder> --project <v1 project> --out <folder> [--rename OLD=NEW]` produces a v2 project without Claude (title `"· v2"`). `blender/rename_objects.py` renames objects in the `.blend` file. The scene engine source in git is `ai-scene-generator`. The `ai3d` copy outside the repository is retired by owner decision (2026-12-18). Until migration finishes, `SceneEngine.FolderNames` still accepts both names ([designs/2026-12-18-workspace-layout.md](designs/2026-12-18-workspace-layout.md), section 5, steps 4 and 5). Copying a rebaked project into the Dryrun library stays a manual step.
+Rebaking: `ai-scene-generator/tools/rebake_atelier.py --job <job folder> --project <v1 project> --out <folder> [--rename OLD=NEW]` produces a v2 project without Claude (title `"· v2"`). `blender/rename_objects.py` renames objects in the `.blend` file. The scene engine source in git is `ai-scene-generator`. The `ai3d` copy outside the repository is retired by owner decision (2026-12-18); since migration step 4 (2026-12-21) the engine runs from the repository with its own `.venv`, and `SceneEngine.FolderNames` accepts only `ai-scene-generator` ([designs/2026-12-18-workspace-layout.md](designs/2026-12-18-workspace-layout.md), section 5). Copying a rebaked project into the Dryrun library stays a manual step.
 
 Tour: `desktop-tools/Run-HudTour.ps1 -Name cockpit-1440 -Only cockpit` opens the `ai-pist-27…-v2` scene in the library and runs the training and exam end to end (`cockpit-01-card` … `cockpit-08-exam-result`, `done.txt`). The script copies the v2 folder into tour data. Frame times are logged with `--fps-log`.
 
