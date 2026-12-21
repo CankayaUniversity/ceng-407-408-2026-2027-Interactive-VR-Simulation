@@ -546,6 +546,7 @@ static partial class Program
             Check(PikoSpeech.PointWords("Ready?", "Go.") == "Ready? Go.");
             Check(PikoSpeech.PointWords("", "Only words") == "Only words");
             Check(PikoSpeech.ForVoice("**Bold** and [a link](http://x) \n- item") == "Bold and a link item");
+            Check(PikoSpeech.ForBubble("Bu **Hemşirelik Beceri Odası**'dır.\n\n- Monitör\n# Başlık") == "Bu Hemşirelik Beceri Odası'dır.\n\n• Monitör\nBaşlık");
             var longText = string.Join(" ", Enumerable.Repeat("This is one sentence.", 60));
             var cut = PikoSpeech.ForVoice(longText);
             Check(cut.Length <= PikoSpeech.MaxSpokenCharacters && cut.EndsWith("."), cut.Length.ToString());

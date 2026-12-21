@@ -92,7 +92,7 @@ namespace WorkplaceStudio.Desktop
             if (applied == on) return;
             applied = on;
             if (ask != null) ask.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!on) { HideBubble(); voice?.SetHint(null); }
+            if (!on) { HideBubble(); voice?.SetHint(null); if (arrow != null) arrow.style.display = DisplayStyle.None; }
             portrait?.SetInScene(on);
             if (askField != null) askField.textEdition.placeholder = T("sceneAsk");
         }
@@ -273,7 +273,7 @@ namespace WorkplaceStudio.Desktop
             if (bubble == null) return;
             bubbleTitle.text = title ?? "";
             bubbleTitle.style.display = string.IsNullOrWhiteSpace(title) ? DisplayStyle.None : DisplayStyle.Flex;
-            bubbleText.text = text ?? "";
+            bubbleText.text = PikoSpeech.ForBubble(text);
             bubble.style.display = DisplayStyle.Flex;
             // Long enough to read; kept while Piko is still speaking (Tick).
             int length = (title?.Length ?? 0) + (text?.Length ?? 0);

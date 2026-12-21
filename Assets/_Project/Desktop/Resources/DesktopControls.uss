@@ -575,9 +575,17 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-scene-bubble-text { color: var(--on-panel); font-size: 14px; white-space: normal; }
 .piko-scene-bubble-tail { position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; rotate: 45deg; background-color: var(--panel-card); border-right-width: 1px; border-bottom-width: 1px; border-color: var(--hairline); }
 .piko-scene-bubble--docked .piko-scene-bubble-tail { display: none; }
-.piko-scene-ask { position: absolute; right: 16px; bottom: 24px; width: 340px; flex-direction: row; align-items: center; padding: 6px; border-radius: 22px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.piko-scene-ask { position: absolute; right: 16px; bottom: 84px; width: 340px; flex-direction: row; align-items: center; padding: 6px; border-radius: 22px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .piko-scene-ask-field { flex-grow: 1; flex-shrink: 1; margin: 0 6px 0 4px; }
 .piko-scene-ask-send { min-width: 36px; min-height: 32px; margin: 0; padding: 0 10px; border-radius: 16px; }
 .piko-scene-arrow { position: absolute; padding: 4px 10px; border-radius: 14px; background-color: var(--accent); }
 .piko-scene-arrow-label { color: var(--on-accent); -unity-font-style: bold; font-size: 13px; }
 .stage--narrow .piko-scene-ask { width: 220px; }
+
+/* A point's two equipment boxes: the guided practice and the same task as an exam. */
+.practice-modes { flex-direction: row; flex-shrink: 0; }
+.practice-modes Button { flex-grow: 1; flex-basis: 0; margin: 6px 4px; }
+
+/* The result card of a training or exam takes the clicks: the scene behind it is locked. A control the centre dot
+   aims at is shown as targeted and is pressed by a click. */
+.crosshair-target { border-width: 2px; border-color: var(--accent); }

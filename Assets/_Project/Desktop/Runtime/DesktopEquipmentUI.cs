@@ -209,7 +209,7 @@ namespace WorkplaceStudio.Desktop
                 string hint = Running ? "Left-click to use the handset  ·  E to inspect" : "Left-click or E to inspect equipment";
                 if (equipmentBadge.text != hint) equipmentBadge.text = hint;
             }
-            if (editing || busy || modal != null || videoOverlay != null || !navigation.Captured) return;
+            if (editing || busy || modal != null || videoOverlay != null || !navigation.Captured || ResultCardShown) return;
 
             bool clicked = Mouse.current?.leftButton.wasPressedThisFrame == true;
             bool inspect = Keyboard.current?.eKey.wasPressedThisFrame == true;

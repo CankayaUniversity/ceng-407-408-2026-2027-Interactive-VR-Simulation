@@ -41,6 +41,18 @@ namespace WorkplaceStudio.Core
             return end > MaxSpokenCharacters / 3 ? cut.Substring(0, end + 1) : cut.TrimEnd() + "…";
         }
 
+        // Text for Piko's bubble: the lines kept, markdown marks (**bold**, # headings, `code`, links) gone.
+        public static string ForBubble(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return "";
+            var plain = Regex.Replace(text, @"\[([^\]]+)\]\([^)]*\)", "$1");
+            plain = Regex.Replace(plain, @"\*\*|__|`", "");
+            plain = Regex.Replace(plain, @"(?<!\w)\*(?=\S)|(?<=\S)\*(?!\w)", "");
+            plain = Regex.Replace(plain, @"^[ \t]{0,3}#+[ \t]*", "", RegexOptions.Multiline);
+            plain = Regex.Replace(plain, @"^[ \t]*[-*][ \t]+", "• ", RegexOptions.Multiline);
+            return Regex.Replace(plain, @"\n{3,}", "\n\n").Trim();
+        }
+
         // One sentence for the Interactions API: a single speaker, WAV out.
         public static string BuildRequestJson(string model, string text, PikoLanguage language)
         {
