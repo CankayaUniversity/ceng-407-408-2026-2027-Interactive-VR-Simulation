@@ -50,7 +50,10 @@ namespace WorkplaceStudio.Desktop
         }
 
         public bool Present => companion != null;
-        bool Exam => runner != null && runner.Active && runner.Mode == TrainingMode.Exam;
+        bool Exam => (runner != null && runner.Active && runner.Mode == TrainingMode.Exam) || (practice && practiceExam);
+        bool practice, practiceExam;
+        Vector3 practiceRest;
+        void PracticeRest() { if (practice) companion.Return(practiceRest); else companion.Follow(); }
         string T(string key) => PikoText.Get(language(), key);
 
         public void Attach(SceneContext context)
@@ -92,6 +95,29 @@ namespace WorkplaceStudio.Desktop
             shown = value;
             if (value) companion?.Place();
             Apply();
+            if (value) Greet();
+        }
+
+        // Entering a scene: hello again, where we are, and straight into what the room is about (its overview point,
+        // read aloud), then that he is there for questions. Once per scene opened.
+        string greetedProject;
+        void Greet()
+        {
+            var project = context?.Project;
+            if (project == null || companion == null || suppressed() || Exam || greetedProject == project.id) return;
+            greetedProject = project.id;
+            var spots = project.editor?.hotspots;
+            var overview = spots?.FirstOrDefault(h => h != null && ((h.id ?? "").IndexOf("overview", StringComparison.OrdinalIgnoreCase) >= 0
+                || (h.title ?? "").IndexOf("overview", StringComparison.OrdinalIgnoreCase) >= 0 || (h.title ?? "").IndexOf("genel bak", StringComparison.OrdinalIgnoreCase) >= 0));
+            var words = PikoText.Format(language(), "sceneHello", project.title);
+            if (!string.IsNullOrWhiteSpace(overview?.description)) words += " " + overview.description.Trim();
+            int count = spots?.Count ?? 0;
+            var names = spots?.Where(h => h != null && !string.IsNullOrWhiteSpace(h.title)).Select(h => h.title.Trim()).Distinct().Take(8).ToList();
+            if (names != null && names.Count > 0) words += " " + PikoText.Format(language(), "scenePoints", count, string.Join(", ", names));
+            companion.Play(PikoCompanion.Pose.Wave);
+            ShowBubble(null, words);
+            AddChat(false, null, words);
+            SayAloud(words);
         }
 
         void Apply()
@@ -123,6 +149,59 @@ namespace WorkplaceStudio.Desktop
             ShowBubble(spot.title, spot.description);
             AddChat(false, spot.title, spot.description);
             SayAloud(PikoSpeech.PointWords(spot.title, spot.description));
+        }
+
+        // A device's training room: Piko flies along into it, says each hint beside the part to use, and keeps quiet
+        // and further back in its exam.
+        public void EnterPractice(Bounds room, Bounds device, Vector3 viewForward, bool exam)
+        {
+            if (companion == null) return;
+            practice = true; practiceExam = exam;
+            companion.UseRoom(room);
+            companion.Reserved = exam;
+            // He waits beside the equipment, on the side away from the hand-rub stand, not in front of the view.
+            // The room's view, not the camera now: it is still flying there.
+            var away = Vector3.ProjectOnPlane(viewForward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, away);
+            float reach = Mathf.Abs(device.extents.x * right.x) + Mathf.Abs(device.extents.z * right.z);
+            float depth = Mathf.Abs(device.extents.x * away.x) + Mathf.Abs(device.extents.z * away.z);
+            // A little behind the equipment, so in a close view he is beside it and not filling the screen.
+            var rest = device.center + right * (reach + (exam ? .55f : .35f)) + away * (depth + .5f);
+            // Level with the lower half of the equipment: the task list is in the top right of the view.
+            rest.y = Mathf.Clamp(device.min.y + .3f, room.min.y + .45f, room.min.y + 1.5f);
+            practiceRest = rest;
+            companion.Park(rest);
+            HideBubble(); voice?.SetHint(null);
+            applied = null;
+        }
+
+        public void LeavePractice()
+        {
+            if (!practice) return;
+            practice = false; practiceExam = false;
+            if (companion == null) return;
+            companion.UseRoom(null);
+            companion.Reserved = runner != null && runner.Active && runner.Mode == TrainingMode.Exam;
+            companion.Follow();
+            HideBubble(); voice?.SetHint(null);
+            applied = null;
+        }
+
+        // A practice hint: Piko flies to the part to use and says what to do; null stops him and he comes back.
+        public void PracticeHint(string text, Bounds? part)
+        {
+            if (companion == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { voice?.SetHint(null); PracticeRest(); return; }
+            if (!shown || Exam) return;
+            if (part is Bounds b)
+            {
+                // Beside the part at its own height: in a close view a spot above the device is out of the picture.
+                companion.Visit(b.center, b.center - Vector3.up * .1f);
+                companion.Play(PikoCompanion.Pose.Point);
+            }
+            ShowBubble(null, text);
+            AddChat(false, null, text);
+            SayAloud(text);
         }
 
         // A training step's words (PikoGuide); null stops Piko.
@@ -222,7 +301,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (companion == null || !shown) return;
             waitingAnswer = true;
-            companion.Follow();
+            PracticeRest();
             ShowBubble(null, T("sceneThinking"));
             AddChat(true, null, question);
             pendingAnswer = AddChat(false, null, T("sceneThinking"));

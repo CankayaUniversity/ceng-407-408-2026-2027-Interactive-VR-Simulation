@@ -53,6 +53,8 @@ namespace WorkplaceStudio.Desktop
         public event Action ModelLoaded;
         public bool ModelReady => portraitCamera != null;
         bool inScene;
+        // What is on screen now and its controls (DesktopBootstrap.DescribeScreen): read before each answer.
+        public Func<string> DescribeScreen;
 
         public void Initialize(VisualElement anchor, Action<string> message, Action onReleasePointer = null, Action<string> onNavigateHotspot = null)
         {
@@ -92,6 +94,7 @@ namespace WorkplaceStudio.Desktop
             Attach(anchor);
 
             ApplyTexts();
+            BuildHome();
             cancellation = new CancellationTokenSource();
             _ = Load(button, message, cancellation.Token);
         }
@@ -137,6 +140,7 @@ namespace WorkplaceStudio.Desktop
 
         public void ShowPracticeHint(string hint, bool newArrival = false)
         {
+            if (practiceHelp == null) return;
             bool show = !string.IsNullOrWhiteSpace(hint);
             bool entering = show && (newArrival || !practiceHelp.ClassListContains("visible") || practiceHint.text != hint);
             if (show) practiceHint.text = hint;
@@ -323,6 +327,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (container == null) return;
             capsuleText.text = T("ask"); capsule.tooltip = T("toggleChat");
+            ApplyHomeTexts();
             dismissButton.tooltip = T("dismissHint");
             chatTitle.text = T("chatTitle");
             clearButton.text = T("clear"); clearButton.tooltip = T("clearTip");
@@ -340,6 +345,7 @@ namespace WorkplaceStudio.Desktop
             {
                 capsule.style.display = DisplayStyle.None;
                 chatPanel.style.display = avatar.style.display = DisplayStyle.Flex;
+                if (homeBubble != null) homeBubble.style.display = DisplayStyle.None;
                 // A frame in the capsule's place first, so the change to the open state is animated.
                 container.schedule.Execute(() => { if (chatOpen) container.AddToClassList("piko--open"); }).ExecuteLater(20);
             }
@@ -349,8 +355,7 @@ namespace WorkplaceStudio.Desktop
                 container.schedule.Execute(() =>
                 {
                     if (chatOpen) return;
-                    chatPanel.style.display = avatar.style.display = DisplayStyle.None;
-                    capsule.style.display = DisplayStyle.Flex;
+                    chatPanel.style.display = DisplayStyle.None;
                 }).ExecuteLater(CloseMilliseconds);
             }
             if (chatOpen)
@@ -451,6 +456,7 @@ namespace WorkplaceStudio.Desktop
             inScene = value;
             if (container == null) return;
             if (value && chatOpen) ToggleChat(false);
+            if (value) { SetHomeMic(false); practiceVoice?.SetHint(null); if (homeBubble != null) homeBubble.style.display = DisplayStyle.None; }
             container.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
@@ -518,6 +524,7 @@ namespace WorkplaceStudio.Desktop
 
             try
             {
+                learningState.Screen = DescribeScreen?.Invoke();
                 string payloadJson = PikoGeminiPayload.BuildRequestJson(learningState, history, language);
                 string rawReply = await gemini.Generate(payloadJson, token);
                 token.ThrowIfCancellationRequested();

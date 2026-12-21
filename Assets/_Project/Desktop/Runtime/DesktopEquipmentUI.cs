@@ -44,7 +44,7 @@ namespace WorkplaceStudio.Desktop
                 EscapePicker);
             itemPicker.Closed += OnPickerClosed;
             pikoScene = new PikoSceneGuide(piko, trainingRunner, () => stage, HotspotWorldPosition, () => TrainingLanguage,
-                () => project == null || equipmentPractice != null);
+                () => project == null);
             session = SceneSession.Open(new SceneContext
             {
                 Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,

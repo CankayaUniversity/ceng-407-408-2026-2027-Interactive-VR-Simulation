@@ -38,6 +38,17 @@ namespace WorkplaceStudio.Desktop
             if (room.size.x <= 0 || room.size.y <= 0 || room.size.z <= 0) room = roomBounds;
         }
 
+        // Another room for Piko to fly in (the training room of a device); Initialize's room comes back with null.
+        Bounds sceneRoom;
+        bool hasSceneRoom;
+        public void UseRoom(Bounds? other)
+        {
+            if (!hasSceneRoom) { sceneRoom = room; hasSceneRoom = true; }
+            if (other is Bounds b) { room = b; room.Expand(-.3f); if (room.size.x <= 0 || room.size.z <= 0) room = b; }
+            else room = sceneRoom;
+            placed = false;
+        }
+
         // Puts a model copy (PikoPortrait.CreateSceneModel) inside, scaled to Piko's flying size and centred.
         public void Dress(GameObject copy)
         {
@@ -58,12 +69,27 @@ namespace WorkplaceStudio.Desktop
             foreach (var r in renderers) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        public void Follow() { following = true; hasLook = false; }
+        public void Follow() { following = true; hasLook = false; parked = false; }
+
+        // Put at a waiting spot at once and keep him there, even in the middle of the view (a training room).
+        bool parked;
+        public void Park(Vector3 spot)
+        {
+            following = false; hasLook = false; parked = true;
+            goal = Inside(spot); transform.position = goal; velocity = Vector3.zero; placed = true;
+        }
+
+        // Fly back to the waiting spot.
+        public void Return(Vector3 spot)
+        {
+            following = false; hasLook = false; parked = true;
+            goal = Inside(spot);
+        }
 
         // Flies to hover beside a point, between it and the learner, and turns to the learner.
         public void Visit(Vector3 point, Vector3? surfaceTop = null)
         {
-            following = false;
+            following = false; parked = false;
             lookAt = point; hasLook = true;
             var eye = view.transform.position;
             var toLearner = eye - point; toLearner.y = 0;
@@ -102,7 +128,7 @@ namespace WorkplaceStudio.Desktop
             if (!placed) Place();
             if (following) goal = FollowPoint();
             float dt = Mathf.Min(Time.deltaTime, .05f);
-            heading = following ? goal : OutOfSight(goal);
+            heading = following || parked ? goal : OutOfSight(goal);
             var position = Vector3.SmoothDamp(transform.position, heading, ref velocity, following ? .45f : .6f, MaxSpeed, dt);
             position = AvoidWalls(transform.position, position);
             bobPhase += dt * 1.6f;

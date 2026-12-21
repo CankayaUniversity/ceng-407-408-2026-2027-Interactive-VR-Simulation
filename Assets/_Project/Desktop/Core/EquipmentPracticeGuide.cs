@@ -471,9 +471,9 @@ namespace WorkplaceStudio.Core
 
         internal MonitorPracticeGuide(string id) : base(id, HandHygiene.Before,
             "Check that the monitor is switched on.",
-            "Press the bell key under the screen, or select Start alarm demo.",
+            "Press the bell key under the screen.",
             "Find the flashing value. Which value triggered the alarm?",
-            "Silence the alarm: press the red key under the screen, touch the screen or select Silence alarm.",
+            "Silence the alarm: press the red key under the screen or touch the screen.",
             "Reset the monitor to return to normal values: press the circle-arrow key under the screen.") { }
 
         public override string Title => "Recognise and silence a monitor alarm";
@@ -509,7 +509,7 @@ namespace WorkplaceStudio.Core
                 // The alarm disappeared before the learner silenced it: begin again.
                 alarm = null; identified = false;
                 RecordMistake("The alarm was cleared before it was silenced. Start the alarm demo again.",
-                    "Select Start alarm demo to bring back the alarm.", EquipmentAction.StartAlarmDemo);
+                    "Press the bell key under the screen to bring back the alarm.", EquipmentAction.StartAlarmDemo);
             }
         }
 
@@ -528,7 +528,7 @@ namespace WorkplaceStudio.Core
         double? calledAt;
 
         internal CallPracticeGuide(string id) : base(id,
-            "Select Start practice call and wait for the patient to call.",
+            "Wait for the patient to call.",
             "The call light is on. Answer the call at the unit.") { }
 
         public override string Title => "Answer a patient call";
@@ -548,7 +548,7 @@ namespace WorkplaceStudio.Core
 
         protected override PracticeHint RejectionHint(EquipmentRejection rejection) =>
             rejection.Action == EquipmentAction.Acknowledge
-                ? new PracticeHint("Wait for the call light to flash, then press the unit. Select Start practice call if you haven't started yet.", EquipmentAction.Call)
+                ? new PracticeHint("Wait for the call light to flash, then press the unit.", EquipmentAction.Call)
                 : new PracticeHint("The patient is already calling. Look for the flashing light and acknowledge the call.", EquipmentAction.Acknowledge);
 
         protected override void OnEvent(EquipmentEvent evt, double seconds)

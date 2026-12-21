@@ -131,10 +131,9 @@ namespace WorkplaceStudio.Desktop
                 // Show the bin labels and the surface of the sorting tray in the same close view.
                 if (prepared.WasteTray != null)
                     direction = prepared.WasteTray.transform.forward + Vector3.up * .95f;
-                // The monitor's keys and the sorting tray's item are small: their close view leaves the hand-rub stand
-                // out (its button stays in the panel) so they show large.
+                // Everything the task uses is in view, the hand-rub stand too: small devices still get a close view.
                 bool small = device.kind == "monitor" || prepared.WasteTray != null;
-                var practiceView = FramePractice(small ? prepared.Working : prepared.Bounds, direction, device.kind == "pump" || small);
+                var practiceView = FramePractice(prepared.Bounds, direction, !prepared.Walkable || small);
                 if (prepared.Walkable)
                 {
                     // Start at standing eye height, so capturing the mouse to walk does not jump the view.
@@ -146,7 +145,9 @@ namespace WorkplaceStudio.Desktop
                 ResetHotspotVideo();
                 equipmentPractice = prepared;
                 prepared = null;
-                piko?.SetPracticeAnchor(equipmentPractice.PikoAnchor);
+                // Piko flies along into the room; the old standing model is only for when he is not in the scene.
+                bool pikoFlies = pikoScene != null && pikoScene.Present;
+                piko?.SetPracticeAnchor(pikoFlies ? null : equipmentPractice.PikoAnchor);
                 var session = equipmentPractice.Rig.Session;
                 practiceGuide = EquipmentPracticeGuide.For(device);
                 if (practiceGuide != null && practiceExam) practiceGuide.Start(session.Read(device.id));
@@ -170,6 +171,8 @@ namespace WorkplaceStudio.Desktop
                     root.AddToClassList("practice-walkable");
                 }
                 navigation.Apply(practiceView);
+                if (pikoFlies) pikoScene.EnterPractice(equipmentPractice.RoomBounds, equipmentPractice.Working,
+                    Coordinates.ToUnity(practiceView.target) - Coordinates.ToUnity(practiceView.position), practiceExam);
 
                 practiceBar = Box("toolbar");
                 practiceBar.AddToClassList("equipment-practice-toolbar");
@@ -187,20 +190,18 @@ namespace WorkplaceStudio.Desktop
                 RenderInspector();
                 modeLabel.text = practiceExam ? "Equipment exam" : "Equipment training";
                 contextLabel.text = "";
-                var opening = device.kind == "bed" ? "Right-click to walk around the bed. Aim at a brake pedal, a handset key, the side rail or the curtain and press E, or click it."
-                    : device.kind == "pump" ? "Use the pump itself: red power key, click the door, drag the infusion set in, ▲ ▼ and the green start key."
-                    : device.kind == "monitor" ? "Use the keys under the screen: red silences, the bell starts the alarm demo, the circle arrow resets, green switches on or off. Touching the screen also silences an alarm."
-                    : device.kind == "call" ? "Click the call unit to answer a call, or use the controls on the right."
-                    : device.kind == "oxygen" ? "Click the flowmeter to plug it into the green O2 outlet, click the cannula to connect it, use − + to set the flow and click the clear tube to read the ball."
-                    : device.kind == "hygiene" ? "Press the lever of the dispenser to take a dose of hand rub, then answer the questions on the right."
-                    : device.kind == "waste" ? "Drag the item on the tray onto the container it belongs in."
-                    : device.kind == "bp" ? "Click the cuff in the basket to wrap it around the arm, press the green START key and read the result."
-                    : "Use the controls on the right.";
-                // Tasks with a hand-hygiene step start at the hand-rub stand.
+                var opening = device.kind == "bed" ? "Right-click to walk. Click a pedal, a handset key, the rail or the curtain."
+                    : device.kind == "pump" ? "Use the pump itself: power, door, set, ▲ ▼, start."
+                    : device.kind == "monitor" ? "Use the keys under the screen."
+                    : device.kind == "call" ? "Wait for the call light, then press the unit."
+                    : device.kind == "oxygen" ? "Click the flowmeter, the cannula, − + and the clear tube."
+                    : device.kind == "hygiene" ? "Press the lever of the dispenser."
+                    : device.kind == "waste" ? "Drag the item on the tray onto its container."
+                    : device.kind == "bp" ? "Wrap the cuff on the arm, then press START."
+                    : "Use the equipment in the room.";
                 if (equipmentPractice.HandRubStand != null && practiceGuide?.StartsWithHandRub == true)
-                    opening = "Clean your hands first at the hand-rub stand on the left. " + opening;
-                // The exam says only what is asked: the order and the hand hygiene are the learner's to know.
-                if (practiceExam) opening = "Exam: do the task on your own. The steps are not shown and Piko does not help.";
+                    opening = "Clean your hands at the hand-rub stand first. " + opening;
+                if (practiceExam) opening = "Exam: do the task on your own.";
                 Message(opening);
                 back.Focus();
             }
@@ -223,7 +224,7 @@ namespace WorkplaceStudio.Desktop
 
         // The practice room's layout around its stage (Studio.uss .studio-below-bar, DesktopControls.uss .toolbar,
         // .statusbar and .inspector): Studio's top bar, the room's own bar and the status bar; the inspector beside it.
-        const float PracticeTopBar = 56, PracticeBar = 50, PracticeStatusBar = 28, PracticeInspector = 360;
+        const float PracticeTopBar = 56, PracticeBar = 50, PracticeStatusBar = 28, PracticeInspector = 0;
 
         Pose FramePractice(Bounds bounds, Vector3 towardViewer, bool closeUp)
         {
@@ -307,6 +308,7 @@ namespace WorkplaceStudio.Desktop
                 if (piko != null) piko.PracticeHintDismissed -= DismissPracticeHint;
             }
             DismissPracticeHint();
+            pikoScene?.LeavePractice();
             piko?.SetPracticeAnchor(null);
             practiceGuide = null;
             practiceExam = false;
@@ -317,56 +319,91 @@ namespace WorkplaceStudio.Desktop
             practiceReturnArea = null;
             practiceBar?.RemoveFromHierarchy();
             practiceBar = null;
+            practiceOverlay?.RemoveFromHierarchy();
+            practiceOverlay = null;
             root?.RemoveFromClassList("equipment-practice-active");
         }
+
+        // The practice room has no side panel: like a headset view, everything is in the room. A see-through task list
+        // in the corner of the view, a question card when the step asks one, and the result card in the middle at the
+        // end. The equipment itself is used for every step.
+        VisualElement practiceOverlay;
 
         void RenderEquipmentPractice()
         {
             var rig = equipmentPractice.Rig;
             var device = rig.Definitions[0];
             inspector.Clear();
-            inspector.Add(Label(device.title, "panel-title"));
+            if (practiceOverlay == null)
+            {
+                practiceOverlay = Box("practice-overlay");
+                practiceOverlay.pickingMode = PickingMode.Ignore;
+            }
+            if (practiceOverlay.parent != stage) stage.Add(practiceOverlay);
+            practiceOverlay.Clear();
             if (practiceGuide != null) AddPracticeGuide(device, rig);
-            AddEquipmentControls(device, rig);
         }
 
         void AddPracticeGuide(EquipmentDefinition device, EquipmentRig rig)
         {
             var guide = practiceGuide;
             var session = rig.Session;
-            var card = Box("practice-guide");
-            var heading = Box("practice-guide-header");
             bool exam = practiceExam;
-            heading.Add(Label(exam ? "EXAM" : "PRACTICE TASK", "eyebrow"));
-            card.Add(heading);
-            card.Add(Label(guide.Title, "training-heading"));
-            card.Add(Label(guide.Goal, "practice-goal"));
-            // How far along: the step number in practice, only a count in the exam (it does not give the steps away).
             int total = Mathf.Max(1, guide.Steps.Count), done = guide.Completed ? total : Mathf.Clamp(guide.CurrentStep, 0, total);
-            if (guide.Steps.Count > 1)
-            {
-                var progress = Box("practice-progress");
-                var fill = Box("practice-progress-fill"); fill.style.width = Length.Percent(100f * done / total);
-                progress.Add(fill);
-                card.Add(progress);
-                card.Add(Label(guide.Completed ? "All " + total + " steps done"
-                    : exam ? done + " of " + total + " steps done  ·  Mistakes allowed: " + PracticeExamMistakesAllowed
-                    : "Step " + (done + 1) + " of " + total, "practice-progress-label"));
-            }
-            if (exam && !guide.Completed) card.Add(Label("Do it on your own, in the right order. Your mistakes are counted and shown at the end.", "practice-goal"));
-            for (int i = 0; i < guide.Steps.Count && !exam; i++)
-            {
-                var step = Label((i + 1) + ".  " + guide.Steps[i], "practice-step");
-                step.EnableInClassList("done", i < guide.CurrentStep);
-                step.EnableInClassList("current", !guide.Completed && i == guide.CurrentStep);
-                card.Add(step);
-            }
 
-            if (guide.Choices.Count > 0)
+            // The task list: what to do, how far along, and (in practice) each step ticked off.
+            var card = Box("practice-tasks");
+            card.pickingMode = PickingMode.Ignore;
+            var head = Box("practice-tasks-head"); head.pickingMode = PickingMode.Ignore;
+            var mode = Label(exam ? "EXAM" : "PRACTICE", "practice-tasks-mode"); mode.pickingMode = PickingMode.Ignore;
+            var count = Label(done + " / " + total, "practice-tasks-count"); count.pickingMode = PickingMode.Ignore;
+            head.Add(mode); head.Add(count);
+            card.Add(head);
+            var title = Label(guide.Title, "practice-tasks-title"); title.pickingMode = PickingMode.Ignore;
+            card.Add(title);
+            var progress = Box("practice-tasks-bar"); progress.pickingMode = PickingMode.Ignore;
+            var fill = Box("practice-tasks-fill"); fill.pickingMode = PickingMode.Ignore;
+            fill.style.width = Length.Percent(100f * done / total);
+            progress.Add(fill);
+            card.Add(progress);
+            if (!exam)
             {
-                // A question for the current step: the abnormal monitor value, a hand hygiene moment or a reading's range.
-                if (!string.IsNullOrEmpty(guide.Question)) card.Add(Label(guide.Question, "practice-goal"));
-                var choices = Box("practice-choices");
+                // A window of the list around the current step: the last one done, the current one, the next few.
+                int from = guide.Completed ? Mathf.Max(0, guide.Steps.Count - 5) : Mathf.Max(0, guide.CurrentStep - 1);
+                int to = Mathf.Min(guide.Steps.Count, from + 5);
+                for (int i = from; i < to; i++)
+                {
+                    bool finished = i < guide.CurrentStep || guide.Completed, current = !guide.Completed && i == guide.CurrentStep;
+                    var row = Label((finished ? "✓  " : current ? "›  " : "    ") + guide.Steps[i], "practice-task");
+                    row.pickingMode = PickingMode.Ignore;
+                    row.EnableInClassList("done", finished);
+                    row.EnableInClassList("current", current);
+                    card.Add(row);
+                }
+            }
+            else if (!guide.Completed)
+            {
+                var goal = Label(guide.Goal, "practice-task"); goal.pickingMode = PickingMode.Ignore;
+                goal.AddToClassList("current");
+                card.Add(goal);
+            }
+            if (guide.Mistakes > 0 && !guide.Completed)
+            {
+                var mistakes = Label((exam ? "Mistakes: " + guide.Mistakes + " (allowed " + PracticeExamMistakesAllowed + ")" : "Mistakes: " + guide.Mistakes), "practice-tasks-mistakes");
+                mistakes.pickingMode = PickingMode.Ignore;
+                card.Add(mistakes);
+            }
+            practiceOverlay.Add(card);
+
+            // A question for the current step (the abnormal monitor value, a hand hygiene moment, a reading's range).
+            if (guide.Choices.Count > 0 && !guide.Completed)
+            {
+                var ask = Box("practice-question");
+                ask.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+                var prompt = !string.IsNullOrEmpty(guide.Question) ? guide.Question
+                    : guide.CurrentStep < guide.Steps.Count ? guide.Steps[guide.CurrentStep] : null;
+                if (!string.IsNullOrEmpty(prompt)) ask.Add(Label(prompt, "practice-question-text"));
+                var choices = Box("practice-question-choices");
                 foreach (var choice in guide.Choices)
                 {
                     string answer = choice.Id;
@@ -376,59 +413,37 @@ namespace WorkplaceStudio.Desktop
                         RenderInspector();
                     }));
                 }
-                card.Add(choices);
+                ask.Add(choices);
+                practiceOverlay.Add(ask);
             }
 
-            // In practice the button lights up when it is time; in the exam it is always there and does not say when.
-            if (guide.UsesHandRub && !guide.Completed && equipmentPractice?.HandRubStand != null)
-                card.Add(exam ? Button("Use the hand-rub stand", UseHandRubStand)
-                    : PracticeHintControl(Button("Use the hand-rub stand", UseHandRubStand), EquipmentAction.DispenseHandRub));
-
-            if (device.kind == "call" && !guide.Completed)
-            {
-                var state = session.Read(device.id);
-                if (practiceCallAt.HasValue)
-                    card.Add(PracticeHintControl(Label("Waiting for the patient to call…", "practice-feedback"), EquipmentAction.Call));
-                else if (state.CallActive) card.Add(Label("The call light is on. Answer it now.", "practice-feedback"));
-                else card.Add(PracticeHintControl(Button("Start practice call", () =>
-                {
-                    // The patient calls after a short random wait, so the response time is meaningful.
-                    practiceCallAt = Time.realtimeSinceStartup + UnityEngine.Random.Range(2f, 5f);
-                    Message("Wait for the patient to call…");
-                    RenderInspector();
-                }, "primary"), EquipmentAction.Call));
-            }
-
+            if (!guide.Completed) return;
+            // The end, in the middle of the view: the result and what to do next.
+            var end = Box("practice-done");
+            end.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            bool passed = !exam || guide.Mistakes <= PracticeExamMistakesAllowed;
+            var verdict = Label(exam ? (passed ? "Exam passed" : "Exam not passed") : "Practice complete", "practice-done-title");
+            verdict.EnableInClassList("passed", passed);
+            end.Add(verdict);
+            var note = guide.Mistakes == 0 ? "No mistakes." : guide.Mistakes == 1 ? "1 mistake." : guide.Mistakes + " mistakes.";
+            // The task's own result line (a response time, a reading) comes first when it has one.
+            if (!string.IsNullOrWhiteSpace(guide.Feedback) && guide.Feedback.Length < 120)
+                note = guide.Feedback.IndexOf("mistake", StringComparison.OrdinalIgnoreCase) >= 0 ? guide.Feedback.Trim() : guide.Feedback.Trim() + "  ·  " + note;
+            end.Add(Label(note, "practice-done-note"));
+            var next = Box("practice-done-actions");
             if (exam)
             {
-                if (guide.Completed)
-                {
-                    bool passed = guide.Mistakes <= PracticeExamMistakesAllowed;
-                    var result = Label((passed ? "Exam · Passed" : "Exam · Not passed") + "  ·  Mistakes: " + guide.Mistakes, "practice-feedback");
-                    result.EnableInClassList("success", passed);
-                    card.Add(result);
-                    if (!passed) card.Add(Label("Practise the steps with hints, then try the exam again.", "practice-goal"));
-                }
-                var examActions = Box("practice-actions");
-                examActions.Add(Button(guide.Completed ? "Take the exam again" : "Restart exam", () => RestartPracticeTask(device, rig), guide.Completed ? "primary" : null));
-                examActions.Add(Button("Switch to practice", () => SwitchPracticeMode(device)));
-                card.Add(examActions);
-                inspector.Add(card);
-                return;
+                next.Add(Button("Try again", () => RestartPracticeTask(device, rig), passed ? null : "primary"));
+                next.Add(Button("Practise", () => SwitchPracticeMode(device)));
             }
-            if (!string.IsNullOrEmpty(guide.Feedback))
+            else
             {
-                var feedback = Label(guide.Feedback, "practice-feedback");
-                feedback.EnableInClassList("success", guide.Completed);
-                card.Add(feedback);
+                next.Add(Button("Practise again", () => RestartPracticeTask(device, rig)));
+                next.Add(Button("Take the exam", () => SwitchPracticeMode(device), "primary"));
             }
-            card.Add(Label("Mistakes: " + guide.Mistakes, "practice-mistakes"));
-            var actions = Box("practice-actions");
-            actions.Add(Button(guide.Completed ? "Practise again" : "Restart task", () => RestartPracticeTask(device, rig)));
-            // Done with the steps: the same task as an exam is one click away.
-            actions.Add(Button(guide.Completed ? "Take the exam" : "Switch to exam", () => SwitchPracticeMode(device), guide.Completed ? "primary" : null));
-            card.Add(actions);
-            inspector.Add(card);
+            next.Add(Button("Back to the scene", ReturnFromEquipmentPractice, exam && passed ? "primary" : null));
+            end.Add(next);
+            practiceOverlay.Add(end);
         }
 
         // From practice to the exam of the same point, or back: the room opens again in the other mode.
@@ -478,7 +493,11 @@ namespace WorkplaceStudio.Desktop
         }
 
         void DismissPracticeHint() => ShowPracticeHint(null);
-        void PreparePracticeHint(PracticeHint hint) => piko?.PreparePracticeHint(hint?.Text);
+        void PreparePracticeHint(PracticeHint hint)
+        {
+            if (pikoScene != null && pikoScene.Present) pikoScene.Prepare(hint?.Text);
+            else piko?.PreparePracticeHint(hint?.Text);
+        }
 
         T PracticeHintControl<T>(T control, EquipmentAction action) where T : VisualElement
         {
@@ -491,14 +510,23 @@ namespace WorkplaceStudio.Desktop
             activePracticeHint = hint;
             curtainHint = null;
             inspector?.Query(className: PracticeHintControlClass).ForEach(control => control.RemoveFromClassList(PracticeHintControlClass));
-            piko?.ShowPracticeHint(hint?.Text, newArrival: hint != null);
+            bool pikoFlies = pikoScene != null && pikoScene.Present && equipmentPractice != null;
+            if (!pikoFlies) piko?.ShowPracticeHint(hint?.Text, newArrival: hint != null);
             practiceHighlight?.RemoveFromHierarchy();
             practiceHighlight = null;
             practiceHintParts = Array.Empty<(Transform, Renderer[])>();
-            if (hint == null || equipmentPractice == null) return;
+            if (hint == null || equipmentPractice == null) { if (pikoFlies) pikoScene.PracticeHint(null, null); return; }
 
             practiceHintParts = equipmentPractice.HintTargets(hint)
                 .Select(part => (part, part.GetComponentsInChildren<Renderer>())).ToArray();
+            if (pikoFlies)
+            {
+                Bounds? where = null;
+                foreach (var (_, renderers) in practiceHintParts)
+                    foreach (var r in renderers)
+                        if (where is Bounds b) { b.Encapsulate(r.bounds); where = b; } else where = r.bounds;
+                pikoScene.PracticeHint(hint.Text, where);
+            }
             if (practiceHintParts.Length == 0) return;
             if (hint.Control == EquipmentAction.ToggleCurtain)
                 curtainHint = equipmentPractice.Root.GetComponentInChildren<BedDetail>();
@@ -575,6 +603,7 @@ namespace WorkplaceStudio.Desktop
             if (equipmentPractice.Walkable) UpdatePracticeWalking();
             UpdatePracticeHighlight();
             UpdateWasteTag();
+            StartPracticeCall();
             if (!practiceCallAt.HasValue || Time.realtimeSinceStartup < practiceCallAt.Value) return;
             practiceCallAt = null;
             var device = equipmentPractice.Rig.Definitions[0];
@@ -582,6 +611,19 @@ namespace WorkplaceStudio.Desktop
             if (equipmentPractice.Rig.Session.Read(device.id).CallActive) { RenderInspector(); return; }
             if (equipmentPractice.Rig.Session.Execute(device.id, EquipmentAction.Call, out _))
                 Message("The patient is calling. Answer the call at the unit.");
+        }
+
+        // The patient calls by themselves after a short random wait (a real call does not wait for a button), once
+        // the hands are clean when the task starts with hand hygiene; the response time is measured from the call.
+        void StartPracticeCall()
+        {
+            if (practiceCallAt.HasValue || practiceGuide == null || practiceGuide.Completed) return;
+            var device = equipmentPractice.Rig.Definitions[0];
+            if (device.kind != "call") return;
+            if (practiceGuide.StartsWithHandRub && !practiceGuide.HandsClean) return;
+            if (equipmentPractice.Rig.Session.Read(device.id).CallActive) return;
+            if (practiceGuide.CurrentStep > 0 && !practiceGuide.StartsWithHandRub) return;
+            practiceCallAt = Time.realtimeSinceStartup + UnityEngine.Random.Range(2.5f, 5f);
         }
 
         // The name of the item on the sorting tray, just above it: the item is small in the view, so it says what it is.
@@ -704,8 +746,8 @@ namespace WorkplaceStudio.Desktop
                         : kind == "oxygen" ? "Use the flowmeter, its − + keys, the clear tube or the nasal cannula."
                         : kind == "hygiene" ? "Press the lever under the dispenser."
                         : kind == "waste" ? "Drag the item on the tray onto a container."
-                        : kind == "bp" ? "Use the cuff, the green START key or the controls on the right."
-                        : "Use the controls on the right.");
+                        : kind == "bp" ? "Use the cuff or the green START key."
+                        : "Use the equipment in the room.");
                     return;
                 }
                 bool accepted = rig.Session.Execute(id, action.Value, out var feedback);

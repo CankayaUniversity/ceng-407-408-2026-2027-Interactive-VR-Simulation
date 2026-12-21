@@ -406,7 +406,7 @@ namespace WorkplaceStudio.Core
             HandRub(),
             new PracticeStepType(MonitorOn, "Check the monitor is on", "Check that the monitor is switched on.")
                 { Confirms = true, State = (s, v, c) => s.Powered, Simulate = (s, v, c) => { s.Powered = true; return null; } },
-            new PracticeStepType(StartAlarm, "Start the alarm demo", "Press the bell key under the screen, or select Start alarm demo.")
+            new PracticeStepType(StartAlarm, "Start the alarm demo", "Press the bell key under the screen.")
             {
                 Event = (e, v, c) => e.Action == EquipmentAction.StartAlarmDemo ? StepOutcome.Complete : StepOutcome.None,
                 Simulate = (s, v, c) =>
@@ -428,7 +428,7 @@ namespace WorkplaceStudio.Core
                 },
                 Simulate = (s, v, c) => s.Alarm == null ? NoAlarm("name", c) : null
             },
-            new PracticeStepType(SilenceAlarm, "Silence the alarm", "Silence the alarm: press the red key under the screen, touch the screen or select Silence alarm.")
+            new PracticeStepType(SilenceAlarm, "Silence the alarm", "Silence the alarm: press the red key under the screen or touch the screen.")
             {
                 State = (s, v, c) => s.Alarm != null && s.AlarmSilenced,
                 Simulate = (s, v, c) => { if (s.Alarm == null) return NoAlarm("silence", c); s.AlarmSilenced = true; return null; }
@@ -460,7 +460,7 @@ namespace WorkplaceStudio.Core
 
         static readonly PracticeTaskCatalogue Call = new PracticeTaskCatalogue("call", new[]
         {
-            new PracticeStepType(WaitForCall, "Wait for the patient's call", "Select Start practice call and wait for the patient to call.")
+            new PracticeStepType(WaitForCall, "Wait for the patient's call", "Wait for the patient to call.")
                 { State = (s, v, c) => s.CallActive, Simulate = (s, v, c) => { s.CallActive = true; return null; } },
             new PracticeStepType(AnswerCall, "Answer the call", v => "The call light is on. Answer the call at the unit within " + v + " s.",
                 new[] { 5, 10, 15, 20, 30 }, 10, "Time limit", v => v + " s")

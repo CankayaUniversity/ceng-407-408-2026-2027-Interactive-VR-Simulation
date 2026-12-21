@@ -141,7 +141,7 @@ namespace WorkplaceStudio.Desktop
             toViewer.Normalize();
             var left = Vector3.Cross(Vector3.up, toViewer);
             float reach = Mathf.Abs(standBounds.extents.x * left.x) + Mathf.Abs(standBounds.extents.z * left.z);
-            var point = new Vector3(standBounds.center.x, FloorY, standBounds.center.z) + left * (reach + .32f) + toViewer * .12f;
+            var point = new Vector3(standBounds.center.x, FloorY, standBounds.center.z) + left * (reach + (standBounds.size.magnitude < .9f ? .12f : .32f)) + toViewer * .12f;
             HandRubStand = HandRubStand.Create(Root.transform, standTemplate, point, toViewer, out var head);
             return head;
         }
@@ -231,6 +231,9 @@ namespace WorkplaceStudio.Desktop
         bool OnTable => !Walkable && (Rig.Definitions[0].kind == "pump" || Rig.Definitions[0].kind == "monitor");
         const float TableHeight = .76f, TileSize = .6f;
 
+        // The walls, floor and ceiling of the training room in world space, set by BuildRoom: Piko flies inside them.
+        internal Bounds RoomBounds { get; private set; }
+
         internal void BuildRoom(Vector3 eye)
         {
             // Lit copies of the model's own material, so the room is shaded and receives shadows.
@@ -264,6 +267,7 @@ namespace WorkplaceStudio.Desktop
             float bottom = FloorY;
             float top = Mathf.Max(bottom + 2.7f, Bounds.max.y + .9f, eye.y + .7f);
             float height = top - bottom, middle = (top + bottom) * .5f;
+            RoomBounds = new Bounds(new Vector3(0, middle, 0), new Vector3(2 * x, height, 2 * z));
             Transform Surface(string name, Vector3 position, Vector3 size, Material material)
             {
                 var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);

@@ -632,3 +632,38 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .voice-setup-bar { height: 6px; margin-top: 10px; border-radius: 3px; background-color: var(--hairline); overflow: hidden; }
 .voice-setup-fill { height: 100%; width: 0; border-radius: 3px; background-color: var(--accent); }
 .voice-setup-note { margin-top: 6px; color: var(--text-2); font-size: 11px; white-space: normal; }
+
+/* Practice room: everything inside the view, as it would float in a headset. */
+.practice-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.practice-tasks { position: absolute; top: 14px; right: 14px; width: 300px; max-width: 46%; padding: 12px 14px 10px 14px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.62); border-width: 1px; border-color: rgba(255, 255, 255, 0.14); }
+.practice-tasks Label { white-space: normal; color: rgb(236, 240, 244); }
+.practice-tasks-head { flex-direction: row; justify-content: space-between; align-items: center; }
+.practice-tasks .practice-tasks-mode { font-size: 11px; letter-spacing: 1px; -unity-font-style: bold; color: rgb(126, 214, 223); }
+.practice-tasks .practice-tasks-count { font-size: 12px; color: rgba(236, 240, 244, 0.75); }
+.practice-tasks .practice-tasks-title { font-size: 15px; -unity-font-style: bold; margin: 4px 0 8px 0; }
+.practice-tasks-bar { height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.16); margin-bottom: 8px; overflow: hidden; }
+.practice-tasks-fill { height: 100%; background-color: rgb(126, 214, 223); }
+.practice-tasks .practice-task { font-size: 12px; padding: 2px 6px; margin: 1px 0; border-radius: 6px; color: rgba(236, 240, 244, 0.6); }
+.practice-tasks .practice-task.done { color: rgb(134, 214, 150); }
+.practice-tasks .practice-task.current { color: rgb(255, 255, 255); background-color: rgba(255, 255, 255, 0.1); -unity-font-style: bold; }
+.practice-tasks .practice-tasks-mistakes { font-size: 12px; margin-top: 6px; color: rgb(255, 176, 150); }
+.practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.78); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
+.practice-question .practice-question-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; -unity-font-style: bold; margin-bottom: 8px; }
+.practice-question-choices { flex-direction: row; flex-wrap: wrap; }
+.practice-question-choices Button { margin: 3px 6px 3px 0; }
+.practice-done { position: absolute; left: 50%; top: 50%; width: 380px; max-width: 80%; translate: -50% -50%; padding: 20px 22px; border-radius: 16px; background-color: rgba(14, 18, 24, 0.84); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); align-items: center; }
+.practice-done .practice-done-title { font-size: 22px; -unity-font-style: bold; color: rgb(255, 176, 150); }
+.practice-done .practice-done-title.passed { color: rgb(134, 214, 150); }
+.practice-done .practice-done-note { white-space: normal; -unity-text-align: middle-center; margin: 4px 0 14px 0; color: rgba(236, 240, 244, 0.8); }
+.practice-done-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.practice-done-actions Button { margin: 4px; }
+.equipment-practice-active .piko-scene-ask { bottom: 16px; }
+.equipment-practice-active .piko-scene-chat { bottom: 68px; max-height: 38%; }
+
+/* Piko on the home screen: always there, floating, with the chat and microphone buttons under him. */
+.piko--home .piko-avatar { opacity: 1; scale: 1 1; translate: 0 0; }
+.piko--home .piko-capsule { display: none; }
+.piko-home-dock { flex-direction: row; align-items: center; justify-content: center; margin-top: 2px; padding: 4px; border-radius: 20px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.piko-home-dock Button { margin: 0 2px; }
+.piko-home-bubble { position: absolute; bottom: 100%; right: 0; width: 280px; margin-bottom: 6px; padding: 10px 12px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.piko-home-bubble-text { white-space: normal; color: var(--on-panel); font-size: 13px; }

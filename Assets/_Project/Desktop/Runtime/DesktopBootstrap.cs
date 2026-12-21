@@ -97,6 +97,7 @@ namespace WorkplaceStudio.Desktop
                 piko = gameObject.AddComponent<PikoPortrait>();
                 piko.Initialize(root, Message, () => navigation?.ReleasePointer(), FocusHotspot);
                 piko.SetLanguage(PikoText.Parse(settings.pikoLanguage));
+                piko.DescribeScreen = DescribeScreen;
                 if (project == null) piko.Attach(shell.Home);
                 WindowsFileDrop.Dropped += FilesDropped;
                 WindowsFileDrop.Enable();
@@ -182,7 +183,7 @@ namespace WorkplaceStudio.Desktop
         void UpdatePanels()
         {
             sidebar.style.display = explorerOpen && !RunningExam && equipmentPractice == null ? DisplayStyle.Flex : DisplayStyle.None;
-            inspector.style.display = inspectorOpen || equipmentPractice != null ? DisplayStyle.Flex : DisplayStyle.None;
+            inspector.style.display = inspectorOpen && equipmentPractice == null ? DisplayStyle.Flex : DisplayStyle.None;
             explorerToggle.EnableInClassList("selected", explorerOpen);
             inspectorToggle.EnableInClassList("selected", inspectorOpen);
             focusToggle.EnableInClassList("selected", focusView);

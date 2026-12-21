@@ -228,6 +228,9 @@ namespace WorkplaceStudio.Core
         public TrainingProject Project { get; private set; }
         public string ActiveAreaId { get; private set; }
         public string SelectedHotspotId { get; private set; }
+        // What the user sees now and the controls on it, in plain words (the home screen, a scene, a practice room):
+        // Piko explains a button or a step of the app from this.
+        public string Screen { get; set; }
         readonly HashSet<string> visitedHotspotIds = new HashSet<string>(StringComparer.Ordinal);
 
         public int TotalHotspots => Project?.editor?.hotspots?.Count ?? 0;
@@ -504,6 +507,13 @@ namespace WorkplaceStudio.Core
                 "Dil ve Üslup: Kullanıcı Türkçe yazıyorsa akıcı ve samimi bir Türkçe ile, başka dilde yazıyorsa o dilde yanıt ver."));
             sb.AppendLine(L("Length: Keep answers short, at most 2-3 short, clear paragraphs, and always finish your sentences.",
                 "Yanıt Uzunluğu: Cevaplarını gereksiz uzatma; en fazla 2-3 kısa ve net paragrafta tut ve cümleleri yarım bırakmadan tamamla."));
+            if (!string.IsNullOrWhiteSpace(state?.Screen))
+            {
+                sb.AppendLine(L("SCREEN THE USER SEES NOW AND ITS CONTROLS:", "KULLANICININ ŞU AN GÖRDÜĞÜ EKRAN VE KONTROLLERİ:"));
+                sb.AppendLine(state.Screen.Trim());
+                sb.AppendLine(L("If the user asks what a button or part of the app does, or how to do something in the app, explain it in 1-3 short sentences from this list and say where it is on the screen.",
+                    "Kullanıcı bir butonun ya da uygulamanın bir bölümünün ne işe yaradığını veya uygulamada bir şeyin nasıl yapıldığını sorarsa bu listeye dayanarak 1-3 kısa cümlede açıkla ve ekranda nerede olduğunu söyle."));
+            }
             sb.AppendLine();
 
             if (state == null || state.Project == null)
