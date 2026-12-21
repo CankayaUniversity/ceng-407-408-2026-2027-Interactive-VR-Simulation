@@ -141,7 +141,7 @@ def _flatten_floor_ceiling(distance, dirs, transform, gh, log):
             hit = (ceiling - cam_y) / np.maximum(wd[..., 1], 1e-6)
             snap_ceiling = (wd[..., 1] > 0.05) & (np.abs(world_y - ceiling) < 0.35 * (ceiling - cam_y)) & (lat > 25)
             out[snap_ceiling] = hit[snap_ceiling]
-            log(f"  zemin düzlendi, tavan {ceiling:.2f} m'ye sabitlendi")
+            log(f"  floor levelled, ceiling fixed at {ceiling:.2f} m")
     return out.astype(np.float32)
 
 
@@ -166,7 +166,7 @@ def build_pano_mesh(image: Image.Image, kind="indoor", grid_w=1024, edge_ratio=N
         valid = dist > 0
         log_sum[valid] += w[valid] * np.log(dist[valid])
         total[valid] += w[valid]
-        log(f"  görünüm {k + 1}/{len(VIEWS)} (yön {yaw}°, eğim {pitch:.0f}°)")
+        log(f"  view {k + 1}/{len(VIEWS)} (heading {yaw}°, pitch {pitch:.0f}°)")
     distance = np.where(total > 0, np.exp(log_sum / np.maximum(total, 1e-9)), np.nan)
     distance = np.nan_to_num(distance, nan=np.nanmedian(distance))
     # Sky through windows/skylights explodes the range; keep the room compact.
@@ -185,7 +185,7 @@ def build_pano_mesh(image: Image.Image, kind="indoor", grid_w=1024, edge_ratio=N
     transform = floor(distance)
     if transform is not None and transform[1, 3] > 0.05:
         scale = camera_height / float(transform[1, 3])
-        log(f"  ölçek düzeltmesi: kamera yüksekliği {transform[1, 3]:.2f} m -> {camera_height:.2f} m (x{scale:.2f})")
+        log(f"  scale correction: camera height {transform[1, 3]:.2f} m -> {camera_height:.2f} m (x{scale:.2f})")
         distance = distance * scale
         transform = floor(distance)
     if transform is None:
@@ -229,7 +229,7 @@ def suggest_pano_hotspots(image: Image.Image, mesh: PanoMesh, max_objects=6, log
         try:
             t, s, objects = vlm.suggest_hotspots(view, per_view, context=context)
         except Exception as exc:
-            log(f"  yön {yaw}°: hata {exc}")
+            log(f"  heading {yaw}°: error {exc}")
             continue
         title, summary = title or t, summary or s
         r, u, f = _axes(yaw, PITCH)
@@ -248,6 +248,6 @@ def suggest_pano_hotspots(image: Image.Image, mesh: PanoMesh, max_objects=6, log
             if any(np.linalg.norm(p - q["position"]) < 0.6 for q in found):
                 continue
             found.append({**o, "position": p, "distance": dist, "view_yaw": yaw, "view_pitch": PITCH})
-        log(f"  yön {yaw}°: {len(objects)} nesne")
+        log(f"  heading {yaw}°: {len(objects)} objects")
     found.sort(key=lambda o: o["distance"])
     return title, summary, found[:max_objects]

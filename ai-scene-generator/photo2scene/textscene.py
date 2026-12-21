@@ -81,7 +81,7 @@ def plan_scene(text: str, max_objects: int = 12, model: str = DEFAULT_MODEL, tim
         r.raise_for_status()
         plan = json.loads(r.json()["message"]["content"])
     except Exception as exc:
-        log(f"  plan okunamadı ({exc}); şablon kullanılıyor")
+        log(f"  plan could not be read ({exc}); using the template")
     industrial = bool(INDUSTRIAL.search(text))
     if not plan or not plan.get("objects"):
         plan = {"title": "Factory Training Cell" if industrial else "Training Room", "summary": text.strip()[:200],
@@ -283,7 +283,7 @@ def layout(plan, max_objects=12, log=print, text=""):
     for o in items:
         desc = o["description"] or lp.DESCRIPTIONS.get(o["kind"], "")
         objects.append({"title": o["title"], "title_en": o["title"], "description": desc, "kind": o["kind"]})
-    log(f"  yerleşim: {2 * ha:.0f} m x {2 * hb:.0f} m, tavan {height:.1f} m, {len(placements)} nesne ({theme})")
+    log(f"  layout: {2 * ha:.0f} m x {2 * hb:.0f} m, ceiling {height:.1f} m, {len(placements)} objects ({theme})")
     return objects, placements, pal, ha, hb, height, theme
 
 

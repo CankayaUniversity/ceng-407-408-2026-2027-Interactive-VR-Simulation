@@ -868,14 +868,14 @@ def build_scene(image, mesh, depth, objects, panorama, log=print, theme="clinic"
                 o["kind"], o["title"] = "floor_lamp", TURKISH["floor_lamp"]
             if o.get("kind") == "shelf":  # open wooden shelving with books, not a clinic shelf
                 o["kind"] = "bookcase"
-        log("  ev ortamı tanındı (oturma odası teması)")
+        log("  home setting recognised (living room theme)")
 
     def to_room(p):
         p = np.asarray(p, float)
         return np.stack([p[..., 0] * ex[0] + p[..., 2] * ex[2] - ca, p[..., 1], p[..., 0] * ez[0] + p[..., 2] * ez[2] - cb], -1)
 
     cam = to_room(mesh.camera_position())
-    log(f"  oda: {2 * ha:.1f} m x {2 * hb:.1f} m, tavan {ceiling:.2f} m")
+    log(f"  room: {2 * ha:.1f} m x {2 * hb:.1f} m, ceiling {ceiling:.2f} m")
 
     # Room colours from the reconstructed surface.
     v = to_room(mesh.vertices)
@@ -905,7 +905,7 @@ def build_scene(image, mesh, depth, objects, panorama, log=print, theme="clinic"
             else:
                 pts, pc = _object_points_persp(image, depth, mesh, o["bbox"])
         except Exception as exc:
-            log(f"  {o.get('title')}: ölçülemedi ({exc})")
+            log(f"  {o.get('title')}: could not be measured ({exc})")
             continue
         pts = to_room(pts)
         dist = np.linalg.norm(pts[:, [0, 2]] - cam[[0, 2]], axis=1)
@@ -977,7 +977,7 @@ def resolve(placements, ha, hb, log=print):
         if twin is None:
             merged.append(p)
     if len(merged) < len(placements):
-        log(f"  {len(placements) - len(merged)} tekrar eden nesne birleştirildi")
+        log(f"  {len(placements) - len(merged)} repeated objects merged")
     placements = merged
 
     # Keep floor objects from overlapping (simple push apart of the movable ones) and inside the room.
@@ -1078,7 +1078,7 @@ def assemble(placements, pal, ha, hb, ceiling, wall, theme="clinic", log=print):
         centre = np.array([n[0] * ha, n[1] * hb], float) + (np.array([0, offset]) if n[0] else np.array([offset, 0]))
         groups.append(("Door", [_place(part, math.atan2(-n[0], -n[1]), centre) for part in _door({}, 1.0, 0.1, 2.1, "door")]))
         pal.add("door", _tidy(wall * 0.8, 0.4, 0.75), roughness=0.6)
-    log(f"  {len(placements)} nesne modellendi")
+    log(f"  {len(placements)} objects modelled")
     return groups
 
 

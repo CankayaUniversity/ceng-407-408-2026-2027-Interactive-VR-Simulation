@@ -313,8 +313,8 @@ def build(log=print):
                            "centre": np.array([anchor[0], anchor[2]]), "anchor_y": anchor[1], "facing": np.array([0.0, 1.0]),
                            "eye": np.array(eye, float), "target": np.array(target, float),
                            "subs_world": [(t, d, np.array(p, float)) for t, d, p in subs]})
-    log(f"  kokpit modellendi: {len(placements)} bölüm, "
-        f"{sum(len(p['subs_world']) for p in placements)} alt parça")
+    log(f"  cockpit modelled: {len(placements)} sections, "
+        f"{sum(len(p['subs_world']) for p in placements)} sub-parts")
     room = {"half": (1.6, 1.7), "ceiling": 2.1, "camera": np.array([0.0, 1.5, 1.2]),
             "overview": ((0.0, 1.62, 1.45), (0.0, 1.05, -1.3), 75)}
     return groups, pal, room, placements, objects
