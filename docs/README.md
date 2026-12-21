@@ -47,6 +47,7 @@ The report describes the intended graduation-project scope. The application docu
 
 | Document | What it is for |
 |---|---|
+| [DEVELOPMENT_HISTORY.md](DEVELOPMENT_HISTORY.md) | Who did what and when on the release branch: contributors, a timeline by month and the branches, drawn from git (21 December 2026). |
 | [CHANGES_UNITY_DESKTOP.md](CHANGES_UNITY_DESKTOP.md) | Change note: move to the Unity desktop app (14 November 2026). In Turkish. |
 | [CHANGES_UNIVERSITY_NURSING_2026_11_15.md](CHANGES_UNIVERSITY_NURSING_2026_11_15.md) | Change note: nursing room and literature report for the university repository (15 November 2026). In Turkish. |
 | [CHANGES_COCKPIT_TAKEOFF_2026_12_14.md](CHANGES_COCKPIT_TAKEOFF_2026_12_14.md) | Change note: new interface and Pist 27 takeoff training (14 December 2026). In Turkish. |
