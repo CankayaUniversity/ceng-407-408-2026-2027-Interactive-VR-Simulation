@@ -233,6 +233,7 @@ namespace WorkplaceStudio.Desktop
             root.style.backgroundColor = Color.clear;
             navigation.View.enabled = true; navigation.View.rect = new Rect(0, 0, 1, 1);
             piko?.SetProject(null);
+            pikoScene?.SetShown(false);
             // Under the top bar and the windows: an iris window covers Piko too.
             piko?.Attach(shell.Home);
             bool ready = environment != null && !LoadRunning;
@@ -328,6 +329,7 @@ namespace WorkplaceStudio.Desktop
             root.style.backgroundColor = Color.clear;
             piko?.SetProject(project);
             piko?.Attach(stage);
+            pikoScene?.SetShown(true);
             SetMode(false); SetRestingStatus(RestingStatus()); UpdateViewport();
             // The scene's name and the controls show for four seconds (Watch build hides them until it ends).
             sceneTitle.Show(project.title); ShowControls();

@@ -34,6 +34,17 @@ namespace WorkplaceStudio.Desktop
         // Unity's own conversion of a 24 kHz clip leaves a faint metallic hiss behind the voice.
         int outputRate;
 
+        // Set for Piko in a scene: a sentence is made by this (Gemini's voice) instead of the local English voice.
+        internal Func<string, CancellationToken, Task<byte[]>> Remote;
+        // Whether a sentence is being said now.
+        public bool Talking => speaker != null && speaker.isPlaying;
+        public string Current => currentHint;
+        // Whether the local (English) voice program is installed.
+        public static bool LocalAvailable
+        {
+            get { try { return File.Exists(FindVoiceHost()); } catch (PlatformNotSupportedException) { return false; } }
+        }
+
         public void SetHint(string hint)
         {
             if (string.Equals(hint, currentHint, StringComparison.Ordinal)) return;
@@ -53,10 +64,12 @@ namespace WorkplaceStudio.Desktop
             if (string.IsNullOrWhiteSpace(hint) || prepared.ContainsKey(hint)) return;
             try
             {
-                var host = FindVoiceHost();
-                var voice = Server(host);
                 if (prepared.Count >= 16) prepared.Clear();
                 int rate = outputRate;
+                var remote = Remote;
+                if (remote != null) { prepared[hint] = Task.Run(() => FromRemote(remote, hint, CancellationToken.None, rate)); return; }
+                var host = FindVoiceHost();
+                var voice = Server(host);
                 prepared[hint] = Task.Run(() => Synthesize(host, voice, hint, CancellationToken.None, rate));
             }
             catch (PlatformNotSupportedException) { }
@@ -102,6 +115,12 @@ namespace WorkplaceStudio.Desktop
             {
                 float started = Time.realtimeSinceStartup;
                 if (!prepared.TryGetValue(hint, out var speech) || speech.IsFaulted || speech.IsCanceled)
+                {
+                    var remote = Remote;
+                    int remoteRate = outputRate;
+                    if (remote != null) speech = Task.Run(() => FromRemote(remote, hint, token, remoteRate), token);
+                }
+                if (speech == null || speech.IsFaulted || speech.IsCanceled)
                 {
                     var host = FindVoiceHost();
                     var voice = Server(host);
@@ -173,6 +192,12 @@ namespace WorkplaceStudio.Desktop
                 if (spoken != null) return ToOutputRate(DecodeSpeech(spoken), outputRate);
             }
             return ToOutputRate(SpeakOnce(host, hint, token), outputRate);
+        }
+
+        static async Task<(float[] Samples, int Rate)> FromRemote(Func<string, CancellationToken, Task<byte[]>> remote, string hint, CancellationToken token, int outputRate)
+        {
+            var wav = await remote(hint, token).ConfigureAwait(false);
+            return ToOutputRate(DecodeSpeech(wav), outputRate);
         }
 
         static (float[] Samples, int Rate) ToOutputRate((float[] Samples, int Rate) speech, int outputRate) =>

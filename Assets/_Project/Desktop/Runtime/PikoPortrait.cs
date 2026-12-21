@@ -46,6 +46,13 @@ namespace WorkplaceStudio.Desktop
         Button dismissButton, clearButton, closeButton;
         Label chatTitle, welcomeBubble, activeThinkingBubble;
         public event Action PracticeHintDismissed;
+        // For Piko in the scene (PikoSceneGuide): a question was sent, and its answer or a problem came back.
+        public event Action<string> Asked;
+        public event Action<string, bool> Answered;
+        // The model is ready for a copy in the scene.
+        public event Action ModelLoaded;
+        public bool ModelReady => portraitCamera != null;
+        bool inScene;
 
         public void Initialize(VisualElement anchor, Action<string> message, Action onReleasePointer = null, Action<string> onNavigateHotspot = null)
         {
@@ -420,8 +427,40 @@ namespace WorkplaceStudio.Desktop
             _ = ProcessUserMessageAsync(userText);
         }
 
+        // A question asked in the scene: the same conversation as the chat, which stays closed.
+        public bool Ask(string text)
+        {
+            if (sending || string.IsNullOrWhiteSpace(text)) return false;
+            _ = ProcessUserMessageAsync(text.Trim());
+            return true;
+        }
+
+        public bool Sending => sending;
+
+        // In a scene Piko lives in the room (PikoSceneGuide), so the corner capsule and its chat are hidden.
+        public void SetInScene(bool value)
+        {
+            inScene = value;
+            if (container == null) return;
+            if (value && chatOpen) ToggleChat(false);
+            container.style.display = value ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        // A copy of Piko for the room, sharing the imported meshes and clips; null until the model has loaded.
+        internal GameObject CreateSceneModel(Transform parent)
+        {
+            if (modelRoot == null || !ModelReady) return null;
+            var copy = Instantiate(modelRoot, parent, false);
+            copy.name = "Piko in the scene";
+            copy.transform.localPosition = Vector3.zero; copy.transform.localRotation = Quaternion.identity;
+            foreach (var child in copy.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = parent.gameObject.layer;
+            copy.SetActive(true);
+            return copy;
+        }
+
         async Task ProcessUserMessageAsync(string userText)
         {
+            Asked?.Invoke(userText);
             AddBubble("user", userText);
             history.Add(new PikoChatMessage { role = "user", text = userText });
 
@@ -431,6 +470,7 @@ namespace WorkplaceStudio.Desktop
                 string lockReply = BuildQuizLockedReply();
                 history.Add(new PikoChatMessage { role = "model", text = lockReply });
                 AddBubble("assistant", lockReply);
+                Answered?.Invoke(lockReply, false);
                 Wave();
                 return;
             }
@@ -443,6 +483,7 @@ namespace WorkplaceStudio.Desktop
                     : T("took", matchedSpot.title, matchedSpot.description);
                 history.Add(new PikoChatMessage { role = "model", text = navReply });
                 AddBubble("assistant", navReply);
+                Answered?.Invoke(navReply, false);
                 NotifyHotspotVisited(matchedSpot.id);
                 navigateHotspot?.Invoke(matchedSpot.id);
                 Wave();
@@ -455,6 +496,7 @@ namespace WorkplaceStudio.Desktop
                 if (string.IsNullOrWhiteSpace(config.apiKey))
                 {
                     AddBubble("system", T("noKey"));
+                    Answered?.Invoke(T("noKey"), true);
                     return;
                 }
             }
@@ -475,6 +517,7 @@ namespace WorkplaceStudio.Desktop
                 if (string.IsNullOrWhiteSpace(cleanReply)) cleanReply = T("taking");
                 thinkingBubble.text = cleanReply;
                 history.Add(new PikoChatMessage { role = "model", text = cleanReply });
+                Answered?.Invoke(cleanReply, false);
                 Wave();
 
                 if (!string.IsNullOrWhiteSpace(gotoTarget))
@@ -496,6 +539,7 @@ namespace WorkplaceStudio.Desktop
                 if (history.Count > 0 && history[history.Count - 1].role == "user")
                     history.RemoveAt(history.Count - 1);
                 thinkingBubble.text = T("noReply", error.Message);
+                Answered?.Invoke(thinkingBubble.text, true);
                 thinkingBubble.RemoveFromClassList("piko-msg-assistant");
                 thinkingBubble.AddToClassList("piko-msg-system");
             }
@@ -585,6 +629,7 @@ namespace WorkplaceStudio.Desktop
                 ShowPracticeModel(showingHint);
                 if (showingHint) BeginPracticeEntrance();
                 UpdatePortraitPlayback();
+                ModelLoaded?.Invoke();
             }
             catch (OperationCanceledException) { }
             catch (Exception error) { if (!token.IsCancellationRequested) { container.style.display = DisplayStyle.None; message(T("loadFailed", error.Message)); } }

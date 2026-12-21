@@ -519,7 +519,7 @@ namespace WorkplaceStudio.Tests
             var lesson = LessonOf();
             Assert.That(lesson != null && lesson.Exam, Is.True, "No exam.");
             Assert.That(ui.Q(className: "workspace").ClassListContains("cockpit-exam"), Is.True);
-            Assert.That(ui.Query(className: "piko").ToList().Any(UiTestHelpers.IsShown), Is.False, "Piko shows during the exam.");
+            Assert.That(ui.Query(className: "piko-scene-ask").ToList().Any(UiTestHelpers.IsShown), Is.False, "Piko's ask bar shows during the exam.");
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-ring")), Is.False, "A ring in the exam.");
             var card = LessonCard();
             Assert.That(HasText(card, "Takeoff training") && card.Query<Label>().ToList().Any(l => l.text == "Exam"), Is.True, "The card does not say it is the exam.");
@@ -540,7 +540,7 @@ namespace WorkplaceStudio.Tests
 
             Press(Visible("Leave exam"));
             yield return Until(() => LessonOf() == null, 5f);
-            yield return Until(() => ui.Query(className: "piko").ToList().Any(UiTestHelpers.IsShown), 5f, () => "Piko did not come back.");
+            yield return Until(() => ui.Query(className: "piko-scene-ask").ToList().Any(UiTestHelpers.IsShown), 5f, () => "Piko did not come back.");
         }
 
         [UnityTest] public IEnumerator CockpitTextsFollowTheLanguage()
@@ -878,7 +878,7 @@ namespace WorkplaceStudio.Tests
 
         void AssertClearOfPiko(VisualElement card)
         {
-            foreach (var part in new[] { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help" })
+            foreach (var part in new[] { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help", "piko-scene-ask", "piko-scene-bubble" })
                 foreach (var piko in ui.Query(className: part).ToList().Where(UiTestHelpers.IsShown))
                     Assert.That(card.worldBound.Overlaps(piko.worldBound), Is.False, "The card covers " + part + ".");
         }

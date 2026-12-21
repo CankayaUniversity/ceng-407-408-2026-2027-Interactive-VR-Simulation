@@ -411,6 +411,7 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = id;
                 selectedArea = selectedEquipment = null;
                 piko?.NotifyHotspotVisited(id);
+                PikoPresent(id);
                 ReachedPoint(id);
                 RenderInspector();
             };
@@ -424,6 +425,7 @@ namespace WorkplaceStudio.Desktop
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             piko?.NotifyHotspotVisited(id);
+            PikoPresent(id);
 
             var area = project.editor.zones.Find(a => a.id == spot.zoneId);
             Vector3 spotUnity = environment != null

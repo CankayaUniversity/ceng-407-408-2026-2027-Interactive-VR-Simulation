@@ -17,6 +17,7 @@ namespace WorkplaceStudio.Desktop
         EquipmentRig boundEquipment;
         Bounds? handsetBounds;
         SceneSession session;
+        PikoSceneGuide pikoScene;
         LibraryExport libraryExport;
         // The default light; a pack that applies to the scene changes it in Build.
         void ConfigureEnvironmentLighting()
@@ -42,18 +43,31 @@ namespace WorkplaceStudio.Desktop
                 () => modal == null && videoOverlay == null && shell?.WindowOpen != true && !placing && !navigation.Captured && !capturedLastFrame,
                 EscapePicker);
             itemPicker.Closed += OnPickerClosed;
+            pikoScene = new PikoSceneGuide(piko, trainingRunner, () => stage, HotspotWorldPosition, () => TrainingLanguage,
+                () => project == null || equipmentPractice != null);
             session = SceneSession.Open(new SceneContext
             {
                 Scene = environment, Project = loadedProject, Navigation = navigation, Root = root, KeyLight = environmentLight,
             }, new ISceneComponent[]
             {
                 trainingRunner,
-                new PikoGuide(trainingRunner, () => TrainingLanguage, text => piko?.Speak(text), text => piko?.PrepareToSpeak(text)),
+                // Piko says each step from the room when he is there; the corner portrait otherwise.
+                pikoScene,
+                new PikoGuide(trainingRunner, () => TrainingLanguage,
+                    text => { if (pikoScene?.Present == true) pikoScene.Say(text); else piko?.Speak(text); },
+                    text => { if (pikoScene?.Present == true) pikoScene.Prepare(text); else piko?.PrepareToSpeak(text); }),
                 libraryExport = new LibraryExport(() => StudioPaths.Library),
                 libraryPlacer = new LibraryPlacer(this),
                 itemPicker,
                 trainingEditor = NewTrainingEditor(),
             });
+            pikoScene.SetShown(project != null);
+        }
+        // An opened information point: Piko flies to it and reads it (not during a training, which he narrates step by step).
+        void PikoPresent(string id)
+        {
+            if (Running || project == null) return;
+            pikoScene?.PresentPoint(project.editor.hotspots.Find(s => s.id == id));
         }
         // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
         void CloseSession()
@@ -62,7 +76,7 @@ namespace WorkplaceStudio.Desktop
             session?.Dispose(); session = null;
             if (itemPicker != null) itemPicker.Closed -= OnPickerClosed;
             itemPicker = null;
-            trainingRunner = null; libraryExport = null; libraryPlacer = null; trainingEditor = null; offeredTraining = null; startCardClosed = false;
+            trainingRunner = null; pikoScene = null; libraryExport = null; libraryPlacer = null; trainingEditor = null; offeredTraining = null; startCardClosed = false;
             UpdatePlacerHint(); UpdateTrainingButtonState();
         }
         void ClearEquipmentUI()

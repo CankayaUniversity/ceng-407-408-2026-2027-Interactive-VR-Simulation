@@ -1,0 +1,356 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using WorkplaceStudio.Core;
+
+namespace WorkplaceStudio.Desktop
+{
+    // Piko in the room of every scene: he glides beside the learner, flies to an information point that is opened and
+    // reads it aloud with the words in a bubble over his head, flies ahead to the place of each training step, and
+    // answers questions from the ask bar in the same way. It reads only the session's scene, the project's points and
+    // the runner, so a shipped room, a generated one and a splat room all get him. Quiet and further back in an exam.
+    public sealed class PikoSceneGuide : ISceneComponent
+    {
+        const float BubbleWidth = 340f, LingerSeconds = 2.5f;
+        readonly PikoPortrait portrait;
+        readonly TrainingRunner runner;
+        readonly Func<VisualElement> stageOf;
+        readonly Func<Hotspot, Vector3> pointPosition;
+        readonly Func<PikoLanguage> language;
+        readonly Func<bool> suppressed;
+        SceneContext context;
+        GameObject body;
+        PikoCompanion companion;
+        PikoPracticeVoice voice;
+        VisualElement stage, bubble, ask, arrow;
+        Label bubbleTitle, bubbleText, arrowLabel;
+        TextField askField;
+        Button askSend;
+        IVisualElementScheduledItem ticker;
+        TrainingRun run;
+        bool shown, waitingAnswer, wasTalking;
+        bool? applied;
+        float bubbleUntil;
+
+        public PikoSceneGuide(PikoPortrait portrait, TrainingRunner runner, Func<VisualElement> stage, Func<Hotspot, Vector3> pointPosition,
+            Func<PikoLanguage> language, Func<bool> suppressed)
+        {
+            this.portrait = portrait; this.runner = runner; stageOf = stage; this.pointPosition = pointPosition;
+            this.language = language; this.suppressed = suppressed;
+        }
+
+        public bool Present => companion != null;
+        bool Exam => runner != null && runner.Active && runner.Mode == TrainingMode.Exam;
+        string T(string key) => PikoText.Get(language(), key);
+
+        public void Attach(SceneContext context)
+        {
+            this.context = context;
+            if (context.Scene == null || context.Navigation?.View == null) return;
+            body = new GameObject("Piko in the scene");
+            companion = body.AddComponent<PikoCompanion>();
+            companion.Initialize(context.Navigation.View, context.Scene.Bounds);
+            var voiceObject = new GameObject("Piko scene voice"); voiceObject.transform.SetParent(body.transform, false);
+            voice = voiceObject.AddComponent<PikoPracticeVoice>();
+            if (portrait != null)
+            {
+                portrait.ModelLoaded += Dress; portrait.Asked += OnAsked; portrait.Answered += OnAnswered;
+                if (portrait.ModelReady) Dress();
+            }
+            if (runner != null) { runner.Started += OnRunStarted; runner.Ended += OnRunEnded; }
+            BuildUi();
+            Apply();
+        }
+
+        public void Detach()
+        {
+            if (portrait != null) { portrait.ModelLoaded -= Dress; portrait.Asked -= OnAsked; portrait.Answered -= OnAnswered; portrait.SetInScene(false); }
+            if (runner != null) { runner.Started -= OnRunStarted; runner.Ended -= OnRunEnded; }
+            ReleaseRun();
+            ticker?.Pause(); ticker = null;
+            bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy();
+            bubble = ask = arrow = null;
+            if (body != null) UnityEngine.Object.Destroy(body);
+            body = null; companion = null; voice = null; context = null; shown = false; applied = null;
+        }
+
+        // The scene is on screen (not the home screen's backdrop): Piko comes into the room.
+        public void SetShown(bool value)
+        {
+            if (shown == value) return;
+            shown = value;
+            if (value) companion?.Place();
+            Apply();
+        }
+
+        void Apply()
+        {
+            bool on = shown && !suppressed();
+            if (body != null && body.activeSelf != on) body.SetActive(on);
+            if (applied == on) return;
+            applied = on;
+            if (ask != null) ask.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) { HideBubble(); voice?.SetHint(null); }
+            portrait?.SetInScene(on);
+            if (askField != null) askField.textEdition.placeholder = T("sceneAsk");
+        }
+
+        void Dress()
+        {
+            if (companion == null || portrait == null) return;
+            companion.Dress(portrait.CreateSceneModel(body.transform));
+        }
+
+        // An information point was opened (a click, the Explorer, the chat): Piko flies there and reads it.
+        public void PresentPoint(Hotspot spot)
+        {
+            if (spot == null || companion == null || !shown || Exam) return;
+            var position = pointPosition(spot);
+            companion.Visit(position, position);
+            companion.Play(PikoCompanion.Pose.Point);
+            ShowBubble(spot.title, spot.description);
+            SayAloud(PikoSpeech.PointWords(spot.title, spot.description));
+        }
+
+        // A training step's words (PikoGuide); null stops Piko.
+        public void Say(string text)
+        {
+            if (companion == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { voice?.SetHint(null); return; }
+            if (!shown || Exam) return;
+            ShowBubble(null, text);
+            SayAloud(text);
+        }
+
+        public void Prepare(string text)
+        {
+            if (voice == null || string.IsNullOrWhiteSpace(text) || Exam) return;
+            ChooseVoice();
+            voice.Prepare(PikoSpeech.ForVoice(text));
+        }
+
+        void SayAloud(string text)
+        {
+            if (voice == null) return;
+            ChooseVoice();
+            voice.SetHint(PikoSpeech.ForVoice(text));
+        }
+
+        // Turkish (and English without the local voice) is spoken by Gemini when there is a key; else the bubble alone.
+        void ChooseVoice()
+        {
+            var lang = language();
+            if (lang == PikoLanguage.English && PikoPracticeVoice.LocalAvailable) { voice.Remote = null; return; }
+            voice.Remote = (text, token) => GeminiSpeech.Wav(text, lang, token);
+        }
+
+        void OnRunStarted(TrainingRun started)
+        {
+            ReleaseRun();
+            if (companion == null) return;
+            companion.Reserved = runner.Mode == TrainingMode.Exam;
+            if (companion.Reserved) { companion.Follow(); HideBubble(); voice?.SetHint(null); return; }
+            run = started;
+            run.StepStarted += GoToStep;
+            GoToStep(run.Current);
+        }
+
+        void OnRunEnded(TrainingRun ended)
+        {
+            ReleaseRun();
+            if (companion == null) return;
+            companion.Reserved = false;
+            companion.Follow();
+        }
+
+        void ReleaseRun()
+        {
+            if (run != null) run.StepStarted -= GoToStep;
+            run = null;
+        }
+
+        // Flies ahead to where the step happens and waits there; a step with no place keeps Piko beside the learner.
+        void GoToStep(TrainingStep step)
+        {
+            if (companion == null || step == null) return;
+            if (TryPlaceOf(step, out var point, out var top))
+            {
+                companion.Visit(point, top);
+                companion.Play(PikoCompanion.Pose.Point);
+            }
+            else companion.Follow();
+        }
+
+        bool TryPlaceOf(TrainingStep step, out Vector3 point, out Vector3 top)
+        {
+            point = top = default;
+            if (step.kind == StepKinds.Visit)
+            {
+                var spot = context?.Project?.editor?.hotspots?.FirstOrDefault(s => s?.id == step.target);
+                if (spot == null) return false;
+                point = top = pointPosition(spot);
+                return true;
+            }
+            if (step.kind != StepKinds.Device || context?.Scene == null) return false;
+            var definition = context.Scene.Equipment?.Definitions?.FirstOrDefault(d => d.id == step.target);
+            Transform node = null;
+            if (definition?.nodeName != null) context.Scene.Nodes.TryGetValue(definition.nodeName, out node);
+            if (node == null && step.target != null) context.Scene.Nodes.TryGetValue(step.target, out node);
+            if (node == null) return false;
+            var renderers = node.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) { point = top = node.position; return true; }
+            var bounds = renderers[0].bounds; foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            point = bounds.center; top = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            return true;
+        }
+
+        void OnAsked(string question)
+        {
+            if (companion == null || !shown) return;
+            waitingAnswer = true;
+            companion.Follow();
+            ShowBubble(null, T("sceneThinking"));
+            askSend?.SetEnabled(false);
+        }
+
+        void OnAnswered(string answer, bool problem)
+        {
+            if (companion == null || !shown) return;
+            waitingAnswer = false;
+            askSend?.SetEnabled(true);
+            ShowBubble(null, answer);
+            companion.Play(PikoCompanion.Pose.Wave);
+            if (!problem) SayAloud(answer);
+        }
+
+        // The bubble, the ask bar and the arrow that points to Piko when he is out of view.
+        void BuildUi()
+        {
+            stage = stageOf?.Invoke();
+            if (stage == null) return;
+            bubble = new VisualElement { pickingMode = PickingMode.Ignore }; bubble.AddToClassList("piko-scene-bubble");
+            bubbleTitle = new Label { pickingMode = PickingMode.Ignore }; bubbleTitle.AddToClassList("piko-scene-bubble-title");
+            bubbleText = new Label { pickingMode = PickingMode.Ignore }; bubbleText.AddToClassList("piko-scene-bubble-text");
+            bubble.Add(bubbleTitle); bubble.Add(bubbleText);
+            var tail = new VisualElement { pickingMode = PickingMode.Ignore }; tail.AddToClassList("piko-scene-bubble-tail"); bubble.Add(tail);
+            bubble.style.display = DisplayStyle.None;
+            stage.Add(bubble);
+
+            arrow = new VisualElement { pickingMode = PickingMode.Ignore }; arrow.AddToClassList("piko-scene-arrow");
+            arrowLabel = new Label { pickingMode = PickingMode.Ignore }; arrowLabel.AddToClassList("piko-scene-arrow-label");
+            arrow.Add(arrowLabel); arrow.style.display = DisplayStyle.None;
+            stage.Add(arrow);
+
+            ask = new VisualElement(); ask.AddToClassList("piko-scene-ask");
+            ask.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            askField = new TextField { maxLength = 500 }; askField.AddToClassList("piko-scene-ask-field");
+            askField.tooltip = T("sceneAskTip");
+            askField.RegisterCallback<FocusInEvent>(_ => context?.Navigation?.ReleasePointer());
+            askField.RegisterCallback<KeyDownEvent>(evt =>
+            {
+                if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) { evt.StopPropagation(); Send(); }
+                else if (evt.keyCode == KeyCode.Escape) { evt.StopPropagation(); askField.Blur(); }
+            }, TrickleDown.TrickleDown);
+            askSend = new Button(Send) { text = "➤" }; askSend.AddToClassList("primary"); askSend.AddToClassList("piko-scene-ask-send");
+            ask.Add(askField); ask.Add(askSend);
+            stage.Add(ask);
+            ticker = stage.schedule.Execute(Tick).Every(16);
+        }
+
+        void Send()
+        {
+            if (askField == null || portrait == null) return;
+            if (Exam) { ShowBubble(null, T("sceneExam")); return; }
+            var text = askField.value?.Trim();
+            if (string.IsNullOrEmpty(text) || waitingAnswer) return;
+            if (portrait.Ask(text)) askField.value = "";
+        }
+
+        void ShowBubble(string title, string text)
+        {
+            if (bubble == null) return;
+            bubbleTitle.text = title ?? "";
+            bubbleTitle.style.display = string.IsNullOrWhiteSpace(title) ? DisplayStyle.None : DisplayStyle.Flex;
+            bubbleText.text = text ?? "";
+            bubble.style.display = DisplayStyle.Flex;
+            // Long enough to read; kept while Piko is still speaking (Tick).
+            int length = (title?.Length ?? 0) + (text?.Length ?? 0);
+            bubbleUntil = Time.unscaledTime + 4f + length * .06f;
+        }
+
+        void HideBubble()
+        {
+            if (bubble != null) bubble.style.display = DisplayStyle.None;
+        }
+
+        void Tick()
+        {
+            if (companion == null || stage == null) return;
+            Apply();
+            if (!shown || suppressed()) return;
+            // Enter while walking opens the ask bar.
+            if (context?.Navigation != null && context.Navigation.Captured && Keyboard.current != null
+                && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame) && !Exam)
+            {
+                context.Navigation.ReleasePointer();
+                askField?.Focus();
+            }
+            // No help in an exam: the ask bar goes, and comes back when it ends.
+            ask.style.display = Exam ? DisplayStyle.None : DisplayStyle.Flex;
+            var placeholder = T("sceneAsk");
+            if (askField.textEdition.placeholder != placeholder) askField.textEdition.placeholder = placeholder;
+            bool talking = voice != null && voice.Talking;
+            if (talking) { companion.Play(PikoCompanion.Pose.Talk); bubbleUntil = Mathf.Max(bubbleUntil, Time.unscaledTime + LingerSeconds); }
+            else if (wasTalking) companion.Play(PikoCompanion.Pose.Idle);
+            wasTalking = talking;
+            if (bubble.style.display == DisplayStyle.Flex && !waitingAnswer && Time.unscaledTime > bubbleUntil) HideBubble();
+            Place();
+        }
+
+        // The bubble over Piko's head when he is in view; else docked above the ask bar with an arrow at the edge
+        // pointing to where Piko is.
+        void Place()
+        {
+            var camera = context.Navigation.View;
+            var size = stage.contentRect.size;
+            if (size.x <= 0 || size.y <= 0 || stage.panel == null) return;
+            var viewport = camera.WorldToViewportPoint(companion.Head);
+            bool inView = viewport.z > camera.nearClipPlane && viewport.x > .02f && viewport.x < .98f && viewport.y > .02f && viewport.y < .98f;
+            Vector2 local = Vector2.zero;
+            if (inView)
+            {
+                var panelPoint = RuntimePanelUtils.CameraTransformWorldToPanel(stage.panel, companion.Head, camera);
+                local = stage.WorldToLocal(panelPoint);
+            }
+            bool bubbleOn = bubble.style.display == DisplayStyle.Flex;
+            if (bubbleOn)
+            {
+                float width = Mathf.Min(BubbleWidth, size.x - 24);
+                bubble.style.width = width;
+                float height = bubble.resolvedStyle.height > 0 ? bubble.resolvedStyle.height : 80;
+                Vector2 at = inView
+                    ? new Vector2(local.x - width / 2, local.y - height - 14)
+                    : new Vector2(size.x - width - 16, size.y - height - 84);
+                bubble.style.left = Mathf.Clamp(at.x, 8, Mathf.Max(8, size.x - width - 8));
+                bubble.style.top = Mathf.Clamp(at.y, 8, Mathf.Max(8, size.y - height - 8));
+                bubble.EnableInClassList("piko-scene-bubble--docked", !inView);
+            }
+            bool showArrow = !inView && (bubbleOn || !companion.Following);
+            arrow.style.display = showArrow ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!showArrow) return;
+            // Direction to Piko on the screen, also when he is behind the learner.
+            var direction = new Vector2(viewport.x - .5f, viewport.y - .5f);
+            if (viewport.z < 0) direction = -direction;
+            if (direction.sqrMagnitude < 1e-6f) direction = Vector2.right;
+            direction.Normalize();
+            float halfX = size.x / 2 - 40, halfY = size.y / 2 - 30;
+            float scale = Mathf.Min(halfX / Mathf.Max(1e-4f, Mathf.Abs(direction.x)), halfY / Mathf.Max(1e-4f, Mathf.Abs(direction.y)));
+            var edge = new Vector2(size.x / 2 + direction.x * scale, size.y / 2 - direction.y * scale);
+            arrowLabel.text = (direction.x >= 0 ? T("sceneHere") + " →" : "← " + T("sceneHere"));
+            if (Mathf.Abs(direction.y) > Mathf.Abs(direction.x)) arrowLabel.text = direction.y > 0 ? "↑ " + T("sceneHere") : "↓ " + T("sceneHere");
+            arrow.style.left = edge.x - 36; arrow.style.top = edge.y - 14;
+        }
+    }
+}

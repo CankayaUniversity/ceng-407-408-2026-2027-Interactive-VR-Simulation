@@ -362,6 +362,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedHotspot = id; selectedArea = selectedEquipment = null;
             piko?.NotifyHotspotVisited(id);
+            PikoPresent(id);
             ReachedPoint(id);
             RenderInspector();
         }

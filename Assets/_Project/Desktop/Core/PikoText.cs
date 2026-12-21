@@ -15,6 +15,11 @@ namespace WorkplaceStudio.Core
             // key: { English, Turkish }
             ["talk"] = new[] { "Talk to Piko / Wave", "Piko ile konuş / El salla" },
             ["ask"] = new[] { "Ask Piko", "Piko'ya sor" },
+            ["sceneAsk"] = new[] { "Ask Piko… (Enter)", "Piko'ya sor… (Enter)" },
+            ["sceneAskTip"] = new[] { "Piko answers here in the room, aloud and in a bubble", "Piko burada, odanın içinde sesli ve yazılı cevap verir" },
+            ["sceneThinking"] = new[] { "Let me think…", "Bir düşüneyim…" },
+            ["sceneHere"] = new[] { "Piko", "Piko" },
+            ["sceneExam"] = new[] { "Piko stays quiet during an exam.", "Sınav sırasında Piko sessiz kalır." },
             ["toggleChat"] = new[] { "Open or close the Piko AI chat", "Piko AI sohbetini aç/kapat" },
             ["dismissHint"] = new[] { "Dismiss Piko's hint", "Piko'nun ipucunu kapat" },
             ["chatTitle"] = new[] { "Piko AI Assistant", "Piko AI Asistan" },

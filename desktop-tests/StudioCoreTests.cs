@@ -540,6 +540,31 @@ static partial class Program
             foreach (System.Text.RegularExpressions.Match literal in System.Text.RegularExpressions.Regex.Matches(source, "\"(?:[^\"\\\\]|\\\\.)*\""))
                 Check(literal.Value.IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) < 0, literal.Value);
         });
+        Test("Piko reads a point and speaks plain text", () =>
+        {
+            Check(PikoSpeech.PointWords("Infusion pump", "Set the rate.") == "Infusion pump. Set the rate.");
+            Check(PikoSpeech.PointWords("Ready?", "Go.") == "Ready? Go.");
+            Check(PikoSpeech.PointWords("", "Only words") == "Only words");
+            Check(PikoSpeech.ForVoice("**Bold** and [a link](http://x) \n- item") == "Bold and a link item");
+            var longText = string.Join(" ", Enumerable.Repeat("This is one sentence.", 60));
+            var cut = PikoSpeech.ForVoice(longText);
+            Check(cut.Length <= PikoSpeech.MaxSpokenCharacters && cut.EndsWith("."), cut.Length.ToString());
+        });
+        Test("Piko's Gemini speech request and reply", () =>
+        {
+            var request = Newtonsoft.Json.Linq.JObject.Parse(PikoSpeech.BuildRequestJson("gemini-3.8-flash-tts", "Merhaba", PikoLanguage.Turkish));
+            Check((string)request["model"] == "gemini-3.8-flash-tts" && (string)request["response_format"]["type"] == "audio");
+            Check((string)request["input"][0]["content"][0]["text"] == "Merhaba");
+            Check((string)request["generation_config"]["speech_config"][0]["voice"] == PikoSpeech.Voice);
+            var pcm = new byte[] { 1, 0, 2, 0 };
+            var wav = PikoSpeech.Wav(pcm, 24000);
+            var reply = "{\"steps\":[{\"type\":\"model_output\",\"content\":[{\"type\":\"audio\",\"mime_type\":\"audio/wav\",\"data\":\"" + Convert.ToBase64String(wav) + "\"}]}]}";
+            Check(PikoSpeech.ExtractWav(reply).SequenceEqual(wav));
+            var raw = "{\"candidates\":[{\"content\":{\"parts\":[{\"inlineData\":{\"mimeType\":\"audio/L16;rate=24000\",\"data\":\"" + Convert.ToBase64String(pcm) + "\"}}]}}]}";
+            Check(PikoSpeech.ExtractWav(raw).SequenceEqual(wav));
+            Reject(() => PikoSpeech.ExtractWav("{\"error\":{\"message\":\"bad key\"}}"));
+            Reject(() => PikoSpeech.ExtractWav("{\"steps\":[]}"));
+        });
         Test("the Gemini instruction follows the chosen language", () =>
         {
             var en = PikoGeminiPayload.BuildSystemInstruction(null, PikoLanguage.English);
