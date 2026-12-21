@@ -99,29 +99,6 @@ static partial class Program
             });
         });
 
-        Test("SourceLocator prefers workspace engine jobs and falls back to output/_atelier", () =>
-        {
-            var area = Path.Combine(temporary, "locator-ws");
-            var ws = Path.Combine(area, "ws");
-            var engine = Path.Combine(area, "engine");
-            var staging = Path.Combine(area, "staging");
-            var newJob = AtelierJob(staging, "40d1ab000002", model, "From workspace");
-            var movedJob = Path.Combine(ws, "engine", "jobs", "40d1ab000002");
-            Directory.CreateDirectory(Path.GetDirectoryName(movedJob));
-            Directory.Move(newJob, movedJob);
-            AtelierJob(engine, "40d1ab000001", model, "From old");
-            AtelierJob(engine, "99aa00000001", model, "Only old");
-            WithCleanWorkspaceEnv(() =>
-            {
-                Environment.SetEnvironmentVariable(StudioPaths.WorkspaceVariable, ws);
-                var fromWs = SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-40d1ab", GlbFiles.Sha256(model)));
-                Check(fromWs != null && fromWs.JobId == "40d1ab000002" && fromWs.Request == "From workspace");
-                CheckPath(fromWs.JobFolder, movedJob, "workspace job folder");
-                var fallback = SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-99aa00", GlbFiles.Sha256(model)));
-                Check(fallback != null && fallback.JobId == "99aa00000001" && fallback.Request == "Only old");
-                CheckPath(fallback.JobFolder, Path.Combine(engine, "output", "_atelier", "99aa00000001"), "fallback job folder");
-            });
-        });
     }
 
     static void WithCleanWorkspaceEnv(Action body)

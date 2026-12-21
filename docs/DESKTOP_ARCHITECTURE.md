@@ -47,7 +47,7 @@ Unity-independent rules live in Core:
 
 - `StudioSettings`, `StudioPaths`, `RecentScenes`, `AtomicFile`: settings, recent scenes, and atomic file writes.
 - `SceneLibrary`, `SceneActions`, `SceneVersions`, `SceneTrash`: scene list, enabled actions with reasons, v2/rebuilt names, and reversible delete.
-- `SceneSource`, `SourceLocator`: the `source/` folder beside a project (photos, stage images, `scene.py`, `build.json`) and locating older projects' sources from engine job folders.
+- `SceneSource`: the `source/` folder beside a project (photos, stage images, `scene.py`, `build.json`).
 - `SceneEngine`: the Python scene engine's `run`/`revise`/`status` commands and JSON event stream (`SceneJob`).
 - `PikoText`, `StudioLayout`, `StudioCamera`: Piko texts (`en`/`tr`) and window-dependent layout metrics.
 
@@ -74,7 +74,7 @@ Python (`ai-scene-generator/paths.py`) and PowerShell (`desktop-tools/Workspace.
 
 The scene engine (`web/keystore.py`) reads and writes the same files, so Piko and the scene engine share one Gemini key. `DesktopBootstrap` sets `PikoAiConfig.Secrets` at startup. `PikoAiConfig.Load` checks the key store first, then `GEMINI_API_KEY`, then `PIKO_API_KEY`. A key from the environment stays in memory only.
 
-`piko-ai.json` in the data folder keeps only the model name. A plain `apiKey` in an older `piko-ai.json` moves into the store once (`piko-ai.json.bak` is the backup, `piko-ai.json.migrated` is the marker). In Settings, **Remove key** deletes the stored key, `piko-ai.json.bak`, and any plain `apiKey` left in `piko-ai.json`. Core tests use an in-memory store.
+`piko-ai.json` in the data folder keeps only the model name. In Settings, **Remove key** deletes the stored key, `piko-ai.json.bak`, and any plain `apiKey` left in `piko-ai.json`. Core tests use an in-memory store.
 
 ## Scene engine
 

@@ -153,12 +153,6 @@ static partial class Program
         var folder = Path.Combine(projects, name); ProjectStore.Save(folder, project, model);
         return folder;
     }
-    static TrainingProject ProjectWith(string environmentId, string sha = null)
-    {
-        var project = Sample(); Retarget(project, environmentId);
-        if (sha != null) project.modelSha256 = sha;
-        return project;
-    }
     static void Retarget(TrainingProject project, string environmentId)
     {
         project.environmentId = environmentId; project.editor.environmentId = environmentId;
@@ -166,32 +160,14 @@ static partial class Program
     }
     static TrainingProject TeamProject(string environmentId, string title)
     {
-        var project = ProjectWith(environmentId); project.id = environmentId; project.title = title;
+        var project = Sample(); Retarget(project, environmentId);
+        project.id = environmentId; project.title = title;
         return project;
     }
     static string Bytes(string file, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, text);
         return file;
-    }
-    // An engine folder with one finished Atelier job per id; the job whose GLB is `glb` matches the project.
-    static string AtelierJob(string engine, string id, string glb, string request)
-    {
-        var job = Path.Combine(engine, "output", "_atelier", id);
-        Directory.CreateDirectory(Path.Combine(job, "out")); File.Copy(glb, Path.Combine(job, "out", "scene.glb"));
-        Bytes(Path.Combine(job, "photo.jpg"), "photo " + id); Bytes(Path.Combine(job, "scene.py"), "# scene " + id);
-        Bytes(Path.Combine(job, "request.txt"), request);
-        var names = new[] { "form", "colour", "material", "light", "detail", "atmosphere", "camera" };
-        var events = new List<string>();
-        for (int n = 1; n <= 7; n++)
-        {
-            Bytes(Path.Combine(job, "stages", n + ".jpg"), "stage " + n);
-            events.Add("{\"type\":\"stage\",\"stage\":" + n + ",\"name\":\"" + names[n - 1] + "\",\"image\":\"stages/" + n + ".jpg\",\"voice\":\"first " + n + "\"}");
-        }
-        events.Add("{\"type\":\"stage\",\"stage\":3,\"name\":\"material\",\"image\":\"stages/3.jpg\",\"voice\":\"redone 3\"}");
-        events.Add("not json");
-        File.WriteAllLines(Path.Combine(job, "events.jsonl"), events);
-        return job;
     }
 
     static void SceneSourceTests()
@@ -219,49 +195,6 @@ static partial class Program
             Check(SceneSource.Read(dir) == null && SceneSource.Photo(dir) == null && SceneSource.Stages(dir).Count == 0 && SceneSource.ScenePy(dir) == null);
             Bytes(Path.Combine(dir, "source", "build.json"), "{ garbage"); Check(SceneSource.Read(dir) == null);
             ProjectStore.Open(dir);
-        });
-        Test("old atelier projects find their job folder by id suffix and model digest", () =>
-        {
-            var engine = Path.Combine(sources, "engine-a"); var other = Bytes(Path.Combine(sources, "other.glb"), "not the model");
-            AtelierJob(engine, "40d1ab000001", other, "(boş)"); AtelierJob(engine, "40d1ab000002", model, "Make it warmer\n");
-            AtelierJob(engine, "99aa00000001", model, "unrelated");
-            var found = SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-40d1ab", GlbFiles.Sha256(model)));
-            Check(found.JobId == "40d1ab000002" && found.Mode == "atelier" && found.Request == "Make it warmer");
-            Check(found.JobFolder == Path.Combine(engine, "output", "_atelier", "40d1ab000002") && found.Photos.Single().EndsWith("photo.jpg"));
-            Check(found.Stages.Count == 7 && found.Stages[2].Voice == "redone 3" && found.Stages[0].Name == "form" && found.Stages[6].ImagePath.EndsWith("7.jpg"));
-            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-40d1ab", new string('0', 64))) == null); // two candidates, no digest match
-            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-99aa00", new string('0', 64))).JobId == "99aa00000001"); // the only candidate
-            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-atolye-123456")) == null && SourceLocator.Find(null, ProjectWith("ai-oda-atolye-40d1ab")) == null);
-        });
-        Test("old fast projects find their photo through ai_report.json and reject paths", () =>
-        {
-            var engine = Path.Combine(sources, "engine-f");
-            Bytes(Path.Combine(engine, "output", "_uploads", "1796748343_40721119.jpeg"), "upload");
-            Bytes(Path.Combine(engine, "output", "ai-arena-ee3fe7", "ai_report.json"), "{\"photo\":\"1796748343_40721119.jpeg\",\"title\":\"Arena\"}");
-            var found = SourceLocator.Find(engine, ProjectWith("ai-arena-ee3fe7"));
-            Check(found.Mode == "fast" && found.Photos.Single().EndsWith("1796748343_40721119.jpeg") && found.Stages.Count == 0);
-            Bytes(Path.Combine(engine, "samples", "oda.png"), "sample");
-            Bytes(Path.Combine(engine, "output", "ai-oda-123abc", "ai_report.json"), "{\"photo\":\"oda.png\"}");
-            Check(SourceLocator.Find(engine, ProjectWith("ai-oda-123abc")).Photos.Single().EndsWith(Path.Combine("samples", "oda.png")));
-            // Build drive prefix at run time so tests hold no literal absolute path (test_no_absolute_paths).
-            foreach (var bad in new[] { "..\\evil.jpg", "../evil.jpg", "C" + ":\\evil.jpg", "sub/evil.jpg" })
-            {
-                Bytes(Path.Combine(engine, "output", "ai-bad-000000", "ai_report.json"), "{\"photo\":" + Newtonsoft.Json.JsonConvert.SerializeObject(bad) + "}");
-                Check(SourceLocator.Find(engine, ProjectWith("ai-bad-000000")) == null, bad);
-            }
-            Bytes(Path.Combine(engine, "output", "ai-text-000000", "ai_report.json"), "{\"text\":\"a room\"}");
-            Check(SourceLocator.Find(engine, ProjectWith("ai-text-000000")) == null);
-        });
-        Test("backfill fills an empty source folder and never overwrites", () =>
-        {
-            var engine = Path.Combine(sources, "engine-b"); AtelierJob(engine, "abcdef000001", model, "Make it warmer");
-            var project = ProjectWith("ai-oda-atolye-abcdef", GlbFiles.Sha256(model));
-            var dir = UserProject(Path.Combine(sources, "Projects"), "backfill", p => Retarget(p, project.environmentId));
-            Check(SourceLocator.Backfill(dir, project, engine) && SceneSource.Photo(dir) != null && SceneSource.ScenePy(dir) != null && SceneSource.Stages(dir).Count == 7);
-            Check(SceneSource.Read(dir).request == "Make it warmer" && SceneSource.Read(dir).atelierJob == "abcdef000001");
-            File.WriteAllText(SceneSource.Photo(dir), "kept"); Check(SourceLocator.Backfill(dir, project, engine));
-            Check(File.ReadAllText(SceneSource.Photo(dir)) == "kept");
-            var none = UserProject(Path.Combine(sources, "Projects"), "no-source"); Check(!SourceLocator.Backfill(none, ProjectWith("imported-scene"), engine));
         });
     }
 
@@ -657,92 +590,21 @@ static partial class Program
                 Reject(() => PikoAiConfig.StoreKey("x"));
             }, geminiEnv: "env-key-123");
         });
-        Test("migration from piko-ai.json moves plain key to store and backs up old file", () =>
+        Test("plain apiKey in piko-ai.json is ignored and left untouched", () =>
         {
-            var dir = Path.Combine(temporary, "piko-migrate");
+            var dir = Path.Combine(temporary, "piko-ignore-plain");
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, "piko-ai.json");
-            var oldContent = "{\"apiKey\":\" legacy-key \",\"model\":\"gemini-3.5-flash-lite\"}";
+            var oldContent = "{\"apiKey\":\"legacy-key\",\"model\":\"gemini-3.5-flash-lite\"}"; // a non-default model shows the file is still read
             File.WriteAllText(file, oldContent);
             WithSecrets(store =>
             {
                 var config = PikoAiConfig.Load(file);
-                Check(config.apiKey == "legacy-key" && config.model == PikoAiConfig.FallbackModel);
-                Check(store.Read("gemini") == "legacy-key" && PikoAiConfig.StoredKey() == "legacy-key");
-                var rewritten = File.ReadAllText(file);
-                Check(!rewritten.Contains("apiKey") && !rewritten.Contains("legacy-key") && rewritten.Contains(PikoAiConfig.FallbackModel));
-                Check(File.Exists(file + ".bak") && File.ReadAllText(file + ".bak") == oldContent);
-                Check(File.Exists(file + ".migrated"));
+                Check(config.apiKey == "" && config.model == PikoAiConfig.FallbackModel);
+                Check(store.Read("gemini") == null && !PikoAiConfig.HasStoredKey());
+                Check(File.ReadAllText(file) == oldContent);
+                Check(!File.Exists(file + ".bak") && !File.Exists(file + ".migrated"));
             });
-        });
-        Test("store wins when both store and piko-ai.json hold a key", () =>
-        {
-            var dir = Path.Combine(temporary, "piko-store-wins");
-            Directory.CreateDirectory(dir);
-            var file = Path.Combine(dir, "piko-ai.json");
-            var oldContent = "{\"apiKey\":\"plain-key\",\"model\":\"gemini-3.5-flash-lite\"}";
-            File.WriteAllText(file, oldContent);
-            WithSecrets(store =>
-            {
-                store.Write("gemini", "store-key");
-                var config = PikoAiConfig.Load(file);
-                Check(config.apiKey == "store-key" && config.model == PikoAiConfig.FallbackModel);
-                Check(store.Read("gemini") == "store-key");
-                var rewritten = File.ReadAllText(file);
-                Check(!rewritten.Contains("apiKey") && !rewritten.Contains("plain-key"));
-                Check(File.Exists(file + ".bak") && File.ReadAllText(file + ".bak") == oldContent);
-            });
-        });
-        Test("delete, restart, key stays deleted", () =>
-        {
-            var dir = Path.Combine(temporary, "piko-delete-restart");
-            Directory.CreateDirectory(dir);
-            var file = Path.Combine(dir, "piko-ai.json");
-            File.WriteAllText(file, "{\"apiKey\":\"legacy-key\",\"model\":\"gemini-3.5-flash\"}");
-            WithSecrets(_ =>
-            {
-                Check(PikoAiConfig.Load(file).apiKey == "legacy-key");
-                PikoAiConfig.StoreKey("");
-                var restarted = PikoAiConfig.Load(file);
-                Check(!PikoAiConfig.HasStoredKey() && restarted.apiKey == "");
-                Check(!File.ReadAllText(file).Contains("legacy-key"));
-            });
-        });
-        Test("older build writing a plain key after delete leaves file untouched and ignores key", () =>
-        {
-            var dir = Path.Combine(temporary, "piko-older-build");
-            Directory.CreateDirectory(dir);
-            var file = Path.Combine(dir, "piko-ai.json");
-            File.WriteAllText(file, "{\"apiKey\":\"first-key\",\"model\":\"gemini-3.5-flash\"}");
-            WithSecrets(_ =>
-            {
-                Check(PikoAiConfig.Load(file).apiKey == "first-key");
-                PikoAiConfig.StoreKey("");
-                var olderJson = "{\"apiKey\":\"readded-key\",\"model\":\"gemini-3.5-flash-lite\"}";
-                File.WriteAllText(file, olderJson);
-                var loaded = PikoAiConfig.Load(file);
-                Check(File.ReadAllText(file) == olderJson);
-                Check(!PikoAiConfig.HasStoredKey() && loaded.apiKey == "" && loaded.model == PikoAiConfig.FallbackModel);
-            });
-        });
-        Test("a failing or lossy secret store leaves the plain key in piko-ai.json", () =>
-        {
-            foreach (var mode in new[] { "throw", "drop" })
-            {
-                var dir = Path.Combine(temporary, "piko-store-" + mode);
-                Directory.CreateDirectory(dir);
-                var file = Path.Combine(dir, "piko-ai.json");
-                var oldContent = "{\"apiKey\":\"keep-key\",\"model\":\"gemini-3.5-flash\"}";
-                File.WriteAllText(file, oldContent);
-                WithSecrets(store =>
-                {
-                    store.Fail = mode;
-                    PikoAiConfig.Load(file);
-                    Check(File.ReadAllText(file) == oldContent && !File.Exists(file + ".migrated") && !File.Exists(file + ".bak"));
-                    store.Fail = null;
-                    Check(PikoAiConfig.Load(file).apiKey == "keep-key" && store.Read("gemini") == "keep-key");
-                });
-            }
         });
         Test("Remove key deletes piko-ai.json.bak and a plain apiKey, and survives a copy it cannot delete", () =>
         {
@@ -751,9 +613,10 @@ static partial class Program
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             var oldContent = "{\"apiKey\":\"fake-remove-key\",\"model\":\"gemini-3.5-flash\"}";
             File.WriteAllText(file, oldContent);
+            File.WriteAllText(file + ".bak", oldContent);
             WithSecrets(store =>
             {
-                PikoAiConfig.Load(file);
+                store.Write("gemini", "fake-remove-key");
                 Check(File.Exists(file + ".bak") && store.Read("gemini") == "fake-remove-key");
                 Check(PikoAiConfig.StoreKey(""));
                 Check(!File.Exists(file + ".bak") && store.Read("gemini") == null && !File.ReadAllText(file).Contains("fake-remove-key"));
@@ -789,12 +652,9 @@ static partial class Program
     {
         readonly Dictionary<string, string> keys = new Dictionary<string, string>();
         public string Read(string provider) => keys.TryGetValue(CheckProvider(provider), out var value) ? value : null;
-        public string Fail; // "throw": Write fails; "drop": Write keeps nothing
         public void Write(string provider, string key)
         {
             CheckProvider(provider);
-            if (Fail == "throw") throw new InvalidOperationException("store failed");
-            if (Fail == "drop") return;
             var trimmed = key?.Trim() ?? "";
             if (trimmed.Length == 0) keys.Remove(provider); else keys[provider] = trimmed;
         }

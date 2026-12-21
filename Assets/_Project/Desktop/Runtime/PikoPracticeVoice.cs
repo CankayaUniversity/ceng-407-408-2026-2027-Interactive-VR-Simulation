@@ -154,10 +154,7 @@ namespace WorkplaceStudio.Desktop
 #if UNITY_EDITOR_WIN
             var ws = StudioPaths.Workspace;
             if (ws != null)
-            {
-                var moved = Path.Combine(ws, "builds", "hosts", "PikoVoiceHost", "PikoVoiceHost.exe");
-                if (File.Exists(moved)) return moved;
-            }
+                return Path.Combine(ws, "builds", "hosts", "PikoVoiceHost", "PikoVoiceHost.exe");
             return Path.Combine(Path.GetDirectoryName(Application.dataPath), "Builds", "PikoVoiceHost", "PikoVoiceHost.exe");
 #elif UNITY_STANDALONE_WIN
             return Path.Combine(Path.GetDirectoryName(Application.dataPath), "PikoVoiceHost.exe");

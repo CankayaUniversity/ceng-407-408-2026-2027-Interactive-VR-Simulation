@@ -139,7 +139,6 @@ namespace WorkplaceStudio.Core
         // environment is only held in memory and never written anywhere.
         public static PikoAiConfig Load(string file)
         {
-            Migrate(file);
             var config = ReadModel(file, out bool hadFile);
             config.model = NormalizeModel(config.model, out bool migrated);
             if (hadFile && migrated)
@@ -160,7 +159,7 @@ namespace WorkplaceStudio.Core
 
         public static string StoredKey() => Secrets?.Read(Provider)?.Trim() ?? "";
 
-        // Saves the key typed in Settings; an empty key removes it, and with it the plain copies the migration left
+        // Saves the key typed in Settings; an empty key removes it, and with it the plain copies older builds left
         // (piko-ai.json.bak and an apiKey still in piko-ai.json). Returns false when such a copy could not be removed.
         public static bool StoreKey(string key)
         {
@@ -187,33 +186,6 @@ namespace WorkplaceStudio.Core
         }
 
         public static bool KeyFromEnvironment() => !string.IsNullOrWhiteSpace(EnvironmentKey());
-
-        public static void Migrate(string file)
-        {
-            if (Secrets == null || string.IsNullOrWhiteSpace(file)) return;
-            try
-            {
-                if (!File.Exists(file) || new FileInfo(file).Length > 64 * 1024) return;
-                var rawBytes = File.ReadAllBytes(file);
-                var loaded = JsonConvert.DeserializeObject<PikoAiConfig>(Encoding.UTF8.GetString(rawBytes));
-                var plain = loaded?.apiKey?.Trim();
-                if (string.IsNullOrEmpty(plain)) return;
-                bool hasStored = !string.IsNullOrWhiteSpace(Secrets.Read(Provider));
-                var marker = file + ".migrated";
-                if (!hasStored && File.Exists(marker)) return;
-                if (!hasStored)
-                {
-                    Secrets.Write(Provider, plain);
-                    // The plain key leaves the file only when the store gives it back.
-                    if (Secrets.Read(Provider)?.Trim() != plain) return;
-                    File.WriteAllBytes(marker, Array.Empty<byte>());
-                }
-                var backup = file + ".bak";
-                if (!File.Exists(backup)) AtomicFile.WriteAllBytes(backup, rawBytes);
-                WriteModel(file, loaded.model);
-            }
-            catch (Exception) { } // best effort: a store error (DPAPI) leaves piko-ai.json as it was, so the key is never lost
-        }
 
         static string EnvironmentKey()
         {

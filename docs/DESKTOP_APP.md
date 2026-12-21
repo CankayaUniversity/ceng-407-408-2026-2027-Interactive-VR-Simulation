@@ -219,7 +219,7 @@ Dryrun and the scene engine share the same Gemini key. Windows DPAPI encrypts Ge
 
 The key store never moves into a workspace; `WORKPLACE_SECRETS_DIR` overrides it for tests. Piko checks the key store first, then `GEMINI_API_KEY`, and then `PIKO_API_KEY`. Keys from environment variables stay in memory only.
 
-Older plain `apiKey` entries in `piko-ai.json` migrate once to the key store, leaving `piko-ai.json.bak` and `piko-ai.json.migrated`. `piko-ai.json` now stores only the model name.
+`piko-ai.json` stores only the model name. A key saved by a build older than the secret store (in `SahneAtolyesi` or in `piko-ai.json`) is no longer read; enter it again in Settings.
 
 Another Windows user account or PC cannot decrypt saved keys; enter and save the key again.
 

@@ -134,8 +134,7 @@ with occlusion dimming, and a click on a pin or list item flies to that hotspot'
     `models.list`), and saves it only if it works. A newly saved key makes its provider the active one.
   * Keys are stored DPAPI-encrypted at `%LOCALAPPDATA%\Cengaverler\Secrets\gemini.key` / `claude.key`
     (shared with Workplace Studio). Only the same Windows account on the same machine can read them.
-    `scene-engine-settings.json` under the Studio data folder holds only the provider and model choice;
-    older `%LOCALAPPDATA%\SahneAtolyesi\` files are migrated once on first load.
+    `scene-engine-settings.json` under the Studio data folder holds only the provider and model choice.
   * The panel shows only a hint (`AIzaSy…abcd`), and each key can be deleted from there.
 * Credentials, in order:
   1. the key saved in Settings
@@ -198,7 +197,7 @@ Fonts are Oswald, Spectral and IBM Plex Mono (Google Fonts, OFL). three.js r187 
 ## Invariants
 - The server answers only clients `127.0.0.1`/`::1` with a local `Host`; state-changing requests from a foreign
   `Origin` get 403 [`server.py:only_this_computer`].
-- `env_id` must match `^[a-z0-9][a-z0-9-]{0,99}$` and the folder must hold `project.json` (checked in `paths.engine_dir("scenes")`, then `ROOT/output`); only the files in
+- `env_id` must match `^[a-z0-9][a-z0-9-]{0,99}$` and the folder must hold `project.json` under `paths.engine_dir("scenes")`; only the files in
   `FILES` (`depth_preview.png`, `hotspots_preview.jpg`, `thumb.jpg`, `stage_1..7.jpg`) are served; the model path
   must stay inside the project folder [`server.py:_project_dir`, `FILES`, `project_model`].
 - Uploads: suffix `.jpg/.jpeg/.png/.webp`, at most 30 MB, must pass `PIL.Image.verify` [`server.py:create_job`].
@@ -224,7 +223,6 @@ File-system writes (`ROOT` = `ai-scene-generator/`; `<scenes>` = `paths.engine_d
 - WRITE: `web/keystore.py:85-91` | mkdir + atomic `.tmp` replace | `%LOCALAPPDATA%/Cengaverler/Secrets/` (fallback `~/.local/share/Cengaverler/Secrets/`)
 - WRITE: `web/keystore.py:101,127` | API key, DPAPI-encrypted on Windows (plain + chmod 600 elsewhere; entropy `Cengaverler/<provider>-key/v1`) | `%LOCALAPPDATA%/Cengaverler/Secrets/gemini.key` or `claude.key`
 - DELETE: `web/keystore.py:133` | `unlink` of a saved key | `%LOCALAPPDATA%/Cengaverler/Secrets/<provider>.key`
-- WRITE: `web/keystore.py:128,136,150,166` | `.migrated` marker after migrating or deleting a legacy SahneAtolyesi file | `%LOCALAPPDATA%/SahneAtolyesi/<provider>_key.bin.migrated`, `settings.json.migrated`
 - WRITE: `web/keystore.py:148,166` | provider/model choice JSON (atomic write) | `<studio_data>/scene-engine-settings.json`
 - WRITE: `web/jobs.py:112` | `project.json` with polished hotspot texts | `<scenes>/<env_id>/project.json`
 - WRITE: `web/jobs.py:189-190` | `project.json` copy after re-validation | `<studio_projects>/<env_id>/project.json`
@@ -251,7 +249,7 @@ File-system writes (`ROOT` = `ai-scene-generator/`; `<scenes>` = `paths.engine_d
 - WRITE: `web/revise.py:143` | merged `project.json` | `<scenes>/<new env_id>/project.json`
 - WRITE: `web/revise.py:146` | Studio copy via `pipeline._check_and_export` | `<studio_projects>/<new env_id>/`
 - Job folders `<work>` and uploads `<uploads>/` are never deleted by code.
-- Reads: `credentials.py:22` reads `web/.env.local`; `server.py` lists `<scenes>` (and `ROOT/output/` when different) and `samples/`; `revise.py` reads `<project>/source/photo*.{jpg,jpeg,png,webp}`; `keystore.py` reads `%LOCALAPPDATA%/SahneAtolyesi/` for one-time migration.
+- Reads: `credentials.py:22` reads `web/.env.local`; `server.py` lists `<scenes>` and `samples/`; `revise.py` reads `<project>/source/photo*.{jpg,jpeg,png,webp}`.
 
 Subprocesses and processes:
 - `atelier.py:73` runs `<claude> auth status` (timeout 30 s) on probe.

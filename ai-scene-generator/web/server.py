@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import struct
 import sys
@@ -185,21 +184,12 @@ async def delete_key(provider: str):
     return _settings_view()
 
 
-def _scene_folders():
-    new = paths.engine_dir("scenes")
-    yield new
-    old = ROOT / "output"
-    if os.path.normcase(os.path.abspath(old)) != os.path.normcase(os.path.abspath(new)):
-        yield old
-
-
 def _project_dir(env_id: str) -> Path:
     if not ENV_ID.match(env_id):
         raise HTTPException(404)
-    for root in _scene_folders():
-        folder = root / env_id
-        if (folder / "project.json").is_file():
-            return folder
+    folder = paths.engine_dir("scenes") / env_id
+    if (folder / "project.json").is_file():
+        return folder
     raise HTTPException(404)
 
 
@@ -221,17 +211,12 @@ def _node_count(glb: Path) -> int:
 @app.get("/api/library")
 def library():
     items = []
-    seen_ids = set()
-    for root in _scene_folders():
-        if not root.is_dir():
-            continue
+    root = paths.engine_dir("scenes")
+    if root.is_dir():
         for folder in root.iterdir():
             project_file = folder / "project.json"
             if not folder.is_dir() or not ENV_ID.match(folder.name) or not project_file.is_file():
                 continue
-            if folder.name in seen_ids:
-                continue
-            seen_ids.add(folder.name)
             try:
                 project = json.loads(project_file.read_text(encoding="utf-8"))
                 glb = folder / project["modelFile"]

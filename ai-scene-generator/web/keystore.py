@@ -37,24 +37,6 @@ def _entropy(provider: str) -> bytes:
     return f"Cengaverler/{_check_provider(provider)}-key/v1".encode("utf-8")
 
 
-def _legacy_dir() -> Path:
-    local = os.environ.get("LOCALAPPDATA", "").strip()
-    base = Path(local) if local else (Path.home() / ".local" / "share")
-    return base / "SahneAtolyesi"
-
-
-def _legacy_file(provider: str) -> Path:
-    return _legacy_dir() / f"{_check_provider(provider)}_key.bin"
-
-
-def _legacy_entropy(provider: str) -> bytes:
-    return f"SahneAtolyesi/{_check_provider(provider)}-key/v1".encode("utf-8")
-
-
-def _migrated_marker(legacy: Path) -> Path:
-    return legacy.with_name(legacy.name + ".migrated")
-
-
 def _prefs_file() -> Path:
     return paths.studio_data() / "scene-engine-settings.json"
 
@@ -108,54 +90,19 @@ def _decrypt(raw: bytes, entropy: bytes) -> str | None:
 
 def load(provider: str) -> str | None:
     file = _file(provider)
-    if file.is_file():
-        try:
-            return _decrypt(file.read_bytes(), _entropy(provider))
-        except Exception:  # another user's file or a corrupt one: treat as no key
-            return None
-    legacy = _legacy_file(provider)
-    marker = _migrated_marker(legacy)
-    if not legacy.is_file() or marker.exists():
+    if not file.is_file():
         return None
     try:
-        key = _decrypt(legacy.read_bytes(), _legacy_entropy(provider))
-    except Exception:
+        return _decrypt(file.read_bytes(), _entropy(provider))
+    except Exception:  # another user's file or a corrupt one: treat as no key
         return None
-    if not key or not key.strip():
-        return None
-    cleaned = key.strip()
-    try:
-        save(provider, cleaned)
-        marker.touch()
-    except OSError:  # the key still works this time; migration is tried again on the next load
-        pass
-    return cleaned
 
 
 def delete(provider: str) -> None:
     _file(provider).unlink(missing_ok=True)
-    legacy = _legacy_file(provider)
-    if legacy.is_file():
-        _migrated_marker(legacy).touch()
-
-
-def _migrate_prefs() -> None:
-    new = _prefs_file()
-    if new.is_file():
-        return
-    legacy = _legacy_dir() / "settings.json"
-    marker = _migrated_marker(legacy)
-    if not legacy.is_file() or marker.exists():
-        return
-    try:
-        _write_atomic(new, legacy.read_bytes())
-    except Exception:
-        return
-    marker.touch()
 
 
 def load_prefs() -> dict:
-    _migrate_prefs()
     try:
         data = json.loads(_prefs_file().read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
@@ -164,7 +111,6 @@ def load_prefs() -> dict:
 
 
 def save_prefs(**changes) -> dict:
-    _migrate_prefs()
     prefs = {**load_prefs(), **changes}
     _write_atomic(_prefs_file(), json.dumps(prefs, ensure_ascii=False).encode("utf-8"))
     return prefs

@@ -44,8 +44,6 @@ if ($Only -eq 'cockpit' -or $Only -eq 'library') {
     if ($v2) { Copy-Item -LiteralPath $v2.FullName -Destination $projects -Recurse }
     else { Write-Warning "Pist 27 v2 bulunamadı: $userProjects" }
 }
-# The samples are copied without source\: Studio finds their photo and layers in the engine's job folders itself
-# (SourceLocator.Backfill) and keeps them in each copy's source\ folder.
 
 $output = Join-Path $HudTourDir $Name
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }

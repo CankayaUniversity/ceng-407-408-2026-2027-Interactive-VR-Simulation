@@ -64,7 +64,7 @@ PowerShell scripts dot-source `Workspace.ps1`, so builds, hosts, launcher, test 
 - WRITE: desktop-tools/Run-HudTour.ps1 | Remove-Item -Recurse -Force of previous run output | `$HudTourDir/<Name>/` (deleted)
 - WRITE: desktop-tools/Run-HudTour.ps1 | New-Item run output folder | `$HudTourDir/<Name>/`
 - WRITE: desktop-tools/Run-HudTour.ps1 | app writes PNG screenshots, `done.txt` and the `-logFile` `player.log` | `$HudTourDir/<Name>/`
-- WRITE: desktop-tools/Run-HudTour.ps1 | app settings and scenes redirected by env vars during the tour (`SourceLocator.Backfill` fills each copy's `source/`) | `$HudTourDataDir/` and `$HudTourDataDir/Projects/`
+- WRITE: desktop-tools/Run-HudTour.ps1 | app settings and scenes redirected by env vars during the tour | `$HudTourDataDir/` and `$HudTourDataDir/Projects/`
 - WRITE: desktop-tools/Show-HomeScreens.ps1 | Remove-Item -Recurse -Force of previous output | `$HomeScreensDir/` (deleted)
 - WRITE: desktop-tools/Show-HomeScreens.ps1 | New-Item + Copy-Item of `<Source>/Projects/*` | `$HomeScreensDir/data/Projects/`
 - WRITE: desktop-tools/Show-HomeScreens.ps1 | `[IO.File]::WriteAllText` per-scene `recent.json` (`key`, `openedUtc`) | `$HomeScreensDir/data/recent.json`

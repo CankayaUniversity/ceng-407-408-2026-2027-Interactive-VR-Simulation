@@ -88,44 +88,7 @@ namespace WorkplaceStudio.Desktop
                 Debug.LogWarning("Could not read the saved scenes: " + error.Message);
                 scenes = SceneLibrary.Build(team, null, recent, StudioPaths.Thumbnails);
             }
-            FindOlderSources();
             RefreshHome();
-        }
-
-        // Scenes made before Studio kept source/ look for their photo and layers in the engine's job folders: each
-        // once per session, off the main thread; when one is found the library is read again. Nothing found stays quiet.
-        readonly HashSet<string> sourcesTried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool findingSources;
-
-        void FindOlderSources()
-        {
-            var engine = TestEngineReady ? null : SceneEngineRoot();
-            if (engine == null || findingSources || scenes == null) return;
-            var folders = scenes.Where(s => s.IsUserScene && s.Problem == null && s.SourcePhoto == null && sourcesTried.Add(s.Folder))
-                .Select(s => s.Folder).ToList();
-            if (folders.Count == 0) return;
-            findingSources = true;
-            Task.Run(() =>
-            {
-                bool found = false;
-                foreach (var folder in folders)
-                {
-                    try
-                    {
-                        var manifest = Path.Combine(folder, "project.json");
-                        if (new FileInfo(manifest).Length > 2 * 1024 * 1024) continue;
-                        var project = TrainingJson.Read<TrainingProject>(File.ReadAllText(manifest, System.Text.Encoding.UTF8));
-                        if (SourceLocator.Backfill(folder, project, engine)) found = true;
-                    }
-                    catch (Exception) { }
-                }
-                mainThread.Enqueue(() =>
-                {
-                    findingSources = false;
-                    if (destroyed) return;
-                    if (found) RefreshScenes(); else FindOlderSources();
-                });
-            });
         }
 
         // Puts a scene behind the home screen without entering it; false when it cannot be opened (the previous

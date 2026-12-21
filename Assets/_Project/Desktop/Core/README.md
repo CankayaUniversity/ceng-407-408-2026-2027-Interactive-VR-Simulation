@@ -21,7 +21,6 @@ Paths and storage
 - `RecentScenes` (`Touch`, `Forget`, `Load`, `Save`, `Keys`, `Last`, `Opened`, `Max = 50`) and `SceneKeys` (`Team`, `Folder`, `Same`) (`RecentScenes.cs`); the nested class `RecentScenes.Entry` is one list row.
 - `SceneTrash.Move / Restore / Purge`, `FolderName = ".trash"` (`SceneTrash.cs`).
 - `SceneSource` (`Read`, `Write`, `Photo`, `Photos`, `Stages`, `ScenePy`, `SaveFromJob`, `Folder = "source"`, `StageCount = 7`), `SceneBuildRecord`, `SceneStageRecord`, `SceneJobSources` (`SceneSource.cs`).
-- `SourceLocator.Find(engineRoot, project)`, `SourceLocator.Backfill(projectFolder, project, engineRoot)` (`SourceLocator.cs`).
 - `GlbFiles.Validate / Sha256 / IsSha256 / Verify`, `MaximumBytes = 512 MB` (`GlbFiles.cs`).
 - `SplatPly.Validate / Verify / Read` (`MaximumBytes = 1 GB`, `MaximumSplats = 3000000`, `MaximumHeader = 64 KB`) and `SplatCloudData` (`SplatPly.cs`).
 - `HotspotVideo` (`FromYoutube`, `StageLocal`, `Validate`, `LocalFile`, `FileFilter`) (`HotspotVideo.cs`).
@@ -66,7 +65,7 @@ Scene screen / Studio UI logic
 - `ScreenPoint`, `ScreenSize`, `ScreenRect`, `CardKind`, `CardSlot`, `CardPlacement.Place / Dock` (`StudioLayout.cs`).
 
 Piko assistant
-- `PikoAiConfig` (`Secrets`, `Load`, `StoreKey`, `StoredKey`, `HasStoredKey`, `KeyFromEnvironment`, `Migrate`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
+- `PikoAiConfig` (`Secrets`, `Load`, `StoreKey`, `StoredKey`, `HasStoredKey`, `KeyFromEnvironment`, `NormalizeModel`, `ConfigFilePath`, `DefaultModel = "gemini-3.5-flash"`, `FallbackModel`), `PikoLearningState`, `PikoGeminiPayload` (`BuildSystemInstruction`, `BuildRequestJson`, `ParseResponseText`, `ExtractGotoHotspot`, `IsQuizIntent`, `ReadErrorMessage`), `PikoChatMessage` (`TrainingData.cs`).
 - `PikoText.Get / Format / Parse / Code`, `PikoLanguage` (`PikoText.cs`).
 
 ## Invariants
@@ -81,7 +80,7 @@ Piko assistant
 - `formatVersion` is 1 or 2 (new projects are 2) and `schemaVersion == 1`; `bedTrainings` and `bedExams` are read but never written (`ShouldSerialize… => false`); `EquipmentDefinition.task` (drill data) is read and written, and `TrainingJson.Clone` copies them by hand so Runtime keeps them in memory until it moves to `trainings`; at most 32 areas, 100 hotspots, 64 equipment items; area hierarchy has no cycles (`TrainingValidation.cs`).
 - Settings, recent list, build record and Piko config loaders fall back to defaults on IO/JSON errors instead of throwing (`StudioSettings.cs`, `RecentScenes.cs`, `SceneSource.cs`, `TrainingData.cs`).
 - Before `StudioPaths.Configure(startFolder)` is called (e.g. unit tests), marker lookup is skipped; `BITIRME_WORKSPACE` and the Studio env overrides are still read at call time (`StudioPaths.cs`).
-- `piko-ai.json` under `StudioPaths.DataRoot` stores only `model`; Gemini keys live in `PikoAiConfig.Secrets` (and `GEMINI_API_KEY` / `PIKO_API_KEY` remain memory-only and are never written). On load, `PikoAiConfig.Migrate` moves any plain-text `apiKey` in `piko-ai.json` into `Secrets` once (writing `.bak` and `.migrated` files); an existing stored key wins; `PikoAiConfig.StoreKey("")` (Settings, "Remove key") also deletes `piko-ai.json.bak` and clears a plain `apiKey`, and returns false when that fails (`TrainingData.cs`).
+- `piko-ai.json` under `StudioPaths.DataRoot` stores only `model`; Gemini keys live in `PikoAiConfig.Secrets` (and `GEMINI_API_KEY` / `PIKO_API_KEY` remain memory-only and are never written). Plain `apiKey` entries in `piko-ai.json` are ignored; `PikoAiConfig.StoreKey("")` (Settings, "Remove key") also deletes `piko-ai.json.bak` and clears any plain `apiKey` in `piko-ai.json`, and returns false when that fails (`TrainingData.cs`).
 - `SceneSource.SaveFromJob` never overwrites an existing photo, stage shot, `scene.py` or `build.json` (`SceneSource.cs`).
 - `SceneTrash.Move` accepts only direct, non-dot children of the Projects folder and refuses the open scene (`SceneTrash.cs`).
 - `EquipmentAction` values are append-only so saved/compared values keep their meaning (`EquipmentSession.cs`).
@@ -104,8 +103,7 @@ Callers named below are in `../Runtime`.
 - WRITE: `StudioSettings.cs` (`Save`) | `studio-settings.json` via `AtomicFile` | `<DataRoot>\studio-settings.json` (`StudioPaths.SettingsFile`; callers `DesktopStudioHost.cs`, `DesktopScenePreview.cs`)
 - WRITE: `RecentScenes.cs` (`Save`) | `recent.json` via `AtomicFile` | `<DataRoot>\recent.json` (`StudioPaths.RecentFile`; callers `DesktopStudioHost.cs`, `Studio/ScenesLibrary.cs`)
 - WRITE: `TrainingData.cs` (`PikoAiConfig.Load`) | rewrites `piko-ai.json` (model only) when an old model name is migrated on load | `<DataRoot>\piko-ai.json`
-- WRITE: `TrainingData.cs` (`PikoAiConfig.Migrate`) | moves a plain-text `apiKey` into `Secrets`, writes `<file>.migrated` and `<file>.bak`, and rewrites `piko-ai.json` without `apiKey` via `AtomicFile` | `<DataRoot>\piko-ai.json`, `piko-ai.json.bak`, `piko-ai.json.migrated`
-- WRITE: `TrainingData.cs` (`PikoAiConfig.StoreKey`) | delegates saving or deleting the Gemini key to `PikoAiConfig.Secrets` (caller `Studio/SettingsWindow.cs`) | `ISecretStore` implementation (`DpapiSecretStore` in Runtime)
+- WRITE: `TrainingData.cs` (`PikoAiConfig.StoreKey`) | delegates saving or deleting the Gemini key to `PikoAiConfig.Secrets` and clears any leftover plain `apiKey` / `piko-ai.json.bak` when deleting (caller `Studio/SettingsWindow.cs`) | `ISecretStore` implementation (`DpapiSecretStore` in Runtime) and `<DataRoot>\piko-ai.json(.bak)`
 - WRITE: `TrainingData.cs` (`PikoAiConfig.WriteModel`) | creates the folder, then writes `{model}` via `AtomicFile` | `<DataRoot>\piko-ai.json` (`StudioPaths.DataRoot`)
 - WRITE: `ProjectStore.cs` (`Save`) | creates the project folder | `<Projects>\<32-hex guid>\` for a new project (caller `DesktopBootstrap.cs`) or the open project's folder
 - WRITE: `ProjectStore.cs` (`Save`) | creates `assets\` | `<project>\assets\`
@@ -128,7 +126,6 @@ Callers named below are in `../Runtime`.
 - WRITE: `SceneSource.cs` (`SaveFromJob`) | copies stage shots 1..7 | `<project>\source\stage-<n>.jpg`
 - WRITE: `SceneSource.cs` (`SaveFromJob`) | copies the Blender script from the engine job folder | `<project>\source\scene.py`
 - WRITE: `SceneSource.cs` (`SaveFromJob`) | writes `build.json` only if it is missing | `<project>\source\build.json`
-- WRITE: `SourceLocator.cs` (`Backfill`) | `Backfill` copies sources of older scenes found in the engine's output into the project via `SceneSource.SaveFromJob` | `<project>\source\...` (caller `DesktopStudioHost.cs`); read from `StudioPaths.EngineDir("jobs" / "scenes" / "uploads")` first when a workspace exists, then `<engineRoot>\output\_atelier\<job>\{photo.jpg, request.txt, events.jsonl, stages\<n>.jpg, scene.py, out\scene.glb}`, `<engineRoot>\output\<environmentId>\ai_report.json`, `<engineRoot>\output\_uploads\<photo>`, `<engineRoot>\samples\<photo>`
 - WRITE: `SceneTrash.cs` (`Move`) | creates the trash folder | `<Projects>\.trash\`
 - WRITE: `SceneTrash.cs` (`Move`) | moves a deleted scene folder into the trash | `<Projects>\.trash\<name>@<yyyyMMddTHHmmssZ>[-n]` (caller `Studio/ScenesLibrary.cs`)
 - WRITE: `SceneTrash.cs` (`Restore`) | moves a trashed folder back (Undo) | `<Projects>\<name>`, or `<name>-restored[-n]` on collision (caller `Studio/ScenesLibrary.cs`)
