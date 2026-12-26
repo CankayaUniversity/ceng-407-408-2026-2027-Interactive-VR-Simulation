@@ -24,6 +24,7 @@ Real rooms rebuilt as Gaussian splats. The `.ply` file is what you see; the `.gl
 
 | Folder | Scene | Points |
 | --- | --- | --- |
+| `elektronik-laboratuvari` | Elektronik Laboratuvarı, modelled from photos: 8 trainings, working power supplies and oscilloscopes | 37 |
 | `ai-roma-gladyator-arenasi-v2-atolye-cbcf9d` | Roma Gladyatör Arenası · v2 | 34 |
 | `ai-roma-gladyator-arenasi-atolye-2319bb` | Roma Gladyatör Arenası | 30 |
 | `ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab` | Öğrenci Odası: Çalışma ve Uyku Alanı | 27 |

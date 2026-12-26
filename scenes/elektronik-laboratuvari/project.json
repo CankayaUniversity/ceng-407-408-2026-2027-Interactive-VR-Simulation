@@ -1,0 +1,2275 @@
+{
+  "formatVersion": 2,
+  "id": "elektronik-laboratuvari",
+  "title": "Elektronik Laboratuvarı",
+  "environmentId": "elektronik-laboratuvari",
+  "modelFile": "assets/d5ec8e03e1a1fd525c5236db9732ce13a734397909447ca330d600c70a2dfe5c.glb",
+  "modelSha256": "d5ec8e03e1a1fd525c5236db9732ce13a734397909447ca330d600c70a2dfe5c",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      3.4,
+      1.75,
+      0.55
+    ],
+    "target": [
+      6.4,
+      0.9,
+      9
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "elektronik-laboratuvari",
+    "modelUrl": "assets/d5ec8e03e1a1fd525c5236db9732ce13a734397909447ca330d600c70a2dfe5c.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel görünüm",
+        "environmentId": "elektronik-laboratuvari",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.4,
+            1.75,
+            0.55
+          ],
+          "target": [
+            6.4,
+            0.9,
+            9
+          ],
+          "fovDegrees": 68
+        }
+      },
+      {
+        "id": "osiloskop",
+        "title": "Osiloskop (Tektronix TDS 210)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.4109,
+            1.3165,
+            8.3767
+          ],
+          "target": [
+            6.3829,
+            1.1515,
+            7.8174
+          ],
+          "fovDegrees": 42
+        }
+      },
+      {
+        "id": "guc-kaynagi",
+        "title": "DC güç kaynağı (PS-3005D)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.0986,
+            1.3165,
+            5.2588
+          ],
+          "target": [
+            6.0836,
+            1.1515,
+            4.759
+          ],
+          "fovDegrees": 36
+        }
+      },
+      {
+        "id": "sinyal-ureteci",
+        "title": "Sinyal üreteci (AWG-2010)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.504,
+            1.4165,
+            6.9095
+          ],
+          "target": [
+            3.4712,
+            1.1265,
+            6.27
+          ],
+          "fovDegrees": 42
+        }
+      },
+      {
+        "id": "havya",
+        "title": "Havya istasyonu (LF-1600)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            8.3473,
+            1.252,
+            7.1279
+          ],
+          "target": [
+            8.4,
+            0.832,
+            6.47
+          ],
+          "fovDegrees": 44
+        }
+      },
+      {
+        "id": "breadboard",
+        "title": "Breadboard (BB-2T4D)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.2897,
+            1.332,
+            7.1633
+          ],
+          "target": [
+            6.2,
+            0.772,
+            6.57
+          ],
+          "fovDegrees": 36
+        }
+      },
+      {
+        "id": "plaket",
+        "title": "Delikli plaket",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.3423,
+            1.212,
+            8.543
+          ],
+          "target": [
+            6.23,
+            0.762,
+            8.18
+          ],
+          "fovDegrees": 42
+        }
+      },
+      {
+        "id": "projeksiyon",
+        "title": "Projeksiyon cihazı (Hitachi ED-X24)",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            5.98,
+            1.6965,
+            4.05
+          ],
+          "target": [
+            5.73,
+            1.1565,
+            3.1
+          ],
+          "fovDegrees": 50
+        }
+      },
+      {
+        "id": "legen",
+        "title": "Kablo ve malzeme leğeni",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.6499,
+            1.402,
+            4.0668
+          ],
+          "target": [
+            6.57,
+            0.832,
+            3.47
+          ],
+          "fovDegrees": 46
+        }
+      },
+      {
+        "id": "ogretmen",
+        "title": "Öğretmen masası",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            9.1609,
+            1.5015,
+            1.0179
+          ],
+          "target": [
+            7.91,
+            0.9515,
+            0.93
+          ],
+          "fovDegrees": 62
+        }
+      },
+      {
+        "id": "cop-kutusu",
+        "title": "Çöp kutusu",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.59,
+            1.35,
+            5.0
+          ],
+          "target": [
+            1.34,
+            0.45,
+            5.55
+          ],
+          "fovDegrees": 52
+        }
+      },
+      {
+        "id": "yangin-tupu",
+        "title": "Yangın söndürme tüpü",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 11,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.9,
+            1.5,
+            4.5
+          ],
+          "target": [
+            1.25,
+            1.0,
+            4.63
+          ],
+          "fovDegrees": 52
+        }
+      },
+      {
+        "id": "ilk-yardim",
+        "title": "İlk yardım dolabı",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 12,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.5,
+            1.65,
+            5.2
+          ],
+          "target": [
+            1.28,
+            1.74,
+            5.35
+          ],
+          "fovDegrees": 46
+        }
+      },
+      {
+        "id": "talimatlar",
+        "title": "Güvenlik talimatları",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 13,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.3,
+            1.75,
+            4.67
+          ],
+          "target": [
+            1.15,
+            1.97,
+            4.67
+          ],
+          "fovDegrees": 46
+        }
+      },
+      {
+        "id": "sartel",
+        "title": "Işık anahtarları",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 14,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.2,
+            1.5,
+            5.05
+          ],
+          "target": [
+            1.15,
+            1.28,
+            5.11
+          ],
+          "fovDegrees": 44
+        }
+      },
+      {
+        "id": "cikis",
+        "title": "Çıkış kapısı",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 15,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.55,
+            1.6,
+            3.45
+          ],
+          "target": [
+            1.95,
+            1.45,
+            5.75
+          ],
+          "fovDegrees": 62
+        }
+      },
+      {
+        "id": "dolaplar",
+        "title": "Öğrenci dolapları",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 16,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.86,
+            1.55,
+            2.2325
+          ],
+          "target": [
+            0.51,
+            1.0,
+            2.2325
+          ],
+          "fovDegrees": 66
+        }
+      },
+      {
+        "id": "kablo-askisi",
+        "title": "Test kabloları askısı",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 17,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.07,
+            1.61,
+            1.595
+          ],
+          "target": [
+            1.92,
+            1.46,
+            0.095
+          ],
+          "fovDegrees": 54
+        }
+      },
+      {
+        "id": "tahta",
+        "title": "Beyaz tahta ve perde",
+        "environmentId": "elektronik-laboratuvari",
+        "parentZoneId": "overview",
+        "order": 18,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            5.35,
+            1.6,
+            3.35
+          ],
+          "target": [
+            5.15,
+            1.4,
+            0.95
+          ],
+          "fovDegrees": 62
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "osiloskop-nokta",
+        "title": "Osiloskop (Tektronix TDS 210)",
+        "description": "Gerilimin zamana göre değişimini ekranda çizen iki kanallı, 60 MHz bant genişliğinde ve 1 GS/s örnekleme hızında ölçü aletidir. Dikey eksen gerilimi, yatay eksen zamanı gösterir.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.331,
+          1.2765,
+          7.78
+        ]
+      },
+      {
+        "id": "osiloskop-ekran",
+        "title": "Ekran",
+        "description": "Dalga şeklini 8 dikey ve 10 yatay bölmede (div) gösterir. Tepe değerini bölme sayısı ile VOLTS/DIV değerini çarparak okursunuz.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.2656,
+          1.1698,
+          7.8503
+        ]
+      },
+      {
+        "id": "osiloskop-volts",
+        "title": "VOLTS/DIV düğmesi",
+        "description": "Dikey ölçek. Bir bölmenin kaç volt olduğunu belirler; değeri küçülttükçe sinyal ekranda büyür.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.3836,
+          1.135,
+          7.8445
+        ]
+      },
+      {
+        "id": "osiloskop-secdiv",
+        "title": "SEC/DIV düğmesi",
+        "description": "Yatay ölçek. Bir bölmenin kaç saniye olduğunu belirler; bir periyodun ekrana sığması için ayarlanır.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.4389,
+          1.135,
+          7.8416
+        ]
+      },
+      {
+        "id": "osiloskop-trigger",
+        "title": "Tetikleme (TRIGGER LEVEL)",
+        "description": "Çizimin hangi gerilim seviyesinde başlayacağını seçer. Seviye sinyalin dışında kalırsa görüntü ekranda kayar.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.4702,
+          1.1843,
+          7.8401
+        ]
+      },
+      {
+        "id": "osiloskop-ch1",
+        "title": "CH 1 girişi (BNC)",
+        "description": "Probun takıldığı giriş. Prob ucu ölçülecek noktaya, krokodil ucu devrenin toprağına bağlanır.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.3836,
+          1.1016,
+          7.8445
+        ]
+      },
+      {
+        "id": "osiloskop-autoset",
+        "title": "AUTOSET tuşu",
+        "description": "Dikey, yatay ve tetikleme ayarlarını sinyale göre otomatik seçer. İlk görüntüyü almak için iyi bir başlangıçtır.",
+        "zoneId": "osiloskop",
+        "position": [
+          6.4434,
+          1.2234,
+          7.8414
+        ]
+      },
+      {
+        "id": "guc-kaynagi-nokta",
+        "title": "DC güç kaynağı (PS-3005D)",
+        "description": "0-30 V ve 0-5 A arasında ayarlanabilen doğru akım kaynağıdır. Akım sınırı, yanlış bağlantıda devreyi korur.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.05,
+          1.3165,
+          4.64
+        ]
+      },
+      {
+        "id": "guc-gosterge",
+        "title": "Akım ve gerilim göstergesi",
+        "description": "Solda akımı (A), sağda gerilimi (V) gösterir. Çıkışı bağlamadan önce gerilimi buradan kontrol edin.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.054,
+          1.1993,
+          4.7744
+        ]
+      },
+      {
+        "id": "guc-akim",
+        "title": "Akım sınırı (CURRENT)",
+        "description": "FINE ince, COARSE kaba ayardır. Devrenin çekeceğinden biraz büyük bir sınır seçin; sınıra ulaşınca C.C. ışığı yanar.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.0243,
+          1.1415,
+          4.7753
+        ]
+      },
+      {
+        "id": "guc-gerilim",
+        "title": "Gerilim ayarı (VOLTAGE)",
+        "description": "FINE ince, COARSE kaba ayardır. Devre bağlı değilken istenen gerilime getirilir.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.085,
+          1.1415,
+          4.7735
+        ]
+      },
+      {
+        "id": "guc-cikis",
+        "title": "Çıkış uçları",
+        "description": "Siyah uç eksi (-), kırmızı uç artı (+), ortadaki GND ise şasi toprağıdır. Kırmızı ve siyah uçları birbirine değdirmeyin.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.085,
+          1.101,
+          4.7735
+        ]
+      },
+      {
+        "id": "guc-guc",
+        "title": "POWER tuşu",
+        "description": "Cihazı açar ve kapatır. Devrede değişiklik yaparken kapalı olmalıdır.",
+        "zoneId": "guc-kaynagi",
+        "position": [
+          6.0169,
+          1.1041,
+          4.7756
+        ]
+      },
+      {
+        "id": "sinyal-ureteci-nokta",
+        "title": "Sinyal üreteci (AWG-2010)",
+        "description": "Sinüs, kare, üçgen ve darbe gibi test sinyalleri üretir. Devrenin girişine bilinen bir sinyal verip çıkışı osiloskopla izlemek için kullanılır.",
+        "zoneId": "sinyal-ureteci",
+        "position": [
+          3.47,
+          1.2465,
+          6.21
+        ]
+      },
+      {
+        "id": "uretec-dalga",
+        "title": "Dalga şekli tuşları",
+        "description": "Sine, Square, Ramp ve Pulse tuşları çıkıştaki dalga şeklini seçer.",
+        "zoneId": "sinyal-ureteci",
+        "position": [
+          3.4823,
+          1.1388,
+          6.3628
+        ]
+      },
+      {
+        "id": "uretec-sayi",
+        "title": "Sayı tuşları",
+        "description": "Frekans ve genlik değerini doğrudan yazmak için kullanılır; ardından ekrandaki birim tuşuna basılır.",
+        "zoneId": "sinyal-ureteci",
+        "position": [
+          3.5141,
+          1.1474,
+          6.3621
+        ]
+      },
+      {
+        "id": "uretec-cikis",
+        "title": "Output çıkışı",
+        "description": "BNC kablosu buraya takılır. Bu çıkışa dışarıdan gerilim vermeyin; panelde de uyarısı vardır.",
+        "zoneId": "sinyal-ureteci",
+        "position": [
+          3.5612,
+          1.1044,
+          6.3612
+        ]
+      },
+      {
+        "id": "havya-nokta",
+        "title": "Havya istasyonu (LF-1600)",
+        "description": "Sıcaklığı ayarlanabilen lehimleme istasyonudur. Uç birkaç yüz dereceye çıkar; yalnızca siyah saptan tutulur.",
+        "zoneId": "havya",
+        "position": [
+          8.4538,
+          0.952,
+          6.4242
+        ]
+      },
+      {
+        "id": "havya-ayar",
+        "title": "Sıcaklık ayarı",
+        "description": "Yukarı ve aşağı tuşlarıyla sıcaklık, SET tuşuyla onay verilir. Kurşunlu lehim için genelde 320-350 °C yeterlidir.",
+        "zoneId": "havya",
+        "position": [
+          8.4474,
+          0.864,
+          6.5039
+        ]
+      },
+      {
+        "id": "havya-stand",
+        "title": "Havya standı",
+        "description": "Havya kullanılmadığı her an buraya konur. Masaya bırakılan sıcak uç yanık ve yangına yol açar.",
+        "zoneId": "havya",
+        "position": [
+          8.341,
+          0.852,
+          6.4552
+        ]
+      },
+      {
+        "id": "havya-temizleyici",
+        "title": "Uç temizleyici",
+        "description": "Pirinç tel, ucu soğutmadan oksidi alır. Ucu her birkaç lehimde bir buraya batırın.",
+        "zoneId": "havya",
+        "position": [
+          8.13,
+          0.827,
+          6.45
+        ]
+      },
+      {
+        "id": "havya-pompa",
+        "title": "Lehim pompası",
+        "description": "Erimiş lehimi vakumla çeker. Hatalı lehimi sökerken önce pompayı kurun, lehim erir erimez düğmesine basın.",
+        "zoneId": "havya",
+        "position": [
+          8.3,
+          0.802,
+          6.71
+        ]
+      },
+      {
+        "id": "breadboard-nokta",
+        "title": "Breadboard (BB-2T4D)",
+        "description": "Lehim yapmadan devre kurulan deney tahtasıdır. Kenardaki uzun hatlar besleme, ortadaki beşli gruplar bağlantı içindir.",
+        "zoneId": "breadboard",
+        "position": [
+          6.2,
+          0.812,
+          6.57
+        ]
+      },
+      {
+        "id": "breadboard-hat",
+        "title": "Besleme hatları",
+        "description": "Kırmızı çizgi artı (+), mavi çizgi eksi (-) hattıdır. Hat ortada kesik olabilir; iki yarıyı köprüleyin.",
+        "zoneId": "breadboard",
+        "position": [
+          6.2574,
+          0.782,
+          6.6018
+        ]
+      },
+      {
+        "id": "plaket-nokta",
+        "title": "Delikli plaket",
+        "description": "Üzerinde entegre, direnç ve kondansatör bulunan lehimli deney kartı. Devreyi kalıcı kurmak için kullanılır.",
+        "zoneId": "plaket",
+        "position": [
+          6.23,
+          0.802,
+          8.18
+        ]
+      },
+      {
+        "id": "projeksiyon-nokta",
+        "title": "Projeksiyon cihazı (Hitachi ED-X24)",
+        "description": "Ders içeriğini öndeki perdeye yansıtır. Kapatınca fan durana kadar fişini çekmeyin; lamba soğumalıdır.",
+        "zoneId": "projeksiyon",
+        "position": [
+          5.73,
+          1.2465,
+          3.1
+        ]
+      },
+      {
+        "id": "legen-nokta",
+        "title": "Kablo ve malzeme leğeni",
+        "description": "Jumper kablo ve küçük parçaların toplandığı pembe leğen. Ders sonunda kablolar buraya geri konur.",
+        "zoneId": "legen",
+        "position": [
+          6.57,
+          0.932,
+          3.47
+        ]
+      },
+      {
+        "id": "ogretmen-nokta",
+        "title": "Öğretmen masası",
+        "description": "Bilgisayar, klavye, projeksiyon kumandası ve yedek güç kaynağı bulunur.",
+        "zoneId": "ogretmen",
+        "position": [
+          7.91,
+          1.1715,
+          0.93
+        ]
+      },
+      {
+        "id": "cop-kutusu-nokta",
+        "title": "Çöp kutusu",
+        "description": "Sallanır kapaklı genel atık kutusu. Kesilmiş bacaklar ve kağıtlar buraya; piller ve elektronik kartlar elektronik atık olarak ayrıca toplanır.",
+        "zoneId": "cop-kutusu",
+        "position": [
+          1.34,
+          0.74,
+          5.55
+        ]
+      },
+      {
+        "id": "yangin-tupu-nokta",
+        "title": "Yangın söndürme tüpü",
+        "description": "ABC kuru kimyevi tozlu yangın tüpü; elektrik kaynaklı yangında kullanılabilir. Pimi çek, hortumu alevin dibine tut, mandala bas, sağa sola süpür.",
+        "zoneId": "yangin-tupu",
+        "position": [
+          1.35,
+          1.0,
+          4.63
+        ]
+      },
+      {
+        "id": "ilk-yardim-nokta",
+        "title": "İlk yardım dolabı",
+        "description": "Sargı bezi, pamuk, bant ve antiseptik bulunur. Yanıkta önce en az 10-20 dakika serin akan su uygulanır.",
+        "zoneId": "ilk-yardim",
+        "position": [
+          1.38,
+          1.74,
+          5.35
+        ]
+      },
+      {
+        "id": "talimatlar-nokta",
+        "title": "Güvenlik talimatları",
+        "description": "Laboratuvarda uyulacak kurallar ve cihaz kullanım talimatları.",
+        "zoneId": "talimatlar",
+        "position": [
+          1.25,
+          1.97,
+          4.67
+        ]
+      },
+      {
+        "id": "sartel-nokta",
+        "title": "Işık anahtarları",
+        "description": "Laboratuvar aydınlatmasını açar ve kapatır. En son çıkan kişi ışıkları ve masa prizlerini kapatır.",
+        "zoneId": "sartel",
+        "position": [
+          1.25,
+          1.28,
+          5.11
+        ]
+      },
+      {
+        "id": "cikis-nokta",
+        "title": "Çıkış kapısı",
+        "description": "Acil çıkış kapısı. Önüne eşya konmaz ve ders sırasında kilitlenmez.",
+        "zoneId": "cikis",
+        "position": [
+          1.95,
+          1.35,
+          5.61
+        ]
+      },
+      {
+        "id": "dolaplar-nokta",
+        "title": "Öğrenci dolapları",
+        "description": "Çanta ve montlar için dolaplar. Çalışma alanında çanta bırakmak takılma riskidir.",
+        "zoneId": "dolaplar",
+        "position": [
+          0.59,
+          1.35,
+          2.2325
+        ]
+      },
+      {
+        "id": "kablo-askisi-nokta",
+        "title": "Test kabloları askısı",
+        "description": "Krokodil ve banana uçlu kırmızı ve siyah test kabloları burada asılı durur. Kullandığınız kabloyu rengine göre yerine asın.",
+        "zoneId": "kablo-askisi",
+        "position": [
+          1.87,
+          1.69,
+          0.145
+        ]
+      },
+      {
+        "id": "tahta-nokta",
+        "title": "Beyaz tahta ve perde",
+        "description": "Tekerlekli beyaz tahta ve arkasındaki projeksiyon perdesi.",
+        "zoneId": "tahta",
+        "position": [
+          5.15,
+          1.45,
+          1.03
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Proje ekibi",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [
+    {
+      "id": "guckaynagi-ogretmen",
+      "title": "DC güç kaynağı Ogretmen",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_Ogretmen"
+    },
+    {
+      "id": "guckaynagi-c2",
+      "title": "DC güç kaynağı C2",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_C2"
+    },
+    {
+      "id": "osiloskop-w1",
+      "title": "Osiloskop W1",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W1"
+    },
+    {
+      "id": "guckaynagi-w1",
+      "title": "DC güç kaynağı W1",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_W1"
+    },
+    {
+      "id": "osiloskop-w2",
+      "title": "Osiloskop W2",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W2"
+    },
+    {
+      "id": "guckaynagi-w2",
+      "title": "DC güç kaynağı W2",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_W2"
+    },
+    {
+      "id": "osiloskop-w3",
+      "title": "Osiloskop W3",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W3"
+    },
+    {
+      "id": "guckaynagi-w3",
+      "title": "DC güç kaynağı W3",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_W3"
+    },
+    {
+      "id": "guckaynagi-w3b",
+      "title": "DC güç kaynağı W3b",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_W3b"
+    },
+    {
+      "id": "guckaynagi-w3c",
+      "title": "DC güç kaynağı W3c",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_W3c"
+    },
+    {
+      "id": "osiloskop-w3b",
+      "title": "Osiloskop W3b",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W3b"
+    },
+    {
+      "id": "osiloskop-w4",
+      "title": "Osiloskop W4",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W4"
+    },
+    {
+      "id": "osiloskop-w5",
+      "title": "Osiloskop W5",
+      "kind": "scope",
+      "nodeName": "Osiloskop_W5"
+    },
+    {
+      "id": "osiloskop-c3",
+      "title": "Osiloskop C3",
+      "kind": "scope",
+      "nodeName": "Osiloskop_C3"
+    },
+    {
+      "id": "guckaynagi-c3",
+      "title": "DC güç kaynağı C3",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_C3"
+    },
+    {
+      "id": "guckaynagi-c4",
+      "title": "DC güç kaynağı C4",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_C4"
+    },
+    {
+      "id": "guckaynagi-c4b",
+      "title": "DC güç kaynağı C4b",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_C4b"
+    },
+    {
+      "id": "osiloskop-c4",
+      "title": "Osiloskop C4",
+      "kind": "scope",
+      "nodeName": "Osiloskop_C4"
+    },
+    {
+      "id": "guckaynagi-c4c",
+      "title": "DC güç kaynağı C4c",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_C4c"
+    },
+    {
+      "id": "guckaynagi-e1",
+      "title": "DC güç kaynağı E1",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E1"
+    },
+    {
+      "id": "guckaynagi-e1b",
+      "title": "DC güç kaynağı E1b",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E1b"
+    },
+    {
+      "id": "guckaynagi-e1c",
+      "title": "DC güç kaynağı E1c",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E1c"
+    },
+    {
+      "id": "guckaynagi-e1d",
+      "title": "DC güç kaynağı E1d",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E1d"
+    },
+    {
+      "id": "osiloskop-e1",
+      "title": "Osiloskop E1",
+      "kind": "scope",
+      "nodeName": "Osiloskop_E1"
+    },
+    {
+      "id": "osiloskop-e1b",
+      "title": "Osiloskop E1b",
+      "kind": "scope",
+      "nodeName": "Osiloskop_E1b"
+    },
+    {
+      "id": "osiloskop-e2",
+      "title": "Osiloskop E2",
+      "kind": "scope",
+      "nodeName": "Osiloskop_E2"
+    },
+    {
+      "id": "guckaynagi-e3",
+      "title": "DC güç kaynağı E3",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E3"
+    },
+    {
+      "id": "guckaynagi-e4",
+      "title": "DC güç kaynağı E4",
+      "kind": "supply",
+      "nodeName": "GucKaynagi_E4"
+    }
+  ],
+  "trainings": [
+    {
+      "id": "lab-guvenlik",
+      "title": {
+        "en": "Lab introduction and safety",
+        "tr": "Laboratuvar tanıtımı ve güvenlik"
+      },
+      "ordered": true,
+      "allowedMistakes": 2,
+      "steps": [
+        {
+          "kind": "say",
+          "text": {
+            "en": "Welcome to the electronics lab. First we learn the safety points, then where the equipment is.",
+            "tr": "Elektronik laboratuvarına hoş geldin. Önce güvenlik noktalarını, sonra cihazların yerini öğreneceğiz."
+          },
+          "exam": false,
+          "id": "lab-guvenlik-1",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "cikis-nokta",
+          "text": {
+            "en": "Find the exit door.",
+            "tr": "Çıkış kapısını bul."
+          },
+          "exam": false,
+          "hint": {
+            "en": "Look for the green EXIT sign.",
+            "tr": "Yeşil ÇIKIŞ levhasına bak."
+          },
+          "id": "lab-guvenlik-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "yangin-tupu-nokta",
+          "text": {
+            "en": "Go to the fire extinguisher.",
+            "tr": "Yangın tüpünün yerine git."
+          },
+          "exam": false,
+          "hint": {
+            "en": "It is on the wall to the right of the door.",
+            "tr": "Kapının sağındaki duvarda."
+          },
+          "id": "lab-guvenlik-3",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "A device on the desk catches fire. If it is safe, what do you do before using the extinguisher?",
+              "tr": "Masadaki bir cihaz alev aldı. Tüpü kullanmadan önce güvenliyse ne yapmalısın?"
+            },
+            "choices": [
+              {
+                "en": "Pour water on it",
+                "tr": "Üzerine su dökerim"
+              },
+              {
+                "en": "Cut the power to the desk",
+                "tr": "Masanın elektriğini keserim"
+              },
+              {
+                "en": "Carry the device away",
+                "tr": "Cihazı elimle taşırım"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "Never use water on an electrical fire.",
+            "tr": "Elektrikli yangında su kullanılmaz."
+          },
+          "id": "lab-guvenlik-4",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "ilk-yardim-nokta",
+          "text": {
+            "en": "Find the first aid cabinet.",
+            "tr": "İlk yardım dolabını bul."
+          },
+          "exam": false,
+          "id": "lab-guvenlik-5",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "You burned your finger on the soldering iron. What do you do first?",
+              "tr": "Parmağın havya ucuna değdi ve yandı. İlk ne yaparsın?"
+            },
+            "choices": [
+              {
+                "en": "Put ice on it",
+                "tr": "Buz koyarım"
+              },
+              {
+                "en": "Apply toothpaste",
+                "tr": "Diş macunu sürerim"
+              },
+              {
+                "en": "Hold it under cool running water",
+                "tr": "Serin akan su altında tutarım"
+              }
+            ],
+            "answer": 2
+          },
+          "exam": true,
+          "hint": {
+            "en": "Ice does not go directly on a burn.",
+            "tr": "Buz yanığa doğrudan konmaz."
+          },
+          "id": "lab-guvenlik-6",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "dolaplar-nokta",
+          "text": {
+            "en": "Go to the lockers where you leave your bag.",
+            "tr": "Çantanı bırakacağın dolaplara git."
+          },
+          "exam": false,
+          "id": "lab-guvenlik-7",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "cop-kutusu-nokta",
+          "text": {
+            "en": "Find the trash can.",
+            "tr": "Çöp kutusunu bul."
+          },
+          "exam": false,
+          "id": "lab-guvenlik-8",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "Where do a dead battery and a broken circuit board go?",
+              "tr": "Bitmiş pil ve bozuk devre kartı nereye atılır?"
+            },
+            "choices": [
+              {
+                "en": "Into the trash can",
+                "tr": "Çöp kutusuna"
+              },
+              {
+                "en": "To the electronic waste collection point",
+                "tr": "Elektronik atık toplama noktasına"
+              },
+              {
+                "en": "Into the pink basin",
+                "tr": "Pembe leğene"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "id": "lab-guvenlik-9",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "osiloskop-egitimi",
+      "title": {
+        "en": "Measuring a signal with the oscilloscope",
+        "tr": "Osiloskopla sinyal ölçme"
+      },
+      "ordered": true,
+      "allowedMistakes": 2,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "osiloskop-nokta",
+          "text": {
+            "en": "Go to the oscilloscope on the desk.",
+            "tr": "Masadaki osiloskoba git."
+          },
+          "exam": false,
+          "id": "osiloskop-egitimi-1",
+          "value": 0
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "An oscilloscope draws voltage over time. The vertical axis is volts and the horizontal axis is time.",
+            "tr": "Osiloskop gerilimi zamana göre çizer. Dikey eksen volt, yatay eksen zamandır."
+          },
+          "exam": false,
+          "id": "osiloskop-egitimi-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-ch1",
+          "text": {
+            "en": "Show the CH 1 input where the probe goes.",
+            "tr": "Probu takacağın CH 1 girişini göster."
+          },
+          "exam": true,
+          "hint": {
+            "en": "The round inputs at the bottom of the panel.",
+            "tr": "Ön panelin altında, soldaki yuvarlak girişler."
+          },
+          "id": "osiloskop-egitimi-3",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "Where does the crocodile clip of the probe go?",
+              "tr": "Probun krokodil ucu nereye bağlanır?"
+            },
+            "choices": [
+              {
+                "en": "To the circuit ground",
+                "tr": "Devrenin toprağına"
+              },
+              {
+                "en": "To the positive supply",
+                "tr": "Beslemenin artı ucuna"
+              },
+              {
+                "en": "It is left loose",
+                "tr": "Boşta bırakılır"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "hint": {
+            "en": "The clip is connected to mains earth inside the oscilloscope.",
+            "tr": "Krokodil uç osiloskobun içinden şebeke toprağına bağlıdır."
+          },
+          "id": "osiloskop-egitimi-4",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-autoset",
+          "text": {
+            "en": "Go to the AUTOSET button for a first picture.",
+            "tr": "İlk görüntü için AUTOSET tuşuna git."
+          },
+          "exam": true,
+          "id": "osiloskop-egitimi-5",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-volts",
+          "text": {
+            "en": "Go to the VOLTS/DIV knob to enlarge the signal vertically.",
+            "tr": "Sinyali dikeyde büyütmek için VOLTS/DIV düğmesine git."
+          },
+          "exam": true,
+          "id": "osiloskop-egitimi-6",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-secdiv",
+          "text": {
+            "en": "Go to the knob that changes the time scale.",
+            "tr": "Zaman ölçeğini değiştiren düğmeye git."
+          },
+          "exam": true,
+          "hint": {
+            "en": "It is in the HORIZONTAL section.",
+            "tr": "Yatay (HORIZONTAL) bölümde."
+          },
+          "id": "osiloskop-egitimi-7",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "The signal is 4 divisions peak to peak at 2 volts per division. What is the peak to peak voltage?",
+              "tr": "Sinyal tepeden tepeye 4 bölme ve ayar 2 V/div. Tepeden tepeye gerilim kaçtır?"
+            },
+            "choices": [
+              {
+                "en": "2 V",
+                "tr": "2 V"
+              },
+              {
+                "en": "6 V",
+                "tr": "6 V"
+              },
+              {
+                "en": "8 V",
+                "tr": "8 V"
+              }
+            ],
+            "answer": 2
+          },
+          "exam": true,
+          "hint": {
+            "en": "Multiply the divisions by volts per division.",
+            "tr": "Bölme sayısını VOLTS/DIV ile çarp."
+          },
+          "id": "osiloskop-egitimi-8",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "One period is 5 divisions at 200 microseconds per division. What is the frequency?",
+              "tr": "Bir periyot 5 bölme ve ayar 200 µs/div. Frekans kaçtır?"
+            },
+            "choices": [
+              {
+                "en": "1 kHz",
+                "tr": "1 kHz"
+              },
+              {
+                "en": "5 kHz",
+                "tr": "5 kHz"
+              },
+              {
+                "en": "200 Hz",
+                "tr": "200 Hz"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "hint": {
+            "en": "The period is 1 millisecond, and frequency is one over the period.",
+            "tr": "Periyot 5 x 200 µs = 1 ms eder; frekans 1/T."
+          },
+          "id": "osiloskop-egitimi-9",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-trigger",
+          "text": {
+            "en": "The picture is drifting. Which control makes it stand still?",
+            "tr": "Görüntü ekranda kayıyor. Sabitlemek için hangi ayara gidersin?"
+          },
+          "exam": true,
+          "hint": {
+            "en": "The knob that chooses the level where drawing starts.",
+            "tr": "Çizimin başladığı seviyeyi seçen düğme."
+          },
+          "id": "osiloskop-egitimi-10",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "guc-kaynagi-egitimi",
+      "title": {
+        "en": "Using the DC power supply safely",
+        "tr": "DC güç kaynağını güvenle kullanma"
+      },
+      "ordered": true,
+      "allowedMistakes": 2,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "guc-kaynagi-nokta",
+          "text": {
+            "en": "Go to the power supply.",
+            "tr": "Güç kaynağına git."
+          },
+          "exam": false,
+          "id": "guc-kaynagi-egitimi-1",
+          "value": 0
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "We want to power a circuit that runs on 5 volts and draws at most 100 milliamps. The circuit is not connected yet.",
+            "tr": "Amacımız 5 V ile çalışan ve en fazla 100 mA çeken bir devreyi beslemek. Devre henüz bağlı değil."
+          },
+          "exam": false,
+          "id": "guc-kaynagi-egitimi-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "guc-guc",
+          "text": {
+            "en": "Show the button that turns it on.",
+            "tr": "Cihazı açacağın tuşu göster."
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-3",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "guc-gerilim",
+          "text": {
+            "en": "Go to the knobs that set 5 volts.",
+            "tr": "Gerilimi 5 V yapacağın düğmelere git."
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-4",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "guc-gosterge",
+          "text": {
+            "en": "Show where you read the voltage.",
+            "tr": "Gerilimi nereden okuduğunu göster."
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-5",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "guc-akim",
+          "text": {
+            "en": "Go to the knobs that set the current limit.",
+            "tr": "Akım sınırını ayarlayacağın düğmelere git."
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-6",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "What current limit do you choose?",
+              "tr": "Akım sınırını yaklaşık kaça ayarlarsın?"
+            },
+            "choices": [
+              {
+                "en": "5 A",
+                "tr": "5 A"
+              },
+              {
+                "en": "150 mA",
+                "tr": "150 mA"
+              },
+              {
+                "en": "10 mA",
+                "tr": "10 mA"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "A little more than the circuit draws.",
+            "tr": "Devrenin çektiğinden biraz yüksek olmalı."
+          },
+          "id": "guc-kaynagi-egitimi-7",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "guc-cikis",
+          "text": {
+            "en": "Show the output terminals for the circuit.",
+            "tr": "Devreyi bağlayacağın çıkış uçlarını göster."
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-8",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "You connect the circuit, the C.C. light turns on and the voltage drops. What does it mean?",
+              "tr": "Devreyi bağlayınca C.C. ışığı yandı ve gerilim düştü. Bu ne demek?"
+            },
+            "choices": [
+              {
+                "en": "Everything is normal",
+                "tr": "Her şey normal"
+              },
+              {
+                "en": "The current reached the limit, there may be a short circuit",
+                "tr": "Akım sınıra ulaştı, kısa devre olabilir"
+              },
+              {
+                "en": "The supply switched off",
+                "tr": "Cihaz kapandı"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-9",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "You are going to change a resistor. What do you do first?",
+              "tr": "Devrede bir direnci değiştireceksin. Önce ne yaparsın?"
+            },
+            "choices": [
+              {
+                "en": "Turn the supply off",
+                "tr": "Güç kaynağını kapatırım"
+              },
+              {
+                "en": "Raise the voltage",
+                "tr": "Gerilimi yükseltirim"
+              },
+              {
+                "en": "Swap it quickly",
+                "tr": "Hızlıca değiştiririm"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "id": "guc-kaynagi-egitimi-10",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "sinyal-ureteci-egitimi",
+      "title": {
+        "en": "Connecting the signal generator to the oscilloscope",
+        "tr": "Sinyal üretecini osiloskoba bağlama"
+      },
+      "ordered": true,
+      "allowedMistakes": 1,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "sinyal-ureteci-nokta",
+          "text": {
+            "en": "Go to the signal generator.",
+            "tr": "Sinyal üretecine git."
+          },
+          "exam": false,
+          "id": "sinyal-ureteci-egitimi-1",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "uretec-dalga",
+          "text": {
+            "en": "Go to the keys that select a sine wave.",
+            "tr": "Sinüs dalgasını seçeceğin tuşlara git."
+          },
+          "exam": true,
+          "id": "sinyal-ureteci-egitimi-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "uretec-sayi",
+          "text": {
+            "en": "Go to the keys where you type 1 kilohertz.",
+            "tr": "Frekansı 1 kHz yazacağın tuşlara git."
+          },
+          "exam": true,
+          "id": "sinyal-ureteci-egitimi-3",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "uretec-cikis",
+          "text": {
+            "en": "Show the output for the cable.",
+            "tr": "Kabloyu takacağın çıkışı göster."
+          },
+          "exam": true,
+          "id": "sinyal-ureteci-egitimi-4",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "May you feed 12 volts from the supply into the generator output?",
+              "tr": "Üretecin Output çıkışına güç kaynağından 12 V verilir mi?"
+            },
+            "choices": [
+              {
+                "en": "Yes, the signal gets stronger",
+                "tr": "Evet, sinyal güçlenir"
+              },
+              {
+                "en": "No, it damages the output stage",
+                "tr": "Hayır, çıkış katı zarar görür"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "See the yellow warning on the panel.",
+            "tr": "Panelin altındaki sarı uyarıya bak."
+          },
+          "id": "sinyal-ureteci-egitimi-5",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "osiloskop-ch1",
+          "text": {
+            "en": "Take the other end to CH 1 of the oscilloscope.",
+            "tr": "Kablonun diğer ucunu osiloskobun CH 1 girişine götür."
+          },
+          "exam": true,
+          "id": "sinyal-ureteci-egitimi-6",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "How long is one period of a 1 kilohertz sine?",
+              "tr": "1 kHz sinüsün bir periyodu ne kadar sürer?"
+            },
+            "choices": [
+              {
+                "en": "1 ms",
+                "tr": "1 ms"
+              },
+              {
+                "en": "1 s",
+                "tr": "1 s"
+              },
+              {
+                "en": "1 µs",
+                "tr": "1 µs"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "id": "sinyal-ureteci-egitimi-7",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "lehimleme-egitimi",
+      "title": {
+        "en": "Soldering and iron safety",
+        "tr": "Lehimleme ve havya güvenliği"
+      },
+      "ordered": true,
+      "allowedMistakes": 1,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "havya-nokta",
+          "text": {
+            "en": "Go to the soldering station.",
+            "tr": "Havya istasyonuna git."
+          },
+          "exam": false,
+          "id": "lehimleme-egitimi-1",
+          "value": 0
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "The tip is several hundred degrees hot. Wear glasses, do not breathe the fumes and never touch the tip.",
+            "tr": "Havyanın ucu birkaç yüz derecedir. Gözlük tak, dumanı soluma ve ucu asla elleme."
+          },
+          "exam": false,
+          "id": "lehimleme-egitimi-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "havya-stand",
+          "text": {
+            "en": "Show where the iron rests when it is not in use.",
+            "tr": "Havyanın kullanılmadığında duracağı yeri göster."
+          },
+          "exam": true,
+          "id": "lehimleme-egitimi-3",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "havya-ayar",
+          "text": {
+            "en": "Go to the panel that sets the temperature.",
+            "tr": "Sıcaklığı ayarlayacağın panele git."
+          },
+          "exam": true,
+          "id": "lehimleme-egitimi-4",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "havya-temizleyici",
+          "text": {
+            "en": "Show where you clean the tip.",
+            "tr": "Ucu temizleyeceğin yeri göster."
+          },
+          "exam": true,
+          "hint": {
+            "en": "The round cup with brass wool.",
+            "tr": "Pirinç telli yuvarlak kap."
+          },
+          "id": "lehimleme-egitimi-5",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "plaket-nokta",
+          "text": {
+            "en": "Find the perfboard to solder.",
+            "tr": "Lehimlenecek delikli plaketi bul."
+          },
+          "exam": false,
+          "id": "lehimleme-egitimi-6",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "Which order is right?",
+              "tr": "Doğru lehimleme sırası hangisi?"
+            },
+            "choices": [
+              {
+                "en": "Melt solder on the tip and drip it",
+                "tr": "Lehimi uçta eritip damlatmak"
+              },
+              {
+                "en": "Heat the lead and pad, then feed solder into the joint",
+                "tr": "Bacağı ve pedi ısıtıp lehimi birleşime vermek"
+              },
+              {
+                "en": "Stick solder to the pad, then cool it",
+                "tr": "Önce lehimi pede yapıştırmak, sonra soğutmak"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "Solder flows to the hot surface.",
+            "tr": "Lehim sıcak yüzeye akar."
+          },
+          "id": "lehimleme-egitimi-7",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "havya-pompa",
+          "text": {
+            "en": "Find the tool for removing a bad joint.",
+            "tr": "Hatalı lehimi sökmek için kullanacağın aleti bul."
+          },
+          "exam": true,
+          "id": "lehimleme-egitimi-8",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "What do you do when you finish?",
+              "tr": "İş bitince ne yaparsın?"
+            },
+            "choices": [
+              {
+                "en": "Leave the iron on the desk",
+                "tr": "Havyayı masaya bırakırım"
+              },
+              {
+                "en": "Dip the tip in water",
+                "tr": "Ucu suya batırırım"
+              },
+              {
+                "en": "Put the iron in the stand, switch the station off and wash my hands",
+                "tr": "Havyayı standa koyar, istasyonu kapatır, ellerimi yıkarım"
+              }
+            ],
+            "answer": 2
+          },
+          "exam": true,
+          "id": "lehimleme-egitimi-9",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "breadboard-egitimi",
+      "title": {
+        "en": "Building a circuit on the breadboard",
+        "tr": "Breadboard üzerinde devre kurma"
+      },
+      "ordered": true,
+      "allowedMistakes": 1,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "breadboard-nokta",
+          "text": {
+            "en": "Go to the breadboard.",
+            "tr": "Breadboard’a git."
+          },
+          "exam": false,
+          "id": "breadboard-egitimi-1",
+          "value": 0
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "Every five holes in the middle are joined inside. The centre channel separates the two sides, and a chip sits across it.",
+            "tr": "Ortadaki her beş delik içeriden birbirine bağlıdır. Orta kanal iki tarafı ayırır; entegre bu kanalın üstüne oturur."
+          },
+          "exam": false,
+          "id": "breadboard-egitimi-2",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "breadboard-hat",
+          "text": {
+            "en": "Show the supply rails.",
+            "tr": "Besleme hatlarını göster."
+          },
+          "exam": true,
+          "hint": {
+            "en": "The long rows with red and blue lines.",
+            "tr": "Kırmızı ve mavi çizgili uzun sıralar."
+          },
+          "id": "breadboard-egitimi-3",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "What happens if both legs of a resistor go into the same group of five?",
+              "tr": "Bir direncin iki bacağını aynı beşli gruba takarsan ne olur?"
+            },
+            "choices": [
+              {
+                "en": "The resistor is shorted and has no effect",
+                "tr": "Direnç kısa devre olur, etkisi kalmaz"
+              },
+              {
+                "en": "The resistance doubles",
+                "tr": "Direnç iki katına çıkar"
+              },
+              {
+                "en": "The circuit works better",
+                "tr": "Devre daha iyi çalışır"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "id": "breadboard-egitimi-4",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "kablo-askisi-nokta",
+          "text": {
+            "en": "Get test leads for the power connection.",
+            "tr": "Güç bağlantısı için test kablosu al."
+          },
+          "exam": false,
+          "id": "breadboard-egitimi-5",
+          "value": 0
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "Which colour is used for the positive supply?",
+              "tr": "Artı besleme için hangi renk kablo kullanılır?"
+            },
+            "choices": [
+              {
+                "en": "Black",
+                "tr": "Siyah"
+              },
+              {
+                "en": "Red",
+                "tr": "Kırmızı"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "id": "breadboard-egitimi-6",
+          "value": 0
+        },
+        {
+          "kind": "visit",
+          "target": "legen-nokta",
+          "text": {
+            "en": "The lesson is over. Show where the jumper wires go.",
+            "tr": "Ders bitti. Jumper kabloları koyacağın yeri göster."
+          },
+          "exam": false,
+          "id": "breadboard-egitimi-7",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "guc-kaynagi-uygulama",
+      "title": {
+        "en": "Set up the power supply yourself",
+        "tr": "Güç kaynağını kendin ayarla"
+      },
+      "ordered": true,
+      "allowedMistakes": 3,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "guc-kaynagi-nokta",
+          "text": {
+            "en": "Go to the power supply.",
+            "tr": "Güç kaynağına git."
+          },
+          "exam": false,
+          "value": 0,
+          "id": "guc-kaynagi-uygulama-1"
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "Click the right half of a knob to turn it up and the left half to turn it down. The circuit runs on 5 volts.",
+            "tr": "Düğmenin sağ yarısına tıklamak değeri artırır, sol yarısına tıklamak azaltır. Karşıdaki devre 5 V ile çalışır."
+          },
+          "exam": false,
+          "value": 0,
+          "id": "guc-kaynagi-uygulama-2"
+        },
+        {
+          "kind": "device",
+          "target": "guckaynagi-c2",
+          "action": "supplyOn",
+          "value": 0,
+          "text": {
+            "en": "Switch the supply on.",
+            "tr": "Cihazı aç."
+          },
+          "exam": true,
+          "hint": {
+            "en": "The POWER key at the lower left.",
+            "tr": "Sol alttaki POWER tuşu."
+          },
+          "id": "guc-kaynagi-uygulama-3"
+        },
+        {
+          "kind": "device",
+          "target": "guckaynagi-c2",
+          "action": "setVoltage",
+          "value": 50,
+          "text": {
+            "en": "Set the voltage to 5.0 volts.",
+            "tr": "Gerilimi 5,0 V yap."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the left half of VOLTAGE COARSE. Each click is 1 volt.",
+            "tr": "Sağdaki VOLTAGE COARSE düğmesinin sol yarısına tıkla. Her tık 1 V düşürür."
+          },
+          "id": "guc-kaynagi-uygulama-4"
+        },
+        {
+          "kind": "device",
+          "target": "guckaynagi-c2",
+          "action": "setLimit",
+          "value": 150,
+          "text": {
+            "en": "Set the current limit to 0.15 amps.",
+            "tr": "Akım sınırını 0,15 A yap."
+          },
+          "exam": true,
+          "hint": {
+            "en": "CURRENT COARSE changes 0.10 A and FINE 0.01 A. The display shows it next to LIMIT.",
+            "tr": "CURRENT COARSE 0,10 A, FINE 0,01 A değiştirir. Sınır göstergede LIMIT yazısının yanında görünür."
+          },
+          "id": "guc-kaynagi-uygulama-5"
+        },
+        {
+          "kind": "device",
+          "target": "guckaynagi-c2",
+          "action": "connectLoad",
+          "value": 0,
+          "text": {
+            "en": "Connect the circuit to the output terminals.",
+            "tr": "Devreyi çıkış uçlarına bağla."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the black and red terminals at the lower right.",
+            "tr": "Sağ alttaki siyah ve kırmızı uçlara tıkla."
+          },
+          "id": "guc-kaynagi-uygulama-6"
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "The display shows 5.0 V and 0.10 A. How much power does the circuit use?",
+              "tr": "Gösterge 5,0 V ve 0,10 A gösteriyor. Devre kaç watt harcıyor?"
+            },
+            "choices": [
+              {
+                "en": "0.5 W",
+                "tr": "0,5 W"
+              },
+              {
+                "en": "5 W",
+                "tr": "5 W"
+              },
+              {
+                "en": "50 W",
+                "tr": "50 W"
+              }
+            ],
+            "answer": 0
+          },
+          "exam": true,
+          "hint": {
+            "en": "Power is voltage times current.",
+            "tr": "Güç, gerilim ile akımın çarpımıdır."
+          },
+          "value": 0,
+          "id": "guc-kaynagi-uygulama-7"
+        },
+        {
+          "kind": "device",
+          "target": "guckaynagi-c2",
+          "action": "setLimit",
+          "value": 50,
+          "text": {
+            "en": "Now set the limit to 0.05 amps and watch the display.",
+            "tr": "Şimdi sınırı 0,05 A yap ve göstergeyi izle."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the left half of CURRENT COARSE once.",
+            "tr": "CURRENT COARSE düğmesinin sol yarısına bir kez tıkla."
+          },
+          "id": "guc-kaynagi-uygulama-8"
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "The C.C. light is on and the voltage fell to 2.5 V. Why?",
+              "tr": "C.C. ışığı yandı ve gerilim 2,5 V oldu. Neden?"
+            },
+            "choices": [
+              {
+                "en": "The supply is broken",
+                "tr": "Cihaz bozuldu"
+              },
+              {
+                "en": "The current hit the limit",
+                "tr": "Akım sınıra dayandı"
+              },
+              {
+                "en": "The resistance of the circuit rose",
+                "tr": "Devrenin direnci arttı"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "C.C. means constant current.",
+            "tr": "C.C. sabit akım demektir."
+          },
+          "value": 0,
+          "id": "guc-kaynagi-uygulama-9"
+        }
+      ]
+    },
+    {
+      "id": "osiloskop-uygulama",
+      "title": {
+        "en": "Catch a signal on the oscilloscope yourself",
+        "tr": "Osiloskopta sinyali kendin yakala"
+      },
+      "ordered": true,
+      "allowedMistakes": 3,
+      "steps": [
+        {
+          "kind": "visit",
+          "target": "osiloskop-nokta",
+          "text": {
+            "en": "Go to the oscilloscope.",
+            "tr": "Osiloskoba git."
+          },
+          "exam": false,
+          "value": 0,
+          "id": "osiloskop-uygulama-1"
+        },
+        {
+          "kind": "device",
+          "target": "osiloskop-c4",
+          "action": "scopeOn",
+          "value": 0,
+          "text": {
+            "en": "Switch the oscilloscope on.",
+            "tr": "Osiloskobu aç."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the black key on top or the dark screen.",
+            "tr": "Üstteki siyah tuşa ya da karanlık ekrana tıkla."
+          },
+          "id": "osiloskop-uygulama-2"
+        },
+        {
+          "kind": "device",
+          "target": "osiloskop-c4",
+          "action": "connectProbe",
+          "value": 0,
+          "text": {
+            "en": "Connect the probe to CH 1.",
+            "tr": "Probu CH 1 girişine tak."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the round input marked CH 1.",
+            "tr": "CH 1 yazan yuvarlak girişe tıkla."
+          },
+          "id": "osiloskop-uygulama-3"
+        },
+        {
+          "kind": "say",
+          "text": {
+            "en": "The probe tip is on the 5 volt, 1 kilohertz test signal of the instrument. The picture drifts because the trigger level is outside the signal.",
+            "tr": "Probun ucu, cihazın kendi ürettiği 5 V ve 1 kHz test sinyaline bağlı. Görüntü kayıyor, çünkü tetikleme seviyesi sinyalin dışında."
+          },
+          "exam": false,
+          "value": 0,
+          "id": "osiloskop-uygulama-4"
+        },
+        {
+          "kind": "device",
+          "target": "osiloskop-c4",
+          "action": "autoset",
+          "value": 0,
+          "text": {
+            "en": "Press AUTOSET and see the picture stand still.",
+            "tr": "AUTOSET tuşuna bas ve görüntünün durduğunu gör."
+          },
+          "exam": true,
+          "hint": {
+            "en": "At the top right of the panel.",
+            "tr": "Panelin sağ üstünde."
+          },
+          "id": "osiloskop-uygulama-5"
+        },
+        {
+          "kind": "question",
+          "question": {
+            "prompt": {
+              "en": "One division is 250 microseconds and one period is 4 divisions. What is the frequency?",
+              "tr": "Bir bölme 250 µs ve bir periyot 4 bölme. Frekans kaçtır?"
+            },
+            "choices": [
+              {
+                "en": "250 Hz",
+                "tr": "250 Hz"
+              },
+              {
+                "en": "1 kHz",
+                "tr": "1 kHz"
+              },
+              {
+                "en": "4 kHz",
+                "tr": "4 kHz"
+              }
+            ],
+            "answer": 1
+          },
+          "exam": true,
+          "hint": {
+            "en": "The period is 4 times 250 microseconds, 1 millisecond.",
+            "tr": "Periyot 4 x 250 µs = 1 ms eder."
+          },
+          "value": 0,
+          "id": "osiloskop-uygulama-6"
+        },
+        {
+          "kind": "device",
+          "target": "osiloskop-c4",
+          "action": "setVoltsDiv",
+          "value": 1000,
+          "text": {
+            "en": "Enlarge the signal: set VOLTS/DIV to 1 volt.",
+            "tr": "Sinyali büyüt: VOLTS/DIV ayarını 1 V yap."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the left half of VOLTS/DIV once.",
+            "tr": "VOLTS/DIV düğmesinin sol yarısına bir kez tıkla."
+          },
+          "id": "osiloskop-uygulama-7"
+        },
+        {
+          "kind": "device",
+          "target": "osiloskop-c4",
+          "action": "setSecDiv",
+          "value": 500,
+          "text": {
+            "en": "Show twice as many periods: set SEC/DIV to 500 microseconds.",
+            "tr": "İki kat fazla periyot göster: SEC/DIV ayarını 500 µs yap."
+          },
+          "exam": true,
+          "hint": {
+            "en": "Click the right half of SEC/DIV once.",
+            "tr": "SEC/DIV düğmesinin sağ yarısına bir kez tıkla."
+          },
+          "id": "osiloskop-uygulama-8"
+        }
+      ]
+    }
+  ],
+  "defaultTrainingId": "lab-guvenlik"
+}
