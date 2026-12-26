@@ -24,7 +24,9 @@ namespace WorkplaceStudio.Core
         DisposeGeneral, DisposeMedical, DisposeSharps,
         ToggleCuff, StartMeasurement,
         SetParkingBrake, MasterOn, FuelBoth, MixtureRich, CarbHeatCold, StartEngine, FlapsTakeoff, TrimTakeoff,
-        CheckControls, FullThrottle, ReleaseParkingBrake, PullYoke
+        CheckControls, FullThrottle, ReleaseParkingBrake, PullYoke,
+        VoltageUp, VoltageDown, VoltageFineUp, VoltageFineDown, CurrentUp, CurrentDown, CurrentFineUp, CurrentFineDown, ToggleLoad,
+        ToggleProbe, AutoSet, VoltsDivUp, VoltsDivDown, SecDivUp, SecDivDown, TriggerUp, TriggerDown
     }
     public enum WasteBin { General, Medical, Sharps }
     public sealed class WasteItem
@@ -176,6 +178,15 @@ namespace WorkplaceStudio.Core
         // Cockpit: completed checklist steps (0 … 12) and the airspeed the flight reports
         public int CockpitStep { get; internal set; }
         public int AirspeedKnots { get; internal set; }
+        // Bench power supply: the set voltage and current limit, and whether the 47 ohm practice circuit is connected
+        public int SetMillivolts { get; internal set; }
+        public int LimitMilliamps { get; internal set; }
+        public bool LoadConnected { get; internal set; }
+        // Oscilloscope: positions in BenchDevices.VoltsPerDivision and SecondsPerDivision
+        public bool ProbeConnected { get; internal set; }
+        public int VoltsDivision { get; internal set; }
+        public int TimeDivision { get; internal set; }
+        public int TriggerMillivolts { get; internal set; }
         // Infusion pump practice
         public bool SetLoaded { get; internal set; }
         public int RateMlPerHour { get; internal set; }
@@ -213,7 +224,7 @@ namespace WorkplaceStudio.Core
     public sealed class EquipmentSession
     {
         public const int RateStep = 25, MaximumRate = 500, MaximumBedHeight = 3, MaximumFlow = 15, MaximumBackrest = 90;
-        public static readonly string[] Kinds = { "monitor", "pump", "bed", "call", "oxygen", "hygiene", "waste", "bp" };
+        public static readonly string[] Kinds = { "monitor", "pump", "bed", "call", "oxygen", "hygiene", "waste", "bp", BenchDevices.Supply, BenchDevices.Scope };
         readonly Dictionary<string, EquipmentDefinition> definitions;
         readonly Dictionary<string, EquipmentState> states;
         readonly Dictionary<string, int> alarmDemos = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -247,6 +258,7 @@ namespace WorkplaceStudio.Core
             var state = new EquipmentState { Powered = d.kind == "monitor" || d.kind == "bp", BackrestDegrees = d.kind == "bed" && !practice ? 15 : 0,
                 BrakeLocked = d.kind == "bed" && !practice, FlowmeterConnected = d.kind == "oxygen" && !practice };
             if (d.kind == "monitor") SetNormalVitals(state);
+            BenchDevices.Initial(d.kind, state);
             if (d.kind == "waste")
             {
                 state.WasteRound = (previous?.WasteRound ?? -1) + 1;
@@ -267,7 +279,7 @@ namespace WorkplaceStudio.Core
             states[id].AirspeedKnots = Math.Max(0, Math.Min(200, knots));
         }
         public EquipmentState Read(string id) =>states.TryGetValue(id, out var state) ? state.Snapshot() : null;
-        public string KindOf(string id) => definitions.TryGetValue(id, out var definition) ? definition.kind : null;
+        public string KindOf(string id) => id != null && definitions.TryGetValue(id, out var definition) ? definition.kind : null;
         public void StartBedTraining(string id)
         {
             if (!definitions.TryGetValue(id, out var bed) || bed.kind != "bed")
@@ -277,6 +289,7 @@ namespace WorkplaceStudio.Core
         }
         public static bool Supports(string kind, EquipmentAction action)
         {
+            if (BenchDevices.Is(kind)) return BenchDevices.Supports(kind, action);
             switch (action)
             {
                 case EquipmentAction.TogglePower: return kind == "monitor" || kind == "pump";
@@ -349,6 +362,7 @@ namespace WorkplaceStudio.Core
         // Returns null when the action was applied, otherwise the reason it was refused.
         string Apply(string id, EquipmentDefinition definition, EquipmentState state, EquipmentAction action)
         {
+            if (BenchDevices.Is(definition.kind)) return BenchDevices.Apply(state, action);
             switch (action)
             {
                 case EquipmentAction.TogglePower:

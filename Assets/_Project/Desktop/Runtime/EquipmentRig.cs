@@ -24,6 +24,7 @@ namespace WorkplaceStudio.Desktop
             public float DoorSwing = -95;
             public BedDetail Bed;
             public EquipmentVisual Visual;
+            public BenchDetail Bench;
         }
         readonly Dictionary<string, Binding> bindings = new Dictionary<string, Binding>(StringComparer.Ordinal);
         public EquipmentSession Session { get; private set; }
@@ -94,6 +95,7 @@ namespace WorkplaceStudio.Desktop
                 b.IndicatorMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "Nurse-call indicator" };
                 b.Indicator.sharedMaterial = b.IndicatorMaterial;
             }
+            if (BenchDevices.Is(d.kind)) b.Bench = BenchDetail.Create(target.transform, d.kind);
             bindings.Add(d.id, b);
         }        static void BindHandsetKey(Transform key, EquipmentAction action)
         {
@@ -145,6 +147,8 @@ namespace WorkplaceStudio.Desktop
                 case "hygiene":
                 case "waste":
                 case "bp":
+                case BenchDevices.Supply:
+                case BenchDevices.Scope:
                     // Runtime-built devices: the flowmeter, the hand-rub lever, a container or the cuff.
                     return DeviceControl.Find(hit)?.Action;
                 default:
@@ -208,6 +212,7 @@ namespace WorkplaceStudio.Desktop
                     b.Auxiliary.localPosition = Vector3.MoveTowards(b.Auxiliary.localPosition, target, Mathf.Max(0, dt));
                 }
                 if (b.Visual != null) b.Visual.Step(s, dt);
+                if (b.Bench != null) b.Bench.Step(s);
                 if (b.Display != null) b.Display.SetState(s);
                 if (b.Indicator != null)
                 {

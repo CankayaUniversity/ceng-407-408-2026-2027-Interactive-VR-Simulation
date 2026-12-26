@@ -105,7 +105,10 @@ namespace WorkplaceStudio.Desktop
                     for (int i = 0; i < current.question.choices.Count; i++)
                     {
                         int choice = i;
-                        choices.Add(Press(current.question.choices[i]?.In(language), () => runner.Answer(choice), "cockpit-plain"));
+                        var answer = Press(current.question.choices[i]?.In(language), () => runner.Answer(choice), "cockpit-plain");
+                        // A long answer wraps inside the card instead of running out of it.
+                        answer.style.whiteSpace = WhiteSpace.Normal; answer.style.maxWidth = Length.Percent(100); answer.style.height = StyleKeyword.Auto;
+                        choices.Add(answer);
                     }
                 }
             }

@@ -72,6 +72,9 @@ namespace WorkplaceStudio.Desktop
                 case EquipmentAction.SilenceAlarm:
                 case EquipmentAction.Acknowledge: Play(confirm, .25f); break;
                 case EquipmentAction.Reset: Play(keyLow, .2f); break;
+                case EquipmentAction.ToggleLoad:
+                case EquipmentAction.ToggleProbe: Play(setClick, .4f); break;
+                case var bench when bench >= EquipmentAction.VoltageUp: Play(knobTick, .3f); break;
                 case EquipmentAction.ToggleFlowmeter: Play(setClick, .4f); break;
                 case EquipmentAction.ToggleCannula: Play(click, .3f); break;
                 case EquipmentAction.IncreaseFlow:

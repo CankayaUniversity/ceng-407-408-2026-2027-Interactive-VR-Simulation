@@ -436,7 +436,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 8px; border-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
 .cockpit-plain:hover { background-color: var(--panel-hover); border-color: var(--on-panel); color: var(--on-panel); }
 .cockpit-plain:focus, .cockpit-plain:focus:hover { border-width: 2px; border-color: var(--accent); padding: 7px 13px; background-color: var(--panel-hover); color: var(--on-panel); }
-.cockpit-row { height: 18px; font-size: 13px; color: var(--on-panel-2); }
+.cockpit-row { height: 18px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--on-panel-2); }
 .cockpit-row--done { color: var(--on-panel-2); }
 .cockpit-row--current { color: var(--on-panel); -unity-font-style: bold; }
 .cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: var(--on-panel); white-space: normal; }
