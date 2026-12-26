@@ -18,7 +18,7 @@ from tests.test_video_frames import _make_video  # noqa: E402
 from tests.test_video_tools import _pid_alive  # noqa: E402
 from tools import check_project  # noqa: E402
 from video2scene import pipeline  # noqa: E402
-from video2scene.tools import Tools  # noqa: E402
+from video2scene.tools import PathError, Tools  # noqa: E402
 
 FAKE = str(Path(__file__).resolve().parent / "fake_video_tools.py")
 FAKE_TOOLS = Tools(colmap=[sys.executable, FAKE, "colmap"], brush=[sys.executable, FAKE, "brush"])
@@ -94,6 +94,27 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse((self.root / "projects").exists() and any((self.root / "projects").iterdir()))
         work = next((self.root / "jobs").glob("video-*"))
         self.assertTrue((work / "frames").is_dir() and (work / "colmap").is_dir())
+
+    def test_a_broken_path_is_tried_again_with_more_frames_without_asking(self):
+        real, counts, runs = pipeline.choose, [], []
+
+        def choose(video, out, count=None):
+            counts.append(count)
+            return real(video, out, None)
+
+        first = pipeline.colmap.run
+
+        def run(*args, **kwargs):
+            runs.append(kwargs.get("part"))
+            if len(runs) == 1:
+                raise PathError("The floor could not be found.")
+            return first(*args, **kwargs)
+
+        with mock.patch.object(pipeline, "choose", choose), mock.patch.object(pipeline.colmap, "run", run):
+            self.assertEqual(self.go(), 0)
+        self.assertEqual(counts, [None, pipeline.MOST])
+        self.assertEqual(runs, [False, True])
+        self.assertEqual(self.kinds()[-1], "result")
 
     def test_next_build_removes_what_a_failure_left(self):
         with mock.patch.dict(os.environ, {"FAKE_PLACED": "0.4"}):

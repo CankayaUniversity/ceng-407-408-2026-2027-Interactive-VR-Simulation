@@ -407,9 +407,29 @@ static partial class Program
             bed.task = new List<PracticeTaskStep> { new PracticeTaskStep("fly") }; Reject(() => TrainingValidation.Project(p));
             bed.task = null; p.equipment.Find(e => e.kind == "monitor").task = BedTask.Default(); Reject(() => TrainingValidation.Project(p));
         });
+        Test("bench supply holds its current limit and bench oscilloscope catches the test signal", () =>
+        {
+            var bench = new EquipmentSession(new List<EquipmentDefinition>
+            {
+                new EquipmentDefinition { id = "supply-01", kind = BenchDevices.Supply }, new EquipmentDefinition { id = "scope-01", kind = BenchDevices.Scope }
+            }, practice: true);
+            Check(!bench.Execute("supply-01", EquipmentAction.VoltageUp, out _), "A device that is off takes no setting.");
+            Check(bench.Execute("supply-01", EquipmentAction.TogglePower, out _) && bench.Execute("supply-01", EquipmentAction.ToggleLoad, out _));
+            var free = BenchDevices.Output(bench.Read("supply-01"));
+            Check(free.millivolts == 12000 && free.milliamps == 240 && !free.limited);
+            for (int i = 0; i < 9; i++) bench.Execute("supply-01", EquipmentAction.CurrentDown, out _);
+            var held = BenchDevices.Output(bench.Read("supply-01"));
+            Check(held.limited && held.milliamps == 100 && held.millivolts == 5000);
+            bench.Execute("scope-01", EquipmentAction.TogglePower, out _);
+            Check(!bench.Execute("scope-01", EquipmentAction.AutoSet, out _), "There is no signal without the probe.");
+            Check(bench.Execute("scope-01", EquipmentAction.ToggleProbe, out _) && !BenchDevices.Triggered(bench.Read("scope-01")));
+            Check(bench.Execute("scope-01", EquipmentAction.AutoSet, out _) && BenchDevices.Triggered(bench.Read("scope-01")));
+        });
+
         Test("the device library offers all eight devices and places them in a project", () =>
         {
-            Check(DeviceLibrary.All.Select(d => d.Kind).OrderBy(k => k).SequenceEqual(EquipmentSession.Kinds.OrderBy(k => k)));
+            // Bench devices are part of their room's model, so the library does not offer them.
+            Check(DeviceLibrary.All.Select(d => d.Kind).OrderBy(k => k).SequenceEqual(EquipmentSession.Kinds.Where(k => !BenchDevices.Is(k)).OrderBy(k => k)));
             var p = TrainingJson.Clone(nursing);
             var floor = new DevicePlacement { position = new[] { 1f, 0, 2f }, yawDegrees = 90, mount = DevicePlacement.Floor };
             var wall = new DevicePlacement { position = new[] { -3f, 1.4f, 0f }, yawDegrees = -90, mount = DevicePlacement.Wall };
