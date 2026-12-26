@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import numpy as np
 from unittest import mock
 
 from PIL import Image
@@ -111,6 +113,12 @@ class ColmapTests(unittest.TestCase):
                 calls = [line.split()[0] for line in (state / "log.txt").read_text(encoding="utf-8").splitlines()]
                 self.assertEqual(calls.index("view_graph_calibrator") + 1, calls.index("global_mapper"))
                 self.assertEqual(any("view_graph_calibrator failed" in m for m in logs), rc == "1")
+
+    def test_a_part_that_jumps_away_from_the_walk_is_left_out(self):
+        at = np.array([[0.02 * k, 0.0, 0.0] for k in range(100)])
+        at[60:70] += [0, 0, 5]  # placed on a second, wrong spot
+        images = {k: {"q": np.array([1.0, 0, 0, 0]), "t": -c, "name": f"f{k:04d}.jpg"} for k, c in enumerate(at)}
+        self.assertEqual(colmap.steady(images), [f"f{k:04d}.jpg" for k in range(100) if not 60 <= k < 70])
 
     def test_low_placed_ratio_raises(self):
         with tempfile.TemporaryDirectory(prefix="vid-colmap-low-") as tmp:

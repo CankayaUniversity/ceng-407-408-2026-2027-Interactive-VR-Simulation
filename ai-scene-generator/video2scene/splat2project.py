@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .tools import VideoError
+from .tools import PathError
 
 SPLAT_FIELDS = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
                 "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
@@ -132,7 +132,7 @@ def find_floor(s, up, walk):
         depth = np.median(walk @ up) - P @ up
         lying = (np.abs(normal @ up) > 0.9) & (depth > 0) & (depth < 20 * reach)
         if lying.sum() < 100:
-            raise VideoError(NO_FLOOR)
+            raise PathError(NO_FLOOR)
         level = np.floor(depth[lying] / (reach / 50))
         cells = np.floor((P[lying] - mid) @ across.T / (reach / 15))
         covered = np.bincount(np.unique(np.column_stack([level, cells]), axis=0)[:, 0].astype(int))
@@ -205,7 +205,7 @@ def process(s, up, walk, phone_height, room_height, max_splats):
     P = np.stack([s["x"], s["y"], s["z"]], axis=1).astype(np.float64)
     W = scale * (P @ R.T + t)
     if (W[:, 1] < -0.3).mean() > 0.2:  # a real room has about 2 % there
-        raise VideoError(NO_FLOOR)
+        raise PathError(NO_FLOOR)
     # far outliers: beyond the 0.5th..99.5th percentile box extended by 40 % of its size
     lo, hi = np.quantile(W, [0.005, 0.995], axis=0)
     pad = 0.4 * (hi - lo)

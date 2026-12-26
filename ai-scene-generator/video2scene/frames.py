@@ -13,6 +13,8 @@ import numpy as np
 from .tools import VideoError
 
 _MIN_FRAMES = 30
+_FEWEST, MOST = 400, 1200  # how many frames a video gives; more do not fit in the camera search on a 16 GB computer
+_SHARE = 0.13  # picture widths the view may move between two frames; at 0.39 the path of a real 3-minute walk broke
 _BAD_VIDEO = (
     "This video could not be read. Use an MP4 or MOV from the phone's normal camera mode "
     "(not HEVC or HDR video), 30 to 120 seconds long."
@@ -59,14 +61,19 @@ def _spread(sharp: list[float], moved: list[float], count: int) -> list[int]:
     return [int(k[np.argmax(np.asarray(sharp)[k])]) for k in np.split(np.arange(len(share)), np.flatnonzero(np.diff(share)) + 1)]
 
 
-def choose(video: Path, out_dir: Path, count: int = 400) -> list[Path]:
-    """Write up to `count` frames of `video` to `out_dir` as f0000.jpg, f0001.jpg, ... and return them."""
+def needed(moved: list[float]) -> int:
+    """How many frames this walk needs: long or fast videos need more, or neighbouring frames share too little."""
+    return int(np.clip(np.ceil(np.sum(moved) / _SHARE), _FEWEST, MOST))
+
+
+def choose(video: Path, out_dir: Path, count: int | None = None) -> list[Path]:
+    """Write up to `count` frames (default: as many as the walk needs) of `video` to `out_dir` as f0000.jpg, f0001.jpg, ..."""
     cap = cv2.VideoCapture(str(video))
     numbers, sharp, moved, total = _scan(cap)
     cap.release()
     if total < _MIN_FRAMES:
         raise VideoError(_BAD_VIDEO)
-    wanted = {numbers[k] for k in _spread(sharp, moved, count)}
+    wanted = {numbers[k] for k in _spread(sharp, moved, count or needed(moved))}
 
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
