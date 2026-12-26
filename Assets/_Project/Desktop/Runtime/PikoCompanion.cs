@@ -148,10 +148,11 @@ namespace WorkplaceStudio.Desktop
             float ahead = Reserved ? .5f : .85f, aside = Reserved ? .9f : .55f;
             // A small room (a cockpit) keeps Piko close and out of the view's middle.
             if (Mathf.Min(room.size.x, room.size.z) < 3f) { ahead *= .7f; aside *= .8f; }
-            var below = Vector3.down * .25f;
+            // Close to a bench the usual places are inside the furniture: then beside the learner at eye level, not in the middle of the view.
+            foreach (var (front, side, lift) in new[] { (ahead, aside, -.25f), (.5f, Mathf.Max(aside, .6f), 0f), (.3f, Mathf.Max(aside, .6f), .1f) })
             foreach (var sign in new[] { 1f, -1f })
             {
-                var spot = Inside(eye + forward * ahead + right * (aside * sign) + below);
+                var spot = Inside(eye + forward * front + right * (side * sign) + Vector3.up * lift);
                 if (!Physics.CheckSphere(spot, Radius, Obstacles, QueryTriggerInteraction.Ignore)
                     && !Physics.Linecast(eye, spot, Obstacles, QueryTriggerInteraction.Ignore)) return spot;
             }
