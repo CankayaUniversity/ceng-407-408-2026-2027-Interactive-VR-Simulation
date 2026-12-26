@@ -544,6 +544,9 @@ static partial class Program
         {
             Check(PikoSpeech.PointWords("Infusion pump", "Set the rate.") == "Infusion pump. Set the rate.");
             Check(PikoSpeech.PointWords("Ready?", "Go.") == "Ready? Go.");
+            Check(PikoSpeech.TurkishVoiceText("Infusion pump. Hasta monitörü.") == "İnfüzyon pompası. Hasta monitörü.");
+            Check(PikoSpeech.TurkishVoiceText("PATIENT MONITOR, nurse call, SpO2.") == "Hasta monitörü, Hemşire çağrı düğmesi, Oksijen satürasyonu.");
+            Check(PikoSpeech.TurkishVoiceText("IVR, VR2, patient monitors.") == "IVR, VR2, patient monitors.");
             Check(PikoSpeech.PointWords("", "Only words") == "Only words");
             Check(PikoSpeech.ForVoice("**Bold** and [a link](http://x) \n- item") == "Bold and a link item");
             Check(PikoSpeech.ForBubble("Bu **Hemşirelik Beceri Odası**'dır.\n\n- Monitör\n# Başlık") == "Bu Hemşirelik Beceri Odası'dır.\n\n• Monitör\nBaşlık");

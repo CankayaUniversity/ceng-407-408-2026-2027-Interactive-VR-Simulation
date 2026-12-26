@@ -133,6 +133,7 @@ namespace WorkplaceStudio.Desktop
             var exe = PiperExe; var model = PiperModel(language);
             if (exe == null || model == null) throw new InvalidOperationException("The free local voice is not installed.");
             var server = PiperServer.For(exe, model);
+            if (language == PikoLanguage.Turkish) text = PikoSpeech.TurkishVoiceText(text);
             return await server.Say(text, token).ConfigureAwait(false);
         }
 

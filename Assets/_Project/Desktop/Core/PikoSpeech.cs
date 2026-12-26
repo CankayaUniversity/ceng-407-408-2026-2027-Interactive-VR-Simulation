@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -15,7 +16,7 @@ namespace WorkplaceStudio.Core
         public static readonly string[] Models = { "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts" };
         public const string Voice = "Achird";
         // Changes when the speaking style does, so lines kept from the old style are not reused.
-        public const string StyleVersion = "2";
+        public const string StyleVersion = "3";
         public const int SampleRate = 24000;
         // A spoken sentence costs a few seconds and some quota: long answers are cut at a sentence end.
         public const int MaxSpokenCharacters = 600;
@@ -57,6 +58,36 @@ namespace WorkplaceStudio.Core
 
         public static bool LooksTurkish(string text) => !string.IsNullOrEmpty(text) && text.IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) >= 0;
 
+        // Keep the original labels in cards and chat. Only the Turkish voice gets these spoken equivalents.
+        static readonly Dictionary<string, string> TurkishTerms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Nursing Skills Room"] = "Hemşirelik beceri odası",
+            ["Bed controls"] = "Yatak kumandası",
+            ["Adjustable patient bed"] = "Ayarlanabilir hasta yatağı",
+            ["Patient monitor"] = "Hasta monitörü",
+            ["Infusion pump"] = "İnfüzyon pompası",
+            ["Nurse call"] = "Hemşire çağrı düğmesi",
+            ["Oxygen flowmeter"] = "Oksijen akış ölçeri",
+            ["Waste containers"] = "Atık kutuları",
+            ["Blood pressure monitor"] = "Tansiyon aleti",
+            ["Hand-rub dispenser"] = "El antiseptiği dağıtıcısı",
+            ["SpO2"] = "Oksijen satürasyonu",
+            ["ECG"] = "EKG",
+            ["IV"] = "İ ve",
+            ["VR"] = "Sanal gerçeklik",
+            ["hotspot"] = "Bilgi noktası"
+        };
+
+        static readonly Regex TurkishTermPattern = new Regex(
+            @"(?<![\p{L}\p{N}])(?:" + string.Join("|", TurkishTerms.Keys.Select(Regex.Escape)) + @")(?![\p{L}\p{N}])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public static string TurkishVoiceText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            return TurkishTermPattern.Replace(text, match => TurkishTerms[match.Value]);
+        }
+
         // generateContent with the learner's recording: only the words come back.
         public static string BuildTranscribeJson(byte[] wav)
         {
@@ -97,7 +128,7 @@ namespace WorkplaceStudio.Core
                     ["content"] = new JArray(new JObject
                     {
                         ["type"] = "text",
-                        ["text"] = text,
+                        ["text"] = turkish ? TurkishVoiceText(text) : text,
                         ["annotations"] = new JArray(new JObject { ["type"] = "speech_metadata", ["style"] = style })
                     })
                 }),
