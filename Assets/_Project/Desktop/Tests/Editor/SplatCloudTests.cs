@@ -19,6 +19,15 @@ namespace WorkplaceStudio.Tests
             if (Application.isPlaying) yield return new ExitPlayMode();
         }
 
+        // A captured room is thousands of faint splats on top of each other. In a 32-bit colour target every blend rounds,
+        // blue most of all, and the errors add up to a dark, yellow room.
+        [Test] public void AppBlendsInSixtyFourBitColour()
+        {
+            var pipeline = new UnityEditor.SerializedObject(Resources.Load<UnityEngine.Rendering.RenderPipelineAsset>("DesktopPipeline"));
+            Assert.That(pipeline.FindProperty("m_SupportsHDR").boolValue, Is.True);
+            Assert.That(pipeline.FindProperty("m_HDRColorBufferPrecision").intValue, Is.EqualTo(1)); // HDRColorBufferPrecision._64Bits
+        }
+
         [UnityTest] public IEnumerator SplatInFrontHidesSplatBehind()
         {
             yield return new EnterPlayMode();
