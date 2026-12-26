@@ -11,7 +11,8 @@ project to the Studio projects folder. Callers: `../app.py`, `../cli.py`, `../we
 ## Interface
 - `__init__.py`: `ROOT` = the `ai-scene-generator` folder. Importing the package sets `HF_HOME` (`paths.models_dir() / "hf"`),
   `HF_HUB_DISABLE_TELEMETRY`, `GRADIO_ANALYTICS_ENABLED`, `OLLAMA_MODELS` (`paths.models_dir() / "ollama"`), and
-  `OLLAMA_HOST` (setdefault). Import it before transformers/gradio.
+  `OLLAMA_HOST` (setdefault). Import it before transformers/gradio. `load_model(load, name, log=print, **options)` calls a
+  `from_pretrained` with the copy on this computer (no network), and downloads the model only when there is none.
 - `pipeline.py`
   - Uses `paths.engine_dir("scenes")` (`<ws>/engine/scenes`, else `ROOT/output`) and `paths.studio_projects()`
     (`WORKPLACE_STUDIO_PROJECTS`, else `<ws>/studio/Projects`, else `%LOCALAPPDATA%/Cengaverler/WorkplaceStudio/Projects`).
@@ -78,7 +79,7 @@ File-system writes (`ROOT` = `ai-scene-generator/`; `<scenes>` = `paths.engine_d
 - WRITE: `photo2scene/pipeline.py:142` | `project.json` copy | `<studio_projects>/<env_id>/project.json`
 - WRITE: `photo2scene/mesh.py:202-205` | binary GLB 2.0 | caller path (`pipeline.py` passes `scene.tmp.glb`)
 - WRITE: `photo2scene/lowpoly.py:1242-1245` | binary GLB 2.0, overwrite, no mkdir | caller path (`pipeline.py` passes `scene.tmp.glb`)
-- Model cache (download on a cache miss): `depth.py:22-23` `from_pretrained("depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-Base-hf")` and `imagegen.py:18` `from_pretrained("stabilityai/sdxl-turbo", variant="fp16")` | `paths.models_dir() / "hf"` (`HF_HOME` set at `__init__.py:14`). `__init__.py` does not set `HF_HUB_OFFLINE`; the `.cmd` launchers and `web/engine.py:37` do.
+- Model cache (download on a cache miss, through `load_model`): `depth.py` `from_pretrained("depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-Base-hf")` and `imagegen.py` `from_pretrained("stabilityai/sdxl-turbo", variant="fp16")` | `paths.models_dir() / "hf"` (`HF_HOME` set at `__init__.py:14`). Nothing sets `HF_HUB_OFFLINE`: it would stop the first download.
 - No writes in `cockpit.py`, `depth.py`, `pano.py`, `vlm.py`, `textscene.py`, `imagegen.py` (in-memory JPEG buffers only).
 
 Other side effects:

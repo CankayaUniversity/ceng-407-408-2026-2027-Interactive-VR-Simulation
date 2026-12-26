@@ -203,6 +203,7 @@ The December 2026 release was checked with **222 desktop core checks and about 1
 
 - CENG 407 Literature and Technology Review, 15 November 2026. [PDF](docs/LITERATURE_AND_TECHNOLOGY_REVIEW.pdf) · [Markdown](docs/LITERATURE_AND_TECHNOLOGY_REVIEW.md)
 - Unity desktop implementation and earlier web editor. [Desktop source](Assets/_Project/Desktop) · [Architecture](docs/DESKTOP_ARCHITECTURE.md) · [Web editor](web-editor)
+- Saved scenes, with the rooms captured from video, and how to open them. [Scenes](scenes/README.md)
 - Sample model attributions and licences. [Nursing room sources](desktop-content/nursing-room/SOURCES.md) · [Charité asset notes](web-editor/public/environments/HOSPITAL_ASSET_NOTES.md) · [Cockpit asset notes](web-editor/public/environments/cockpit/ASSET_NOTES.md)
 - Earlier desktop milestones. [Desktop migration](docs/CHANGES_UNITY_DESKTOP.md) · [Initial Windows checks](docs/DESKTOP_VALIDATION_2026_11_02.md) · [Hospital floor checks](docs/DESKTOP_VALIDATION_2026_11_14.md) · [Nursing room checks](docs/NURSING_ROOM_VALIDATION_2026_11_14.md)
 - WISP mascot models, five animations, and Blender sources. [Preview and usage guide](Assets/_Project/Art/Models/Wisp/README.md)

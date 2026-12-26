@@ -1,0 +1,624 @@
+{
+  "formatVersion": 1,
+  "id": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+  "title": "Öğrenci Odası: Çalışma ve Uyku Alanı",
+  "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+  "modelFile": "assets/1abd4ea1bbee6dad0255649968dae44dcf20bc32ce9f85a385f6d6fb627a13c9.glb",
+  "modelSha256": "1abd4ea1bbee6dad0255649968dae44dcf20bc32ce9f85a385f6d6fb627a13c9",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      -0.15,
+      1.55,
+      1.9
+    ],
+    "target": [
+      0.05,
+      0.95,
+      -1.5
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+    "modelUrl": "assets/1abd4ea1bbee6dad0255649968dae44dcf20bc32ce9f85a385f6d6fb627a13c9.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.15,
+            1.55,
+            1.9
+          ],
+          "target": [
+            0.05,
+            0.95,
+            -1.5
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Çalışma Masası ve Monitörler",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.25,
+            1.5,
+            0.2
+          ],
+          "target": [
+            0.35,
+            0.77,
+            -1.7
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Masaüstü Bilgisayar Kasası",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.55,
+            1.4,
+            -0.2
+          ],
+          "target": [
+            1.3,
+            0.85,
+            -1.68
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Ofis Sandalyesi",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.5,
+            0.9
+          ],
+          "target": [
+            0.35,
+            0.9,
+            -0.8
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Uzatma Prizi ve Şarj Cihazları",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.3,
+            1.6,
+            -0.5
+          ],
+          "target": [
+            -0.52,
+            1.07,
+            -1.92
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Gitar ve Amfi Köşesi",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5,
+            1.4,
+            -0.3
+          ],
+          "target": [
+            -1.2,
+            0.6,
+            -1.92
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Kitaplık",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.2,
+            1.5,
+            -0.5
+          ],
+          "target": [
+            -1.42,
+            1.0,
+            -0.85
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Lacivert Dolap",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.4,
+            1.5,
+            0.4
+          ],
+          "target": [
+            -1.25,
+            0.9,
+            -0.2
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Yatak",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.6,
+            1.6
+          ],
+          "target": [
+            -1.0,
+            0.56,
+            0.8
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Pencere",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.6,
+            0.4
+          ],
+          "target": [
+            1.85,
+            1.6,
+            -0.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Kalorifer Peteği",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.3,
+            0.9
+          ],
+          "target": [
+            1.64,
+            0.5,
+            -0.0
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-11",
+        "title": "Yerdeki Eşyalar",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 11,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.5,
+            1.5
+          ],
+          "target": [
+            0.98,
+            0.03,
+            0.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-12",
+        "title": "Tavan Lambası",
+        "environmentId": "ai-ogrenci-odasi-calisma-ve-uyku-alani-atolye-40d1ab",
+        "parentZoneId": "overview",
+        "order": 12,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.6,
+            1.5
+          ],
+          "target": [
+            0.1,
+            2.55,
+            -0.25
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Çalışma Masası ve Monitörler",
+        "description": "İki monitörlü çalışma masası. Monitörün üst kenarı göz hizasında, ekran yaklaşık bir kol boyu uzakta olmalı; her 20 dakikada bir uzağa bakın.",
+        "zoneId": "area-1",
+        "position": [
+          0.35,
+          0.77,
+          -1.7
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "Klavye ve Fare",
+        "description": "Bilekler düz ve dirsekler 90 derece kalacak şekilde masaya yakın yerleştirin.",
+        "zoneId": "area-1",
+        "position": [
+          0.25,
+          0.79,
+          -1.72
+        ]
+      },
+      {
+        "id": "hotspot-1-2",
+        "title": "Monitörler",
+        "description": "Ekran parlaklığını oda ışığına uygun ayarlayın; karanlıkta çalışmak göz yorgunluğu yapar.",
+        "zoneId": "area-1",
+        "position": [
+          0.05,
+          1.06,
+          -1.98
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Masaüstü Bilgisayar Kasası",
+        "description": "Ceviz sehpa üzerinde RGB fanlı bilgisayar kasası. Hava girişleri duvara ya da eşyalara dayanmamalı, toz düzenli temizlenmeli.",
+        "zoneId": "area-2",
+        "position": [
+          1.3,
+          0.85,
+          -1.68
+        ]
+      },
+      {
+        "id": "hotspot-2-1",
+        "title": "Ön Fanlar",
+        "description": "Fanlar soğuk havayı içeri çeker; önünü kapatmak aşırı ısınmaya yol açar.",
+        "zoneId": "area-2",
+        "position": [
+          1.3,
+          0.8,
+          -1.67
+        ]
+      },
+      {
+        "id": "hotspot-2-2",
+        "title": "Güç Kablosu",
+        "description": "Kablo yerde ezilmeyecek ve takılmayacak şekilde duvar boyunca yönlendirilmeli.",
+        "zoneId": "area-2",
+        "position": [
+          1.0,
+          0.02,
+          -2.05
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Ofis Sandalyesi",
+        "description": "Arkalığında yeşil mont asılı fileli ofis sandalyesi. Ağır giysiler sandalyeyi devirebilir; montu askıya asın ve oturma yüksekliğini ayarlayın.",
+        "zoneId": "area-3",
+        "position": [
+          0.35,
+          0.9,
+          -0.8
+        ]
+      },
+      {
+        "id": "hotspot-3-1",
+        "title": "Tekerlekli Ayak",
+        "description": "Beş kollu ayak dengeyi sağlar; sandalyeye ayakta basmayın.",
+        "zoneId": "area-3",
+        "position": [
+          0.35,
+          0.08,
+          -1.08
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Uzatma Prizi ve Şarj Cihazları",
+        "description": "Dolabın üstünde çoklu priz ve şarj aletleri. Prizleri zincirleme bağlamayın ve aşırı yüklemeyin; ısınan priz hemen çıkarılmalı.",
+        "zoneId": "area-4",
+        "position": [
+          -0.52,
+          1.07,
+          -1.92
+        ]
+      },
+      {
+        "id": "hotspot-4-1",
+        "title": "Duvar Prizi",
+        "description": "Fişler tam oturmalı; gevşek fiş kıvılcım ve yangın riski taşır.",
+        "zoneId": "area-4",
+        "position": [
+          -0.85,
+          0.3,
+          -2.19
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Gitar ve Amfi Köşesi",
+        "description": "Stand üzerindeki elektro gitar ve amfi. Yerdeki enstrüman kablosu takılmaya neden olur; çalmadığınızda kabloyu toplayın.",
+        "zoneId": "area-5",
+        "position": [
+          -1.2,
+          0.6,
+          -1.92
+        ]
+      },
+      {
+        "id": "hotspot-5-1",
+        "title": "Amfi",
+        "description": "Ses seviyesini düşük tutun; uzun süre yüksek ses işitmeye zarar verir.",
+        "zoneId": "area-5",
+        "position": [
+          -0.87,
+          0.3,
+          -1.8
+        ]
+      },
+      {
+        "id": "hotspot-5-2",
+        "title": "Kask",
+        "description": "Kask yere değil rafa konmalı; düşen kask iç köpüğünü kaybedebilir.",
+        "zoneId": "area-5",
+        "position": [
+          -1.6,
+          0.25,
+          -1.98
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Kitaplık",
+        "description": "Huş renkli açık kitaplık. Uzun mobilyalar duvara sabitlenmeli; ağır eşyalar alt raflara konulmalı.",
+        "zoneId": "area-6",
+        "position": [
+          -1.42,
+          1.0,
+          -0.85
+        ]
+      },
+      {
+        "id": "hotspot-6-1",
+        "title": "Üst Raf",
+        "description": "En üstteki klavye ve kutular düşebilir; yukarıya hafif eşya koyun.",
+        "zoneId": "area-6",
+        "position": [
+          -1.58,
+          1.97,
+          -0.85
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Lacivert Dolap",
+        "description": "Açık mavi kapaklı lacivert dolap. Üstündeki kağıtlar ve kırmızı klasörlük dağınıklık yaratır; dolap kapağı açıkken önünden geçmeyin.",
+        "zoneId": "area-7",
+        "position": [
+          -1.25,
+          0.9,
+          -0.2
+        ]
+      },
+      {
+        "id": "hotspot-7-1",
+        "title": "Klasörlük",
+        "description": "Evrakları klasörlükte toplamak masayı rahatlatır.",
+        "zoneId": "area-7",
+        "position": [
+          -1.5,
+          1.7,
+          -0.2
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Yatak",
+        "description": "Turkuaz çarşaflı tek kişilik yatak. Yatağın yanındaki yer boş tutulmalı; gece kalkarken terlik ve eşyalara takılmayın.",
+        "zoneId": "area-8",
+        "position": [
+          -1.0,
+          0.56,
+          0.8
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Pencere",
+        "description": "Çift camlı PVC pencere ve Roma stor perde. Havalandırma için günde birkaç kez açın; açıkken önüne eğilmeyin.",
+        "zoneId": "area-9",
+        "position": [
+          1.85,
+          1.6,
+          -0.15
+        ]
+      },
+      {
+        "id": "hotspot-9-1",
+        "title": "Pencere Kolu",
+        "description": "Kol yukarı çevrilince vasistas açılır; çocuklar için kilitli tutun.",
+        "zoneId": "area-9",
+        "position": [
+          1.84,
+          1.52,
+          -0.13
+        ]
+      },
+      {
+        "id": "hotspot-9-2",
+        "title": "Stor Perde",
+        "description": "Perde ipleri çocuklar için boğulma riski taşır; yukarıda toplayın.",
+        "zoneId": "area-9",
+        "position": [
+          1.65,
+          2.35,
+          -0.15
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Kalorifer Peteği",
+        "description": "Pencere altındaki panel petek. Yüzeyi sıcak olur; üstüne çamaşır veya kağıt koymayın, önünü kapatmayın.",
+        "zoneId": "area-10",
+        "position": [
+          1.64,
+          0.5,
+          -0.0
+        ]
+      },
+      {
+        "id": "hotspot-10-1",
+        "title": "Termostatik Vana",
+        "description": "Oda sıcaklığını vanadan ayarlayın; tamamen kapatmak donma riski yaratabilir.",
+        "zoneId": "area-10",
+        "position": [
+          1.66,
+          0.25,
+          -0.68
+        ]
+      },
+      {
+        "id": "hotspot-11",
+        "title": "Yerdeki Eşyalar",
+        "description": "Halının üzerinde dizüstü bilgisayar, şarj aleti ve poşet. Yerdeki eşyalar takılıp düşmeye yol açar; dizüstünü masada şarj edin.",
+        "zoneId": "area-11",
+        "position": [
+          0.98,
+          0.03,
+          0.15
+        ]
+      },
+      {
+        "id": "hotspot-11-1",
+        "title": "Şarj Aleti",
+        "description": "Halı üzerinde şarj olan cihaz ısınabilir; sert ve düz bir yüzey tercih edin.",
+        "zoneId": "area-11",
+        "position": [
+          1.2,
+          0.03,
+          0.37
+        ]
+      },
+      {
+        "id": "hotspot-11-2",
+        "title": "Sırt Çantası",
+        "description": "Çanta geçiş yolunda bırakılmamalı.",
+        "zoneId": "area-11",
+        "position": [
+          1.38,
+          0.3,
+          0.95
+        ]
+      },
+      {
+        "id": "hotspot-12",
+        "title": "Tavan Lambası",
+        "description": "Soğuk beyaz LED tavan armatürü, odanın ana ışığı. Ampul değiştirmeden önce sigortayı kapatın ve sağlam bir merdiven kullanın.",
+        "zoneId": "area-12",
+        "position": [
+          0.1,
+          2.55,
+          -0.25
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Claude + Blender 5.2 (prosedürel, medium-poly)",
+    "sourceUrl": "",
+    "license": "Proje ekibi, CC0 benzeri iç kullanım",
+    "licenseUrl": ""
+  }
+}

@@ -1,0 +1,363 @@
+{
+  "formatVersion": 1,
+  "id": "ai-oturma-odasi-ai-2af1a2",
+  "title": "Oturma Odası (AI)",
+  "environmentId": "ai-oturma-odasi-ai-2af1a2",
+  "modelFile": "assets/1a912ced8d176a052e1ce88fc983346263a15b7eeb166892f665300a3d5d15f1.glb",
+  "modelSha256": "1a912ced8d176a052e1ce88fc983346263a15b7eeb166892f665300a3d5d15f1",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      3.1279,
+      1.7,
+      -2.9208
+    ],
+    "target": [
+      0.0,
+      0.9,
+      0.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-oturma-odasi-ai-2af1a2",
+    "modelUrl": "assets/1a912ced8d176a052e1ce88fc983346263a15b7eeb166892f665300a3d5d15f1.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.1279,
+            1.7,
+            -2.9208
+          ],
+          "target": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Televizyon",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5213,
+            1.6,
+            0.6338
+          ],
+          "target": [
+            -3.0213,
+            1.2,
+            0.6338
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Lambader",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.6013,
+            1.6,
+            1.2016
+          ],
+          "target": [
+            -3.3213,
+            1.2,
+            1.2016
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Kanepe",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.4633,
+            1.6,
+            -2.2472
+          ],
+          "target": [
+            -1.3367,
+            0.95,
+            -2.2472
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Orta Sehpa",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.8308,
+            1.6,
+            -0.2285
+          ],
+          "target": [
+            -0.7143,
+            0.53,
+            -0.2285
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Kitaplık",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -3.2779,
+            1.6,
+            -3.0708
+          ],
+          "target": [
+            -3.3829,
+            1.2,
+            -0.7566
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Saksı Bitkisi",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.9329,
+            1.6,
+            -1.9172
+          ],
+          "target": [
+            -2.9329,
+            0.8239,
+            -0.1672
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Pencere",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.1187,
+            1.6,
+            1.1467
+          ],
+          "target": [
+            -3.5779,
+            1.2,
+            1.1467
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Halı",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.0721,
+            1.6,
+            0.2841
+          ],
+          "target": [
+            -2.4279,
+            0.165,
+            0.2841
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Duvar Rafı",
+        "environmentId": "ai-oturma-odasi-ai-2af1a2",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.6456,
+            1.6,
+            0.2758
+          ],
+          "target": [
+            -2.6456,
+            1.2,
+            3.1758
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Televizyon",
+        "description": "Televizyon, video, film veya içerik izleme için düz ekran bir gösterim cihazıdır.",
+        "zoneId": "area-1",
+        "position": [
+          -3.0213,
+          1.2,
+          0.6338
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Lambader",
+        "description": "Işık, odanın ışığını sağlamak için standing ışık aydınlatma aletidir.",
+        "zoneId": "area-2",
+        "position": [
+          -3.3213,
+          1.95,
+          1.2016
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Kanepe",
+        "description": "Koltuk, odada rahatlamaya ve sosyalizm için kullanılır.",
+        "zoneId": "area-3",
+        "position": [
+          -1.3367,
+          0.95,
+          -2.2472
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Orta Sehpa",
+        "description": "Kahve masası, içecek ve yiyeceklerin üzerindeki düşük bir meydan okuyucu aletidir.",
+        "zoneId": "area-4",
+        "position": [
+          -0.7143,
+          0.53,
+          -0.2285
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Kitaplık",
+        "description": "Kitaplık, odada kitap ve dekoratif eşyaları göstermek için kullanılır.",
+        "zoneId": "area-5",
+        "position": [
+          -3.3829,
+          2.1335,
+          -0.7566
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Saksı Bitkisi",
+        "description": "Bitki potası, bitkileri içme veya dış mekanlarda yetiştirme için kullanılan bir konteynerdir.",
+        "zoneId": "area-6",
+        "position": [
+          -2.9329,
+          0.8239,
+          -0.1672
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Pencere",
+        "description": "Açık tavan, odanın doğal ışığını alır ve dışarıdan bir görünüm sağlar.",
+        "zoneId": "area-7",
+        "position": [
+          -3.5779,
+          1.6,
+          1.1467
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Halı",
+        "description": "Yastık, odanın suya ve nemlere maruz kalmadan korunmasını sağlar ve sıcaklığı ekler.",
+        "zoneId": "area-8",
+        "position": [
+          -2.4279,
+          0.165,
+          0.2841
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Duvar Rafı",
+        "description": "Kaplama, odada bir şeyi göstermek için yatay veya dikey bir depolama aletidir.",
+        "zoneId": "area-9",
+        "position": [
+          -2.6456,
+          2.35,
+          3.1758
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

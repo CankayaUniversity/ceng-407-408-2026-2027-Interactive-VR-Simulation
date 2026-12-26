@@ -16,3 +16,15 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 os.environ.setdefault("OLLAMA_MODELS", str(_models / "ollama"))
 os.environ.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
+
+
+def load_model(load, name, log=print, **options):
+    """Load with `load` (a from_pretrained): the copy on this computer without asking the network, else download it once."""
+    try:
+        return load(name, local_files_only=True, **options)
+    except OSError:
+        log(f"Downloading the model {name}. This happens only once...")
+    try:
+        return load(name, **options)
+    except OSError as exc:
+        raise RuntimeError(f"The model {name} could not be downloaded. Check the internet connection and start again.") from exc

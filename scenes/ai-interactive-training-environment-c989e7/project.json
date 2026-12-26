@@ -1,0 +1,267 @@
+{
+  "formatVersion": 1,
+  "id": "ai-interactive-training-environment-c989e7",
+  "title": "Interactive Training Environment",
+  "environmentId": "ai-interactive-training-environment-c989e7",
+  "modelFile": "assets/3c56da28d245a95256ae0d5ef90009fd8f0fcf7379709986eac35a56a4cf9422.glb",
+  "modelSha256": "3c56da28d245a95256ae0d5ef90009fd8f0fcf7379709986eac35a56a4cf9422",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      0.0,
+      1.5562,
+      0.0
+    ],
+    "target": [
+      0.1547,
+      1.5562,
+      -1.994
+    ],
+    "fovDegrees": 80.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-interactive-training-environment-c989e7",
+    "modelUrl": "assets/3c56da28d245a95256ae0d5ef90009fd8f0fcf7379709986eac35a56a4cf9422.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.5562,
+            0.0
+          ],
+          "target": [
+            0.1547,
+            1.5562,
+            -1.994
+          ],
+          "fovDegrees": 80.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Interactive Mirror",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.0799,
+            1.9321,
+            0.0507
+          ],
+          "target": [
+            -0.7554,
+            1.6821,
+            0.4794
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Tall Lamp",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.1463,
+            2.0355,
+            -0.0243
+          ],
+          "target": [
+            -0.9355,
+            1.7855,
+            -0.1551
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Koltuk",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0255,
+            1.2,
+            0.0075
+          ],
+          "target": [
+            0.7931,
+            0.541,
+            0.233
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Küçük Tıbbi Makine",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.0159,
+            1.2,
+            -0.0692
+          ],
+          "target": [
+            0.1628,
+            0.4612,
+            0.7106
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Elektrikli Tıbbi Makine",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.142,
+            1.2,
+            0.2054
+          ],
+          "target": [
+            -0.5969,
+            0.7156,
+            0.8635
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Kamera",
+        "environmentId": "ai-interactive-training-environment-c989e7",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.6683,
+            1.8978,
+            0.3731
+          ],
+          "target": [
+            1.3817,
+            1.6478,
+            0.7715
+          ],
+          "fovDegrees": 60.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Interactive Mirror",
+        "description": "A large mirror with interactive features for training purposes.",
+        "zoneId": "area-1",
+        "position": [
+          -0.7554,
+          1.6821,
+          0.4794
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Tall Lamp",
+        "description": "A tall lamp providing focused lighting for detailed work.",
+        "zoneId": "area-2",
+        "position": [
+          -0.9355,
+          1.7855,
+          -0.1551
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Koltuk",
+        "description": "Ofis odasında koltuk, ofis çalışanlarının çalışma sırasında oturup çalışmasını sağlar.",
+        "zoneId": "area-3",
+        "position": [
+          0.7931,
+          0.541,
+          0.233
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Küçük Tıbbi Makine",
+        "description": "Küçük tıbbi makine, küçük miktarda hastalıkların tedavisinde kullanılan bir cihazdır.",
+        "zoneId": "area-4",
+        "position": [
+          0.1628,
+          0.4612,
+          0.7106
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Elektrikli Tıbbi Makine",
+        "description": "Elektrikli tıbbi makine, hastalıkların tedavisinde kullanılan bir cihazdır.",
+        "zoneId": "area-5",
+        "position": [
+          -0.5969,
+          0.7156,
+          0.8635
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Kamera",
+        "description": "Ofis odasında masa üstü kamera, ofis çalışanlarının bir arada çalışırken iletişim kurmalarını sağlar.",
+        "zoneId": "area-6",
+        "position": [
+          1.3817,
+          1.6478,
+          0.7715
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

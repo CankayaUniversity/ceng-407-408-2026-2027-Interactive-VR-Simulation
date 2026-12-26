@@ -1,0 +1,494 @@
+{
+  "formatVersion": 1,
+  "id": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+  "title": "Pist 27: Kalkış Öncesi Kokpit · v2",
+  "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+  "modelFile": "assets/6fd18ddd016e4321eb9c62fe6ddc05fc76eabae15cbc31a782dd6cef5202478b.glb",
+  "modelSha256": "6fd18ddd016e4321eb9c62fe6ddc05fc76eabae15cbc31a782dd6cef5202478b",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      0.0,
+      1.3,
+      1.1
+    ],
+    "target": [
+      0.0,
+      0.8,
+      -0.6
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+    "modelUrl": "assets/6fd18ddd016e4321eb9c62fe6ddc05fc76eabae15cbc31a782dd6cef5202478b.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.3,
+            1.1
+          ],
+          "target": [
+            0.0,
+            0.8,
+            -0.6
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Master şalteri",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2,
+            1.25,
+            0.95
+          ],
+          "target": [
+            -0.378,
+            0.67,
+            -0.535
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Yakıt seçici",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.38,
+            0.9
+          ],
+          "target": [
+            0.0,
+            0.11,
+            -0.05
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Karışım (mixture)",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.1,
+            1.25,
+            0.95
+          ],
+          "target": [
+            0.058,
+            0.662,
+            -0.495
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Marş / manyeto anahtarı",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.25,
+            1.25,
+            0.95
+          ],
+          "target": [
+            -0.433,
+            0.67,
+            -0.53
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Flap şalteri",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.25,
+            1.25,
+            0.95
+          ],
+          "target": [
+            0.137,
+            0.664,
+            -0.52
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Park freni",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.15,
+            1.3,
+            0.9
+          ],
+          "target": [
+            -0.255,
+            0.57,
+            -0.5
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Gaz (throttle)",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.25,
+            0.95
+          ],
+          "target": [
+            0.0,
+            0.672,
+            -0.48
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Hava hızı göstergesi",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2,
+            1.3,
+            0.95
+          ],
+          "target": [
+            -0.314,
+            0.92,
+            -0.535
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Lövye (yoke)",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.15,
+            1.3,
+            1.0
+          ],
+          "target": [
+            -0.238,
+            0.77,
+            -0.355
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Trim tekerleği",
+        "environmentId": "ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1-v2",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.1,
+            1.38,
+            0.9
+          ],
+          "target": [
+            -0.035,
+            0.33,
+            -0.25
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Master şalteri",
+        "description": "BAT ve ALT yarılarından oluşan kırmızı ana elektrik şalteri. Kalkıştan önce iki yarı da AÇIK olmalı; ampermetre şarj göstermeli, düşük voltaj ışığı sönük olmalı.",
+        "zoneId": "area-1",
+        "position": [
+          -0.378,
+          0.67,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "BAT (akü)",
+        "description": "Sol, geniş yarı. Aküyü elektrik barasına bağlar.",
+        "zoneId": "area-1",
+        "position": [
+          -0.386,
+          0.67,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-1-2",
+        "title": "ALT (alternatör)",
+        "description": "Sağ yarı. Alternatörü devreye alır; kalkışta AÇIK kalmalı.",
+        "zoneId": "area-1",
+        "position": [
+          -0.371,
+          0.67,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Yakıt seçici",
+        "description": "İki koltuk arasındaki zemindeki kırmızı kollu yakıt seçici. Kalkıştan önce BOTH (her iki depo) konumunda olmalı; asla OFF'ta kalkış yapılmaz.",
+        "zoneId": "area-2",
+        "position": [
+          0.0,
+          0.11,
+          -0.05
+        ]
+      },
+      {
+        "id": "hotspot-2-1",
+        "title": "BOTH işareti",
+        "description": "Kol ileriyi gösterdiğinde iki kanat deposundan birden yakıt gelir.",
+        "zoneId": "area-2",
+        "position": [
+          0.0,
+          0.1,
+          -0.065
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Karışım (mixture)",
+        "description": "Kırmızı tırtıllı düğme, motora giden yakıt-hava oranını ayarlar. Kalkış için TAM ZENGİN (sonuna kadar içeride) olmalı; yalnızca yüksek meydanlarda POH'a göre fakirleştirilir.",
+        "zoneId": "area-3",
+        "position": [
+          0.058,
+          0.662,
+          -0.495
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Marş / manyeto anahtarı",
+        "description": "OFF-R-L-BOTH-START konumlu anahtar. Kalkışta BOTH konumunda olmalı; motor denemesinde 1800 RPM'de sol ve sağ manyeto ayrı ayrı kontrol edilir.",
+        "zoneId": "area-4",
+        "position": [
+          -0.433,
+          0.67,
+          -0.53
+        ]
+      },
+      {
+        "id": "hotspot-4-1",
+        "title": "Anahtarlık etiketi",
+        "description": "Anahtarın kolay bulunması için turuncu etiket; uçuşta sarkıp başka kumandaya takılmamalı.",
+        "zoneId": "area-4",
+        "position": [
+          -0.433,
+          0.625,
+          -0.51
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Flap şalteri",
+        "description": "Beyaz kanat profilli kol ve 0-10-20-30 gösterge şeridi. Kalkış için POH'a göre 0° veya 10° seçilir; flap konumu dışarıdan kanada bakılarak da doğrulanır.",
+        "zoneId": "area-5",
+        "position": [
+          0.137,
+          0.664,
+          -0.52
+        ]
+      },
+      {
+        "id": "hotspot-5-1",
+        "title": "Flap göstergesi",
+        "description": "Kolun yanındaki şerit seçilen flap açısını gösterir.",
+        "zoneId": "area-5",
+        "position": [
+          0.155,
+          0.662,
+          -0.548
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Park freni",
+        "description": "Panelin altındaki beyaz T kol. Motor denemesi sırasında çekili tutulur; pistte kalkış koşusuna başlamadan önce mutlaka içeri itilip bırakılmalıdır.",
+        "zoneId": "area-6",
+        "position": [
+          -0.255,
+          0.57,
+          -0.5
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Gaz (throttle)",
+        "description": "Merkezdeki siyah büyük düğme motor gücünü ayarlar. Kalkışta yumuşakça tam güce itilir; RPM ve yağ basıncı yeşil bölgede olmalı, sürtünme kilidi ayarlanmalıdır.",
+        "zoneId": "area-7",
+        "position": [
+          0.0,
+          0.672,
+          -0.48
+        ]
+      },
+      {
+        "id": "hotspot-7-1",
+        "title": "Karbüratör ısıtma",
+        "description": "Gazın solundaki düğme; kalkıştan önce SOĞUK (içeride) konumda olmalı.",
+        "zoneId": "area-7",
+        "position": [
+          -0.058,
+          0.676,
+          -0.5
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Hava hızı göstergesi",
+        "description": "Altılı panelin sol üstündeki gösterge; beyaz, yeşil ve sarı yaylar hız sınırlarını gösterir. Kalkış koşusunda hızın arttığını doğrulayın ve yaklaşık 55 KIAS'ta burnu kaldırın.",
+        "zoneId": "area-8",
+        "position": [
+          -0.314,
+          0.92,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-8-1",
+        "title": "Yeşil yay",
+        "description": "Normal çalışma hız aralığı.",
+        "zoneId": "area-8",
+        "position": [
+          -0.29,
+          0.9,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-8-2",
+        "title": "Kırmızı çizgi",
+        "description": "Asla aşılmaması gereken hız (VNE).",
+        "zoneId": "area-8",
+        "position": [
+          -0.338,
+          0.93,
+          -0.535
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Lövye (yoke)",
+        "description": "Sol koltuktaki kumanda boynuzu, irtifa dümeni ve kanatçıkları yönetir. Kalkıştan önce tam sağa-sola ve ileri-geri çevrilip kumandaların serbest ve doğru yönde hareket ettiği kontrol edilir.",
+        "zoneId": "area-9",
+        "position": [
+          -0.238,
+          0.77,
+          -0.355
+        ]
+      },
+      {
+        "id": "hotspot-9-1",
+        "title": "Telsiz bas-konuş düğmesi",
+        "description": "Sol tutamağın üstünde; kule ile konuşurken basılı tutulur.",
+        "zoneId": "area-9",
+        "position": [
+          -0.369,
+          0.83,
+          -0.383
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Trim tekerleği",
+        "description": "Orta konsoldaki dikey tekerlek irtifa dümeni trimini ayarlar. Kalkıştan önce gösterge TAKEOFF işaretine getirilmelidir.",
+        "zoneId": "area-10",
+        "position": [
+          -0.035,
+          0.33,
+          -0.25
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Claude + Blender 5.2 (prosedürel, medium-poly)",
+    "sourceUrl": "",
+    "license": "Proje ekibi, CC0 benzeri iç kullanım",
+    "licenseUrl": ""
+  }
+}

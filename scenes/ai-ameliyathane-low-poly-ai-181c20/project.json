@@ -1,0 +1,331 @@
+{
+  "formatVersion": 1,
+  "id": "ai-ameliyathane-low-poly-ai-181c20",
+  "title": "Ameliyathane Low-Poly (AI)",
+  "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+  "modelFile": "assets/84103fe813d3b397148fbc83cfe09bfe1035113bcd9e0ccdaea042e7ca932e58.glb",
+  "modelSha256": "84103fe813d3b397148fbc83cfe09bfe1035113bcd9e0ccdaea042e7ca932e58",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      1.5125,
+      1.7,
+      1.4981
+    ],
+    "target": [
+      0.0,
+      0.9,
+      0.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+    "modelUrl": "assets/84103fe813d3b397148fbc83cfe09bfe1035113bcd9e0ccdaea042e7ca932e58.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.5125,
+            1.7,
+            1.4981
+          ],
+          "target": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Ameliyat Masası",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.6625,
+            1.6,
+            0.0578
+          ],
+          "target": [
+            -0.9675,
+            1.12,
+            0.0578
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Sandalye",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5884,
+            1.6,
+            0.9913
+          ],
+          "target": [
+            -0.5884,
+            0.95,
+            -0.8087
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Monitör",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.6251,
+            1.6,
+            -0.0775
+          ],
+          "target": [
+            0.6251,
+            1.2,
+            1.6225
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Ameliyat Lambası",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.2772,
+            1.6,
+            -0.8519
+          ],
+          "target": [
+            0.2772,
+            1.7,
+            1.1481
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Monitör 2",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.7635,
+            1.6,
+            -0.1818
+          ],
+          "target": [
+            0.7635,
+            1.2,
+            -1.9481
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Monitör 3",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2625,
+            1.6,
+            0.4346
+          ],
+          "target": [
+            -1.9625,
+            1.2,
+            0.4346
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Ameliyat Lambası 2",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.0841,
+            1.6,
+            0.8519
+          ],
+          "target": [
+            -0.0841,
+            1.7,
+            -1.1481
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Anestezi Cihazı",
+        "environmentId": "ai-ameliyathane-low-poly-ai-181c20",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.3325,
+            1.6,
+            -0.4842
+          ],
+          "target": [
+            1.6175,
+            1.2,
+            -0.4842
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Ameliyat Masası",
+        "description": "The table used to support the patient during surgery, ensuring stability and comfort.",
+        "zoneId": "area-1",
+        "position": [
+          -0.9675,
+          1.12,
+          0.0578
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Sandalye",
+        "description": "A comfortable seating arrangement for the patient during procedures or for staff to sit while working.",
+        "zoneId": "area-2",
+        "position": [
+          -0.5884,
+          0.95,
+          -0.8087
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Monitör",
+        "description": "The display device used to monitor patient vital signs and surgical progress.",
+        "zoneId": "area-3",
+        "position": [
+          0.6251,
+          1.2,
+          1.6225
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Ameliyat Lambası",
+        "description": "The light source used to illuminate the surgical area for precision and safety.",
+        "zoneId": "area-4",
+        "position": [
+          0.2772,
+          1.7,
+          1.1481
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Monitör 2",
+        "description": "A display device used to monitor patient vital signs or surgical procedures during an operation.",
+        "zoneId": "area-5",
+        "position": [
+          0.7635,
+          2.0257,
+          -1.9481
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Monitör 3",
+        "description": "Displays surgical images or information for the surgeon during procedures.",
+        "zoneId": "area-6",
+        "position": [
+          -1.9625,
+          2.1908,
+          0.4346
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Ameliyat Lambası 2",
+        "description": "The light source used to illuminate the operating area during surgery, enhancing visibility and safety.",
+        "zoneId": "area-7",
+        "position": [
+          -0.0841,
+          1.7,
+          -1.1481
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Anestezi Cihazı",
+        "description": "An automated device that assists with various medical tasks such as monitoring patient vital signs or administering medications.",
+        "zoneId": "area-8",
+        "position": [
+          1.6175,
+          1.2695,
+          -0.4842
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

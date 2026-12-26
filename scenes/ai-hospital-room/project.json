@@ -1,0 +1,57 @@
+{
+  "formatVersion": 2,
+  "id": "ai-hospital-room",
+  "title": "AI hospital room",
+  "environmentId": "ai-hospital-room",
+  "modelFile": "assets/e12fd76a71fbc710548eee2112d93affad54f64f65a410276a161aa970b509da.glb",
+  "modelSha256": "e12fd76a71fbc710548eee2112d93affad54f64f65a410276a161aa970b509da",
+  "splatFile": "assets/39564eb280f3385912563d0049e9a55ef4fe2551e5ac90c57640c3daef39906b.ply",
+  "splatSha256": "39564eb280f3385912563d0049e9a55ef4fe2551e5ac90c57640c3daef39906b",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      -0.884,
+      1.6,
+      1.53
+    ],
+    "target": [
+      0.53,
+      1.35,
+      0.116
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-hospital-room",
+    "modelUrl": "assets/e12fd76a71fbc710548eee2112d93affad54f64f65a410276a161aa970b509da.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [],
+  "trainings": []
+}

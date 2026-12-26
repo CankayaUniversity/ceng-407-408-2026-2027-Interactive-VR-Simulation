@@ -156,7 +156,7 @@ def build_pano_mesh(image: Image.Image, kind="indoor", grid_w=1024, edge_ratio=N
     log_sum = np.zeros(dirs.shape[:2])
     for k, (yaw, pitch) in enumerate(VIEWS):
         view = Image.fromarray(render_view(pano, yaw, pitch))
-        depth = estimate_depth(view, kind)
+        depth = estimate_depth(view, kind, log)
         dist, w = _sample_view_distance(depth, dirs, yaw, pitch)
         if k > 0:  # align this view's scale to what is already blended
             overlap = (w > 0.05) & (total > 0.05) & (dist > 0)

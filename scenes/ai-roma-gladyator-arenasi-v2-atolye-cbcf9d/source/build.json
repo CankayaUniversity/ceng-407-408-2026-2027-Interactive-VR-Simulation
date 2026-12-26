@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "mode": "atelier",
+  "createdUtc": "2026-12-17T19:25:53.1264339Z",
+  "request": "kum arenanın üstüne bu panteri eklemek istiyorum. ",
+  "photos": [
+    "source/photo.jpg",
+    "source/photo-2.jpg"
+  ],
+  "stages": [
+    {
+      "number": 1,
+      "name": "form",
+      "voice": "Kumun ortasına kara bir gölge çöküyor; panter, terk edilmiş kılıçların arasında sessizce eğiliyor."
+    },
+    {
+      "number": 2,
+      "name": "colour",
+      "voice": "Panterin postu gecenin rengini alıyor; kumun soluk sarısı onun karanlığını daha da derinleştiriyor."
+    },
+    {
+      "number": 3,
+      "name": "material",
+      "voice": "Kara kürkün altında eski beneklerin hayaleti seçiliyor, tıpkı taşlarda silinmeye yüz tutmuş kanlı hatıralar gibi."
+    },
+    {
+      "number": 4,
+      "name": "light",
+      "voice": "Öğle güneşi panterin sırtında mor bir parıltı bırakıyor; gölgesi kılıçların gölgelerine karışıp uzuyor."
+    },
+    {
+      "number": 5,
+      "name": "detail",
+      "voice": "Kumda ardı ardına pati izleri, havada titreyen bıyıklar; kalkmış pençenin ucunda tırnaklar sabırla bekliyor."
+    },
+    {
+      "number": 6,
+      "name": "atmosphere",
+      "voice": "Toz arenanın üstünde asılı kalıyor; panterin gözleri iki küçük kor gibi yanıyor, meşaleler kadar sessiz."
+    },
+    {
+      "number": 7,
+      "name": "camera",
+      "voice": "Kapıdan bakan göz önce kılıçları görür, sonra kumda yürüyen o kara sessizliği; arena artık yalnız değil."
+    }
+  ],
+  "version": 2,
+  "derivedFrom": "ai-roma-gladyator-arenasi-atolye-2319bb",
+  "atelierJob": "cbcf9d56e436"
+}

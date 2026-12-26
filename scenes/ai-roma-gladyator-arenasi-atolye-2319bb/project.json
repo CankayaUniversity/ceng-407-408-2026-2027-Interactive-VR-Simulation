@@ -1,0 +1,657 @@
+{
+  "formatVersion": 1,
+  "id": "ai-roma-gladyator-arenasi-atolye-2319bb",
+  "title": "Roma Gladyatör Arenası",
+  "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+  "modelFile": "assets/bcfd5ee52467b5401e6f3bce8a95079f234b3c1ebee6bfb12e57c8b56bf53901.glb",
+  "modelSha256": "bcfd5ee52467b5401e6f3bce8a95079f234b3c1ebee6bfb12e57c8b56bf53901",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      0.0,
+      2.0,
+      5.8
+    ],
+    "target": [
+      0.0,
+      0.7,
+      -2.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+    "modelUrl": "assets/bcfd5ee52467b5401e6f3bce8a95079f234b3c1ebee6bfb12e57c8b56bf53901.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            2.0,
+            5.8
+          ],
+          "target": [
+            0.0,
+            0.7,
+            -2.0
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Kuma saplanmış gladius",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.4,
+            1.4,
+            1.4
+          ],
+          "target": [
+            0.55,
+            0.55,
+            -0.75
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Scutum kalkanı",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.3,
+            1.4,
+            0.5
+          ],
+          "target": [
+            -2.6,
+            0.32,
+            -1.9
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Yuvarlak kalkan (parma)",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.0,
+            1.4,
+            0.3
+          ],
+          "target": [
+            2.25,
+            0.3,
+            -2.1
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Gladyatör miğferi",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -3.4,
+            1.3,
+            0.9
+          ],
+          "target": [
+            -3.75,
+            0.14,
+            -1.05
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Kol ve bacak zırhları",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -4.0,
+            1.3,
+            1.5
+          ],
+          "target": [
+            -4.25,
+            0.08,
+            -0.6
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Zincir ve kazık",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -4.6,
+            1.5,
+            3.9
+          ],
+          "target": [
+            -5.2,
+            0.03,
+            1.65
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Dikenli tahta tuzak",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            4.3,
+            1.6,
+            2.6
+          ],
+          "target": [
+            4.7,
+            0.18,
+            0.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Diken tırmığı",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5,
+            1.4,
+            -0.2
+          ],
+          "target": [
+            -0.6,
+            0.3,
+            -2.5
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Çelik dikenler (caltrop)",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -4.7,
+            1.3,
+            2.5
+          ],
+          "target": [
+            -5.4,
+            0.2,
+            0.6
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Parmaklıklı kemerli kapı",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.5,
+            1.7,
+            -7.3
+          ],
+          "target": [
+            -1.65,
+            1.6,
+            -9.9
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-11",
+        "title": "Taş tribünler ve merdiven",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 11,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            5.6,
+            -11.6
+          ],
+          "target": [
+            0.0,
+            4.75,
+            -14.0
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-12",
+        "title": "Vomitorium (tribün girişi)",
+        "environmentId": "ai-roma-gladyator-arenasi-atolye-2319bb",
+        "parentZoneId": "overview",
+        "order": 12,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            6.97,
+            6.1,
+            -12.0
+          ],
+          "target": [
+            7.66,
+            6.9,
+            -14.31
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Kuma saplanmış gladius",
+        "description": "Roma piyadesinin kısa kılıcı gladius, ucu kuma gömülü duruyor. Sapından tutmadan önce ağzının paslı ve keskin olduğunu unutma; çekerken bıçağı vücuduna doğru yöneltme.",
+        "zoneId": "area-1",
+        "position": [
+          0.55,
+          0.55,
+          -0.75
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "Bıçak",
+        "description": "Çift ağızlı, sivri uçlu çelik bıçak; ağız kısmına çıplak elle dokunma.",
+        "zoneId": "area-1",
+        "position": [
+          0.53,
+          0.25,
+          -0.76
+        ]
+      },
+      {
+        "id": "hotspot-1-2",
+        "title": "Kabza ve topuz",
+        "description": "Ahşap kabza ve yuvarlak topuz kavrama içindir; kılıcı buradan kavra.",
+        "zoneId": "area-1",
+        "position": [
+          0.56,
+          0.62,
+          -0.74
+        ]
+      },
+      {
+        "id": "hotspot-1-3",
+        "title": "Yerdeki kılıç",
+        "description": "Yere yatık kılıçlar ayakla basıldığında kayar ya da keser; üzerinden atlamadan çevresinden dolaş.",
+        "zoneId": "area-1",
+        "position": [
+          -1.2,
+          0.04,
+          2.4
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Scutum kalkanı",
+        "description": "Kartal kanatları ve şimşek motifli, kavisli dikdörtgen lejyoner kalkanı. Ağırdır; kaldırırken dizlerini bük ve kenarlarındaki keskin metal çıtalara dikkat et.",
+        "zoneId": "area-2",
+        "position": [
+          -2.6,
+          0.32,
+          -1.9
+        ]
+      },
+      {
+        "id": "hotspot-2-1",
+        "title": "Umbo (kalkan göbeği)",
+        "description": "Ortadaki metal çıkıntı darbeleri saptırır; kalkanı arkadaki tutamaktan, göbeğin hizasından tut.",
+        "zoneId": "area-2",
+        "position": [
+          -2.62,
+          0.32,
+          -1.85
+        ]
+      },
+      {
+        "id": "hotspot-2-2",
+        "title": "Kenar çıtası",
+        "description": "Demir kenar çıtası paslı ve yer yer çapaklı olabilir; eldiven kullan.",
+        "zoneId": "area-2",
+        "position": [
+          -2.85,
+          0.06,
+          -1.55
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Yuvarlak kalkan (parma)",
+        "description": "Hafif, bombeli yuvarlak kalkan, kumda eğik duruyor. Yuvarlanabileceği için üzerine basma; kaldırırken alt kenarından kavra.",
+        "zoneId": "area-3",
+        "position": [
+          2.25,
+          0.3,
+          -2.1
+        ]
+      },
+      {
+        "id": "hotspot-3-1",
+        "title": "Bronz göbek",
+        "description": "Ortadaki bronz göbek ve perçin halkası kalkanı güçlendirir.",
+        "zoneId": "area-3",
+        "position": [
+          2.25,
+          0.3,
+          -2.05
+        ]
+      },
+      {
+        "id": "hotspot-3-2",
+        "title": "Perçinli kenar",
+        "description": "Kenardaki perçinler gevşemiş olabilir; kalkanı kullanmadan önce kontrol et.",
+        "zoneId": "area-3",
+        "position": [
+          2.5,
+          0.08,
+          -1.85
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Gladyatör miğferi",
+        "description": "Geniş siperli, ızgaralı yüz maskeli bir gladyatör miğferi. Görüşü daralttığı için takarken çevreni kontrol et ve iç kısmında kum kalmadığından emin ol.",
+        "zoneId": "area-4",
+        "position": [
+          -3.75,
+          0.14,
+          -1.05
+        ]
+      },
+      {
+        "id": "hotspot-4-1",
+        "title": "Izgaralı yüz plakası",
+        "description": "Delikli plaka yüzü korur ama görüş alanını kısıtlar.",
+        "zoneId": "area-4",
+        "position": [
+          -3.78,
+          0.12,
+          -0.9
+        ]
+      },
+      {
+        "id": "hotspot-4-2",
+        "title": "İkinci miğfer",
+        "description": "Doğu tarafındaki ikinci miğfer de aynı şekilde kontrol edilmeli.",
+        "zoneId": "area-4",
+        "position": [
+          3.55,
+          0.14,
+          -1.2
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Kol ve bacak zırhları",
+        "description": "Halkalı kol zırhı (manica) ve bronz baldır koruyucusu (ocrea) kumda duruyor. Takmadan önce kayışların sağlam, plakaların çatlaksız olduğunu kontrol et.",
+        "zoneId": "area-5",
+        "position": [
+          -4.25,
+          0.08,
+          -0.6
+        ]
+      },
+      {
+        "id": "hotspot-5-1",
+        "title": "Baldır koruyucusu",
+        "description": "Bronz ocrea bacağın ön yüzünü korur.",
+        "zoneId": "area-5",
+        "position": [
+          3.2,
+          0.08,
+          -2.15
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Zincir ve kazık",
+        "description": "Tahta kazığa bağlı ağır demir zincir kum içinde kıvrılıyor. Zincirler ayağa dolanıp düşürebilir; üzerinden geçerken adımını yüksek at.",
+        "zoneId": "area-6",
+        "position": [
+          -5.2,
+          0.03,
+          1.65
+        ]
+      },
+      {
+        "id": "hotspot-6-1",
+        "title": "Kazık halkası",
+        "description": "Zincirin bağlandığı demir halka; kazığı sökmeden zinciri çekme.",
+        "zoneId": "area-6",
+        "position": [
+          -6.25,
+          0.42,
+          1.95
+        ]
+      },
+      {
+        "id": "hotspot-6-2",
+        "title": "Gevşek zincir",
+        "description": "Kalkanların yanındaki zincirler de takılma tehlikesi taşır.",
+        "zoneId": "area-6",
+        "position": [
+          -3.0,
+          0.03,
+          -0.6
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Dikenli tahta tuzak",
+        "description": "Paslı demir dikenlerle dolu bir tuzak levhası. Dikenler botu delebilir; tuzağın çevresinde en az bir adım mesafe bırak ve asla üzerinden atlama.",
+        "zoneId": "area-7",
+        "position": [
+          4.7,
+          0.18,
+          0.3
+        ]
+      },
+      {
+        "id": "hotspot-7-1",
+        "title": "Demir dikenler",
+        "description": "Sivri ve paslı uçlar tetanos riski taşır; yaralanırsan hemen bildir.",
+        "zoneId": "area-7",
+        "position": [
+          4.5,
+          0.25,
+          0.3
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Diken tırmığı",
+        "description": "Ayakları üzerinde duran, bir sıra dikenli demir çubuk. Devrilirse dikenler yukarı bakar; yerini değiştirmeden önce iki kişiyle ve eldivenle tut.",
+        "zoneId": "area-8",
+        "position": [
+          -0.6,
+          0.3,
+          -2.5
+        ]
+      },
+      {
+        "id": "hotspot-8-1",
+        "title": "Eğik ayaklar",
+        "description": "Ayaklar tuzağı sabit tutar; ayağa çarpınca tuzak devrilebilir.",
+        "zoneId": "area-8",
+        "position": [
+          -1.0,
+          0.08,
+          -2.45
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Çelik dikenler (caltrop)",
+        "description": "Her nasıl düşerse düşsün bir ucu yukarı bakan dört uçlu demir dikenler. Kumun içinde görünmez olabilirler; ayağını sürüyerek değil, bakarak ilerle.",
+        "zoneId": "area-9",
+        "position": [
+          -5.4,
+          0.2,
+          0.6
+        ]
+      },
+      {
+        "id": "hotspot-9-1",
+        "title": "Dağınık dikenler",
+        "description": "Küçük dikenler arenanın birçok yerine saçılmış durumda.",
+        "zoneId": "area-9",
+        "position": [
+          3.4,
+          0.05,
+          1.1
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Parmaklıklı kemerli kapı",
+        "description": "Podyum duvarındaki kemerli kapılar hayvanların ve gladyatörlerin arenaya çıktığı tünellere açılır. Parmaklıklar kapalıyken önünde durma; açılırken çarpabilir.",
+        "zoneId": "area-10",
+        "position": [
+          -1.65,
+          1.6,
+          -9.9
+        ]
+      },
+      {
+        "id": "hotspot-10-1",
+        "title": "Demir parmaklık",
+        "description": "Paslı parmaklık kilitli olmalı; içinden el uzatma.",
+        "zoneId": "area-10",
+        "position": [
+          -1.65,
+          0.8,
+          -9.95
+        ]
+      },
+      {
+        "id": "hotspot-10-2",
+        "title": "Meşale askısı",
+        "description": "Duvardaki meşaleler sıcaktır ve damlayabilir; altında durma.",
+        "zoneId": "area-10",
+        "position": [
+          -4.4,
+          2.9,
+          -9.6
+        ]
+      },
+      {
+        "id": "hotspot-11",
+        "title": "Taş tribünler ve merdiven",
+        "description": "Seyircilerin oturduğu basamaklı taş tribünler ve ortadaki dar merdiven. Basamaklar yüksek ve aşınmış; inip çıkarken korkuluk duvarına yakın yürü.",
+        "zoneId": "area-11",
+        "position": [
+          0.0,
+          4.75,
+          -14.0
+        ]
+      },
+      {
+        "id": "hotspot-11-1",
+        "title": "Korkuluk duvarı",
+        "description": "Arenayı tribünlerden ayıran taş korkuluk; üzerine oturma ya da tırmanma.",
+        "zoneId": "area-11",
+        "position": [
+          -3.0,
+          4.2,
+          -10.1
+        ]
+      },
+      {
+        "id": "hotspot-12",
+        "title": "Vomitorium (tribün girişi)",
+        "description": "Seyircileri tribünlere taşıyan kemerli geçit. Acil durumda tahliye bu geçitlerden yapılır; girişin önünü boş bırak.",
+        "zoneId": "area-12",
+        "position": [
+          7.66,
+          6.9,
+          -14.31
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Claude + Blender 5.2 (prosedürel, medium-poly)",
+    "sourceUrl": "",
+    "license": "Proje ekibi, CC0 benzeri iç kullanım",
+    "licenseUrl": ""
+  }
+}

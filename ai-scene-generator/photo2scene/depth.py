@@ -5,6 +5,8 @@ import numpy as np
 import torch
 from PIL import Image, ExifTags
 
+from . import load_model
+
 MODELS = {
     "indoor": "depth-anything/Depth-Anything-V2-Metric-Indoor-Base-hf",
     "outdoor": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf",
@@ -13,15 +15,15 @@ MODELS = {
 _cache = {}
 
 
-def _load(kind):
+def _load(kind, log):
     if kind not in _cache:
         from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
         name = MODELS[kind]
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        processor = AutoImageProcessor.from_pretrained(name)
-        model = AutoModelForDepthEstimation.from_pretrained(
-            name, dtype=torch.float16 if device == "cuda" else torch.float32
+        processor = load_model(AutoImageProcessor.from_pretrained, name)
+        model = load_model(
+            AutoModelForDepthEstimation.from_pretrained, name, log, dtype=torch.float16 if device == "cuda" else torch.float32
         ).to(device).eval()
         _cache[kind] = (processor, model, device)
     return _cache[kind]
@@ -34,9 +36,9 @@ def unload():
         torch.cuda.empty_cache()
 
 
-def estimate_depth(image: Image.Image, kind: str = "indoor") -> np.ndarray:
+def estimate_depth(image: Image.Image, kind: str = "indoor", log=print) -> np.ndarray:
     """Return an HxW float32 array of distances in metres, same size as `image`."""
-    processor, model, device = _load(kind)
+    processor, model, device = _load(kind, log)
     inputs = processor(images=image, return_tensors="pt").to(device)
     inputs = {k: v.to(model.dtype) if v.is_floating_point() else v for k, v in inputs.items()}
     with torch.no_grad():

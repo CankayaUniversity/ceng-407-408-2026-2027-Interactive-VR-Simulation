@@ -3,8 +3,7 @@ setlocal
 title Fotograftan 3D Ortam
 cd /d "%~dp0"
 
-rem Python ortami ve Ollama burada; internet gerekmez.
-set "HF_HUB_OFFLINE=1"
+rem Python ortami ve Ollama burada; internet yalniz modeller ilk kez inerken gerekir.
 set "HF_HUB_DISABLE_TELEMETRY=1"
 set "GRADIO_ANALYTICS_ENABLED=False"
 set "OLLAMA_HOST=127.0.0.1:11434"

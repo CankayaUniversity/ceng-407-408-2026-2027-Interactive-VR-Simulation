@@ -264,7 +264,7 @@ Network:
 
 Threads: `server.py:40-41` daemon threads for `director.probe` and `atelier.probe` at import; `jobs.py:73` daemon `pipeline-worker`; `atelier.py:205` daemon `follow_events` (polls `<work>/events.jsonl` every 0.5 s); `atelier.py:207` `threading.Timer` watchdog.
 
-Env vars: `engine.py:36-40` setdefault `HF_HOME=<models_dir>/hf`, `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `OLLAMA_MODELS=<models_dir>/ollama`, `OLLAMA_HOST=127.0.0.1:11434`. Read: `BITIRME_WORKSPACE`, `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` (via `paths.py`), `SAHNE_BLENDER`, `SAHNE_ATELIER_TIMEOUT`, `SAHNE_ATELIER_MODEL`, `SAHNE_CLAUDE_EXE`, `SAHNE_CLAUDE_MODEL`, `SAHNE_CLAUDE_EFFORT`, `SAHNE_PROVIDER`, `SAHNE_GEMINI_MODEL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `LOCALAPPDATA`, `ProgramW6432`, `ProgramFiles`. `credentials.py:28` copies allow-listed keys from `web/.env.local` into `os.environ`.
+Env vars: `engine.py:36-40` setdefault `HF_HOME=<models_dir>/hf`, `HF_HUB_DISABLE_TELEMETRY=1`, `OLLAMA_MODELS=<models_dir>/ollama`, `OLLAMA_HOST=127.0.0.1:11434`. Read: `BITIRME_WORKSPACE`, `WORKPLACE_STUDIO_DATA`, `WORKPLACE_STUDIO_PROJECTS` (via `paths.py`), `SAHNE_BLENDER`, `SAHNE_ATELIER_TIMEOUT`, `SAHNE_ATELIER_MODEL`, `SAHNE_CLAUDE_EXE`, `SAHNE_CLAUDE_MODEL`, `SAHNE_CLAUDE_EFFORT`, `SAHNE_PROVIDER`, `SAHNE_GEMINI_MODEL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `LOCALAPPDATA`, `ProgramW6432`, `ProgramFiles`. `credentials.py:28` copies allow-listed keys from `web/.env.local` into `os.environ`.
 
 ## Verification
 - Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_revise tests.test_keystore tests.test_paths`

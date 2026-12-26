@@ -25,8 +25,10 @@ Official repository: [CankayaUniversity/ceng-407-408-2026-2027-Interactive-VR-Si
 | [../ai-scene-generator/README_TR.md](../ai-scene-generator/README_TR.md) | Scene engine install and use, in Turkish. |
 | [NURSING_ROOM.md](NURSING_ROOM.md) | The Nursing Skills Room, its equipment, training editor and device library. |
 | [../desktop-content/nursing-room/SOURCES.md](../desktop-content/nursing-room/SOURCES.md) | Sources and licences of the nursing room models. |
+| [../scenes/README.md](../scenes/README.md) | All saved scenes, with the rooms captured from video, and how to open them. |
 | [ai-scene-generation/REPORT.md](ai-scene-generation/REPORT.md) | Report on the photo-to-scene work package. |
 | [../research/monocular-3d-reconstruction/README.md](../research/monocular-3d-reconstruction/README.md) | Research notes on 3D reconstruction from photos. |
+| [../research/video-rooms/](../research/video-rooms/) | Research notes on turning a phone video into a walkable room: [first study](../research/video-rooms/gaussian-research-2026-12-20.md), [new tools, in Turkish](../research/video-rooms/github-arastirma-2026-12-25.md). |
 | [../web-editor/README.md](../web-editor/README.md) | The earlier browser prototype. |
 
 ## Academic deliverables (CENG 407)
@@ -56,5 +58,5 @@ The report describes the intended graduation-project scope. The application docu
 | [NURSING_ROOM_VALIDATION_2026_11_14.md](NURSING_ROOM_VALIDATION_2026_11_14.md) | Validation report: Nursing Skills Room (14 November 2026). |
 | [../PROJECT_ARCHITECTURE.md](../PROJECT_ARCHITECTURE.md) | The first architecture rules (WebGL first). In Turkish. [DESKTOP_ARCHITECTURE.md](DESKTOP_ARCHITECTURE.md) replaces it for the desktop app. |
 | [designs/reviews/2026-12-18-workspace-layout/](designs/reviews/2026-12-18-workspace-layout/) | Five review reports on the workspace layout design. |
-| [superpowers/specs/](superpowers/specs/) | Design specs written before each feature: [home and library](superpowers/specs/2026-12-11-studio-look-home-library-design.md), [scene screen](superpowers/specs/2026-12-13-scene-screen-design.md), [cockpit takeoff](superpowers/specs/2026-12-13-cockpit-takeoff-training-design.md), [cockpit dials](superpowers/specs/2026-12-14-cockpit-dials-design.md). |
+| [superpowers/specs/](superpowers/specs/) | Design specs written before each feature: [home and library](superpowers/specs/2026-12-11-studio-look-home-library-design.md), [scene screen](superpowers/specs/2026-12-13-scene-screen-design.md), [cockpit takeoff](superpowers/specs/2026-12-13-cockpit-takeoff-training-design.md), [cockpit dials](superpowers/specs/2026-12-14-cockpit-dials-design.md), [rooms from video](superpowers/specs/2026-12-18-brush-video-scenes-design.md). |
 | [superpowers/plans/](superpowers/plans/) | Implementation plans: [home and library](superpowers/plans/2026-12-11-studio-look-home-library.md), [scene screen](superpowers/plans/2026-12-13-scene-screen.md), [cockpit takeoff](superpowers/plans/2026-12-14-cockpit-takeoff.md), [component architecture](superpowers/plans/2026-12-18-component-architecture.md), [Dryrun redesign](superpowers/plans/2026-12-19-dryrun-redesign.md). |

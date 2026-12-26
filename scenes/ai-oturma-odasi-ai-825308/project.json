@@ -1,0 +1,331 @@
+{
+  "formatVersion": 1,
+  "id": "ai-oturma-odasi-ai-825308",
+  "title": "Oturma Odası (AI)",
+  "environmentId": "ai-oturma-odasi-ai-825308",
+  "modelFile": "assets/3db94af6d92cb165ca45facf96c259cce81c9a1cb5500fcc19660c937c70d68b.glb",
+  "modelSha256": "3db94af6d92cb165ca45facf96c259cce81c9a1cb5500fcc19660c937c70d68b",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      3.1279,
+      1.7,
+      -2.9208
+    ],
+    "target": [
+      0.0,
+      0.9,
+      0.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-oturma-odasi-ai-825308",
+    "modelUrl": "assets/3db94af6d92cb165ca45facf96c259cce81c9a1cb5500fcc19660c937c70d68b.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.1279,
+            1.7,
+            -2.9208
+          ],
+          "target": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Televizyon",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5232,
+            1.6,
+            0.6174
+          ],
+          "target": [
+            -3.0232,
+            1.2,
+            0.6174
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Lambader",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.6032,
+            1.6,
+            1.2621
+          ],
+          "target": [
+            -3.3232,
+            1.2,
+            1.2621
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Kitaplık",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.268,
+            1.6,
+            3.0708
+          ],
+          "target": [
+            -2.8268,
+            1.2,
+            3.1758
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Orta Sehpa",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.0709,
+            1.6,
+            -0.2197
+          ],
+          "target": [
+            -0.4784,
+            0.53,
+            -0.2197
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Kanepe",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.4665,
+            1.6,
+            -2.2376
+          ],
+          "target": [
+            -1.3335,
+            0.95,
+            -2.2376
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Halı",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.0721,
+            1.6,
+            0.2879
+          ],
+          "target": [
+            -2.4279,
+            0.165,
+            0.2879
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Saksı Bitkisi",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.5188,
+            1.6,
+            -0.6163
+          ],
+          "target": [
+            -1.2312,
+            0.75,
+            -0.6163
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Kitap",
+        "environmentId": "ai-oturma-odasi-ai-825308",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.7341,
+            1.6,
+            -0.0965
+          ],
+          "target": [
+            -1.0784,
+            0.55,
+            -0.0965
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Televizyon",
+        "description": "Televizyon, video, film veya içerik izleme için düz ekran kullanılır. Ekranı 50 inçlik birimde tutar.",
+        "zoneId": "area-1",
+        "position": [
+          -3.0232,
+          1.2,
+          0.6174
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Lambader",
+        "description": "Işık, okuma veya genel ışık almak için ayarlanabilir bir zeminden ayakta ışık, yaklaşık 2 metreye sahiptir.",
+        "zoneId": "area-2",
+        "position": [
+          -3.3232,
+          1.95,
+          1.2621
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Kitaplık",
+        "description": "The bookshelf is a wooden unit used for storing books and decorative items. It has shelves with various objects.",
+        "zoneId": "area-3",
+        "position": [
+          -2.8268,
+          2.35,
+          3.1758
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Orta Sehpa",
+        "description": "Kahve masası, düşük bir eşya, içecekler ve yemeklerin yerleştirilmesi için kullanılır. Diametre yaklaşık 1 metreye sahiptir.",
+        "zoneId": "area-4",
+        "position": [
+          -0.4784,
+          0.53,
+          -0.2197
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Kanepe",
+        "description": "Koltuk, rahat bir oturma düzeni, oturma için kullanılır. Kollar ve yastıklarla birlikte.",
+        "zoneId": "area-5",
+        "position": [
+          -1.3335,
+          0.95,
+          -2.2376
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Halı",
+        "description": "Yastık, düz bir halat, yere sıcaklık ve dokunuş ekler. Boyutları yaklaşık 2 metreye sahiptir.",
+        "zoneId": "area-6",
+        "position": [
+          -2.4279,
+          0.165,
+          0.2879
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Saksı Bitkisi",
+        "description": "Bitki, odanın canlılık ve renk ekler. Boyutları yaklaşık 2 metreye sahiptir.",
+        "zoneId": "area-7",
+        "position": [
+          -1.2312,
+          0.75,
+          -0.6163
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Kitap",
+        "description": "Kitap, öğrenme ve bilgi için yazan bir belge, boyutları yaklaşık 2 metreye sahiptir.",
+        "zoneId": "area-8",
+        "position": [
+          -1.0784,
+          0.55,
+          -0.0965
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

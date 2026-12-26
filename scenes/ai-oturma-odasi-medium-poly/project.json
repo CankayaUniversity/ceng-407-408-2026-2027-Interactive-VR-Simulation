@@ -1,0 +1,471 @@
+{
+  "formatVersion": 1,
+  "id": "ai-oturma-odasi-medium-poly",
+  "title": "Oturma Odası (Medium-poly)",
+  "environmentId": "ai-oturma-odasi-medium-poly",
+  "modelFile": "assets/9d80ce7c73b6c656d0fdeba0dbaf5a2bbd9f1e85281127571210146c7dc51e95.glb",
+  "modelSha256": "9d80ce7c73b6c656d0fdeba0dbaf5a2bbd9f1e85281127571210146c7dc51e95",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      0.1,
+      1.45,
+      2.9
+    ],
+    "target": [
+      0.0,
+      1.0,
+      -1.6
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-oturma-odasi-medium-poly",
+    "modelUrl": "assets/9d80ce7c73b6c656d0fdeba0dbaf5a2bbd9f1e85281127571210146c7dc51e95.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.1,
+            1.45,
+            2.9
+          ],
+          "target": [
+            0.0,
+            1.0,
+            -1.6
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Kanepe",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.55,
+            1.55,
+            1.9
+          ],
+          "target": [
+            -1.75,
+            0.62,
+            0.75
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Berjer Koltuk",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.35,
+            1.5,
+            1.6
+          ],
+          "target": [
+            1.95,
+            0.62,
+            0.45
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Orta Sehpa",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.15,
+            1.6,
+            2.35
+          ],
+          "target": [
+            0.15,
+            0.48,
+            0.65
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Kitaplık",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.35,
+            1.6,
+            -0.35
+          ],
+          "target": [
+            -2.32,
+            1.2,
+            -1.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Televizyon",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.5,
+            1.45,
+            0.1
+          ],
+          "target": [
+            -0.63,
+            0.97,
+            -1.97
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Raf Ünitesi",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.85,
+            1.6,
+            -0.25
+          ],
+          "target": [
+            0.95,
+            1.3,
+            -2.03
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Lambader",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.55,
+            1.6,
+            -0.25
+          ],
+          "target": [
+            -1.35,
+            1.55,
+            -1.75
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Sehpalı Televizyon",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.1,
+            1.6,
+            -0.05
+          ],
+          "target": [
+            1.75,
+            1.6,
+            -1.69
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Saksı Bitkisi",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.85,
+            1.5,
+            -0.3
+          ],
+          "target": [
+            2.1,
+            0.75,
+            -1.45
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Pencere ve Perdeler",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.3,
+            1.6,
+            -0.1
+          ],
+          "target": [
+            -1.55,
+            1.4,
+            -2.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-11",
+        "title": "Yan Sehpa",
+        "environmentId": "ai-oturma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 11,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.1,
+            1.45,
+            2.7
+          ],
+          "target": [
+            -2.2,
+            0.66,
+            2.0
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Kanepe",
+        "description": "Üç kişilik kumaş kanepe. Oturma alanının ana mobilyası; önünde en az 45 cm yürüme boşluğu bırakılır.",
+        "zoneId": "area-1",
+        "position": [
+          -1.75,
+          0.62,
+          0.75
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "Kırlentler",
+        "description": "Desenli ve düz kırlentler; sırt desteği sağlar, kanepe kolçağına yığılmamalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          -1.6,
+          0.75,
+          1.25
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Berjer Koltuk",
+        "description": "Tek kişilik berjer. Pencere ışığını alacak şekilde odanın ortasına dönük yerleştirilmiştir.",
+        "zoneId": "area-2",
+        "position": [
+          1.95,
+          0.62,
+          0.45
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Orta Sehpa",
+        "description": "İki katlı yuvarlak meşe sehpa. Alt raf dergi ve kitaplar için; köşesiz yapısı çarpma riskini azaltır.",
+        "zoneId": "area-3",
+        "position": [
+          0.15,
+          0.48,
+          0.65
+        ]
+      },
+      {
+        "id": "hotspot-3-1",
+        "title": "Alt Raf",
+        "description": "Kitap ve dergiler için alt raf; üst yüzeyi boş tutarak düzen sağlanır.",
+        "zoneId": "area-3",
+        "position": [
+          0.15,
+          0.2,
+          1.1
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Kitaplık",
+        "description": "Yedi raflı ahşap kitaplık. Devrilmeye karşı duvara sabitlenmelidir; ağır kitaplar alt raflara konur.",
+        "zoneId": "area-4",
+        "position": [
+          -2.32,
+          1.2,
+          -1.3
+        ]
+      },
+      {
+        "id": "hotspot-4-1",
+        "title": "Duvar Bağlantısı",
+        "description": "Üst rafın arkasındaki sabitleme noktası; deprem güvenliği için L-bağlantı kullanılır.",
+        "zoneId": "area-4",
+        "position": [
+          -2.38,
+          2.25,
+          -1.3
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Televizyon",
+        "description": "Ayaklı düz ekran televizyon. Ekranın orta noktası oturan kişinin göz hizasına yakın olmalıdır.",
+        "zoneId": "area-5",
+        "position": [
+          -0.63,
+          0.97,
+          -1.97
+        ]
+      },
+      {
+        "id": "hotspot-5-1",
+        "title": "TV Ünitesi",
+        "description": "Meşe TV ünitesi; açık bölmede oynatıcı, kapaklı bölmede kablolar ve cihazlar durur.",
+        "zoneId": "area-5",
+        "position": [
+          -0.35,
+          0.4,
+          -1.72
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Raf Ünitesi",
+        "description": "Duvara yaslanan açık raf; dekoratif objeler, çerçeveler ve kitaplar için.",
+        "zoneId": "area-6",
+        "position": [
+          0.95,
+          1.3,
+          -2.03
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Lambader",
+        "description": "Kumaş abajurlu ayaklı lamba. Kablosu yürüme yolundan geçmemeli, devrilmeyecek bir köşede durmalıdır.",
+        "zoneId": "area-7",
+        "position": [
+          -1.35,
+          1.55,
+          -1.75
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Sehpalı Televizyon",
+        "description": "Üç ayaklı ahşap sehpa üzerindeki ikinci ekran. Ayakları yürüme alanına taşmamalıdır.",
+        "zoneId": "area-8",
+        "position": [
+          1.75,
+          1.6,
+          -1.69
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Saksı Bitkisi",
+        "description": "Pencere önündeki büyük saksı bitkisi; doğal ışık alan köşede durur, haftada bir sulanır.",
+        "zoneId": "area-9",
+        "position": [
+          2.1,
+          0.75,
+          -1.45
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Pencere ve Perdeler",
+        "description": "Arka duvardaki pencere ve tül perdeler; gün ışığını yumuşatır, akşam kapatılarak mahremiyet sağlanır.",
+        "zoneId": "area-10",
+        "position": [
+          -1.55,
+          1.4,
+          -2.15
+        ]
+      },
+      {
+        "id": "hotspot-11",
+        "title": "Yan Sehpa",
+        "description": "Kanepe yanındaki metal yan sehpa; okuma lambası ya da kitap için kullanılır.",
+        "zoneId": "area-11",
+        "position": [
+          -2.2,
+          0.66,
+          2.0
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Claude + Blender 5.2 (prosedürel, medium-poly)",
+    "sourceUrl": "",
+    "license": "Proje ekibi, CC0 benzeri iç kullanım",
+    "licenseUrl": ""
+  }
+}

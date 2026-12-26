@@ -1,0 +1,8 @@
+{
+  "source": "brushrun/out_b8/final.ply",
+  "alignment": {
+    "method": "alignment matrix from file"
+  },
+  "room_height_target": 3.0,
+  "sh_degree": 0
+}

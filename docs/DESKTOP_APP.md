@@ -286,7 +286,7 @@ Install the scene engine once inside `ai-scene-generator`:
 6. For rooms from a video, run `powershell -NoProfile -ExecutionPolicy Bypass -File desktop-tools/Get-VideoTools.ps1` from the repository root. It downloads COLMAP 4.2.1 and Brush 0.3.0 and checks both archives against a fixed SHA-256.
 7. In Dryrun **Settings** > **Default mode for new scenes**, click **Change…** next to `Engine folder` and select `web\engine.py`.
 
-Depth Anything V2 and SDXL-Turbo download on the first run; see `ai-scene-generator/README_TR.md` for Turkish Quick-mode notes.
+The first Quick scene downloads the depth model Depth Anything V2 (about 370 MB), once. SDXL-Turbo (about 6.5 GB) downloads only when the web page makes a picture from text. See `ai-scene-generator/README_TR.md` for Turkish Quick-mode notes.
 
 How Dryrun finds the scene engine:
 
