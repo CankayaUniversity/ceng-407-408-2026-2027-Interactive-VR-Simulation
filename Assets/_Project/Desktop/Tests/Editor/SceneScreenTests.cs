@@ -52,7 +52,13 @@ namespace WorkplaceStudio.Tests
             yield return LoadStudio();
             yield return WaitUntil(() => FogGone() && host.Scenes.Any(e => e.EnvironmentId == "nursing-skills-room"), 120f);
             var entry = host.Scenes.First(e => e.EnvironmentId == "nursing-skills-room");
-            var opening = host.EnterScene(entry, EnterMode.Choose);
+            var tile = ui.Query<FilmstripItem>().ToList().First(item => item.Entry.Key == entry.Key);
+            var opening = host.EnterScene(entry, EnterMode.Choose, tile.Frame);
+            var pin = ui.Q(className: "pin-window");
+            Assert.That(pin, Is.Not.Null);
+            yield return Until(() => pin.layout.width > 0, 2f);
+            Assert.That(pin.layout.width, Is.LessThan(ui.layout.width), "The pin should grow from the scene card.");
+            yield return Until(() => ui.Q(className: "pin-layer") == null, 60f);
             yield return Until(() => UiTestHelpers.IsShown(ui.Q<Button>("scene-mode-explore")), 60f,
                 () => "The mode window did not open. " + opening.Exception);
             yield return Settle(1f);
@@ -63,6 +69,12 @@ namespace WorkplaceStudio.Tests
             Assert.That(explore.worldBound.xMax, Is.LessThan(training.worldBound.xMin));
             Press(training);
             yield return Settle();
+            Assert.That(ui.Q<Image>(className: "scene-mode-preview").image, Is.Not.Null);
+            var pictures = ui.Query<Image>(className: "scene-activity-image").ToList();
+            Assert.That(pictures.Count, Is.GreaterThanOrEqualTo(7));
+            Assert.That(pictures.All(p => p.image != null), Is.True);
+            Assert.That(ui.Q("scene-activity-device-monitor-01").Q<Image>().image,
+                Is.SameAs(Resources.Load<Texture2D>("DeviceThumbnails/monitor")));
             var monitor = ui.Q<Button>("scene-activity-device-monitor-01-practice");
             Assert.That(UiTestHelpers.IsShown(monitor), Is.True);
             Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("scene-activity-device-monitor-01-exam")), Is.True);
@@ -413,6 +425,40 @@ namespace WorkplaceStudio.Tests
             var box = card.worldBound;
             Assert.That(title.xMin >= box.xMin - .5f && title.xMax <= box.xMax + .5f && title.yMin >= box.yMin - .5f && title.yMax <= box.yMax + .5f, Is.True,
                 $"The title runs out of the card: title {title}, card {box}");
+        }
+
+        [UnityTest] public IEnumerator PikoFocusRestoresRoomFieldOfView()
+        {
+            yield return new EnterPlayMode();
+            yield return PikoFocusRestoresRoomFieldOfViewInPlayMode();
+        }
+
+        IEnumerator PikoFocusRestoresRoomFieldOfViewInPlayMode()
+        {
+            yield return OpenScene();
+            var camera = host.Navigation.View;
+            var piko = player.GetComponent<PikoPortrait>();
+            camera.fieldOfView = 71f;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Assert.That(piko.Ask("Take me to the patient monitor"), Is.True);
+                yield return Until(() => CardOpen() && !host.Navigation.Moving, 5f);
+                Assert.That(camera.fieldOfView, Is.LessThan(71f));
+                var eye = camera.transform.position;
+                var rotation = camera.transform.rotation;
+                if (attempt == 0) Press(ui.Q<Button>("point-card-close"));
+                else
+                {
+                    host.Navigation.Spectator = true;
+                    var stage = ui.Q(className: "stage");
+                    var position = stage.worldBound.min + new Vector2(60, 140);
+                    testWindow.SendEvent(new Event { type = EventType.MouseDown, mousePosition = position, button = 1 });
+                    host.Navigation.ReleasePointer();
+                }
+                Assert.That(camera.fieldOfView, Is.EqualTo(71f).Within(.01f));
+                Assert.That(camera.transform.position, Is.EqualTo(eye));
+                Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
+            }
         }
 
         [UnityTest] public IEnumerator CardClosesWhenTheUserLooksAway()

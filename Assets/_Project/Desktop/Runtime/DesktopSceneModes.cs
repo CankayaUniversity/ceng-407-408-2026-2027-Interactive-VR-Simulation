@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
@@ -29,12 +30,21 @@ namespace WorkplaceStudio.Desktop
         {
             readonly DesktopBootstrap owner;
             VisualElement choices, activities;
+            Image preview;
+            Texture2D still;
+            readonly List<Texture2D> thumbnails = new List<Texture2D>();
             bool returnHome;
 
             public SceneModeWindow(DesktopBootstrap owner) : base(owner, "scene-modes", "") { this.owner = owner; }
 
             protected override void Build(VisualElement content)
             {
+                preview = new Image { scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
+                preview.AddToClassList("scene-mode-preview");
+                Scroll.parent.Insert(0, preview);
+                var scrim = Box("scene-mode-scrim");
+                scrim.pickingMode = PickingMode.Ignore;
+                Scroll.parent.Insert(1, scrim);
                 choices = Box("scene-mode-choices");
                 activities = Box("scene-activities");
                 content.Add(choices);
@@ -44,12 +54,16 @@ namespace WorkplaceStudio.Desktop
             public void Show(bool fromHome, bool trainings)
             {
                 returnHome = fromHome;
-                Open(owner.root.worldBound.center);
+                EnableInClassList("scene-modes--entry", fromHome);
+                Open(owner.root.worldBound.center, covered: fromHome);
                 if (trainings) ShowActivities();
             }
 
             protected override void OnOpened()
             {
+                preview.image = owner.home.Picture(owner.backdrop);
+                if (preview.image == null && !Application.isBatchMode)
+                    preview.image = still = ThumbnailCapture.Still(owner.navigation.View);
                 SetTitle(owner.project.title);
                 choices.Clear();
                 activities.Clear();
@@ -85,7 +99,7 @@ namespace WorkplaceStudio.Desktop
             {
                 choices.style.display = DisplayStyle.None;
                 activities.style.display = DisplayStyle.Flex;
-                activities.Clear();
+                ClearActivities();
                 var back = Plain("‹ Back", "scene-activities-back", ShowChoices);
                 back.name = "scene-activities-back";
                 activities.Add(back);
@@ -98,13 +112,15 @@ namespace WorkplaceStudio.Desktop
                     foreach (var device in devices.Where(d => PracticeTasks.For(d.kind) != null))
                     {
                         var spot = owner.HotspotForEquipment(device.id, null);
-                        AddActivity(rows, "device-" + device.id, spot?.title ?? device.title, true,
+                        AddActivity(rows, "device-" + device.id, spot?.title ?? device.title, device, true,
                             exam => _ = owner.OpenEquipmentPractice(spot, device, exam));
                     }
                 }
                 foreach (var training in owner.trainingRunner.Trainings.Where(CanRun))
                 {
-                    AddActivity(rows, "training-" + training.id, training.title?.In(owner.TrainingLanguage),
+                    var deviceStep = training.steps.FirstOrDefault(s => s?.kind == StepKinds.Device);
+                    var device = devices?.FirstOrDefault(d => d.id == deviceStep?.target);
+                    AddActivity(rows, "training-" + training.id, training.title?.In(owner.TrainingLanguage), device,
                         TrainingRun.HasExamSteps(training),
                         exam => owner.BeginTraining(training.id, exam ? TrainingMode.Exam : TrainingMode.Training));
                 }
@@ -114,10 +130,19 @@ namespace WorkplaceStudio.Desktop
                 (rows.Q<Button>() ?? back).Focus();
             }
 
-            void AddActivity(VisualElement rows, string id, string title, bool hasExam, Action<bool> start)
+            void AddActivity(VisualElement rows, string id, string title, EquipmentDefinition device, bool hasExam, Action<bool> start)
             {
                 var row = Box("scene-activity");
                 row.name = "scene-activity-" + id;
+                var picture = device == null ? null : DeviceThumbnail.Load(device, StudioPaths.Library, thumbnails);
+                var image = new Image
+                {
+                    image = picture ?? preview.image,
+                    scaleMode = picture == null ? ScaleMode.ScaleAndCrop : ScaleMode.ScaleToFit,
+                    pickingMode = PickingMode.Ignore
+                };
+                image.AddToClassList("scene-activity-image");
+                row.Add(image);
                 row.Add(Text(string.IsNullOrWhiteSpace(title) ? id : title, "scene-activity-title"));
                 var actions = Box("scene-activity-actions");
                 var practice = Plain("Practice", "btn", () => Enter(() => start(false)));
@@ -143,10 +168,19 @@ namespace WorkplaceStudio.Desktop
                 action();
             }
 
+            void ClearActivities()
+            {
+                activities.Clear();
+                foreach (var thumbnail in thumbnails) UnityEngine.Object.Destroy(thumbnail);
+                thumbnails.Clear();
+            }
+
             protected override void OnClosed()
             {
                 choices.Clear();
-                activities.Clear();
+                ClearActivities();
+                if (still != null) UnityEngine.Object.Destroy(still);
+                still = null;
                 if (returnHome) owner.GoHome(false);
             }
         }

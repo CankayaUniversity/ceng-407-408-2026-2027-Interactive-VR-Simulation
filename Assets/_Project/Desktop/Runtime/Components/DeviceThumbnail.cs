@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using WorkplaceStudio.Core;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -12,6 +14,22 @@ namespace WorkplaceStudio.Desktop
     public static class DeviceThumbnail
     {
         public const int Width = 480, Height = 360;
+        // Library thumbnails belong to the calling panel. Resources are shared by Unity.
+        public static Texture2D Load(EquipmentDefinition device, string folder, List<Texture2D> owned)
+        {
+            if (!string.IsNullOrEmpty(device.librarySha256))
+            {
+                var png = Path.ChangeExtension(LibraryIndex.FileOf(folder, device.librarySha256), ".png");
+                var picture = ThumbnailCapture.Load(png, Width, Height);
+                if (picture != null)
+                {
+                    owned.Add(picture);
+                    return picture;
+                }
+            }
+            return Resources.Load<Texture2D>("DeviceThumbnails/" + device.kind);
+        }
+
         const int ThumbnailLayer = 28;
         const float FovDegrees = 36f;
         static readonly Vector3 ViewDirection = new Vector3(0.55f, 0.36f, 0.75f).normalized;

@@ -372,14 +372,7 @@ namespace WorkplaceStudio.Desktop
             var folder = libraryFolder();
             foreach (var d in devices)
             {
-                Texture2D tex = null;
-                if (!string.IsNullOrEmpty(d.librarySha256))
-                {
-                    var png = Path.ChangeExtension(LibraryIndex.FileOf(folder, d.librarySha256), ".png");
-                    tex = ThumbnailCapture.Load(png, DeviceThumbnail.Width, DeviceThumbnail.Height);
-                    if (tex != null) loadedTextures.Add(tex);
-                }
-                if (tex == null) tex = Resources.Load<Texture2D>("DeviceThumbnails/" + d.kind);
+                var tex = DeviceThumbnail.Load(d, folder, loadedTextures);
                 var deviceId = d.id;
                 var card = BuildPictureCard("picker-device-" + deviceId, d.title, null, tex, BadgeOf(d.kind), 0, true, () =>
                 {

@@ -32,7 +32,7 @@ namespace WorkplaceStudio.Desktop
         CancellationTokenSource loading;
         readonly Dictionary<Hotspot, Button> pins = new Dictionary<Hotspot, Button>();
         readonly List<Pose> previousViews = new List<Pose>();
-        (Pose CloseUp, Pose RoomView, string RoomArea, int Revision)? previewFocus;
+        (Pose CloseUp, Pose RoomView, string RoomArea, int Revision, bool PointZoom)? previewFocus;
         string sourceModel, projectDirectory, activeArea, selectedArea, selectedHotspot;
         bool editing, dirty, placing, destroyed, allowQuit, busy;
         bool explorerOpen = true, inspectorOpen, focusView, explorerBeforeFocus, inspectorBeforeFocus;
@@ -353,7 +353,7 @@ namespace WorkplaceStudio.Desktop
                 if (!FinishPreviewMove(request, result)) return;
                 if (result == DesktopMoveResult.Completed)
                 {
-                    previewFocus = area != null && !editing ? (navigation.Capture(), roomView, roomArea, request) : null;
+                    previewFocus = area != null && !editing ? (navigation.Capture(), roomView, roomArea, request, keepSelection) : null;
                     previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
                     activeArea = area; selectedArea = null;
                     if (!keepSelection) selectedHotspot = selectedEquipment = null;
@@ -365,7 +365,7 @@ namespace WorkplaceStudio.Desktop
                 after?.Invoke();
             });
             if (navigation.Moving && area != null && !editing)
-                previewFocus = (pose, roomView, roomArea, request);
+                previewFocus = (pose, roomView, roomArea, request, keepSelection);
         }
 
         (Pose View, string Area) CaptureTrainingReturn()
@@ -388,8 +388,17 @@ namespace WorkplaceStudio.Desktop
             if (destroyed || request != navigationRevision) return false;
             if (result != DesktopMoveResult.Cancelled) return true;
             if (previewFocus is { } focus && focus.Revision == request)
-                previewFocus = (navigation.Capture(), focus.RoomView, focus.RoomArea, focus.Revision);
+                previewFocus = (navigation.Capture(), focus.RoomView, focus.RoomArea, focus.Revision, focus.PointZoom);
             return false;
+        }
+
+        // Leave a point's temporary zoom without moving the learner or changing their aim.
+        void LeavePointZoom()
+        {
+            if (previewFocus is not { PointZoom: true } focus) return;
+            if (navigation.Moving && focus.Revision == navigationRevision) StopPreviewMove();
+            navigation.View.fieldOfView = focus.RoomView.fovDegrees;
+            previewFocus = null;
         }
 
         void StopPreviewMove()
@@ -461,7 +470,7 @@ namespace WorkplaceStudio.Desktop
             {
                 if (!FinishPreviewMove(request, result)) return;
                 if (result != DesktopMoveResult.Completed) navigation.Apply(focusPose);
-                previewFocus = (navigation.Capture(), roomView, roomArea, request);
+                previewFocus = (navigation.Capture(), roomView, roomArea, request, true);
                 previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
                 // A card closed during the glide (×, Esc) stays closed.
                 bool closed = selectedHotspot != id;
@@ -471,7 +480,7 @@ namespace WorkplaceStudio.Desktop
                 RenderInspector(); RenderMarkers(); UpdateContext();
                 Status("Focused information point: " + spot.title);
             }, ignoreObstacles: true);
-            if (navigation.Moving) previewFocus = (focusPose, roomView, roomArea, request);
+            if (navigation.Moving) previewFocus = (focusPose, roomView, roomArea, request, true);
         }
         void UpdateContext()
         {
@@ -585,7 +594,19 @@ namespace WorkplaceStudio.Desktop
             if (evt.target != stage || !navigation.Ready || busy) return;
             if (cockpitLesson != null) { OnCockpitPointer(evt); return; }
             if (evt.button == 1 && (equipmentPractice == null || equipmentPractice.Walkable))
-            { placing = false; stage.Focus(); navigation.CapturePointer(); inputGate.SyncCapture(); evt.StopPropagation(); return; }
+            {
+                if (equipmentPractice == null && previewFocus is { PointZoom: true })
+                {
+                    LeavePointZoom();
+                    CloseCard();
+                }
+                placing = false;
+                stage.Focus();
+                navigation.CapturePointer();
+                inputGate.SyncCapture();
+                evt.StopPropagation();
+                return;
+            }
             if (evt.button != 0 || environment == null) return;
             var bounds = stage.contentRect;
             if (bounds.width <= 0 || bounds.height <= 0) return;

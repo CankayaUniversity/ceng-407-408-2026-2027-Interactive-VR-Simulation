@@ -361,6 +361,7 @@ namespace WorkplaceStudio.Desktop
                 case PointMoveKind.Stay:
                     navigation.ReleasePointer();
                     StopPreviewMove();
+                    LeavePointZoom();
                     SelectPoint(spot.id);
                     break;
                 default:
@@ -382,6 +383,7 @@ namespace WorkplaceStudio.Desktop
         bool CloseCard()
         {
             if (sceneCard == null || !sceneCard.Shown) return false;
+            LeavePointZoom();
             selectedHotspot = selectedEquipment = null;
             HideSceneCard();
             RenderInspector();

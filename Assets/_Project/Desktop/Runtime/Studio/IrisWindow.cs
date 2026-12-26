@@ -87,7 +87,7 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Opens from `origin` (panel coordinates), for example the centre of the button that opened it.
-        public void Open(Vector2 origin)
+        public void Open(Vector2 origin, bool covered = false)
         {
             if (IsOpen) return;
             if (!built) { built = true; Build(content); TightenUnderHeadings(content); }
@@ -102,7 +102,14 @@ namespace WorkplaceStudio.Desktop
             host.Shell.SetWindowOpen(this, true);
             host.Shell.PushEscape(escape);
             OnOpened();
-            if (still) { Fill(); style.opacity = 0; schedule.Execute(() => style.opacity = 1).ExecuteLater(20); }
+            // A scene transition already covers the window. Reveal the finished layout beneath its fade.
+            if (covered)
+            {
+                tick.Pause(); moving = false;
+                Fill(); style.opacity = 1;
+                AddToClassList(ShownClass);
+            }
+            else if (still) { Fill(); style.opacity = 0; schedule.Execute(() => style.opacity = 1).ExecuteLater(20); }
             else { style.opacity = 1; Move(Mathf.Min(radius, Cover()), Cover()); }
             schedule.Execute(() => { if (IsOpen) AddToClassList(ShownClass); }).ExecuteLater(20);
             schedule.Execute(() => { if (IsOpen) FirstControl(content)?.Focus(); }).ExecuteLater(30);
