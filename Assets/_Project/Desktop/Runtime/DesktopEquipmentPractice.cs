@@ -103,7 +103,7 @@ namespace WorkplaceStudio.Desktop
             if (busy || editing || Running || equipmentPractice != null) return;
             practiceExam = exam;
             practiceSpot = spot;
-            var areaView = project.editor.zones.Find(area => area.id == spot.zoneId)?.camera;
+            var areaView = spot == null ? null : project.editor.zones.Find(area => area.id == spot.zoneId)?.camera;
             var (returnView, returnArea) = CaptureTrainingReturn();
 
             var cancellation = new CancellationTokenSource();
@@ -180,7 +180,7 @@ namespace WorkplaceStudio.Desktop
                 back.tooltip = "Return to " + project.title;
                 practiceBar.Add(back);
                 practiceBar.Add(Box("toolbar-separator"));
-                practiceBar.Add(Label(spot.title, "workspace-title"));
+                practiceBar.Add(Label(spot?.title ?? device.title, "workspace-title"));
                 practiceBar.Add(Label(practiceExam ? "Equipment exam" : "Equipment training", "mode-chip"));
                 workspace.Insert(1, practiceBar);
                 root.AddToClassList("equipment-practice-active");
@@ -451,7 +451,7 @@ namespace WorkplaceStudio.Desktop
         {
             var spot = practiceSpot;
             bool toExam = !practiceExam;
-            if (spot == null || busy) return;
+            if (busy) return;
             ReturnFromEquipmentPractice();
             _ = OpenEquipmentPractice(spot, device, toExam);
         }

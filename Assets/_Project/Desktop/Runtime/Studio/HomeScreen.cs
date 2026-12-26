@@ -283,7 +283,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (!Visible || continueEntry == null) return;
             var from = continueThumb.resolvedStyle.display != DisplayStyle.None ? continueThumb : (VisualElement)continueButton;
-            Forget(host.EnterScene(continueEntry, EnterMode.Open, from));
+            Forget(host.EnterScene(continueEntry, EnterMode.Choose, from));
         }
 
         void Descend(Pose overview)

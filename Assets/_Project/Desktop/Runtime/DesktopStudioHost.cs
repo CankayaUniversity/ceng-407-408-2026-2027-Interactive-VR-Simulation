@@ -22,6 +22,8 @@ namespace WorkplaceStudio.Desktop
         List<SceneEntry> scenes = new List<SceneEntry>();
         HomeScreen home;
         SettingsWindow settingsWindow;
+        SceneModeWindow modeWindow;
+        bool separateModes;
         // The project of the loaded scene, entered or not, and its library key (null for a model opened but not saved).
         TrainingProject loadedProject;
         string loadedKey;
@@ -180,8 +182,10 @@ namespace WorkplaceStudio.Desktop
                 if (destroyed || revision != enterRevision) return;
                 if (!ready) { OpenFailed(lastLoadError); return; }
                 backdrop = scene;
+                separateModes = mode == EnterMode.Choose;
                 EnterWorkspace();
-                if (mode == EnterMode.EditPoints) SetMode(true);
+                if (separateModes) OpenSceneModes(fromHome: true);
+                else if (mode == EnterMode.EditPoints) SetMode(true);
                 else if (mode == EnterMode.WatchBuild) PlayForge(StageVoices(scene.Folder));
             }
         }
@@ -215,6 +219,7 @@ namespace WorkplaceStudio.Desktop
             // Before the scene is unloaded: the lesson's cabin lives under the aircraft node, outside the scene root.
             StopTraining();
             bool fromScene = project != null;
+            separateModes = false;
             entering?.Stop(); entering = null;
             sceneOpen = false; StopForge();
             ClearEquipmentPractice();
@@ -331,6 +336,7 @@ namespace WorkplaceStudio.Desktop
             piko?.SetProject(project);
             piko?.Attach(stage);
             pikoScene?.SetShown(true);
+            if (separateModes) startCardClosed = true;
             SetMode(false); SetRestingStatus(RestingStatus()); UpdateViewport();
             // The scene's name and the controls show for four seconds (Watch build hides them until it ends).
             sceneTitle.Show(project.title); ShowControls();

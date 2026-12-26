@@ -347,7 +347,7 @@ namespace WorkplaceStudio.Desktop
             CloseMenu();
             switch (action)
             {
-                case SceneAction.Open: Enter(item, EnterMode.Open); break;
+                case SceneAction.Open: Enter(item, EnterMode.Choose); break;
                 case SceneAction.WatchBuild: Enter(item, EnterMode.WatchBuild); break;
                 case SceneAction.EditPoints: Enter(item, EnterMode.EditPoints); break;
                 case SceneAction.Rebuild: host.StartRebuild(item.Entry); break;

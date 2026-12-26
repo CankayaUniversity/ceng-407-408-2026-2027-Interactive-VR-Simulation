@@ -41,6 +41,53 @@ namespace WorkplaceStudio.Tests
             Assert.That(FullScreenToggle.IsFullScreen(FullScreenMode.FullScreenWindow), Is.True);
         }
 
+        [UnityTest] public IEnumerator SceneModesOfferDeviceTrainingAndKeepPointPractice()
+        {
+            yield return new EnterPlayMode();
+            yield return SceneModesInPlayMode();
+        }
+
+        IEnumerator SceneModesInPlayMode()
+        {
+            yield return LoadStudio();
+            yield return WaitUntil(() => FogGone() && host.Scenes.Any(e => e.EnvironmentId == "nursing-skills-room"), 120f);
+            var entry = host.Scenes.First(e => e.EnvironmentId == "nursing-skills-room");
+            var opening = host.EnterScene(entry, EnterMode.Choose);
+            yield return Until(() => UiTestHelpers.IsShown(ui.Q<Button>("scene-mode-explore")), 60f,
+                () => "The mode window did not open. " + opening.Exception);
+            yield return Settle(1f);
+            var editor = ui.Q<Button>("scene-mode-editor");
+            var explore = ui.Q<Button>("scene-mode-explore");
+            var training = ui.Q<Button>("scene-mode-training");
+            Assert.That(editor.worldBound.xMax, Is.LessThan(explore.worldBound.xMin));
+            Assert.That(explore.worldBound.xMax, Is.LessThan(training.worldBound.xMin));
+            Press(training);
+            yield return Settle();
+            var monitor = ui.Q<Button>("scene-activity-device-monitor-01-practice");
+            Assert.That(UiTestHelpers.IsShown(monitor), Is.True);
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("scene-activity-device-monitor-01-exam")), Is.True);
+            Press(ui.Q<Button>("scene-activities-back"));
+            yield return Settle();
+            Press(explore);
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-modes")), Is.True);
+            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-editor")), Is.False);
+            yield return ClickMonitorPoint(NursingRoom());
+            Assert.That(ShownOf("practice-mode").Count, Is.EqualTo(2));
+            Press(ui.Q<Button>("point-card-close"));
+            Press(ui.Q<Button>("hap-training"));
+            yield return Settle(1f);
+            Press(ui.Q<Button>("scene-activity-device-monitor-01-practice"));
+            yield return Until(() => ui.ClassListContains("equipment-practice-active"), 30f, () => "Practice did not start.");
+            Press(ui.Q(className: "equipment-practice-toolbar").Q<Button>(className: "back-button"));
+            yield return Settle();
+            Press(ui.Q<Button>("hap-modes"));
+            yield return Settle(1f);
+            Press(ui.Q<Button>("scene-mode-editor"));
+            yield return Settle();
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "sidebar")), Is.True);
+        }
+
         [UnityTest] public IEnumerator PreviewFillsTheWindowAndEditorBringsThePanelsBack()
         {
             yield return new EnterPlayMode();

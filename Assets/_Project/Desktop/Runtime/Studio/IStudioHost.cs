@@ -9,7 +9,7 @@ using Pose = WorkplaceStudio.Core.Pose;
 namespace WorkplaceStudio.Desktop
 {
     // How a scene is entered: opened, opened with its seven-layer build played, or opened in the editor.
-    public enum EnterMode { Open, WatchBuild, EditPoints }
+    public enum EnterMode { Open, WatchBuild, EditPoints, Choose }
 
     // What the Studio screens (home, library, windows) need from the app. DesktopBootstrap implements it
     // (DesktopStudioHost.cs), so the screens never reach into its fields.

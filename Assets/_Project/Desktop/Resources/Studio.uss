@@ -799,3 +799,22 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .help-title { margin: 0 0 2px 0; padding: 0; color: var(--text); font-size: 15px; -unity-font-style: bold; }
 .help-lead { margin: 0 0 12px 0; padding: 0; color: var(--text-2); font-size: 13px; white-space: normal; }
 .help-popover .settings-shortcut-text { flex-shrink: 1; min-width: 0; }
+
+/* Scene entry and the activities available in the selected room. */
+.scene-modes .iris-content { max-width: 1440px; padding: 40px 5% 40px 5%; }
+.scene-modes .iris-title { white-space: normal; }
+.scene-mode-choices { flex-direction: row; align-items: stretch; }
+.scene-mode-choice { flex-basis: 0; flex-grow: 1; flex-shrink: 1; min-width: 0; height: 440px; margin: 0 6px; padding: 20px 18px; border-width: 1px; border-radius: 20px; border-color: var(--hairline); background-color: var(--card); color: var(--accent); align-items: center; justify-content: center; transition-property: background-color, border-color, translate; transition-duration: 0.2s; }
+.scene-mode-choice:hover, .scene-mode-choice:focus { border-color: var(--accent); background-color: var(--raised); translate: 0 -4px; }
+.scene-mode-choice:active { translate: 0 0; }
+.iris--still .scene-mode-choice { transition-duration: 0s; translate: 0 0; }
+.scene-mode-name { margin: 25px 0 10px; color: var(--text); font-size: 27px; -unity-font-style: bold; white-space: normal; -unity-text-align: middle-center; }
+.scene-mode-note { color: var(--text-3); font-size: 15px; white-space: normal; -unity-text-align: middle-center; }
+.scene-activities { align-self: center; width: 100%; max-width: 850px; }
+.scene-activities .iris-kicker { margin-top: 24px; }
+.scene-activities-back { align-self: flex-start; padding: 6px 12px; border-width: 0; background-color: var(--card); color: var(--text); }
+.scene-activities-back:hover, .scene-activities-back:focus { color: var(--accent); }
+.scene-activity { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 18px 0; border-bottom-width: 1px; border-color: var(--hairline); }
+.scene-activity-title { flex-grow: 1; flex-shrink: 1; min-width: 180px; white-space: normal; color: var(--text); font-size: 18px; margin: 4px 12px 4px 0; }
+.scene-activity-actions { flex-direction: row; flex-shrink: 0; }
+.scene-activity-actions .btn { margin-left: 8px; }

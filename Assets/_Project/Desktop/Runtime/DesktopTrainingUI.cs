@@ -29,6 +29,7 @@ namespace WorkplaceStudio.Desktop
         // A training without steps (the default of a scene without points) is for the editor, not for a trainee.
         static bool CanRun(Training training) => training?.steps?.Count > 0;
         bool HasTrainings => trainingRunner != null && trainingRunner.Trainings.Any(CanRun);
+        bool HasDevicePractices => environment?.Equipment?.Definitions.Any(d => PracticeTasks.For(d.kind) != null) == true;
 
         TrainingRunner NewTrainingRunner()
         {
@@ -79,7 +80,7 @@ namespace WorkplaceStudio.Desktop
             var offered = OfferedTraining;
             // A room whose points open their equipment's practice and exam (the nursing room, rooms with library devices)
             // offers a training only when one is chosen from Trainings; the others (the cockpit) offer theirs on entry.
-            bool chosenOnly = environment?.Equipment != null && environment.Equipment.Definitions.Any(d => PracticeTasks.For(d.kind) != null);
+            bool chosenOnly = separateModes || HasDevicePractices;
             if (chosenOnly && offeredTraining == null) offered = null;
             bool offer = CanRun(offered) && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
             if (!offer) { trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null; }

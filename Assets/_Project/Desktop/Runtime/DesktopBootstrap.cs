@@ -478,7 +478,9 @@ namespace WorkplaceStudio.Desktop
             if (project == null) return;
             trainingButton.style.display = editing || HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateTrainingButtonState();
-            hap?.SetShown("hap-training", HasTrainings);
+            hap?.SetShown("hap-training", HasTrainings || separateModes && HasDevicePractices);
+            hap?.SetShown("hap-editor", !separateModes);
+            hap?.SetShown("hap-modes", separateModes);
             hap?.SetOn("hap-points", settings.showPoints);
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));

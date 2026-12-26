@@ -76,7 +76,12 @@ namespace WorkplaceStudio.Desktop
             listButton = hap.AddButton("hap-list", "List", ToggleDrawer, "Areas and points");
             hap.AddButton("hap-overview", "Overview", ReturnToOverview);
             Button more = null;
-            hap.AddButton("hap-training", "Training", ShowTrainingPicker);
+            hap.AddButton("hap-training", "Training", () =>
+            {
+                if (separateModes) OpenSceneModes(fromHome: false, trainings: true);
+                else ShowTrainingPicker();
+            });
+            hap.AddButton("hap-modes", "Modes", () => OpenSceneModes(fromHome: false));
             hap.AddButton("hap-editor", "Editor", () => SetMode(true));
             more = hap.AddButton("hap-more", "⋯", () => ShowMoreMenu(more));
             hap.AddButton("hap-home", "Home", () => GoHome(false));
