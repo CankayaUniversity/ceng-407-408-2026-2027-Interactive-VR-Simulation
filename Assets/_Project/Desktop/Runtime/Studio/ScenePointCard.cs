@@ -14,7 +14,8 @@ namespace WorkplaceStudio.Desktop
     {
         public const float Width = 340, TextHeight = 80;
 
-        public event Action Previous, Next, Closed;
+        public event Action Previous, Next, Closed, Listen;
+        readonly Button listen;
 
         readonly Label kicker, title, text, count;
         readonly Button more, previous, next;
@@ -47,6 +48,9 @@ namespace WorkplaceStudio.Desktop
             count = Text("point-card-count"); row.Add(count);
             next = NavButton("point-card-next", "›", () => Next?.Invoke()); row.Add(next);
             row.Add(Box("point-card-nav-gap"));
+            listen = new Button(() => Listen?.Invoke()) { name = "point-card-listen" };
+            listen.AddToClassList("piko-narrate");
+            row.Add(listen);
             row.Add(NavButton("point-card-close", "×", () => Closed?.Invoke()));
             Card.Add(row);
             text.RegisterCallback<GeometryChangedEvent>(_ => UpdateMore());
@@ -79,6 +83,12 @@ namespace WorkplaceStudio.Desktop
             // Two long texts can leave the text's box the same size, so More is checked here and not only on a new size.
             UpdateMore();
             Open(screenPoint);
+        }
+
+        public void SetListenLabel(string label)
+        {
+            Display(listen, label != null);
+            if (listen.text != label) listen.text = label;
         }
 
         // Every frame, with where the point is on the scene, or null while it is off it: during the camera's own

@@ -27,7 +27,10 @@ namespace WorkplaceStudio.Desktop
         VisualElement stage, sceneTitle, bubble, ask, arrow, chat;
         Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
-        Button askSend, chatToggle, chatClose, micToggle;
+        Button askSend, chatToggle, chatClose, micToggle, roomIntro;
+        string guidance;
+        bool readingPoint;
+        public bool Speaking => voice?.Busy == true;
         readonly PikoMicrophone mic = new PikoMicrophone();
         bool hearing, warmed;
         System.Threading.CancellationTokenSource hearingCancel;
@@ -81,6 +84,7 @@ namespace WorkplaceStudio.Desktop
             if (runner != null) { runner.Started -= OnRunStarted; runner.Ended -= OnRunEnded; }
             ReleaseRun();
             SetMic(false);
+            StopNarration();
             ticker?.Pause(); ticker = null;
             bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy(); chat?.RemoveFromHierarchy();
             bubble = ask = arrow = chat = null; chatList = null; pendingAnswer = null;
@@ -95,22 +99,22 @@ namespace WorkplaceStudio.Desktop
             shown = value;
             if (value) companion?.Place();
             Apply();
-            if (value) Greet();
         }
 
-        // Entering a scene: hello again, where we are, and straight into what the room is about (its overview point,
-        // read aloud), then that he is there for questions. Once per scene opened.
-        string greetedProject;
-        void Greet()
+        // Descriptions and step hints are read only on request.
+        void ToggleRoomIntro()
         {
+            if (Speaking) { StopNarration(); return; }
+            readingPoint = false;
             var project = context?.Project;
-            if (project == null || companion == null || suppressed() || Exam || greetedProject == project.id) return;
-            greetedProject = project.id;
+            if (project == null || companion == null || !shown || suppressed() || Exam || waitingAnswer) return;
+            if (!string.IsNullOrWhiteSpace(guidance)) { SayAloud(guidance); return; }
             var spots = project.editor?.hotspots;
             var overview = spots?.FirstOrDefault(h => h != null && ((h.id ?? "").IndexOf("overview", StringComparison.OrdinalIgnoreCase) >= 0
                 || (h.title ?? "").IndexOf("overview", StringComparison.OrdinalIgnoreCase) >= 0 || (h.title ?? "").IndexOf("genel bak", StringComparison.OrdinalIgnoreCase) >= 0));
             var words = PikoText.Format(language(), "sceneHello", project.title);
-            if (!string.IsNullOrWhiteSpace(overview?.description)) words += " " + overview.description.Trim();
+            var summary = overview?.DescriptionIn(language());
+            if (!string.IsNullOrWhiteSpace(summary)) words += " " + summary.Trim();
             int count = spots?.Count ?? 0;
             var names = spots?.Where(h => h != null && !string.IsNullOrWhiteSpace(h.title)).Select(h => h.title.Trim()).Distinct().Take(8).ToList();
             if (names != null && names.Count > 0) words += " " + PikoText.Format(language(), "scenePoints", count, string.Join(", ", names));
@@ -128,7 +132,7 @@ namespace WorkplaceStudio.Desktop
             applied = on;
             if (ask != null) ask.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             ShowChat(on && chatOpen && !Exam);
-            if (!on) { HideBubble(); voice?.SetHint(null); if (arrow != null) arrow.style.display = DisplayStyle.None; }
+            if (!on) { StopNarration(); if (arrow != null) arrow.style.display = DisplayStyle.None; }
             portrait?.SetInScene(on);
             if (askField != null) askField.textEdition.placeholder = T("sceneAsk");
         }
@@ -139,10 +143,24 @@ namespace WorkplaceStudio.Desktop
             companion.Dress(portrait.CreateSceneModel(body.transform));
         }
 
-        // An information point was opened (a click, the Explorer, the chat): Piko flies there and reads it.
-        public void PresentPoint(Hotspot spot)
+        public void StopPoint()
         {
-            if (spot == null || companion == null || !shown || Exam) return;
+            if (readingPoint) StopNarration();
+        }
+
+        void StopNarration()
+        {
+            voice?.SetHint(null);
+            if (readingPoint && companion != null) companion.Follow();
+            readingPoint = false;
+            HideBubble();
+        }
+
+        public void TogglePoint(Hotspot spot)
+        {
+            if (Speaking) { StopNarration(); return; }
+            if (spot == null || companion == null || !shown || suppressed() || Exam || waitingAnswer) return;
+            readingPoint = true;
             var position = pointPosition(spot);
             companion.Visit(position, position);
             companion.Play(PikoCompanion.Pose.Point);
@@ -157,6 +175,8 @@ namespace WorkplaceStudio.Desktop
         public void EnterPractice(Bounds room, Bounds device, Vector3 viewForward, bool exam)
         {
             if (companion == null) return;
+            StopNarration();
+            guidance = null;
             practice = true; practiceExam = exam;
             companion.UseRoom(room);
             companion.Reserved = exam;
@@ -180,6 +200,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (!practice) return;
             practice = false; practiceExam = false;
+            guidance = null;
             if (companion == null) return;
             companion.UseRoom(null);
             companion.Reserved = runner != null && runner.Active && runner.Mode == TrainingMode.Exam;
@@ -188,11 +209,13 @@ namespace WorkplaceStudio.Desktop
             applied = null;
         }
 
-        // A practice hint: Piko flies to the part to use and says what to do; null stops him and he comes back.
+        // A practice hint points to the part to use. The learner can listen from the chat.
         public void PracticeHint(string text, Bounds? part)
         {
             if (companion == null) return;
-            if (string.IsNullOrWhiteSpace(text)) { voice?.SetHint(null); PracticeRest(); return; }
+            StopNarration();
+            guidance = text;
+            if (string.IsNullOrWhiteSpace(text)) { PracticeRest(); return; }
             if (!shown || Exam) return;
             if (part is Bounds b)
             {
@@ -202,18 +225,18 @@ namespace WorkplaceStudio.Desktop
             }
             ShowBubble(null, text);
             AddChat(false, null, text);
-            SayAloud(text);
         }
 
         // A training step's words (PikoGuide); null stops Piko.
         public void Say(string text)
         {
             if (companion == null) return;
-            if (string.IsNullOrWhiteSpace(text)) { voice?.SetHint(null); return; }
+            StopNarration();
+            guidance = text;
+            if (string.IsNullOrWhiteSpace(text)) return;
             if (!shown || Exam) return;
             ShowBubble(null, text);
             AddChat(false, null, text);
-            SayAloud(text);
         }
 
         public void Prepare(string text)
@@ -227,6 +250,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (voice == null) return;
             ChooseVoice();
+            voice.SetHint(null);
             voice.SetHint(PikoSpeech.ForVoice(text));
         }
 
@@ -241,6 +265,8 @@ namespace WorkplaceStudio.Desktop
         void OnRunStarted(TrainingRun started)
         {
             ReleaseRun();
+            StopNarration();
+            guidance = null;
             if (companion == null) return;
             companion.Reserved = runner.Mode == TrainingMode.Exam;
             if (companion.Reserved) { companion.Follow(); HideBubble(); voice?.SetHint(null); return; }
@@ -301,6 +327,7 @@ namespace WorkplaceStudio.Desktop
         void OnAsked(string question)
         {
             if (companion == null || !shown) return;
+            StopNarration();
             waitingAnswer = true;
             PracticeRest();
             ShowBubble(null, T("sceneThinking"));
@@ -380,7 +407,9 @@ namespace WorkplaceStudio.Desktop
             chatList = new ScrollView(ScrollViewMode.Vertical); chatList.AddToClassList("piko-scene-chat-list");
             chatEmpty = new Label(T("sceneChatEmpty")); chatEmpty.AddToClassList("piko-scene-chat-empty");
             chatList.Add(chatEmpty);
-            chat.Add(header); chat.Add(chatList);
+            roomIntro = new Button(ToggleRoomIntro) { name = "piko-room-intro" };
+            roomIntro.AddToClassList("piko-narrate");
+            chat.Add(header); chat.Add(roomIntro); chat.Add(chatList);
             chat.style.display = DisplayStyle.None;
             stage.Add(chat);
             ticker = stage.schedule.Execute(Tick).Every(16);
@@ -450,6 +479,7 @@ namespace WorkplaceStudio.Desktop
 
         void SetChatOpen(bool open)
         {
+            if (!open && !readingPoint && Speaking) StopNarration();
             chatOpen = open;
             PlayerPrefs.SetInt(ChatOpenKey, open ? 1 : 0);
             ShowChat(open && shown && !suppressed() && !Exam);
@@ -522,6 +552,9 @@ namespace WorkplaceStudio.Desktop
             if ((chat.style.display == DisplayStyle.Flex) != chatShown) ShowChat(chatShown);
             var chatWord = T("sceneChat");
             if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); micToggle.tooltip = T("sceneMicTip"); chatTitle.text = T("sceneChatTitle"); chatClose.tooltip = T("sceneChatClose"); chatEmpty.text = T("sceneChatEmpty"); }
+            var introLabel = T(Speaking ? "stop" : string.IsNullOrWhiteSpace(guidance) ? "listenRoom" : "listenHint");
+            if (roomIntro.text != introLabel) roomIntro.text = introLabel;
+            if (roomIntro.enabledSelf == waitingAnswer) roomIntro.SetEnabled(!waitingAnswer);
             var placeholder = T("sceneAsk");
             if (askField.textEdition.placeholder != placeholder) askField.textEdition.placeholder = placeholder;
             bool talking = voice != null && voice.Talking;

@@ -112,6 +112,20 @@ namespace WorkplaceStudio.Desktop
             header.Add(new Label("Piko") { name = "piko-practice-title", pickingMode = PickingMode.Ignore });
             dismissButton = new Button(() => PracticeHintDismissed?.Invoke()) { text = "×" };
             dismissButton.AddToClassList("piko-practice-dismiss");
+            var listen = new Button(() =>
+            {
+                if (practiceVoice?.Busy == true) { practiceVoice.SetHint(null); return; }
+                UseNaturalVoice();
+                practiceVoice?.SetHint(null);
+                practiceVoice?.SetHint(PikoSpeech.ForVoice(practiceHint.text));
+            }) { name = "piko-practice-listen" };
+            listen.AddToClassList("piko-narrate");
+            listen.schedule.Execute(() =>
+            {
+                var label = T(practiceVoice?.Busy == true ? "stop" : "listenHint");
+                if (listen.text != label) listen.text = label;
+            }).Every(100);
+            header.Add(listen);
             header.Add(dismissButton);
             card.Add(header);
 
@@ -145,8 +159,7 @@ namespace WorkplaceStudio.Desktop
             bool entering = show && (newArrival || !practiceHelp.ClassListContains("visible") || practiceHint.text != hint);
             if (show) practiceHint.text = hint;
             practiceHelp.EnableInClassList("visible", show);
-            if (show) UseNaturalVoice();
-            practiceVoice?.SetHint(show ? hint : null);
+            if (entering || !show) practiceVoice?.SetHint(null);
             ShowPracticeModel(show);
             if (!show) ClearPracticePresentation();
             else if (entering) BeginPracticeEntrance();
@@ -185,6 +198,9 @@ namespace WorkplaceStudio.Desktop
             closeButton.AddToClassList("piko-header-btn");
             header.Add(clearButton); header.Add(closeButton);
             chatPanel.Add(header);
+            homeIntro = new Button(ToggleHomeIntro) { name = "piko-home-intro" };
+            homeIntro.AddToClassList("piko-narrate");
+            chatPanel.Add(homeIntro);
 
             messagesScroll = new ScrollView(); messagesScroll.AddToClassList("piko-messages");
             chatPanel.Add(messagesScroll);
@@ -351,6 +367,7 @@ namespace WorkplaceStudio.Desktop
             }
             else
             {
+                practiceVoice?.SetHint(null);
                 container.RemoveFromClassList("piko--open");
                 container.schedule.Execute(() =>
                 {

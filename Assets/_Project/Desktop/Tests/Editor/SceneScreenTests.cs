@@ -266,6 +266,39 @@ namespace WorkplaceStudio.Tests
         System.Collections.Generic.List<Button> ShownOf(string className) =>
             ui.Query<Button>(className: className).ToList().Where(UiTestHelpers.IsShown).ToList();
 
+        [UnityTest] public IEnumerator PikoNarratesOnlyOnRequest()
+        {
+            yield return new EnterPlayMode();
+            yield return OpenScene();
+            var voice = UnityEngine.Object.FindObjectsByType<PikoPracticeVoice>(FindObjectsSortMode.None)
+                .Single(v => v.name == "Piko scene voice");
+            Assert.That(voice.Current, Is.Null, "Entering a room should be silent.");
+            var chat = ui.Q<Button>(className: "piko-scene-chat-toggle");
+            var intro = ui.Q<Button>("piko-room-intro");
+            if (!UiTestHelpers.IsShown(intro)) Press(chat);
+            yield return Settle();
+            Assert.That(voice.Current, Is.Null, "Opening chat should be silent.");
+            Press(intro);
+            Assert.That(voice.Current, Does.Contain(NursingRoom().title));
+            Press(intro);
+            Assert.That(voice.Current, Is.Null);
+            Press(chat);
+            yield return Settle();
+            var room = NursingRoom();
+            yield return ClickMonitorPoint(room);
+            Assert.That(voice.Current, Is.Null, "Opening a point should be silent.");
+            var listen = ui.Q<Button>("point-card-listen");
+            Assert.That(UiTestHelpers.IsShown(listen), Is.True);
+            Press(listen);
+            Assert.That(voice.Current, Does.Contain(room.editor.hotspots.Single(p => p.id == "nursing-monitor-point").title));
+            Press(listen);
+            Assert.That(voice.Current, Is.Null);
+            Press(listen);
+            Assert.That(voice.Current, Is.Not.Null, "The same point can be replayed.");
+            Press(ui.Q<Button>("point-card-close"));
+            Assert.That(voice.Current, Is.Null, "Closing the point stops narration.");
+        }
+
         [UnityTest] public IEnumerator ClickingAPointOpensItsCard()
         {
             yield return new EnterPlayMode();

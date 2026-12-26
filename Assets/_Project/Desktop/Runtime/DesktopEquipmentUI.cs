@@ -63,12 +63,6 @@ namespace WorkplaceStudio.Desktop
             });
             pikoScene.SetShown(project != null);
         }
-        // An opened information point: Piko flies to it and reads it (not during a training, which he narrates step by step).
-        void PikoPresent(string id)
-        {
-            if (Running || project == null) return;
-            pikoScene?.PresentPoint(project.editor.hotspots.Find(s => s.id == id));
-        }
         // Disposing silences Piko and detaches the runner, which stops a run (its Ended cleans up the cards and the cockpit's flight).
         void CloseSession()
         {

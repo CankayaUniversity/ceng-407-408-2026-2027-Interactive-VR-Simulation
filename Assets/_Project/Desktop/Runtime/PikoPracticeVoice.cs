@@ -25,7 +25,7 @@ namespace WorkplaceStudio.Desktop
             speaker.playOnAwake = false;
             speaker.loop = false;
             speaker.spatialBlend = 0;
-            // Piko talks at every step: a little quieter than the equipment, so it never nags.
+            // Keep narration a little quieter than the equipment.
             speaker.volume = .7f;
             outputRate = AudioSettings.outputSampleRate;
         }
@@ -39,6 +39,7 @@ namespace WorkplaceStudio.Desktop
         // Whether a sentence is being said now.
         public bool Talking => streaming || (speaker != null && speaker.isPlaying);
         bool streaming;
+        public bool Busy => pending != null || Talking;
         public string Current => currentHint;
         // Whether the local (English) voice program is installed.
         public static bool LocalAvailable

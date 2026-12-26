@@ -832,8 +832,10 @@ namespace WorkplaceStudio.Tests
             Assert.That(pikoHelp.resolvedStyle.opacity, Is.EqualTo(1f).Within(.01f));
             Assert.That(stage.Q(className: "piko-control-highlight"), Is.Not.Null);
             var practiceVoice = player.transform.Find("Piko practice voice").GetComponent<AudioSource>();
+            Assert.That(practiceVoice.clip, Is.Null, "A hint must wait for the learner to request narration.");
             if (System.Environment.GetEnvironmentVariable("WORKPLACE_TEST_PIKO_VOICE") == "1")
             {
+                Submit(pikoHelp.Q<Button>("piko-practice-listen"));
                 float voiceDeadline = Time.realtimeSinceStartup + 8f;
                 while (practiceVoice.clip == null && Time.realtimeSinceStartup < voiceDeadline) yield return null;
                 Assert.That(practiceVoice.clip, Is.Not.Null, "The installed English voice must render the actual Piko hint.");

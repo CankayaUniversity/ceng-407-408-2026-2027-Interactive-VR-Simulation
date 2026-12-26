@@ -61,6 +61,11 @@ namespace WorkplaceStudio.Desktop
             sceneCard.Closed += () => CloseCard();
             sceneCard.Previous += () => StepPoint(-1);
             sceneCard.Next += () => StepPoint(1);
+            sceneCard.Listen += () =>
+            {
+                if (project == null || !sceneCard.Shown || Running || selectedHotspot == null) return;
+                pikoScene?.TogglePoint(project.editor.hotspots.Find(s => s.id == selectedHotspot));
+            };
             sceneTitle = new FadingLabel(stage, "scene-screen-title");
             StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
@@ -301,6 +306,7 @@ namespace WorkplaceStudio.Desktop
         {
             cardAnchor = null;
             if (sceneCard == null || !sceneCard.Shown) return;
+            pikoScene?.StopPoint();
             sceneCard.Hide();
             shell?.PopEscape(CloseCard);
         }
@@ -362,7 +368,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedHotspot = id; selectedArea = selectedEquipment = null;
             piko?.NotifyHotspotVisited(id);
-            PikoPresent(id);
+            pikoScene?.StopPoint();
             ReachedPoint(id);
             RenderInspector();
         }
@@ -382,6 +388,8 @@ namespace WorkplaceStudio.Desktop
         void UpdateSceneCard()
         {
             if (sceneCard == null || !sceneCard.Shown || !cardAnchor.HasValue) return;
+            sceneCard.SetListenLabel(Running || !string.IsNullOrEmpty(selectedEquipment) || pikoScene?.Present != true
+                ? null : PikoText.Get(TrainingLanguage, pikoScene.Speaking ? "stop" : "listenPoint"));
             var view = navigation.View.transform;
             bool moved = view.position != cardEye || view.rotation != cardTurn;
             cardEye = view.position; cardTurn = view.rotation;

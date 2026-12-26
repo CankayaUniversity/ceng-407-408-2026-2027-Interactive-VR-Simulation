@@ -8,17 +8,15 @@ using WorkplaceStudio.Core;
 
 namespace WorkplaceStudio.Desktop
 {
-    // Piko on the home screen (and every screen without a room): he floats in the bottom-right corner, greets the
-    // learner when the app opens, says aloud what he answers, and has the same chat and microphone buttons as in a
-    // scene. The chat panel opens beside him.
+    // The home chat offers a spoken introduction on request and reads replies to questions.
     public sealed partial class PikoPortrait
     {
         VisualElement homeDock, homeBubble, homeMicIcon;
         Label homeBubbleText;
-        Button homeChat, homeMic;
+        Button homeChat, homeMic, homeIntro;
         readonly PikoMicrophone homeMicrophone = new PikoMicrophone();
         CancellationTokenSource homeHearing;
-        bool homeListening, greeted, homeWaiting;
+        bool homeListening, homeWaiting;
         float homeBubbleUntil, homeBob;
 
         void BuildHome()
@@ -63,18 +61,20 @@ namespace WorkplaceStudio.Desktop
         {
             if (homeChat == null) return;
             homeChat.text = T("sceneChat"); homeChat.tooltip = T("sceneChatTip");
+            homeIntro.text = T(practiceVoice?.Busy == true ? "stop" : "listenHome");
             homeMic.tooltip = T("sceneMicTip");
         }
 
         bool HomeShown => !inScene && container != null && container.resolvedStyle.display != DisplayStyle.None && container.panel != null;
 
-        // The first time Piko is on screen: hello, and that he is there for questions.
-        void GreetOnce()
+        void ToggleHomeIntro()
         {
-            if (greeted || inScene || container == null || container.parent == null) return;
-            greeted = true;
+            if (practiceVoice?.Busy == true) { practiceVoice.SetHint(null); return; }
+            if (inScene || homeWaiting || sending) return;
             Wave();
-            SayHome(T("homeHello"));
+            var text = T("homeHello");
+            AddBubble("assistant", text);
+            SayHome(text);
         }
 
         void SayHome(string text, bool aloud = true)
@@ -85,12 +85,14 @@ namespace WorkplaceStudio.Desktop
             homeBubbleUntil = Time.unscaledTime + 4f + text.Length * .06f;
             if (!aloud || practiceVoice == null) return;
             UseNaturalVoice();
+            practiceVoice.SetHint(null);
             practiceVoice.SetHint(PikoSpeech.ForVoice(text));
         }
 
         void OnHomeAsked(string question)
         {
             if (inScene) return;
+            practiceVoice?.SetHint(null);
             homeWaiting = true;
             SayHome(T("sceneThinking"), false);
         }
@@ -123,7 +125,12 @@ namespace WorkplaceStudio.Desktop
             if (homeDock == null) return;
             bool shown = HomeShown;
             if (!shown) { if (homeMicrophone.On) SetHomeMic(false); return; }
-            if (portraitCamera != null) GreetOnce();
+            if (chatOpen)
+            {
+                var label = T(practiceVoice?.Busy == true ? "stop" : "listenHome");
+                if (homeIntro.text != label) homeIntro.text = label;
+                if (homeIntro.enabledSelf == (homeWaiting || sending)) homeIntro.SetEnabled(!homeWaiting && !sending);
+            }
             // He floats: a slow bob and sway, as in the room.
             homeBob += Time.unscaledDeltaTime;
             avatar.style.translate = new Translate(Mathf.Sin(homeBob * .7f) * 4f, Mathf.Sin(homeBob * 1.6f) * 6f);

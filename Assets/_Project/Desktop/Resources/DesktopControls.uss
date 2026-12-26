@@ -180,6 +180,10 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-progress-badge.ready { color: var(--positive); -unity-font-style: bold; }
 .piko-header-btn { min-height: 28px; padding: 3px 10px; margin: 1px; font-size: 13px; }
 .piko-header-btn:focus, .piko-header-btn:focus:hover { padding: 2px 9px; border-width: 2px; border-color: var(--accent); }
+.piko-narrate { min-height: 30px; flex-shrink: 0; padding: 3px 10px; margin: 6px 10px 0; border-radius: 9px; font-size: 13px; color: var(--on-panel); background-color: var(--panel-hover); border-width: 1px; border-color: var(--hairline); }
+.piko-narrate:hover, .piko-narrate:focus { border-color: var(--accent); }
+.piko-narrate:active { background-color: var(--panel-press); }
+.point-card-nav .piko-narrate, .piko-practice-header .piko-narrate { margin: 0 6px; }
 .piko-messages { flex-grow: 1; padding: 8px 10px; min-height: 0; }
 .piko-msg { padding: 8px 12px; margin: 4px 0; border-radius: 12px; font-size: 13px; }
 .piko-msg-user { background-color: var(--raised); color: var(--text); margin-left: 36px; }
