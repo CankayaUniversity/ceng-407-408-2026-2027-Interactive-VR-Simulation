@@ -1,0 +1,267 @@
+{
+  "formatVersion": 1,
+  "id": "ai-oda-360-ai-fd3cea",
+  "title": "Oda 360 (AI)",
+  "environmentId": "ai-oda-360-ai-fd3cea",
+  "modelFile": "assets/6dd9c46e07d0486c47e14a46f1b31b16bfdbd1dbd043aed75f2bc871a8d677a4.glb",
+  "modelSha256": "6dd9c46e07d0486c47e14a46f1b31b16bfdbd1dbd043aed75f2bc871a8d677a4",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      0.0,
+      1.4982,
+      0.0
+    ],
+    "target": [
+      0.0048,
+      1.4982,
+      -2.0
+    ],
+    "fovDegrees": 80.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-oda-360-ai-fd3cea",
+    "modelUrl": "assets/6dd9c46e07d0486c47e14a46f1b31b16bfdbd1dbd043aed75f2bc871a8d677a4.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.4982,
+            0.0
+          ],
+          "target": [
+            0.0048,
+            1.4982,
+            -2.0
+          ],
+          "fovDegrees": 80.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Koyu Yeşil Sandalye",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.1383,
+            1.2,
+            0.5216
+          ],
+          "target": [
+            -0.3672,
+            0.5239,
+            1.3849
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Masa",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3752,
+            1.2,
+            -0.7088
+          ],
+          "target": [
+            0.8255,
+            0.8872,
+            -1.5594
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Tripod Lamba",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.8477,
+            1.283,
+            -0.0869
+          ],
+          "target": [
+            -1.8115,
+            1.033,
+            -0.1857
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Küçük Sandalye",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0803,
+            1.2,
+            -0.8039
+          ],
+          "target": [
+            0.1882,
+            0.5731,
+            -1.8853
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Modern Çay Masası",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.465,
+            1.2,
+            0.2422
+          ],
+          "target": [
+            1.4695,
+            0.055,
+            0.7653
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Televizyon Standı",
+        "environmentId": "ai-oda-360-ai-fd3cea",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0684,
+            1.2,
+            0.6106
+          ],
+          "target": [
+            0.1979,
+            0.1087,
+            1.7663
+          ],
+          "fovDegrees": 60.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Koyu Yeşil Sandalye",
+        "description": "Koyu yeşil sandalye, oturma ve sohbet için ideal bir yer sunar. Koyu yeşil renk, odunç ve rahatlık sağlar.",
+        "zoneId": "area-1",
+        "position": [
+          -0.3672,
+          0.5239,
+          1.3849
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Masa",
+        "description": "Bir mutfakta kullanılan büyük, düz bir masadır. Yemeklerin serpilmesinde ve yemezleme için kullanılır.",
+        "zoneId": "area-2",
+        "position": [
+          0.8255,
+          0.8872,
+          -1.5594
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Tripod Lamba",
+        "description": "Açık bir odada, üç kolu ile dayanıklı bir beyaz şeffaf lambadır. Ambalaj ışığı sağlar.",
+        "zoneId": "area-3",
+        "position": [
+          -1.8115,
+          1.033,
+          -0.1857
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Küçük Sandalye",
+        "description": "Mutfakta kullanılan küçük, oturma yapan bir sandıktır. Yemeklerin serpilmesinde ve yemezleme için kullanılır.",
+        "zoneId": "area-4",
+        "position": [
+          0.1882,
+          0.5731,
+          -1.8853
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Modern Çay Masası",
+        "description": "Daha modern bir çay masaşı, oturma odasında sohbet etmek ve yemek için kullanılır.",
+        "zoneId": "area-5",
+        "position": [
+          1.4695,
+          0.055,
+          0.7653
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Televizyon Standı",
+        "description": "Televizyon standı, TV'nin güvenilir bir şekilde tutulmasını sağlar ve ek stok veya gösterim alanı sağlar. Stand, düzeni ve organizasyon sağlar.",
+        "zoneId": "area-6",
+        "position": [
+          0.1979,
+          0.1087,
+          1.7663
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

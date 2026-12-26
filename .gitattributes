@@ -4,3 +4,5 @@
 *.glb binary
 *.blend binary
 *.fbx binary
+# Saved scenes are data: keep every file byte for byte.
+scenes/** -text

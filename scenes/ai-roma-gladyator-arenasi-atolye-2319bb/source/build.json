@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "mode": "atelier",
+  "createdUtc": "2026-12-12T01:48:27.4623472Z",
+  "request": "Roma gladyatör arenası: kumlu zemin, taş tribünler ve kemerli kapılar. Yerdeki kılıçlar, kalkanlar, miğferler, zincirler ve dikenli tuzaklar eğitim noktası olsun.",
+  "photos": [
+    "source/photo.jpg"
+  ],
+  "stages": [
+    {
+      "number": 1,
+      "name": "form",
+      "voice": "Önce kumu serdim, sonra taş halkayı örüp kemerleri açtım; kılıçlar henüz kilden, sahipsiz bekliyor."
+    },
+    {
+      "number": 2,
+      "name": "colour",
+      "voice": "Kuma eski bir öğle sarısı, taşlara yorgun bir bej sürdüm; kapıların ardı ise kimsenin bakmak istemediği kadar karanlık."
+    },
+    {
+      "number": 3,
+      "name": "material",
+      "voice": "Taşların derzlerine yılların tozunu, kılıçların ağzına pası işledim; kalkandaki kartal kanatları hâlâ bir zaferi hatırlıyor."
+    },
+    {
+      "number": 4,
+      "name": "light",
+      "voice": "Güneşi sağdaki tribünlerin üstüne astım; kılıçların gölgeleri kuma uzanıyor, kimse onları geri çağırmıyor."
+    },
+    {
+      "number": 5,
+      "name": "detail",
+      "voice": "Kuma taş kırıkları, dağınık çivi dikenleri ve kırık bir mızrak serptim; kazığa bağlı zincir, gitmiş birini bekliyor."
+    },
+    {
+      "number": 6,
+      "name": "atmosphere",
+      "voice": "Kumun üstüne ince bir toz perdesi çektim, uzak duvarların önünde daha yoğun; meşaleler gün ışığında boşuna yanıyor."
+    },
+    {
+      "number": 7,
+      "name": "camera",
+      "voice": "Bakışı kumun kıyısına, biraz yükseğe koydum; buradan bütün kılıçlar, kalkanlar ve tuzaklar sessizce görünüyor."
+    }
+  ],
+  "version": 1,
+  "derivedFrom": null,
+  "atelierJob": "2319bb26c8e0"
+}

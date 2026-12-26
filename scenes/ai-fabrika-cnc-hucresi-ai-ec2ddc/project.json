@@ -1,0 +1,505 @@
+{
+  "formatVersion": 1,
+  "id": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+  "title": "Fabrika CNC Hücresi (AI)",
+  "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+  "modelFile": "assets/25a956595bd792a51c1407e3c62a38c812f44de1630b67a1b8793d636f175602.glb",
+  "modelSha256": "25a956595bd792a51c1407e3c62a38c812f44de1630b67a1b8793d636f175602",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      -2.1,
+      2.8,
+      3.7
+    ],
+    "target": [
+      0.0,
+      0.9,
+      -0.3
+    ],
+    "fovDegrees": 65.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+    "modelUrl": "assets/25a956595bd792a51c1407e3c62a38c812f44de1630b67a1b8793d636f175602.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.1,
+            2.8,
+            3.7
+          ],
+          "target": [
+            0.0,
+            0.9,
+            -0.3
+          ],
+          "fovDegrees": 65.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "CNC İşleme Merkezi",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.6,
+            4.2
+          ],
+          "target": [
+            0.0,
+            1.2,
+            -0.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Robot Kol 1",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.5,
+            1.6,
+            1.7
+          ],
+          "target": [
+            2.5,
+            1.2,
+            -0.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Robot Kol 2",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.5,
+            1.6,
+            -2.3
+          ],
+          "target": [
+            -2.5,
+            1.2,
+            -0.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Operatör Paneli",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            2.6424,
+            1.6,
+            3.4737
+          ],
+          "target": [
+            1.3231,
+            1.2,
+            1.5896
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Depolama Rafı",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -3.65,
+            1.6,
+            0.1
+          ],
+          "target": [
+            -3.65,
+            1.2,
+            -3.9
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Çalışma Tezgahı",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.475,
+            1.6,
+            -2.6
+          ],
+          "target": [
+            -5.575,
+            1.05,
+            -2.6
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Yangın Tüpü",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -4.825,
+            1.6,
+            2.675
+          ],
+          "target": [
+            -4.825,
+            1.1,
+            4.325
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Konveyör Bant",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            5.7,
+            1.6,
+            -2.7
+          ],
+          "target": [
+            3.8,
+            1.0,
+            -2.7
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Palet",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.8,
+            1.6,
+            4.2
+          ],
+          "target": [
+            3.8,
+            1.2,
+            2.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Güvenlik Çiti",
+        "environmentId": "ai-fabrika-cnc-hucresi-ai-ec2ddc",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2,
+            1.6,
+            1.0
+          ],
+          "target": [
+            -0.2,
+            1.2,
+            -2.7
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "CNC İşleme Merkezi",
+        "description": "CNC makinesi, malzemenin kesme ve şekillendirilmesinde hassas kesim yapmak için kullanılır. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          0.0,
+          2.45,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "Kontrol Ekranı (HMI)",
+        "description": "Makinenin operatör ekranı. İşlem programı, eksen konumları ve alarm mesajları buradan izlenir; program başlatmadan önce doğru programın seçildiğini kontrol edin.",
+        "zoneId": "area-1",
+        "position": [
+          1.6,
+          1.47,
+          0.3675
+        ]
+      },
+      {
+        "id": "hotspot-1-2",
+        "title": "Acil Durdurma Butonu",
+        "description": "Kırmızı mantar buton. Basıldığında makinedeki tüm hareketler anında durur. Tehlike anında ilk müdahale budur; tekrar çalıştırmak için butonu çevirerek kilidini açın.",
+        "zoneId": "area-1",
+        "position": [
+          1.6,
+          0.86,
+          0.4075
+        ]
+      },
+      {
+        "id": "hotspot-1-3",
+        "title": "Koruma Kapısı",
+        "description": "Çalışma alanını kapatan sürgülü kapı. Kapı açıkken makine çalışmaz (emniyet kilidi); parça bağlarken ve sökerken iş mili durmuş olmalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          -0.955,
+          1.3,
+          0.83
+        ]
+      },
+      {
+        "id": "hotspot-1-4",
+        "title": "Sinyal Kulesi",
+        "description": "Makinenin durumunu gösterir: yeşil çalışıyor, sarı uyarı veya bekleme, kırmızı alarm/arıza.",
+        "zoneId": "area-1",
+        "position": [
+          1.6,
+          2.32,
+          -0.17
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Robot Kol 1",
+        "description": "Fabrikada parçaları birleştirmek için kullanılan robot el. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-2",
+        "position": [
+          2.5,
+          1.9,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-2-1",
+        "title": "Robot Tutucu (Gripper)",
+        "description": "Robotun parçayı kavrayan pnömatik tutucusu. Robot çalışırken hücreye girilmez; bakım için robot önce güvenli konuma alınır ve enerjisi kesilir.",
+        "zoneId": "area-2",
+        "position": [
+          1.4123,
+          1.0643,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Robot Kol 2",
+        "description": "Fabrikada parçaları birleştirmek için kullanılan robot el. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-3",
+        "position": [
+          -2.5,
+          1.9,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-3-1",
+        "title": "Robot Tutucu (Gripper)",
+        "description": "Robotun parçayı kavrayan pnömatik tutucusu. Robot çalışırken hücreye girilmez; bakım için robot önce güvenli konuma alınır ve enerjisi kesilir.",
+        "zoneId": "area-3",
+        "position": [
+          -1.4123,
+          1.0643,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Operatör Paneli",
+        "description": "Operatör kontrol paneli, CNC makine ve robot elleri için kullanılır. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-4",
+        "position": [
+          1.3231,
+          1.75,
+          1.5896
+        ]
+      },
+      {
+        "id": "hotspot-4-1",
+        "title": "Operatör Ekranı",
+        "description": "Hattın genel durumunu, üretim sayısını ve alarmları gösteren ekran.",
+        "zoneId": "area-4",
+        "position": [
+          1.2056,
+          1.42,
+          1.4217
+        ]
+      },
+      {
+        "id": "hotspot-4-2",
+        "title": "Dokunmatik Kumanda Ekranı",
+        "description": "Makine ve robot programlarının seçildiği, çevrimin başlatılıp durdurulduğu dokunmatik panel.",
+        "zoneId": "area-4",
+        "position": [
+          1.1873,
+          1.0252,
+          1.6571
+        ]
+      },
+      {
+        "id": "hotspot-4-3",
+        "title": "Panel Acil Stop",
+        "description": "Konsoldaki acil durdurma butonu: hücredeki makine, robot ve konveyörü birlikte durdurur.",
+        "zoneId": "area-4",
+        "position": [
+          1.7229,
+          1.014,
+          1.498
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Depolama Rafı",
+        "description": "Fabrikada malzemeyi saklamak ve taşımak için kullanılan pallet. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-5",
+        "position": [
+          -3.65,
+          3.15,
+          -3.9
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Çalışma Tezgahı",
+        "description": "Fabrikada parçaları birleştirmek ve bakım işlemlerini yapmak için kullanılan çalışma masası. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-6",
+        "position": [
+          -5.575,
+          1.05,
+          -2.6
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Yangın Tüpü",
+        "description": "Fabrikada yangın söndürme için kullanılan çıkarici. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-7",
+        "position": [
+          -4.825,
+          1.1,
+          4.325
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Konveyör Bant",
+        "description": "Fabrikada parçaları taşımak için kullanılan korumakapatma. Kullanım sırasında hasar görmemek için dikkatli bir şekilde kullanılmalıdır.",
+        "zoneId": "area-8",
+        "position": [
+          3.8,
+          1.0,
+          -2.7
+        ]
+      },
+      {
+        "id": "hotspot-8-1",
+        "title": "Güvenlik Işık Perdesi",
+        "description": "Konveyör çıkışındaki ışık perdesi: ışın kesilirse bant otomatik durur.",
+        "zoneId": "area-8",
+        "position": [
+          5.2,
+          1.25,
+          -2.225
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Palet",
+        "description": "Taşımaya hazır ürün paleti. Forklift yolu açık bırakılmalıdır.",
+        "zoneId": "area-9",
+        "position": [
+          3.8,
+          1.35,
+          2.3
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Güvenlik Çiti",
+        "description": "Robot ve makine hücresini çevreleyen güvenlik çiti. Kapısı açıldığında hücre durur.",
+        "zoneId": "area-10",
+        "position": [
+          -0.2,
+          2.05,
+          -2.7
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Qwen2.5-VL sahne planı + low-poly modelleme)",
+    "sourceUrl": "",
+    "license": "Eğitmenin metninden üretildi",
+    "licenseUrl": ""
+  }
+}

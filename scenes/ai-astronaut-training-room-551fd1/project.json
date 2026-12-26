@@ -1,0 +1,235 @@
+{
+  "formatVersion": 1,
+  "id": "ai-astronaut-training-room-551fd1",
+  "title": "Astronaut Training Room",
+  "environmentId": "ai-astronaut-training-room-551fd1",
+  "modelFile": "assets/bf2a0e09ce1bd79cc9d1f21245e9164789004d487d0015908bc690a383ab425e.glb",
+  "modelSha256": "bf2a0e09ce1bd79cc9d1f21245e9164789004d487d0015908bc690a383ab425e",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      -2.1,
+      2.8,
+      3.2
+    ],
+    "target": [
+      0.0,
+      0.9,
+      -0.3
+    ],
+    "fovDegrees": 65.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-astronaut-training-room-551fd1",
+    "modelUrl": "assets/bf2a0e09ce1bd79cc9d1f21245e9164789004d487d0015908bc690a383ab425e.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.1,
+            2.8,
+            3.2
+          ],
+          "target": [
+            0.0,
+            0.9,
+            -0.3
+          ],
+          "fovDegrees": 65.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Astronot Kıyafeti",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.6,
+            1.8
+          ],
+          "target": [
+            0.0,
+            1.2,
+            -0.3
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Masa",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.7635,
+            1.6,
+            1.0223
+          ],
+          "target": [
+            -0.4865,
+            0.91,
+            -1.1427
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Monitör 1",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -1.4709,
+            1.6,
+            1.8006
+          ],
+          "target": [
+            -0.3811,
+            1.2,
+            0.2443
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Monitör 2",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.4709,
+            1.6,
+            1.8006
+          ],
+          "target": [
+            0.3811,
+            1.2,
+            0.2443
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Tezgah",
+        "environmentId": "ai-astronaut-training-room-551fd1",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.8,
+            1.6,
+            0.7
+          ],
+          "target": [
+            3.8,
+            1.07,
+            -2.2
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Astronot Kıyafeti",
+        "description": "Astronot kıyafeti eğitim amaçlı tasarlanmıştır, güvenliği ve uzay koşullarının gerçekçi bir şekilde simülasyonunu sağlamak için.",
+        "zoneId": "area-1",
+        "position": [
+          0.0,
+          1.9,
+          -0.3
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Masa",
+        "description": "Büyük masa, astronotların güvenli bir ortamda görevlerini ve hareketlerini uygulamaları için ana çalışma alanı olarak kullanılır.",
+        "zoneId": "area-2",
+        "position": [
+          -0.4865,
+          0.91,
+          -1.1427
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Monitör 1",
+        "description": "Several monitors are strategically placed to provide real-time feedback on the astronaut's performance during training sessions.",
+        "zoneId": "area-3",
+        "position": [
+          -0.3811,
+          1.7,
+          0.2443
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Monitör 2",
+        "description": "Several monitors are strategically placed to provide real-time feedback on the astronaut's performance during training sessions.",
+        "zoneId": "area-4",
+        "position": [
+          0.3811,
+          1.7,
+          0.2443
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Tezgah",
+        "description": "Bir pizza kutusu, astronotların uzay görevlerinde gerçekleştirebilecekleri durumları simüle etmek için pratik uygulamalar için sunulur.",
+        "zoneId": "area-5",
+        "position": [
+          3.8,
+          1.07,
+          -2.2
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Qwen2.5-VL sahne planı + low-poly modelleme)",
+    "sourceUrl": "",
+    "license": "Eğitmenin metninden üretildi",
+    "licenseUrl": ""
+  }
+}

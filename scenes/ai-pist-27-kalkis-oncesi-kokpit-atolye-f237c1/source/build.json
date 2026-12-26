@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "mode": "atelier",
+  "createdUtc": "2026-12-12T03:05:14.8814853Z",
+  "request": "Bu sahne tek motorlu bir eğitim uçağında kalkış öncesi kontrol eğitimi için. Kokpiti fotoğrafa olabildiğince sadık modelle: panel düzeni, göstergelerin yerleri ve oranlar fotoğraftaki gibi olsun.\nKumandaları ayrı gruplar olarak modelle ve İngilizce adlandır, ileride hareket ettirilecekler: Yoke_Left, Yoke_Right, Throttle, Mixture, CarbHeat, MasterSwitch, IgnitionKey, FlapSwitch, FuelSelector, TrimWheel, ParkingBrake, Pedals_Left, Pedals_Right. Göstergeleri de adlandır: Airspeed, Attitude, Altimeter, TurnCoordinator, Heading, VerticalSpeed, Compass.\nBilgi noktalarını kalkış kontrol listesindeki kumandalara koy: master şalteri, yakıt seçici, karışım, marş anahtarı, flap, park freni, gaz, hava hızı göstergesi ve lövye. Her birinde kalkıştan önce ne yapılacağını yaz.\nKamera sol (pilot) koltuğunda, göz hizasında olsun. Dışarıda pist 27, çimen ve hangarlar görünsün.\n",
+  "photos": [
+    "source/photo.jpeg"
+  ],
+  "stages": [
+    {
+      "number": 1,
+      "name": "form",
+      "voice": "Pistin başında eski bir panelin kemerini kilden çıkarıyorum; lövyeler henüz soğuk, iki koltuk boş bekliyor."
+    },
+    {
+      "number": 2,
+      "name": "colour",
+      "voice": "Gri paneli, kırmızı karışım düğmesini, koltukların solgun kumaşını boyuyorum; ilerideki pist henüz yalnızca bir söz."
+    },
+    {
+      "number": 3,
+      "name": "material",
+      "voice": "Kadranlara ince çizgiler, piste beyaz şeritler ve 27 rakamını çekiyorum; göstergeler sabah gibi sessiz."
+    },
+    {
+      "number": 4,
+      "name": "light",
+      "voice": "Sabah güneşi arkadan, kapı camlarından sızıyor; gösterge siperliğinin üstünde ılık, ince bir çizgi bırakıyor."
+    },
+    {
+      "number": 5,
+      "name": "detail",
+      "voice": "Anahtarlıktaki turuncu etiket, kapıdaki soluk yazılar, rüzgâr tulumunun rengi; her küçük şey eski bir uçuşu hatırlatıyor."
+    },
+    {
+      "number": 6,
+      "name": "atmosphere",
+      "voice": "Gökyüzü ince bulutlarla açılıyor, telsizin kırmızı rakamları yanıyor; pist uzaktaki ağaçlara doğru sessizce uzanıyor."
+    },
+    {
+      "number": 7,
+      "name": "camera",
+      "voice": "Sol koltuğa oturup göz hizasından bakıyorum; önümde pist 27, ellerim lövyeye uzanmayı bekliyor."
+    }
+  ],
+  "version": 1,
+  "derivedFrom": null,
+  "atelierJob": "f237c1cb559b"
+}

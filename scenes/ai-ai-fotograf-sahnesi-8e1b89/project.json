@@ -1,0 +1,74 @@
+{
+  "formatVersion": 1,
+  "id": "ai-ai-fotograf-sahnesi-8e1b89",
+  "title": "AI Fotoğraf Sahnesi",
+  "environmentId": "ai-ai-fotograf-sahnesi-8e1b89",
+  "modelFile": "assets/0a34b656b7235212dd6f0038251facf9ff51bc3f49c77cc111f79af494e987f9.glb",
+  "modelSha256": "0a34b656b7235212dd6f0038251facf9ff51bc3f49c77cc111f79af494e987f9",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      -2.9975,
+      1.7,
+      -4.3649
+    ],
+    "target": [
+      0.0,
+      0.9,
+      0.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-ai-fotograf-sahnesi-8e1b89",
+    "modelUrl": "assets/0a34b656b7235212dd6f0038251facf9ff51bc3f49c77cc111f79af494e987f9.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-ai-fotograf-sahnesi-8e1b89",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.9975,
+            1.7,
+            -4.3649
+          ],
+          "target": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "fovDegrees": 70.0
+        }
+      }
+    ],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "formatVersion": 1,
+  "id": "ai-hastane-cerrahi-odasi-8812c3",
+  "title": "Hastane Cerrahi Odası",
+  "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+  "modelFile": "assets/88f8f09b80d7141a3507471e8ccff50dfc0e0cad8c98d8a452bd72d7c1702959.glb",
+  "modelSha256": "88f8f09b80d7141a3507471e8ccff50dfc0e0cad8c98d8a452bd72d7c1702959",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      0.0,
+      1.4251,
+      0.0
+    ],
+    "target": [
+      -0.0016,
+      1.5742,
+      -1.9944
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+    "modelUrl": "assets/88f8f09b80d7141a3507471e8ccff50dfc0e0cad8c98d8a452bd72d7c1702959.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.4251,
+            0.0
+          ],
+          "target": [
+            -0.0016,
+            1.5742,
+            -1.9944
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Cerrahi Lambalar",
+        "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2014,
+            3.0945,
+            -2.5626
+          ],
+          "target": [
+            -0.3581,
+            2.8445,
+            -4.5564
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Cerrahi Tıbbi Cihazlar",
+        "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.4818,
+            2.8361,
+            -7.729
+          ],
+          "target": [
+            0.6062,
+            2.5861,
+            -9.7251
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Cerrahi Tıbbi Makine",
+        "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.6086,
+            1.2,
+            -2.1179
+          ],
+          "target": [
+            -1.1547,
+            0.1102,
+            -4.0183
+          ],
+          "fovDegrees": 60.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Cerrahi Tıbbi Masası",
+        "environmentId": "ai-hastane-cerrahi-odasi-8812c3",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.9132,
+            1.2,
+            -2.4247
+          ],
+          "target": [
+            1.6181,
+            0.1182,
+            -4.2964
+          ],
+          "fovDegrees": 60.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Cerrahi Lambalar",
+        "description": "Güneş ışığından aydınlatılan, cerrahların iş yapmasını kolaylaştıran lambalar. Cerrahi ameliyat sırasında kullanılır.",
+        "zoneId": "area-1",
+        "position": [
+          -0.3581,
+          2.8445,
+          -4.5564
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Cerrahi Tıbbi Cihazlar",
+        "description": "Ameliyatta kullanılan cihazlar ve ekipmanlar, hastalara en iyi şekilde müdahale etmek için tasarlanmıştır.",
+        "zoneId": "area-2",
+        "position": [
+          0.6062,
+          2.5861,
+          -9.7251
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Cerrahi Tıbbi Makine",
+        "description": "Hastaların tedavisini ve ameliyatları kolaylaştıran makinalar. Cerrahi ameliyatta kullanılır.",
+        "zoneId": "area-3",
+        "position": [
+          -1.1547,
+          0.1102,
+          -4.0183
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Cerrahi Tıbbi Masası",
+        "description": "Hastaların tedavi ve ameliyat sırasında rahatlıkla yatan yer. Cerrahi ameliyatta kullanılır.",
+        "zoneId": "area-4",
+        "position": [
+          1.6181,
+          0.1182,
+          -4.2964
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "formatVersion": 1,
+  "id": "ai-calisma-odasi-medium-poly",
+  "title": "Çalışma ve Yatak Odası (Medium-poly)",
+  "environmentId": "ai-calisma-odasi-medium-poly",
+  "modelFile": "assets/d48a43ab0510c702860a0942bb24f5509e3775873ef020419bc85c5cf3ade340.glb",
+  "modelSha256": "d48a43ab0510c702860a0942bb24f5509e3775873ef020419bc85c5cf3ade340",
+  "navigationMode": "spectator",
+  "overview": {
+    "position": [
+      -0.15,
+      1.55,
+      1.95
+    ],
+    "target": [
+      0.0,
+      0.95,
+      -1.5
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-calisma-odasi-medium-poly",
+    "modelUrl": "assets/d48a43ab0510c702860a0942bb24f5509e3775873ef020419bc85c5cf3ade340.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.15,
+            1.55,
+            1.95
+          ],
+          "target": [
+            0.0,
+            0.95,
+            -1.5
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Çalışma Masası",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.35,
+            1.5,
+            -0.95
+          ],
+          "target": [
+            0.3,
+            0.9,
+            -1.87
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Masaüstü Bilgisayar",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.6,
+            1.4,
+            -0.55
+          ],
+          "target": [
+            1.22,
+            0.85,
+            -1.9
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Ofis Koltuğu",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.9,
+            1.4,
+            0.2
+          ],
+          "target": [
+            0.3,
+            0.7,
+            -1.05
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Elektro Gitar ve Amfi",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.4,
+            1.3,
+            -0.6
+          ],
+          "target": [
+            -1.05,
+            0.7,
+            -1.95
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Kitaplık",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2,
+            1.55,
+            -0.4
+          ],
+          "target": [
+            -1.57,
+            1.1,
+            -0.85
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Dolap",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.2,
+            1.5,
+            0.4
+          ],
+          "target": [
+            -1.5,
+            0.9,
+            -0.2
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Yatak",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.5,
+            1.6
+          ],
+          "target": [
+            -1.2,
+            0.55,
+            1.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Pencere ve Stor Perde",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.0,
+            1.6,
+            -0.15
+          ],
+          "target": [
+            1.72,
+            1.6,
+            -0.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-9",
+        "title": "Kalorifer Peteği",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 9,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.2,
+            0.4
+          ],
+          "target": [
+            1.65,
+            0.45,
+            -0.15
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-10",
+        "title": "Tavan Lambası",
+        "environmentId": "ai-calisma-odasi-medium-poly",
+        "parentZoneId": "overview",
+        "order": 10,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.1,
+            1.6,
+            1.6
+          ],
+          "target": [
+            0.1,
+            2.55,
+            -0.1
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Çalışma Masası",
+        "description": "Çift monitörlü çalışma masası. Ekranın üst kenarı göz hizasında, klavye dirsek yüksekliğinde olmalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          0.3,
+          0.9,
+          -1.87
+        ]
+      },
+      {
+        "id": "hotspot-1-1",
+        "title": "Monitörler",
+        "description": "İki monitör; mavi ışığı azaltmak için akşam saatlerinde gece moduna alınmalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          0.25,
+          1.05,
+          -1.99
+        ]
+      },
+      {
+        "id": "hotspot-1-2",
+        "title": "Çekmeceler",
+        "description": "Sağdaki çekmece ünitesi; kablolar ve şarj aletleri burada toplanır.",
+        "zoneId": "area-1",
+        "position": [
+          0.77,
+          0.55,
+          -1.52
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Masaüstü Bilgisayar",
+        "description": "RGB fanlı kasa, ahşap sehpa üzerinde. Havalandırma için arkada en az 10 cm boşluk bırakılır.",
+        "zoneId": "area-2",
+        "position": [
+          1.22,
+          0.85,
+          -1.9
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Ofis Koltuğu",
+        "description": "Tekerlekli ofis koltuğu. Sırtına asılan mont dengeyi bozar; ceket askısı kullanılmalıdır.",
+        "zoneId": "area-3",
+        "position": [
+          0.3,
+          0.7,
+          -1.05
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Elektro Gitar ve Amfi",
+        "description": "Stantta duran elektro gitar ve amfi. Kablosu yürüme yolundan geçmemeli, takılma riski oluşturur.",
+        "zoneId": "area-4",
+        "position": [
+          -1.05,
+          0.7,
+          -1.95
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Kitaplık",
+        "description": "Açık raflı kitaplık. Devrilmeye karşı duvara sabitlenmeli, ağır eşyalar alt raflara konulmalıdır.",
+        "zoneId": "area-5",
+        "position": [
+          -1.57,
+          1.1,
+          -0.85
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Dolap",
+        "description": "Lacivert gövdeli tek kapaklı dolap; üzerindeki dosya kutusu düşmeye karşı arkaya itilmelidir.",
+        "zoneId": "area-6",
+        "position": [
+          -1.5,
+          0.9,
+          -0.2
+        ]
+      },
+      {
+        "id": "hotspot-6-1",
+        "title": "Dosya Kutusu",
+        "description": "Kırmızı dosya kutusu; dolabın üstünde, ön kenardan uzakta durmalıdır.",
+        "zoneId": "area-6",
+        "position": [
+          -1.42,
+          1.62,
+          -0.2
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Yatak",
+        "description": "Tek kişilik yatak. Başucu tarafı pencereden gelen soğuk havadan uzak tutulmalıdır.",
+        "zoneId": "area-7",
+        "position": [
+          -1.2,
+          0.55,
+          1.15
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Pencere ve Stor Perde",
+        "description": "Büyük PVC pencere ve fırfırlı stor perde. Gece perdeler kapatılarak ısı kaybı azaltılır.",
+        "zoneId": "area-8",
+        "position": [
+          1.72,
+          1.6,
+          -0.15
+        ]
+      },
+      {
+        "id": "hotspot-9",
+        "title": "Kalorifer Peteği",
+        "description": "Pencere altındaki panel petek. Önü eşya ile kapatılmamalı, üzerine çamaşır serilmemelidir.",
+        "zoneId": "area-9",
+        "position": [
+          1.65,
+          0.45,
+          -0.15
+        ]
+      },
+      {
+        "id": "hotspot-10",
+        "title": "Tavan Lambası",
+        "description": "Yuvarlak LED tavan armatürü; odanın genel aydınlatmasını sağlar.",
+        "zoneId": "area-10",
+        "position": [
+          0.1,
+          2.55,
+          -0.1
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Claude + Blender 5.2 (prosedürel, medium-poly)",
+    "sourceUrl": "",
+    "license": "Proje ekibi, CC0 benzeri iç kullanım",
+    "licenseUrl": ""
+  }
+}

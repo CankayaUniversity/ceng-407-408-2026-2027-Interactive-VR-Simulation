@@ -1,0 +1,57 @@
+{
+  "formatVersion": 2,
+  "id": "student-bedroom",
+  "title": "Student bedroom",
+  "environmentId": "student-bedroom",
+  "modelFile": "assets/0baf7e1c18779e6d6e2d1b5f97dcf169002174b49a03231d4b8c1c9aa73e70cb.glb",
+  "modelSha256": "0baf7e1c18779e6d6e2d1b5f97dcf169002174b49a03231d4b8c1c9aa73e70cb",
+  "splatFile": "assets/2077f8aa1b66d9e99488ad64e89901fa07e4fb6bd94ba17a87d1186773d69bfa.ply",
+  "splatSha256": "2077f8aa1b66d9e99488ad64e89901fa07e4fb6bd94ba17a87d1186773d69bfa",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      0.95,
+      1.524,
+      0.25
+    ],
+    "target": [
+      -0.639,
+      0.938,
+      -0.813
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "student-bedroom",
+    "modelUrl": "assets/0baf7e1c18779e6d6e2d1b5f97dcf169002174b49a03231d4b8c1c9aa73e70cb.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [],
+  "trainings": []
+}

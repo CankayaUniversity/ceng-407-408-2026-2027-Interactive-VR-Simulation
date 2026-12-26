@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "mode": "atelier",
+  "createdUtc": "2026-12-12T01:48:27.3096763Z",
+  "request": "",
+  "photos": [
+    "source/photo.jpg"
+  ],
+  "stages": [
+    {
+      "number": 1,
+      "name": "form",
+      "voice": "Duvarlar yükseliyor, yatak sol köşede uykusunu bekliyor; masa ve iki ekran henüz kilden, gecenin sessizliği gibi."
+    },
+    {
+      "number": 2,
+      "name": "colour",
+      "voice": "Turkuaz çarşaf yatağa, lacivert dolaba düşüyor; gri duvarlar gece lambasının soğuk beyazını şimdiden özlüyor."
+    },
+    {
+      "number": 3,
+      "name": "material",
+      "voice": "Meşe tahtalar uzanıyor kapıya doğru; halıda sarı ve mavi lekeler, eski bir yazın soluk anıları gibi."
+    },
+    {
+      "number": 4,
+      "name": "light",
+      "voice": "Tavandaki halka lamba soğuk bir beyazla yanıyor; gölgeler sandalyenin ayaklarına, ceketin kıvrımlarına sessizce sığınıyor."
+    },
+    {
+      "number": 5,
+      "name": "detail",
+      "voice": "Rafta mor cips paketleri, yerde yalnız bir terlik ve kapalı dizüstü; gitarın telleri bir şarkıyı yarıda bırakmış gibi."
+    },
+    {
+      "number": 6,
+      "name": "atmosphere",
+      "voice": "Ekranlar turuncu ve mavi bir ışıkla uyanıyor, kasanın fanları yeşil dönüyor; pencerenin ardında şehir uzak lambalarla susuyor."
+    },
+    {
+      "number": 7,
+      "name": "camera",
+      "voice": "Kapının eşiğinden bakınca oda bütünüyle görünüyor: yatak, masa, pencere; biri az önce kalkmış da geri dönecekmiş gibi."
+    }
+  ],
+  "version": 1,
+  "derivedFrom": null,
+  "atelierJob": "40d1abc6d4d8"
+}

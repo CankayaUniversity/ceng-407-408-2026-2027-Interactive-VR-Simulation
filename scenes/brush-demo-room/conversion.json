@@ -1,0 +1,16 @@
+{
+  "source": "release/splat_12000.ply",
+  "alignment": {
+    "method": "floor and ceiling from the two dominant height peaks",
+    "source_room_height": 7.031214594841003,
+    "scale": 0.36977963976632033,
+    "up_source": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "yaw_degrees": 65.0
+  },
+  "room_height_target": 2.6,
+  "sh_degree": 0
+}

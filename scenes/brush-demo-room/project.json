@@ -1,0 +1,57 @@
+{
+  "formatVersion": 2,
+  "id": "brush-demo-room",
+  "title": "Brush demo room",
+  "environmentId": "brush-demo-room",
+  "modelFile": "assets/fd4f3c625715095080e8f3488762efe53bc11f12c05fc9f942a701413b34ba96.glb",
+  "modelSha256": "fd4f3c625715095080e8f3488762efe53bc11f12c05fc9f942a701413b34ba96",
+  "splatFile": "assets/cf23a3a243e594c8f70bc03f30e17a085fc22b552048a445b73e4757080fd281.ply",
+  "splatSha256": "cf23a3a243e594c8f70bc03f30e17a085fc22b552048a445b73e4757080fd281",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      0.115,
+      1.6,
+      0.184
+    ],
+    "target": [
+      -1.299,
+      1.35,
+      -1.23
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "brush-demo-room",
+    "modelUrl": "assets/fd4f3c625715095080e8f3488762efe53bc11f12c05fc9f942a701413b34ba96.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "Yusuf Caglayan (team release brush-v2-v3-339-demo)",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [],
+  "trainings": []
+}

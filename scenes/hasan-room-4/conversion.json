@@ -1,0 +1,8 @@
+{
+  "source": "E:/Ders/Bitirme/_tmp/hasan-fix/_crop.ply",
+  "alignment": {
+    "method": "alignment matrix from file"
+  },
+  "room_height_target": 2.7,
+  "sh_degree": 0
+}

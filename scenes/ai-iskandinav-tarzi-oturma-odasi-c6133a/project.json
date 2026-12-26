@@ -1,0 +1,331 @@
+{
+  "formatVersion": 1,
+  "id": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+  "title": "İskandinav Tarzı Oturma Odası",
+  "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+  "modelFile": "assets/b751d611f35bd4ecb415ac61fbeec5412a4c8e7d93f05c4b255bda3e16c3597f.glb",
+  "modelSha256": "b751d611f35bd4ecb415ac61fbeec5412a4c8e7d93f05c4b255bda3e16c3597f",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      3.1279,
+      1.7,
+      2.9208
+    ],
+    "target": [
+      0.0,
+      0.9,
+      0.0
+    ],
+    "fovDegrees": 70.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+    "modelUrl": "assets/b751d611f35bd4ecb415ac61fbeec5412a4c8e7d93f05c4b255bda3e16c3597f.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [
+      {
+        "id": "overview",
+        "title": "Genel bakış",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            3.1279,
+            1.7,
+            2.9208
+          ],
+          "target": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "fovDegrees": 70.0
+        }
+      },
+      {
+        "id": "area-1",
+        "title": "Ahşap Orta Sehpa",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.8277,
+            1.6,
+            -0.226
+          ],
+          "target": [
+            -0.7143,
+            0.53,
+            -0.226
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-2",
+        "title": "Ana Oturma Grubu",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.8626,
+            1.6,
+            1.6504
+          ],
+          "target": [
+            -0.9374,
+            0.95,
+            1.6504
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-3",
+        "title": "Konsol ve TV Ünitesi",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -2.9579,
+            1.6,
+            -2.7228
+          ],
+          "target": [
+            -2.9579,
+            0.65,
+            -0.0481
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-4",
+        "title": "Açık Raflı Kitaplık",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -3.2779,
+            1.6,
+            -3.0708
+          ],
+          "target": [
+            -3.3829,
+            1.2,
+            -0.6317
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-5",
+        "title": "Duvara Monte Televizyon",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            1.5639,
+            1.6,
+            1.4604
+          ],
+          "target": [
+            -3.5779,
+            1.2,
+            -2.6996
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-6",
+        "title": "Tekli Berjer Koltuk",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.8447,
+            1.6,
+            -2.2454
+          ],
+          "target": [
+            -1.3053,
+            0.95,
+            -2.2454
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-7",
+        "title": "Tavan Aydınlatma Armatürü",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.385,
+            1.6,
+            -1.8033
+          ],
+          "target": [
+            -1.6176,
+            2.75,
+            -1.8033
+          ],
+          "fovDegrees": 55.0
+        }
+      },
+      {
+        "id": "area-8",
+        "title": "Dekoratif Salon Bitkisi",
+        "environmentId": "ai-iskandinav-tarzi-oturma-odasi-c6133a",
+        "parentZoneId": "overview",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.0682,
+            1.6,
+            -1.7839
+          ],
+          "target": [
+            -1.9682,
+            0.75,
+            -1.7839
+          ],
+          "fovDegrees": 55.0
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "hotspot-1",
+        "title": "Ahşap Orta Sehpa",
+        "description": "Dinlenme alanının merkezinde yer alan sehpadır. Yürüyüş yolunu daraltmaması için çevresinde yeterli geçiş boşluğu bırakılmalı, üzerine ağır veya devrilebilir nesneler konulmamalıdır.",
+        "zoneId": "area-1",
+        "position": [
+          -0.7143,
+          0.53,
+          -0.226
+        ]
+      },
+      {
+        "id": "hotspot-2",
+        "title": "Ana Oturma Grubu",
+        "description": "Misafirlerin ve çalışanların dinlenmesi için kullanılan kumaş kanepedir. Kumaş döşemenin lekelenmemesine dikkat edilmeli ve otururken ergonomik duruş desteklenmelidir.",
+        "zoneId": "area-2",
+        "position": [
+          -0.9374,
+          0.95,
+          1.6504
+        ]
+      },
+      {
+        "id": "hotspot-3",
+        "title": "Konsol ve TV Ünitesi",
+        "description": "Elektronik ekipman ve aksesuarları taşıyan ahşap ünitedir. Kabloların düzenli toplanması yangın riskini önler; hava deliklerinin cihazlar tarafından kapanmadığından emin olun.",
+        "zoneId": "area-3",
+        "position": [
+          -2.9579,
+          0.65,
+          -0.0481
+        ]
+      },
+      {
+        "id": "hotspot-4",
+        "title": "Açık Raflı Kitaplık",
+        "description": "Dekoratif ürün ve kitapların dizildiği yüksek raftır. Devrilme riskine karşı duvara sabitlendiğini kontrol edin ve ağır eşyaları alt raflara yerleştirin.",
+        "zoneId": "area-4",
+        "position": [
+          -3.3829,
+          2.2155,
+          -0.6317
+        ]
+      },
+      {
+        "id": "hotspot-5",
+        "title": "Duvara Monte Televizyon",
+        "description": "Görsel sunum ve medya izleme amaçlı kullanılan ekrandır. Montaj aparatının sağlamlığı düzenli incelenmeli, temizlik sırasında yüzeye doğrudan sıvı sıkılmamalıdır.",
+        "zoneId": "area-5",
+        "position": [
+          -3.5779,
+          2.0474,
+          -2.6996
+        ]
+      },
+      {
+        "id": "hotspot-6",
+        "title": "Tekli Berjer Koltuk",
+        "description": "Bireysel dinlenme veya bekleme için ayrılmış ergonomik koltuktur. Koltuğu çıkış kapılarını ve acil kaçış güzergâhlarını engellemeyecek şekilde konumlandırın.",
+        "zoneId": "area-6",
+        "position": [
+          -1.3053,
+          0.95,
+          -2.2454
+        ]
+      },
+      {
+        "id": "hotspot-7",
+        "title": "Tavan Aydınlatma Armatürü",
+        "description": "Odanın genel aydınlatmasını sağlayan sarkıt lambadır. Çarpma tehlikesini önlemek için asma yüksekliğine dikkat edilmeli ve ampul değişimi enerji kesilerek yapılmalıdır.",
+        "zoneId": "area-7",
+        "position": [
+          -1.6176,
+          2.75,
+          -1.8033
+        ]
+      },
+      {
+        "id": "hotspot-8",
+        "title": "Dekoratif Salon Bitkisi",
+        "description": "Ortam havasını tazeleyen ve estetik katan saksı bitkisidir. Sulama sırasında elektrikli aletlerin yakınına su damlatılmamalı, saksı altlığının taşmadığından emin olunmalıdır.",
+        "zoneId": "area-8",
+        "position": [
+          -1.9682,
+          0.75,
+          -1.7839
+        ]
+      }
+    ]
+  },
+  "attribution": {
+    "author": "Yerel AI (Depth Anything V2 + Qwen2.5-VL)",
+    "sourceUrl": "",
+    "license": "Eğitmenin kendi fotoğrafı",
+    "licenseUrl": ""
+  }
+}
