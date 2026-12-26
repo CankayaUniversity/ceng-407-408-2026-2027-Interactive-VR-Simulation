@@ -24,7 +24,7 @@ namespace WorkplaceStudio.Desktop
         GameObject body;
         PikoCompanion companion;
         PikoPracticeVoice voice;
-        VisualElement stage, bubble, ask, arrow, chat;
+        VisualElement stage, sceneTitle, bubble, ask, arrow, chat;
         Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
         Button askSend, chatToggle, chatClose, micToggle;
@@ -327,6 +327,7 @@ namespace WorkplaceStudio.Desktop
         {
             stage = stageOf?.Invoke();
             if (stage == null) return;
+            sceneTitle = stage.Q(className: "scene-screen-title");
             bubble = new VisualElement { pickingMode = PickingMode.Ignore }; bubble.AddToClassList("piko-scene-bubble");
             bubbleTitle = new Label { pickingMode = PickingMode.Ignore }; bubbleTitle.AddToClassList("piko-scene-bubble-title");
             bubbleText = new Label { pickingMode = PickingMode.Ignore }; bubbleText.AddToClassList("piko-scene-bubble-text");
@@ -555,12 +556,8 @@ namespace WorkplaceStudio.Desktop
             if (size.x <= 0 || size.y <= 0 || stage.panel == null) return;
             var viewport = camera.WorldToViewportPoint(companion.Head);
             bool inView = viewport.z > camera.nearClipPlane && viewport.x > .02f && viewport.x < .98f && viewport.y > .02f && viewport.y < .98f;
-            Vector2 local = Vector2.zero;
-            if (inView)
-            {
-                var panelPoint = RuntimePanelUtils.CameraTransformWorldToPanel(stage.panel, companion.Head, camera);
-                local = stage.WorldToLocal(panelPoint);
-            }
+            // The scene fills the stage. Use the same projection as the point markers, including in editor panels.
+            var local = new Vector2(viewport.x * size.x, (1 - viewport.y) * size.y);
             bool bubbleOn = bubble.style.display == DisplayStyle.Flex;
             if (bubbleOn)
             {
@@ -578,6 +575,16 @@ namespace WorkplaceStudio.Desktop
                 // Over Piko: never over the ask bar or the chat; it moves to their left.
                 if (inView && keepOut.Overlaps(new Rect(left, top, width, height)))
                     left = Mathf.Max(8, keepOut.xMin - width - 12);
+                // The scene name fades in the top left when a room opens.
+                if (sceneTitle != null && sceneTitle.resolvedStyle.opacity > 0 &&
+                    sceneTitle.layout.Overlaps(new Rect(left, top, width, height)))
+                {
+                    var title = sceneTitle.layout;
+                    if (title.xMax + 12 + width <= size.x - 8)
+                        left = title.xMax + 12;
+                    else
+                        top = Mathf.Min(title.yMax + 12, size.y - height - 8);
+                }
                 bubble.style.left = left;
                 bubble.style.top = top;
                 // With the chat open, the words are already there: no second copy docked above it.

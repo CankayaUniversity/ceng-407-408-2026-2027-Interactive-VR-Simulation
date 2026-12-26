@@ -19,7 +19,6 @@ namespace WorkplaceStudio.Desktop
         VisualElement cockpitRing, cockpitFlightCard;
         Label cockpitReadout, cockpitFlightLine;
         string cockpitNudge;
-        float cockpitSeatedAt;
         int cockpitLookStep = -1, cockpitKnots = -1, cockpitFeet = -1;
 
         // Every frame while the takeoff runs: the nudge, the readout, the ring and the look follow.
@@ -57,7 +56,7 @@ namespace WorkplaceStudio.Desktop
             var rig = environment?.Cockpit;
             if (rig == null || !trainingRunner.Uses(CockpitChecklist.EquipmentId)) { EndCockpitLesson(); return; }
             cockpitKnots = cockpitFeet = -1;
-            cockpitSeatedAt = Time.unscaledTime; cockpitLookStep = -1;
+            cockpitLookStep = -1;
             if (cockpitLesson != null) { cockpitLesson.Restart(); return; }
             bool hideOthers = rig.GetComponentInParent<LibraryDeviceMarker>(true) != null
                 && trainingRunner.Training.steps.All(s => s?.kind != StepKinds.Device || s.target == CockpitChecklist.EquipmentId);
@@ -186,7 +185,7 @@ namespace WorkplaceStudio.Desktop
             var lesson = cockpitLesson;
             int step = lesson.Step;
             var next = lesson.Next;
-            if (RunningExam || next == null || step == cockpitLookStep || Time.unscaledTime < cockpitSeatedAt + 1f) return;
+            if (RunningExam || next == null || step == cockpitLookStep || navigation.GlidingToSeat) return;
             cockpitLookStep = step;
             var rig = lesson.Rig;
             if (step >= 9) { navigation.LookAt(rig.Eye + rig.Forward * 10f - rig.Up * 1.76f, new Vector2(.5f, .5f), 1f); return; }

@@ -38,7 +38,7 @@ namespace WorkplaceStudio.Desktop
         Vector3 glideFrom, glideTo;
         Quaternion glideFromRotation;
         float glideProgress, glideSeconds;
-        bool gliding;
+        public bool GlidingToSeat { get; private set; }
         float lookProgress, lookSeconds, lookFromYaw, lookFromPitch, lookToYaw, lookToPitch;
 
         public void Initialize()
@@ -112,8 +112,8 @@ namespace WorkplaceStudio.Desktop
             transform.SetParent(seat, false);
             View.transform.localPosition = Vector3.zero;
             this.yaw = yaw; this.pitch = Mathf.Clamp(pitch, -85, 85);
-            glideTo = eyeLocal; gliding = seconds > 0;
-            if (gliding)
+            glideTo = eyeLocal; GlidingToSeat = seconds > 0;
+            if (GlidingToSeat)
             {
                 glideFrom = seat.InverseTransformPoint(fromEye); glideFromRotation = Quaternion.Inverse(seat.rotation) * fromRotation;
                 glideProgress = 0; glideSeconds = seconds;
@@ -129,7 +129,7 @@ namespace WorkplaceStudio.Desktop
         void LeaveSeat()
         {
             if (!Seated) return;
-            EndSeatedLook(); gliding = false;
+            EndSeatedLook(); GlidingToSeat = false;
             if (HoldingToLook) ReleasePointer();
             var eye = View.transform.position; var look = View.transform.rotation.eulerAngles;
             Seated = false;
@@ -146,7 +146,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (!Seated) return;
             // A glide keeps running; the look is solved from where the eye will be.
-            var origin = gliding ? glideTo : transform.localPosition;
+            var origin = GlidingToSeat ? glideTo : transform.localPosition;
             var target = transform.parent != null ? transform.parent.InverseTransformPoint(world) : world;
             var d = (target - origin).normalized;
             if (d.sqrMagnitude < .5f) return;
@@ -201,9 +201,9 @@ namespace WorkplaceStudio.Desktop
                 float t = lookProgress * lookProgress * (3 - 2 * lookProgress);
                 yaw = Mathf.Lerp(lookFromYaw, lookToYaw, t); pitch = Mathf.Lerp(lookFromPitch, lookToPitch, t);
                 if (lookProgress >= 1) Looking = false;
-                if (!gliding) ApplySeatedLook();
+                if (!GlidingToSeat) ApplySeatedLook();
             }
-            if (gliding)
+            if (GlidingToSeat)
             {
                 glideProgress = Mathf.Min(1, glideProgress + dt / glideSeconds);
                 float t = 1 - Mathf.Pow(1 - glideProgress, 3);
@@ -211,7 +211,7 @@ namespace WorkplaceStudio.Desktop
                 transform.localPosition = Vector3.Lerp(glideFrom, glideTo, t);
                 var angles = Quaternion.Slerp(glideFromRotation, to, t).eulerAngles;
                 transform.localRotation = Quaternion.Euler(0, angles.y, 0); View.transform.localRotation = Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0, angles.x), -85, 85), 0, 0);
-                if (glideProgress >= 1) { gliding = false; transform.localPosition = glideTo; ApplySeatedLook(); }
+                if (glideProgress >= 1) { GlidingToSeat = false; transform.localPosition = glideTo; ApplySeatedLook(); }
             }
         }
         // A move of `seconds` along `ease` (smoothstep when null), in real time so a paused game does not stop it.

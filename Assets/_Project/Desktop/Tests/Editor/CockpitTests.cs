@@ -371,7 +371,8 @@ namespace WorkplaceStudio.Tests
             var home = view.transform.position;
             bool points = host.Settings.showPoints;
             Press(Visible("Start training"));
-            yield return Settle(1.2f);
+            yield return Until(() => host.Navigation.Seated && !host.Navigation.GlidingToSeat, 5f, () => "The camera is still moving to the seat.");
+            yield return null;
             var lesson = LessonOf();
             Assert.That(lesson, Is.Not.Null, "No lesson.");
             Assert.That(Vector3.Distance(view.transform.position, rig.Eye), Is.LessThanOrEqualTo(.05f), "The camera is not at the pilot's eye.");
