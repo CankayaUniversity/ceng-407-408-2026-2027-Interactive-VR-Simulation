@@ -217,7 +217,7 @@ def run(photo_path: str, title: str = "", depth_kind: str = "indoor", use_ai_hot
         depth = mesh.distance
     else:
         log("Depth estimation (Depth Anything V2, local GPU)...")
-        depth = estimate_depth(image, depth_kind)
+        depth = estimate_depth(image, depth_kind, log)
         log("Building the mesh and aligning the floor...")
         mesh = build_mesh(image, depth, fov)
     log(f"Depth range: {depth.min():.2f} m - {depth.max():.2f} m")

@@ -2,6 +2,8 @@
 import torch
 from PIL import Image
 
+from . import load_model
+
 MODEL = "stabilityai/sdxl-turbo"
 STYLE = ("realistic wide-angle interior photograph, eye level, natural lighting, sharp focus, "
          "visible floor, whole room in view, high detail")
@@ -15,7 +17,7 @@ def _load():
     if _pipe is None:
         from diffusers import AutoPipelineForText2Image
 
-        _pipe = AutoPipelineForText2Image.from_pretrained(MODEL, torch_dtype=torch.float16, variant="fp16")
+        _pipe = load_model(AutoPipelineForText2Image.from_pretrained, MODEL, torch_dtype=torch.float16, variant="fp16")
         # 6 GB GPUs: keep only the active sub-model on the GPU.
         _pipe.enable_model_cpu_offload()
         _pipe.vae.enable_tiling()

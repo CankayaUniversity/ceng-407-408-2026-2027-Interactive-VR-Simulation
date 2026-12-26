@@ -75,4 +75,4 @@ Other side effects:
 - GPU: Depth Anything V2, SDXL-Turbo (`photo2scene`), Qwen2.5-VL inside Ollama, Cycles bake in Blender, Brush (`video2scene`).
 
 ## Verification
-- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest discover -s tests -t .` (`test_paths`, `test_keystore`, `test_no_absolute_paths`, `test_revise`, `test_video_frames`, `test_video_tools`, `test_video_colmap`, `test_video_light`, `test_video_brush`, `test_video_pipeline`)
+- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest discover -s tests -t .` (`test_model_download`, `test_paths`, `test_keystore`, `test_no_absolute_paths`, `test_revise`, `test_video_frames`, `test_video_tools`, `test_video_colmap`, `test_video_light`, `test_video_brush`, `test_video_pipeline`)

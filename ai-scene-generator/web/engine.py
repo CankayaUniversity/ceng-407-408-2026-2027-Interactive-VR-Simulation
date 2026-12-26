@@ -33,9 +33,8 @@ if str(ROOT) not in sys.path:
 import paths  # noqa: E402
 
 _models = paths.models_dir()
-# Local models only, no telemetry.
+# Model weights stay in the models folder; no telemetry.
 os.environ.setdefault("HF_HOME", str(_models / "hf"))
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("OLLAMA_MODELS", str(_models / "ollama"))
 os.environ.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
