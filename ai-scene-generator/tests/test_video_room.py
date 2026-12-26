@@ -163,6 +163,15 @@ class WalkerStaysInTest(unittest.TestCase):
         self.assertLess(cells[:, 0].max(), 4.5)  # and the fence stands just outside it
         self.assertTrue(((cells[:, 0] >= 0.1) & (cells[:, 1] >= 0.1) & (cells[:, 1] <= 2.9)).all())  # nowhere else out
 
+    def test_the_walker_can_go_where_the_phone_went(self):
+        phone = np.array([[x, 1.5, 2.4] for x in np.arange(1.0, 6.01, 0.25)])  # out through the door into a hall with no marks
+        verts, idxs, got = s2p.voxel_collider(_bedroom(haze=True, door=True), 0.1, 2.6, self.view, walk=phone)
+        cells, slab = _reach(verts, idxs, (got["position"][0], got["position"][2]))
+        self.assertGreater(cells[:, 0].max(), 5.9)
+        hall = cells[cells[:, 0] > 4.3]  # beyond the wall and its fence only a lane along the phone's way is open
+        self.assertTrue((abs(hall[:, 1] - 2.4) < 0.6).all())
+        self.assertTrue(((cells[:, 0] >= 0.1) & (cells[:, 1] >= 0.1) & (cells[:, 0] < 6.5)).all())
+
 
 if __name__ == "__main__":
     unittest.main()

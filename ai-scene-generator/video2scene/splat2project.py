@@ -18,6 +18,7 @@ LADDER = (0.3, 0.45, 0.7, 1.0, 1.5, 2.5, 4.0, 8.0, 16.0)  # solid thresholds, su
 WALK_AREA = 1.0  # m2 of floor the walker must reach from the start view: a few steps (hasan-room-4 leaves ~2 beside its bed)
 GROWTH = 1.1  # the floor reached may grow this much when the threshold rises one step: more means haze is still in the way
 DOORWAY, FENCE_OPEN, FENCE_REACH = 0.5, 1.0, 3.0  # m: reach of a fence that closes a doorway; extra reach where the scan is open; most
+WALKED = 0.5  # m round the phone's way that counts as inside the room
 MIN_ALPHA = 0.005  # Brush MCMC scenes keep ~90 % of splats below alpha 0.2: opacity adds up over many splats
 NO_FLOOR = "The floor could not be found, so the size of the room is not known. Film again and keep the floor in view on the whole walk."
 _NP = {"float": "<f4", "float32": "<f4", "double": "<f8", "uchar": "u1", "uint8": "u1", "char": "i1", "short": "<i2",
@@ -262,14 +263,15 @@ def greedy_quads(mask):
     return out
 
 
-def voxel_collider(s, voxel, room_height, view, floor_slab=True):
+def voxel_collider(s, voxel, room_height, view, floor_slab=True, walk=()):
     """Occupancy grid from accumulated opacity: a cell is solid when the summed alpha of the splats in it reaches a
     threshold (single Brush splats are mostly very transparent, so alpha per splat cannot be used). A phone video also
     leaves faint splats in the air that sum to a solid room at a low threshold (hasan-room-4). The threshold is the
     lowest one at which the floor the walker reaches from the start view `view` stops growing when it rises (and that
     fits MAX_TRIANGLES). Whatever the walker meets at 0.8 m or higher is a wall down to the floor, and a fence round
     the captured space keeps the walker in, also where a plain wall is marked only above the walker (marks up to 0.9 x
-    room height count there; a lamp hanging above is not a pillar). Returns (verts, idxs, view), the view moved to the free spot nearest to it when the
+    room height count there; a lamp hanging above is not a pillar). The fence never cuts off a place where the phone went
+    (`walk`, its positions in the order filmed). Returns (verts, idxs, view), the view moved to the free spot nearest to it when the
     walker does not fit where it was."""
     P = np.stack([s["x"], s["y"], s["z"]], 1)
     alpha = sigmoid(s["opacity"])
@@ -285,6 +287,10 @@ def voxel_collider(s, voxel, room_height, view, floor_slab=True):
     x, z = view["position"][0], view["position"][2]
     start = np.array([x, z]) / voxel - lo[[0, 2]] + 1  # in cell units
     row = lambda m: int(round(m / voxel)) - lo[1] + 1
+    walked = np.zeros((dims[0], dims[2]), np.uint8)
+    steps = [np.linspace(a, b, max(2, int(math.dist(a, b) / voxel) + 1)) for a, b in zip(walk, walk[1:]) if math.dist(a, b) < 1]
+    for px, _, pz in np.concatenate([walk, *steps]) if len(walk) else ():  # a longer jump is a cut, not a walk
+        cv2.circle(walked, (int(pz / voxel - lo[2] + 1), int(px / voxel - lo[0] + 1)), round(WALKED / voxel), 1, -1)
     levels = []
     for thr in LADDER:
         occ = mass >= thr
@@ -294,7 +300,7 @@ def voxel_collider(s, voxel, room_height, view, floor_slab=True):
         occ &= nb >= 1
         occ[:, :row(0.1), :] = False  # the floor layer is replaced by the slab
         occ[:, row(0.1):row(1.8), :] |= occ[:, row(0.8):row(1.8), :].any(axis=1)[:, None, :]
-        fence = _fence(occ[:, row(0.1):row(0.9 * room_height), :].any(axis=1), voxel, start)
+        fence = _fence(occ[:, row(0.1):row(0.9 * room_height), :].any(axis=1), voxel, start, walked > 0)
         occ[:, row(0.1):row(1.8), :] |= fence[:, None, :]
         spot = _walk_spot(occ, lo, voxel, x, z)
         levels.append((occ, fence, spot))
@@ -330,19 +336,20 @@ def voxel_collider(s, voxel, room_height, view, floor_slab=True):
     return verts.astype(np.float32), idxs.astype(np.uint32), view
 
 
-def _fence(solid, voxel, start):
+def _fence(solid, voxel, start, walked):
     """Columns of a one-cell wall round the captured space: the solid columns `solid` (bool, x by z) grown by the least
     reach that puts the cell `start` inside, holes filled so the inside of a closed room stays open. A scan seldom closes
     its room (doorways, plain white walls leave gaps), and without the fence the walker leaves through them into nothing.
     Gaps of up to twice the reach close, and up to DOORWAY the fence then stands too near the wall to walk along. A longer
-    reach means the scan is open round the start: the fence stands FENCE_OPEN farther out, so there is floor to walk."""
+    reach means the scan is open round the start: the fence stands FENCE_OPEN farther out, so there is floor to walk.
+    The columns `walked` are inside whatever the scan shows."""
     def captured(r):  # `solid` grown by r cells, holes filled
         grown = np.pad(cv2.dilate(solid.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)), 1)
         cv2.floodFill(grown, None, (0, 0), 2)  # the outside
         return (grown != 2)[1:-1, 1:-1]
     last = int(FENCE_REACH / voxel)
     reach = next((r for r in range(1, last + 1) if captured(r)[tuple(np.floor(start).astype(int))]), last)
-    inside = captured(min(reach + int(FENCE_OPEN / voxel), last) if reach * voxel > DOORWAY else reach)
+    inside = captured(min(reach + int(FENCE_OPEN / voxel), last) if reach * voxel > DOORWAY else reach) | walked
     return cv2.dilate(inside.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~inside
 
 
