@@ -238,6 +238,9 @@ views=[('bed','Bed controls',[.72,1.45,.38],[.36,1.10,-.315],'NR_Bed_Controls',[
        ('pump','Infusion pump',[1.25,1.42,-.90],[1.26,1.30,-1.65],'NR_Pump_Display',[0,0,.004]),
        ('call','Nurse call',[2.10,1.6,-2.15],[1.36,1.42,-3.51],'NR_Call_Button',[0,0,0])]
 zones=[]; hotspots=[]
+# Keep the authored device explanations when rebuilding the room geometry.
+template=json.loads((OUT/'project-template.json').read_text(encoding='utf-8'))
+point_texts={spot['id']:spot for spot in template['editor']['hotspots']}
 # Positions for node-local pins come from actual authored transforms, not guesses.
 bpy.context.view_layer.update()
 for i,(key,title,eye,target,node,offset) in enumerate(views):
@@ -245,7 +248,8 @@ for i,(key,title,eye,target,node,offset) in enumerate(views):
     zones.append({'id':'nursing-'+key,'title':title,'environmentId':'nursing-skills-room','order':i,'calibration':'reviewed','camera':pose(eye,target,40 if key in ['bed','monitor','pump'] else 65)})
     if key=='bed':
         point=o.matrix_world @ Vector((offset[0],-offset[2],offset[1]))
-    hotspots.append({'id':'nursing-'+key+'-point','title':title,'description':'Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.','zoneId':'nursing-'+key,'targetNode':node,'targetPosition':offset,'position':[point.x,point.z,-point.y]})
+    text=point_texts['nursing-'+key+'-point']
+    hotspots.append({'id':text['id'],'title':title,'description':text['description'],'descriptionTr':text['descriptionTr'],'zoneId':'nursing-'+key,'targetNode':node,'targetPosition':offset,'position':[point.x,point.z,-point.y]})
 equipment=[{'id':'bed-01','title':'Adjustable patient bed','kind':'bed','nodeName':'NR_Bed','motionNode':'NR_Bed_Backrest','auxiliaryNode':'NR_Bed_Rail'},
            {'id':'monitor-01','title':'Patient monitor','kind':'monitor','nodeName':'NR_Monitor','screenNode':'NR_Monitor_Display'},
            {'id':'pump-01','title':'Infusion pump','kind':'pump','nodeName':'NR_Pump','screenNode':'NR_Pump_Display','motionNode':'NR_Pump_Door'},

@@ -492,9 +492,10 @@ namespace WorkplaceStudio.Desktop
             // Direct C# hotspot navigation matching (random or title/alias match without calling Gemini).
             if (learningState.TryMatchNavigationCommand(userText, out var matchedSpot, out bool isRandomSpot) && matchedSpot != null)
             {
+                var description = matchedSpot.DescriptionIn(language);
                 string navReply = isRandomSpot
-                    ? T("tookRandom", matchedSpot.title, matchedSpot.description)
-                    : T("took", matchedSpot.title, matchedSpot.description);
+                    ? T("tookRandom", matchedSpot.title, description)
+                    : T("took", matchedSpot.title, description);
                 history.Add(new PikoChatMessage { role = "model", text = navReply });
                 AddBubble("assistant", navReply);
                 Answered?.Invoke(navReply, false);

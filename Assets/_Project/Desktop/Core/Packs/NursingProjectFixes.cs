@@ -4,8 +4,25 @@ namespace WorkplaceStudio.Core
 {
     // Fix-ups for formatVersion 1 projects of the shipped nursing skills room. They run while the project is read,
     // which happens before any Unity pack exists, so they live here beside the pack's other engine-free code.
-    static class NursingProjectFixes
+    public static class NursingProjectFixes
     {
+        // Only replace the old stock text. Keep descriptions edited by an instructor.
+        public static void RefreshDescriptions(TrainingProject project, Catalogue catalogue)
+        {
+            if (project.environmentId != "nursing-skills-room") return;
+            var room = catalogue?.environments.Find(item => item.environmentId == project.environmentId);
+            if (room == null) return;
+            const string oldText = "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.";
+            foreach (var spot in project.editor.hotspots)
+            {
+                if (spot.description != oldText) continue;
+                var original = room.editor.hotspots.Find(item => item.id == spot.id && item.targetNode == spot.targetNode);
+                if (original == null) continue;
+                spot.description = original.description;
+                spot.descriptionTr = original.descriptionTr;
+            }
+        }
+
         public static void Apply(TrainingProject project)
         {
             var editor = project.editor;

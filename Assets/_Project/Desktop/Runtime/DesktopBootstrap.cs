@@ -224,6 +224,7 @@ namespace WorkplaceStudio.Desktop
             try
             {
                 TrainingValidation.Project(next);
+                NursingProjectFixes.RefreshDescriptions(next, catalogue);
                 await Task.Yield(); loaded = await LocalSceneLoader.Load(model, next, token);
                 token.ThrowIfCancellationRequested(); if (destroyed) throw new OperationCanceledException();
                 CloseSession();
@@ -499,7 +500,7 @@ namespace WorkplaceStudio.Desktop
             {
                 inspector.Add(Label(editing ? "Edit information point" : "Training information", "eyebrow"));
                 if (editing) { HotspotForm(spot, false); return; }
-                inspector.Add(Label(spot.title, "panel-title")); inspector.Add(Label(spot.description, "description"));
+                inspector.Add(Label(spot.title, "panel-title")); inspector.Add(Label(spot.DescriptionIn(TrainingLanguage), "description"));
                 if (!Running) AddEquipmentPracticeButton(spot);
                 AddHotspotVideoPreview(spot);
                 AddHotspotEquipment(spot);
@@ -623,6 +624,7 @@ namespace WorkplaceStudio.Desktop
                 }
                 try { spot.video = readVideo(); }
                 catch (InvalidDataException error) { ShowFormError(error.Message); return; }
+                if (spot.description != description.value.Trim()) spot.descriptionTr = null;
                 spot.title = title.value.Trim(); spot.description = description.value.Trim(); spot.zoneId = PickedArea(picker);
                 if (fresh) project.editor.hotspots.Add(spot);
                 selectedHotspot = null; Changed();

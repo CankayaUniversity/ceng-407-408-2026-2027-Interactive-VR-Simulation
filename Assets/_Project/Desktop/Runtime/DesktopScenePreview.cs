@@ -276,7 +276,7 @@ namespace WorkplaceStudio.Desktop
             var order = PointOrder.For(project.editor);
             int index = 0;
             for (int i = 0; i < order.Count; i++) if (order[i].id == spot.id) { index = i; break; }
-            OpenSceneCard(index, order.Count, spot.title, spot.description, HotspotWorldPosition(spot), spot.targetNode == "NR_Bed_Controls");
+            OpenSceneCard(index, order.Count, spot.title, spot.DescriptionIn(TrainingLanguage), HotspotWorldPosition(spot), spot.targetNode == "NR_Bed_Controls");
             if (!Running) AddEquipmentPracticeButton(spot);
             AddHotspotVideoPreview(spot);
             AddHotspotEquipment(spot);

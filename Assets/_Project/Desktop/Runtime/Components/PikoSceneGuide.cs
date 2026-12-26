@@ -146,9 +146,10 @@ namespace WorkplaceStudio.Desktop
             var position = pointPosition(spot);
             companion.Visit(position, position);
             companion.Play(PikoCompanion.Pose.Point);
-            ShowBubble(spot.title, spot.description);
-            AddChat(false, spot.title, spot.description);
-            SayAloud(PikoSpeech.PointWords(spot.title, spot.description));
+            var description = spot.DescriptionIn(language());
+            ShowBubble(spot.title, description);
+            AddChat(false, spot.title, description);
+            SayAloud(PikoSpeech.PointWords(spot.title, description));
         }
 
         // A device's training room: Piko flies along into it, says each hint beside the part to use, and keeps quiet

@@ -185,7 +185,8 @@
       {
         "id": "nursing-bed-point",
         "title": "Bed controls",
-        "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.",
+        "description": "The handset at the foot of the bed adjusts its height and backrest. In practice, lock the wheels with a red pedal before using the arrows.",
+        "descriptionTr": "Yatağın ayak ucundaki kumanda, yüksekliği ve sırtlığın açısını ayarlar. Pratikte ok tuşlarını kullanmadan önce kırmızı pedalla tekerlekleri kilitle.",
         "zoneId": "nursing-bed",
         "targetNode": "NR_Bed_Controls",
         "targetPosition": [
@@ -202,7 +203,8 @@
       {
         "id": "nursing-monitor-point",
         "title": "Patient monitor",
-        "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.",
+        "description": "The monitor displays heart rate, oxygen saturation and breathing rate. During the alarm demo, find the value flashing red before silencing the alarm.",
+        "descriptionTr": "Monitör kalp hızını, kandaki oksijen doygunluğunu ve solunum hızını gösterir. Alarmı susturmadan önce kırmızı yanıp sönen değeri bul.",
         "zoneId": "nursing-monitor",
         "targetNode": "NR_Monitor_Display",
         "targetPosition": [
@@ -219,7 +221,8 @@
       {
         "id": "nursing-pump-point",
         "title": "Infusion pump",
-        "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.",
+        "description": "The pump controls how fast fluid flows through the infusion set. In practice, load the set, close the door and set the rate in mL/h before pressing Start.",
+        "descriptionTr": "İnfüzyon pompası, sıvının setten geçiş hızını kontrol eder. Pratikte seti yerleştir, kapağı kapat ve başlatmadan önce hızı saatte mililitre olarak ayarla.",
         "zoneId": "nursing-pump",
         "targetNode": "NR_Pump_Display",
         "targetPosition": [
@@ -236,7 +239,8 @@
       {
         "id": "nursing-call-point",
         "title": "Nurse call",
-        "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.",
+        "description": "The patient uses this button to call for help. In practice, the light flashes when a call arrives. Answer the call to see your response time.",
+        "descriptionTr": "Hasta bu düğmeyle yardım ister. Pratikte çağrı geldiğinde ışık yanıp söner. Çağrıyı yanıtladığında ne kadar sürede cevap verdiğini görebilirsin.",
         "zoneId": "nursing-call",
         "targetNode": "NR_Call_Button",
         "targetPosition": [
@@ -250,9 +254,9 @@
           -3.48799991607666
         ]
       },
-      { "id": "nursing-oxygen-point", "title": "Oxygen flowmeter", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-oxygen", "targetNode": "NR_Oxygen_Tube", "targetPosition": [0, 0, 0], "position": [-0.65, 1.52, -3.43] },
-      { "id": "nursing-waste-point", "title": "Waste containers", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-waste", "targetNode": "NR_Waste_Medical", "targetPosition": [0, 0.56, 0], "position": [3.19, 0.56, 0.27] },
-      { "id": "nursing-bp-point", "title": "Blood pressure monitor", "description": "Explore the equipment, then use the practice controls. This room uses generic equipment for introductory skills practice.", "zoneId": "nursing-bp", "targetNode": "NR_BloodPressure_Display", "targetPosition": [0, 0, 0], "position": [-1.45, 1.9, -3.57] }
+      { "id": "nursing-oxygen-point", "title": "Oxygen flowmeter", "description": "The flowmeter shows how much oxygen passes through the tube each minute. Turn the green knob and watch the ball move along the scale in litres per minute.", "descriptionTr": "Akış ölçer, tüpten dakikada kaç litre oksijen geçtiğini gösterir. Yeşil düğmeyi çevirdiğinde bilyenin ölçek üzerinde nasıl hareket ettiğini izle.", "zoneId": "nursing-oxygen", "targetNode": "NR_Oxygen_Tube", "targetPosition": [0, 0, 0], "position": [-0.65, 1.52, -3.43] },
+      { "id": "nursing-waste-point", "title": "Waste containers", "description": "Sort each item by waste type. In this exercise, the black bin is for general waste, the red bin for medical waste and the yellow container for sharps.", "descriptionTr": "Atıkları türlerine göre ayır. Bu alıştırmada siyah kutu genel atıklar, kırmızı kutu tıbbi atıklar, sarı kutu ise kesici ve delici atıklar içindir.", "zoneId": "nursing-waste", "targetNode": "NR_Waste_Medical", "targetPosition": [0, 0.56, 0], "position": [3.19, 0.56, 0.27] },
+      { "id": "nursing-bp-point", "title": "Blood pressure monitor", "description": "The cuff inflates to measure blood pressure. The screen shows systolic pressure (SYS), diastolic pressure (DIA) and pulse. Find all three after the demo reading.", "descriptionTr": "Manşet şişerek tansiyonu ölçer. Ekranda büyük tansiyon (SYS), küçük tansiyon (DIA) ve nabız görünür. Ölçüm bitince bu üç değeri ekranda bul.", "zoneId": "nursing-bp", "targetNode": "NR_BloodPressure_Display", "targetPosition": [0, 0, 0], "position": [-1.45, 1.9, -3.57] }
     ]
   }
 }

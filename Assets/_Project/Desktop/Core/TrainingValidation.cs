@@ -87,7 +87,7 @@ namespace WorkplaceStudio.Core
             foreach (var spot in data.hotspots)
             {
                 if (spot == null) throw new InvalidDataException("Hotspot is missing.");
-                Text(spot.id, 100, "Hotspot ID"); Text(spot.title, 100, "Hotspot title"); Text(spot.description, 2000, "Training information", false); Vector(spot.position, "Hotspot position");
+                Text(spot.id, 100, "Hotspot ID"); Text(spot.title, 100, "Hotspot title"); Text(spot.description, 2000, "Training information", false); Text(spot.descriptionTr, 2000, "Turkish training information", false); Vector(spot.position, "Hotspot position");
                 Text(spot.targetNode, 200, "Target node", false);
                 if (spot.targetPosition != null) { Vector(spot.targetPosition, "Node-local hotspot position"); Text(spot.targetNode, 200, "Target node"); }
                 if (!ids.Add(spot.id)) throw new InvalidDataException("Duplicate hotspot ID.");

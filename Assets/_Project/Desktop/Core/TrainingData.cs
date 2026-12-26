@@ -33,6 +33,9 @@ namespace WorkplaceStudio.Core
     [Serializable] public sealed class Hotspot
     {
         public string id, title, description = "", zoneId, targetNode;
+        public string descriptionTr;
+        public string DescriptionIn(PikoLanguage language) =>
+            language == PikoLanguage.Turkish && !string.IsNullOrWhiteSpace(descriptionTr) ? descriptionTr : description;
         public float[] position = { 0, 0, 0 };
         public float[] targetPosition;
         public HotspotVideo video;
@@ -538,7 +541,7 @@ namespace WorkplaceStudio.Core
             {
                 var currentSpot = project.editor.hotspots.Find(h => h.id == state.SelectedHotspotId);
                 if (currentSpot != null) sb.AppendLine(tr
-                    ? $"ŞU AN SEÇİLİ BİLGİ NOKTASI: ID={currentSpot.id} | Başlık={currentSpot.title} — {currentSpot.description}"
+                    ? $"ŞU AN SEÇİLİ BİLGİ NOKTASI: ID={currentSpot.id} | Başlık={currentSpot.title} — {currentSpot.DescriptionIn(language)}"
                     : $"SELECTED POINT NOW: ID={currentSpot.id} | Title={currentSpot.title} — {currentSpot.description}");
             }
 
@@ -549,7 +552,7 @@ namespace WorkplaceStudio.Core
             {
                 var areaName = project.editor.zones.Find(a => a.id == spot.zoneId)?.title ?? L("General", "Genel");
                 return tr
-                    ? $"- ID: {spot.id} | Başlık: {spot.title} | Bölge: {areaName} | Açıklama: {spot.description}"
+                    ? $"- ID: {spot.id} | Başlık: {spot.title} | Bölge: {areaName} | Açıklama: {spot.DescriptionIn(language)}"
                     : $"- ID: {spot.id} | Title: {spot.title} | Area: {areaName} | Description: {spot.description}";
             }
 
