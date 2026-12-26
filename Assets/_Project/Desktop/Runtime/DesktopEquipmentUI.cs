@@ -135,7 +135,7 @@ namespace WorkplaceStudio.Desktop
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
             ? environment.Equipment.FindEquipment(node) : null;
 
-        bool CanControlRoomDevice(string id) => trainingRunner?.CanUse(id) == true;
+        bool CanControlRoomDevice(string id) => trainingRunner?.CanUse(id) == true || (id != null && BenchDevices.Is(environment?.Equipment?.Session.KindOf(id)));
 
         Hotspot HotspotForEquipment(string id, Vector3? inspectedPoint)
         {
@@ -187,6 +187,15 @@ namespace WorkplaceStudio.Desktop
 
         bool UseHandsetKey(EquipmentRig rig, RaycastHit hit, string id)
         {
+            if (BenchDevices.Is(rig.Session.KindOf(id)))
+            {
+                if (!(rig.SurfaceAction(hit.transform, id) is EquipmentAction turn)) return false;
+                bool done = rig.Session.Execute(id, turn, out var reason);
+                Message(done ? BenchDevices.Describe(turn, rig.Session.Read(id)) : reason);
+                if (done && selectedHotspot != null) selectedHotspot = null; else done &= selectedEquipment == id;
+                if (done) RenderInspector();
+                return true;
+            }
             var key = hit.transform.GetComponentInParent<BedHandsetKey>();
             if (key == null) return false;
             bool accepted = rig.Session.Execute(id, key.Action, out var feedback);
@@ -203,12 +212,57 @@ namespace WorkplaceStudio.Desktop
                 string hint = Running ? "Left-click to use the handset  ·  E to inspect" : "Left-click or E to inspect equipment";
                 if (equipmentBadge.text != hint) equipmentBadge.text = hint;
             }
+            UpdateBenchHint();
             if (editing || busy || modal != null || videoOverlay != null || !navigation.Captured || ResultCardShown) return;
 
             bool clicked = Mouse.current?.leftButton.wasPressedThisFrame == true;
             bool inspect = Keyboard.current?.eKey.wasPressedThisFrame == true;
             if (clicked || inspect)
                 InspectEquipment(navigation.View.ViewportPointToRay(new Vector3(.5f, .5f)), pressHandsetKey: clicked);
+        }
+        // Names the bench control under the crosshair (or the pointer) and what a click on it does.
+        Label benchHint;
+        TrainingStep benchStep;
+        void UpdateBenchHint()
+        {
+            // A step on a bench device needs its front in view: the information card closes when the step begins.
+            var step = trainingRunner?.Run?.Current;
+            if (step != benchStep)
+            {
+                benchStep = step;
+                if (step?.kind == StepKinds.Device && selectedHotspot != null && BenchDevices.Is(environment?.Equipment?.Session.KindOf(step.target))) { selectedHotspot = null; RenderInspector(); }
+            }
+            string text = null;
+            var bounds = stage.contentRect;
+            var at = new Vector2(bounds.width / 2, bounds.height / 2);
+            if (environment?.Equipment != null && !editing && !busy && modal == null && videoOverlay == null && !ResultCardShown && bounds.width > 0
+                && environment.Equipment.Definitions.Any(d => BenchDevices.Is(d.kind)))
+            {
+                bool over = navigation.Captured;
+                if (!over && Mouse.current != null && stage.panel != null)
+                {
+                    var screen = Mouse.current.position.ReadValue();
+                    var panel = RuntimePanelUtils.ScreenToPanel(stage.panel, new Vector2(screen.x, Screen.height - screen.y));
+                    over = stage.panel.Pick(panel) == stage;
+                    at = stage.WorldToLocal(panel) - bounds.min;
+                }
+                if (over && Physics.Raycast(navigation.View.ViewportPointToRay(new Vector3(at.x / bounds.width, 1 - at.y / bounds.height)), out var hit, 8f,
+                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore) && DeviceControl.Find(hit.transform) is DeviceControl control)
+                {
+                    var id = environment.Equipment.FindEquipment(hit.transform);
+                    if (id != null && BenchDevices.Is(environment.Equipment.Session.KindOf(id))) text = "Click: " + BenchDevices.Title(control.Action, environment.Equipment.Session.Read(id));
+                }
+            }
+            if (benchHint == null || benchHint.parent != stage)
+            {
+                if (text == null) return;
+                benchHint = Label("", "equipment-badge"); benchHint.pickingMode = PickingMode.Ignore;
+                benchHint.style.position = Position.Absolute; benchHint.style.right = StyleKeyword.Auto; benchHint.style.bottom = StyleKeyword.Auto;
+                stage.Add(benchHint);
+            }
+            benchHint.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (text == null) return;
+            benchHint.text = text; benchHint.style.left = at.x + 18; benchHint.style.top = at.y + 18;
         }
         Vector3 HotspotWorldPosition(Hotspot spot)
         {
@@ -285,8 +339,26 @@ namespace WorkplaceStudio.Desktop
             var d = environment.Equipment.Definitions.FirstOrDefault(e => e.id == id);
             if (d != null) AddEquipmentControls(d);
         }
+        void AddBenchControls(EquipmentDefinition d, EquipmentSession session)
+        {
+            var s = session.Read(d.id);
+            foreach (var line in BenchDevices.Readout(d.kind, s)) details.Add(Label(line, "equipment-state"));
+            foreach (var action in BenchDevices.Actions(d.kind))
+            {
+                var button = Button(BenchDevices.Title(action, s), () =>
+                {
+                    bool done = session.Execute(d.id, action, out var feedback);
+                    Message(done ? BenchDevices.Describe(action, session.Read(d.id)) : feedback);
+                    if (done) RenderInspector();
+                });
+                button.SetEnabled(s.Powered || action == EquipmentAction.TogglePower);
+                details.Add(button);
+            }
+            if (!RunningExam) details.Add(Label("You can also click the knobs and sockets on the device: the right half of a knob turns it up, the left half turns it down. Practice values only.", "description"));
+        }
         void AddEquipmentControls(EquipmentDefinition d, EquipmentRig practiceRig = null)
         {
+            if (BenchDevices.Is(d.kind)) { AddBenchControls(d, (practiceRig ?? environment.Equipment).Session); return; }
             if (PracticeTasks.For(d.kind) == null)
             {
                 if (d.kind == CockpitChecklist.Kind && !RunningExam)
@@ -436,6 +508,7 @@ namespace WorkplaceStudio.Desktop
         {
             switch (action)
             {
+                case var bench when bench >= EquipmentAction.VoltageUp: return BenchDevices.Describe(action, after);
                 case EquipmentAction.TogglePower: return after.Powered ? "Power on" : "Power off";
                 case EquipmentAction.ToggleRun: return after.Running ? "Demo started" : "Demo paused";
                 case EquipmentAction.ToggleDoor: return after.DoorOpen ? "Door opened" : "Door closed";

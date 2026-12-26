@@ -19,6 +19,10 @@ class VideoError(Exception):
     """User-facing failure shown directly in Studio without a stack trace."""
 
 
+class PathError(VideoError):
+    """The camera path came out broken or bent. More frames of the same video can repair it."""
+
+
 def last_line(log_path: Path) -> str:
     """Return the last non-empty line of a log file, or empty string if unavailable."""
     if not log_path.is_file():

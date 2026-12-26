@@ -22,10 +22,10 @@ import paths
 from . import brush, colmap, colmapio, finish as finish_, light, room
 from . import shots as shots_
 from .splat2project import read_ply
-from .frames import choose
-from .tools import Tools, VideoError, find, kill_all
+from .frames import MOST, choose
+from .tools import PathError, Tools, VideoError, find, kill_all
 
-FRAMES, STEPS = 400, 15000
+STEPS = 15000
 STAGES = ("choosing frames", "finding the camera path", "building the room", "cleaning up", "making the scene")
 VOICES = ("Picking the sharpest frame from every part of the walk.",
           "Working out where the phone was for every frame.",
@@ -101,32 +101,44 @@ def run(video: Path, title: str, send, tools: Tools | None = None, jobs_dir: Pat
               "seconds": seconds, "path": str(picture), "caption": caption})
 
     try:
-        begin(1)
-        picture(1, shots_.middle_frame(video, shots / "0.jpg"))
-        frames = choose(video, work / "frames", FRAMES)
-        stage(1, shots_.sheet(frames, shots / "1.jpg"), f"{len(frames)} frames chosen")
+        for count in (None, MOST):  # a broken path gets a second try with every frame that fits, without asking anyone
+            frames = []
+            try:
+                begin(1)
+                picture(1, shots_.middle_frame(video, shots / "0.jpg"))
+                frames = choose(video, work / "frames", count)
+                stage(1, shots_.sheet(frames, shots / "1.jpg"), f"{len(frames)} frames chosen")
 
-        begin(2)
-        found = colmap.run(tools, work / "frames", work / "colmap", lambda f: progress(ends[0] + (ends[1] - ends[0]) * f), log)
-        ids, points = colmapio.read_points(found["dataset"] / "sparse" / "points3D.bin")[:2]
-        views = colmapio.read_images(found["dataset"] / "sparse" / "images.bin")
-        centres = colmapio.centres(views)[1]
-        flat = np.linalg.svd(points - points.mean(0), full_matrices=False)[2][:2]  # the two widest directions
-        stage(2, shots_.route(points @ flat.T, centres @ flat.T, shots / "2.jpg"),
-              f"Camera path: {len(views)} of {len(frames)} frames placed")
+                begin(2)
+                found = colmap.run(tools, work / "frames", work / "colmap", lambda f: progress(ends[0] + (ends[1] - ends[0]) * f), log,
+                                   part=len(frames) > 0.9 * MOST or count is not None)
+                ids, points = colmapio.read_points(found["dataset"] / "sparse" / "points3D.bin")[:2]
+                views = colmapio.read_images(found["dataset"] / "sparse" / "images.bin")
+                centres = colmapio.centres(views)[1]
+                flat = np.linalg.svd(points - points.mean(0), full_matrices=False)[2][:2]  # the two widest directions
+                stage(2, shots_.route(points @ flat.T, centres @ flat.T, shots / "2.jpg"),
+                      f"Camera path: {found['placed']} of {found['total']} frames placed")
 
-        begin(3)
-        light.correct(found["dataset"], log)
-        view = shots_.camera(views, found["dataset"] / "sparse" / "cameras.bin", ids, points)  # one viewpoint for every room picture
-        live = lambda ply, step: picture(3, shots_.cloud(read_ply(ply), shots / f"live-{step}.jpg", view),
-                                         f"Room preview, {step:,} of {steps:,} steps")
-        ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ends[1] + (ends[2] - ends[1]) * f), log, live)
-        images = sorted((found["dataset"] / "images").glob("*.jpg"))
-        stage(3, shots_.cloud(read_ply(ply), shots / "3.jpg", view), "Room built")
+                begin(3)
+                light.correct(found["dataset"], log)
+                view = shots_.camera(views, found["dataset"] / "sparse" / "cameras.bin", ids, points)  # one viewpoint for every room picture
+                live = lambda ply, step: picture(3, shots_.cloud(read_ply(ply), shots / f"live-{step}.jpg", view),
+                                                 f"Room preview, {step:,} of {steps:,} steps")
+                ply = brush.train(tools, found["dataset"], work / "brush", steps, lambda f: progress(ends[1] + (ends[2] - ends[1]) * f), log, live)
+                images = sorted((found["dataset"] / "images").glob("*.jpg"))
+                stage(3, shots_.cloud(read_ply(ply), shots / "3.jpg", view), "Room built")
 
-        begin(4)
-        splats, info = room.clean(ply, found["dataset"] / "sparse", log)
-        stage(4, shots_.cloud(splats, shots / "4.jpg", shots_.moved(view, info)), "Room cleaned up")
+                begin(4)
+                splats, info = room.clean(ply, found["dataset"] / "sparse", log)
+                stage(4, shots_.cloud(splats, shots / "4.jpg", shots_.moved(view, info)), "Room cleaned up")
+                break
+            except PathError as exc:
+                if count or len(frames) > 0.9 * MOST:
+                    raise
+                log(f"{exc} Trying again with more frames of the same video.")
+                del spent[:]
+                for part in ("frames", "colmap", "brush"):
+                    shutil.rmtree(work / part, ignore_errors=True)
 
         begin(5)
         env_id = f"video-{_slug(title)}-{job_id[:6]}"
