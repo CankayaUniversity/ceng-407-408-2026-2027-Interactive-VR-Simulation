@@ -54,7 +54,7 @@ def _view(info: dict, tidy: dict) -> dict:
 def write(splats: dict, info: dict, title: str, env_id: str, out_dir: Path, frame: Path) -> Path:
     """Writes the project folder `out_dir` (project.json, assets, thumbnail.jpg) and checks it. Returns `out_dir`."""
     tidy = {k: v[info["tidy_mask"]] for k, v in splats.items()}
-    *collider, view = s2p.voxel_collider(tidy, 0.1, HEIGHT, _view(info, tidy))
+    *collider, view = s2p.voxel_collider(tidy, 0.1, HEIGHT, _view(info, tidy), walk=np.array([p for p, _ in info["walk"]]))
     extra = {"alignment": {k: v for k, v in info.items() if k not in ("tidy_mask", "walk")}, "phone_height": PHONE,
              "sh_degree": 0}
     s2p.write_project(out_dir, title, env_id, splats, collider, view, extra)

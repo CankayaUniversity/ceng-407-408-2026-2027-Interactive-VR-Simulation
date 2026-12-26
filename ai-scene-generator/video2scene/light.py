@@ -1,16 +1,17 @@
 """Per-frame exposure equalization using shared COLMAP 3D point observations.
 
-Phone auto-exposure shifts brightness across frames, causing blotchy walls in Gaussian splats. Solves a robust IRLS
-sparse linear system for one log-gain per frame and rewrites the undistorted images in place.
+Phone auto-exposure and auto white balance shift brightness and colour across frames, causing blotchy walls in Gaussian
+splats. Solves a robust IRLS least squares system for one log-gain per frame and colour, and rewrites the undistorted
+images in place.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
 import numpy as np
-from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import lsqr
+from scipy.sparse import coo_matrix, diags
 
 from . import colmapio
 
@@ -19,6 +20,7 @@ _MIN_FRAME_SAMPLES = 20
 _IRLS_ROUNDS = 8
 _SMOOTH_WEIGHT = 20.0
 _PRIOR_WEIGHT = 3.0
+_WORKERS = 6  # frames at a time; each needs about 60 MB
 
 
 def _srgb_lut() -> np.ndarray:
@@ -32,64 +34,32 @@ def _linear_to_srgb(v: np.ndarray) -> np.ndarray:
 
 def _solve_gains(pt_idx: np.ndarray, frame_idx: np.ndarray, obs_log: np.ndarray, n_pts: int,
                  n_frames: int) -> np.ndarray:
-    n_obs = len(obs_log)
-    n_smooth = max(0, n_frames - 2)
-    n_rows = n_obs + n_smooth + n_frames
-    n_cols = n_frames + n_pts
+    """Robust least squares of obs = gain[frame] + colour[point]. The point colours are eliminated first (each is a
+    weighted mean), so only a small dense system over the frames is left."""
+    prior = _PRIOR_WEIGHT * np.eye(n_frames)
+    if n_frames > 2:
+        bend = np.diff(np.eye(n_frames), 2, axis=0)
+        prior += _SMOOTH_WEIGHT * bend.T @ bend
 
-    rows_obs = np.arange(n_obs, dtype=np.int32)
-    r_list = [rows_obs, rows_obs]
-    c_list = [frame_idx.astype(np.int32), (n_frames + pt_idx).astype(np.int32)]
-    v_list = [np.ones(n_obs, dtype=np.float64), np.ones(n_obs, dtype=np.float64)]
-
-    if n_smooth:
-        rows_sm = n_obs + np.arange(n_smooth, dtype=np.int32)
-        j = np.arange(1, n_frames - 1, dtype=np.int32)
-        r_list.extend([rows_sm, rows_sm, rows_sm])
-        c_list.extend([j - 1, j, j + 1])
-        v_list.extend([
-            np.ones(n_smooth, dtype=np.float64),
-            np.full(n_smooth, -2.0, dtype=np.float64),
-            np.ones(n_smooth, dtype=np.float64),
-        ])
-
-    rows_pr = n_obs + n_smooth + np.arange(n_frames, dtype=np.int32)
-    r_list.append(rows_pr)
-    c_list.append(np.arange(n_frames, dtype=np.int32))
-    v_list.append(np.ones(n_frames, dtype=np.float64))
-
-    A = coo_matrix(
-        (np.concatenate(v_list), (np.concatenate(r_list), np.concatenate(c_list))),
-        shape=(n_rows, n_cols),
-    ).tocsr()
-    A_obs = A[:n_obs]
-
-    b = np.zeros(n_rows, dtype=np.float64)
-    b[:n_obs] = obs_log
-
-    row_scale = np.ones(n_rows, dtype=np.float64)
-    if n_smooth:
-        row_scale[n_obs:n_obs + n_smooth] = np.sqrt(_SMOOTH_WEIGHT)
-    row_scale[n_obs + n_smooth:] = np.sqrt(_PRIOR_WEIGHT)
-
-    w_obs = np.ones(n_obs, dtype=np.float64)
-    x = np.zeros(n_cols, dtype=np.float64)
+    w = np.ones(len(obs_log))
+    g = np.zeros(n_frames)
     for round_idx in range(_IRLS_ROUNDS + 1):
-        row_scale[:n_obs] = np.sqrt(w_obs)
-        Aw = A.multiply(row_scale[:, None])
-        bw = b * row_scale
-        x = lsqr(Aw, bw, atol=1e-6, btol=1e-6)[0]
+        per_point = np.bincount(pt_idx, w, n_pts)
+        W = coo_matrix((w, (frame_idx, pt_idx)), shape=(n_frames, n_pts)).tocsr()
+        colour = np.bincount(pt_idx, w * obs_log, n_pts) / per_point
+        left = np.diag(np.bincount(frame_idx, w, n_frames)) - (W @ diags(1.0 / per_point) @ W.T).toarray() + prior
+        g = np.linalg.solve(left, np.bincount(frame_idx, w * obs_log, n_frames) - W @ colour)
         if round_idx == _IRLS_ROUNDS:
             break
-        res = np.abs(A_obs @ x - obs_log)
+        colour = np.bincount(pt_idx, w * (obs_log - g[frame_idx]), n_pts) / per_point
+        res = np.abs(g[frame_idx] + colour[pt_idx] - obs_log)
         s = max(1e-6, 1.4826 * float(np.median(res)))
-        w_obs = np.minimum(1.0, 1.5 * s / np.maximum(res, 1e-12))
-
-    return x[:n_frames]
+        w = np.minimum(1.0, 1.5 * s / np.maximum(res, 1e-12))
+    return g
 
 
 def correct(dataset: Path, log) -> None:
-    """Estimate per-frame log-brightness gain and rewrite `dataset/images/*.jpg` in place."""
+    """Estimate per-frame log gains for red, green and blue and rewrite `dataset/images/*.jpg` in place."""
     sparse = dataset / "sparse"
     images = colmapio.read_images(sparse / "images.bin")
     ids, _xyz, err, tl = colmapio.read_points(sparse / "points3D.bin")
@@ -112,16 +82,15 @@ def correct(dataset: Path, log) -> None:
     obs_j: list[np.ndarray] = []
     obs_y: list[np.ndarray] = []
 
-    for j, im in enumerate(ordered):
-        pids = im["pid"]
-        mapped = np.array([pid2row.get(int(p), -1) for p in pids], dtype=np.int64)
+    def sample(im: dict) -> tuple[np.ndarray, np.ndarray] | None:
+        """(point rows, their log colour in this frame), or None when the frame shows too few of the points."""
+        mapped = np.array([pid2row.get(int(p), -1) for p in im["pid"]], dtype=np.int64)
         keep = mapped >= 0
         if int(keep.sum()) < _MIN_FRAME_SAMPLES:
-            continue
-        img_path = images_dir / im["name"]
-        bgr = cv2.imread(str(img_path))
+            return None
+        bgr = cv2.imread(str(images_dir / im["name"]))
         if bgr is None:
-            continue
+            return None
         h, w = bgr.shape[:2]
         lin = lut[bgr[:, :, ::-1]]
         sigma = 9.0 * (min(h, w) / 1080.0)
@@ -130,13 +99,18 @@ def correct(dataset: Path, log) -> None:
         xs = np.clip(np.rint(xy[:, 0]).astype(int), 0, w - 1)
         ys = np.clip(np.rint(xy[:, 1]).astype(int), 0, h - 1)
         samples = blurred[ys, xs]
-        ok = (samples.max(axis=1) <= 0.93) & (samples.mean(axis=1) >= 0.002)
+        ok = (samples.max(axis=1) <= 0.93) & (samples.min(axis=1) >= 0.002)
         if int(ok.sum()) < _MIN_FRAME_SAMPLES:
-            continue
-        usable_frame[j] = True
-        obs_p.append(mapped[keep][ok])
-        obs_j.append(np.full(int(ok.sum()), j, dtype=np.int32))
-        obs_y.append(np.log(samples[ok].mean(axis=1)).astype(np.float64))
+            return None
+        return mapped[keep][ok], np.log(samples[ok]).astype(np.float64)
+
+    with ThreadPoolExecutor(_WORKERS) as pool:
+        for j, got in enumerate(pool.map(sample, ordered)):
+            if got:
+                usable_frame[j] = True
+                obs_p.append(got[0])
+                obs_j.append(np.full(len(got[0]), j, dtype=np.int32))
+                obs_y.append(got[1])
 
     if not obs_p:
         log("Light correction: 0 points, g in [0.000, 0.000].")
@@ -158,23 +132,20 @@ def correct(dataset: Path, log) -> None:
     uniq_p, pt_idx = np.unique(raw_p, return_inverse=True)
     n_pts = len(uniq_p)
 
-    g = _solve_gains(pt_idx, frame_idx, obs_log, n_pts, n_frames)
+    g = np.stack([_solve_gains(pt_idx, frame_idx, obs_log[:, c], n_pts, n_frames) for c in range(3)], axis=1)
     if usable_frame.any():
-        g = g - float(np.median(g[usable_frame]))
+        g = g - np.median(g[usable_frame], axis=0)
     g[~usable_frame] = 0.0
     g = np.clip(g, -0.7, 0.7)
 
-    for j, im in enumerate(ordered):
-        if not usable_frame[j]:
-            continue
-        img_path = images_dir / im["name"]
-        bgr = cv2.imread(str(img_path))
-        if bgr is None:
-            continue
-        scaled = lut[bgr[:, :, ::-1]] * np.float32(np.exp(-g[j]))
+    def rewrite(j: int) -> None:
+        path = str(images_dir / ordered[j]["name"])
+        scaled = lut[cv2.imread(path)[:, :, ::-1]] * np.exp(-g[j]).astype(np.float32)
         soft = np.where(scaled < 0.8, scaled, 0.8 + 0.2 * np.tanh((scaled - 0.8) / 0.2))
-        srgb = _linear_to_srgb(soft)
-        out_bgr = np.clip(srgb * 255.0 + 0.5, 0, 255).astype(np.uint8)[:, :, ::-1]
-        cv2.imwrite(str(img_path), out_bgr, [cv2.IMWRITE_JPEG_QUALITY, 97])
+        out_bgr = np.clip(_linear_to_srgb(soft) * 255.0 + 0.5, 0, 255).astype(np.uint8)[:, :, ::-1]
+        cv2.imwrite(path, out_bgr, [cv2.IMWRITE_JPEG_QUALITY, 97])
+
+    with ThreadPoolExecutor(_WORKERS) as pool:
+        list(pool.map(rewrite, np.flatnonzero(usable_frame)))
 
     log(f"Light correction: {n_pts} points, g in [{g.min():.3f}, {g.max():.3f}].")

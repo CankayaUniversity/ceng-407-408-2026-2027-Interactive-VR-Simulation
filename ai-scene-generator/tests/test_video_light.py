@@ -26,7 +26,7 @@ def _srgb_to_lin(u8: np.ndarray) -> np.ndarray:
 
 
 class LightTests(unittest.TestCase):
-    def test_correct_equalizes_frame_brightness(self):
+    def test_correct_equalizes_frame_brightness_and_white_balance(self):
         with tempfile.TemporaryDirectory(prefix="vid-light-") as tmp:
             dataset = Path(tmp) / "dataset"
             img_dir = dataset / "images"
@@ -44,7 +44,8 @@ class LightTests(unittest.TestCase):
             xy = np.column_stack((xs, ys))
             pids = np.arange(1, len(xs) + 1, dtype=np.int64)
 
-            factors = np.linspace(0.6, 1.4, 12)
+            warm = np.linspace(1.2, 0.8, 12)  # the phone drifts from a warm to a cold picture while it gets brighter
+            factors = np.linspace(0.6, 1.4, 12)[:, None] * np.stack([warm, np.ones(12), 1 / warm], axis=1)
             cameras = {1: {"model": 1, "w": w, "h": h, "par": (400.0, 400.0, w / 2.0, h / 2.0)}}
             images: dict[int, dict] = {}
             tracks: list[list[tuple[int, int]]] = [[] for _ in range(len(xs))]
@@ -83,10 +84,10 @@ class LightTests(unittest.TestCase):
             after_means = []
             for j in range(len(factors)):
                 img = cv2.imread(str(img_dir / f"f{j:04d}.jpg"))[:, :, ::-1]
-                after_means.append(float(_srgb_to_lin(img).mean()))
+                after_means.append(_srgb_to_lin(img).mean(axis=(0, 1)))
 
-            spread = (max(after_means) - min(after_means)) / float(np.mean(after_means))
-            self.assertLess(spread, 0.04)
+            spread = np.ptp(after_means, axis=0) / np.mean(after_means, axis=0)  # red, green, blue
+            self.assertLess(spread.max(), 0.04)
 
 
 if __name__ == "__main__":
