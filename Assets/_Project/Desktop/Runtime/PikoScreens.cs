@@ -1,3 +1,6 @@
+using System.Linq;
+using WorkplaceStudio.Core;
+
 namespace WorkplaceStudio.Desktop
 {
     // What each screen shows and what its controls do, in plain words, for Piko: asked about a button ("what does
@@ -35,9 +38,13 @@ namespace WorkplaceStudio.Desktop
             if (equipmentPractice != null)
                 return PracticeScreenText + "\nNow: " + (practiceExam ? "exam" : "practice") + " · " + practiceGuide?.Title
                     + (practiceGuide != null && !practiceGuide.Completed && practiceGuide.CurrentStep < practiceGuide.Steps.Count && !practiceExam
-                        ? " · current step: " + practiceGuide.Steps[practiceGuide.CurrentStep] : "");
+                        ? " · current step: " + practiceGuide.Steps[practiceGuide.CurrentStep] : "")
+                    + (practiceGuide != null && !practiceExam ? " · mistakes so far: " + practiceGuide.Mistakes
+                        + (string.IsNullOrWhiteSpace(practiceGuide.Feedback) ? "" : " · last message: " + practiceGuide.Feedback) : "");
             if (project != null && workspace != null && workspace.resolvedStyle.display != UnityEngine.UIElements.DisplayStyle.None)
-                return SceneScreenText;
+                return SceneScreenText + "\n" + PikoGeminiPayload.DescribeTraining(trainingRunner?.Trainings.Where(CanRun),
+                    Running && !RunningExam ? trainingRunner.Training : null, trainingRunner?.Run, step => trainingRunner.Describe(step, TrainingLanguage),
+                    Running && !RunningExam && trainingRunner.LastMistake.HasValue ? TrainingCards.MistakeText(TrainingLanguage, false, trainingRunner.LastMistake.Value.Code) : null, TrainingLanguage);
             return HomeScreenText;
         }
     }

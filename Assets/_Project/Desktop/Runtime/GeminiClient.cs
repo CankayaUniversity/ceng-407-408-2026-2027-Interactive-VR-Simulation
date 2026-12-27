@@ -19,12 +19,14 @@ namespace WorkplaceStudio.Desktop
         readonly Func<PikoAiConfig> config;
         readonly Func<PikoLanguage> language;
         readonly Action<string> status;
+        readonly TimeSpan? limit;
         int busy;
 
         // A handler is for tests; without one every client shares one connection pool that does not follow redirects.
-        public GeminiClient(Func<PikoAiConfig> config, Func<PikoLanguage> language, Action<string> status = null, HttpMessageHandler handler = null)
+        // limit is the longest a whole call may take, its retries included.
+        public GeminiClient(Func<PikoAiConfig> config, Func<PikoLanguage> language, Action<string> status = null, HttpMessageHandler handler = null, TimeSpan? limit = null)
         {
-            this.config = config; this.language = language; this.status = status;
+            this.config = config; this.language = language; this.status = status; this.limit = limit;
             http = handler == null ? Shared : new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
         }
 
@@ -63,8 +65,27 @@ namespace WorkplaceStudio.Desktop
 
         async Task<string> Run(PikoAiConfig settings, string requestJson, CancellationToken token)
         {
-            try { return await WithFallback(settings, requestJson, token); }
-            finally { Volatile.Write(ref busy, 0); }
+            using (var timed = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                if (limit.HasValue) timed.CancelAfter(limit.Value);
+                try { return await WithFallback(settings, requestJson, timed.Token); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException(T("slow")); }
+                finally { Volatile.Write(ref busy, 0); }
+            }
+        }
+
+        // What went wrong in words for the learner; the technical message goes to the log.
+        public static string Explain(Exception error, PikoLanguage language)
+        {
+            if (error is TimeoutException) return error.Message;
+            if (error is GeminiHttpException http)
+            {
+                long code = http.StatusCode;
+                if (code == 429) return PikoText.Get(language, "quota");
+                if (code == 401 || code == 403 || (code == 400 && http.Message.IndexOf("API key", StringComparison.OrdinalIgnoreCase) >= 0)) return PikoText.Get(language, "badKey");
+                if (code >= 500) return PikoText.Get(language, "serverBusy");
+            }
+            return PikoText.Get(language, error is IOException && error.InnerException is HttpRequestException ? "offline" : "noReply");
         }
 
         async Task<string> WithFallback(PikoAiConfig settings, string requestJson, CancellationToken token)

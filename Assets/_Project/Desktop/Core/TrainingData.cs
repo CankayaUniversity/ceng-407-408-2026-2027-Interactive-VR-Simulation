@@ -287,13 +287,18 @@ namespace WorkplaceStudio.Core
             ["Main display"] = new[] { "ana ekran", "buyuk ekran", "monitor", "main display", "ekran" },
             ["Patient air conditioner"] = new[] { "hasta klimasi", "hasta isiticisi", "klima", "air conditioner" },
             ["Anesthesiological supplies"] = new[] { "anestezi malzemeleri", "anestezi dolabi", "ilac dolabi", "malzeme dolabi", "anesthesiological supplies" },
-            ["Cauter & Suction tower"] = new[] { "koter ve aspirasyon", "koter", "aspirasyon", "vakum kulesi", "cauter", "suction" }
+            ["Cauter & Suction tower"] = new[] { "koter ve aspirasyon", "koter", "aspirasyon", "vakum kulesi", "cauter", "suction" },
+            ["Bed controls"] = new[] { "yatak kumandasi", "yatak", "yataga", "yatagi", "yatagin", "hasta yatagi" },
+            ["Infusion pump"] = new[] { "infuzyon pompasi", "infuzyon", "pompa" },
+            ["Nurse call"] = new[] { "hemsire cagri", "cagri dugmesi", "cagri butonu" },
+            ["Oxygen flowmeter"] = new[] { "oksijen akis olcer", "akis olcer", "oksijen" },
+            ["Waste containers"] = new[] { "atik kutulari", "atik kutusu", "atik" },
+            ["Blood pressure monitor"] = new[] { "tansiyon aleti", "tansiyon" }
         };
 
-        static readonly string[] NavigationActionKeywords =
-        {
-            "gotur", "git", "gidelim", "odakla", "odaklan", "yaklas", "kamerayi", "go to", "take me", "focus"
-        };
+        // Whole words, on normalized text: "yaklasik" (about) and "digital" are not commands.
+        static readonly System.Text.RegularExpressions.Regex NavigationCommand = new System.Text.RegularExpressions.Regex(
+            @"\b(?:gotur\w*|git|gitmek|gidelim|gidebilir|odakla\w*|yaklas|yaklasalim|yaklastir\w*|kamerayi|go to|take me|focus on)\b");
 
         static readonly string[] RandomKeywords =
         {
@@ -303,7 +308,8 @@ namespace WorkplaceStudio.Core
         static readonly HashSet<string> StopWords = new HashSet<string>(StringComparer.Ordinal)
         {
             "beni", "bir", "hotspota", "hotspotuna", "hotspot", "noktasina", "noktaya", "nokta",
-            "gotur", "git", "gidelim", "odakla", "odaklan", "goster", "bakalim", "lutfen", "piko", "alanina", "bolgesine"
+            "gotur", "git", "gidelim", "odakla", "odaklan", "goster", "bakalim", "lutfen", "piko", "alanina", "bolgesine",
+            "ve", "ile", "and", "the", "to", "of", "me"
         };
 
         public static string NormalizeForMatch(string text)
@@ -354,7 +360,7 @@ namespace WorkplaceStudio.Core
             string norm = NormalizeForMatch(userMessage);
             if (norm.Length == 0) return false;
 
-            bool hasNavVerb = NavigationActionKeywords.Any(k => norm.Contains(k));
+            bool hasNavVerb = NavigationCommand.IsMatch(norm);
             bool hasRandomWord = RandomKeywords.Any(k => norm.Contains(k));
 
             if (hasRandomWord && (hasNavVerb || norm.Contains("hotspot") || norm.Contains("nokta")))
@@ -438,6 +444,19 @@ namespace WorkplaceStudio.Core
             return bestScore >= 2 ? best : null;
         }
 
+        // The point a question is about, for the note Piko shows when Gemini cannot answer: one named in the question,
+        // else the selected one when the question says "this". Null when neither is clear.
+        public Hotspot PointAbout(string question)
+        {
+            var spots = Project?.editor?.hotspots;
+            if (spots == null || spots.Count == 0) return null;
+            var words = NormalizeForMatch(question).Split(' ');
+            var named = MatchHotspotByText(string.Join(" ", words.Where(w => w.Length >= 4)), spots);
+            if (named != null) return named;
+            return words.Any(w => w == "bu" || w == "bunu" || w == "bunun" || w == "burasi" || w == "this" || w == "it")
+                ? spots.Find(h => h.id == SelectedHotspotId) : null;
+        }
+
         public string ResolveHotspotId(string idOrTitle)
         {
             var spots = Project?.editor?.hotspots;
@@ -463,16 +482,15 @@ namespace WorkplaceStudio.Core
     public static class PikoGeminiPayload
     {
         const string GotoTagPrefix = "[GOTO_HOTSPOT:";
-        static readonly string[] QuizKeywords =
-        {
-            "quiz", "kuiz", "test et", "beni test", "soru sor", "sınav", "sinav", "beni sına", "beni sina", "test yap"
-        };
+        // A request to be tested, on normalized text. "Can I ask a question?", "How does the exam mode work?" and
+        // "How do I test the circuit?" are ordinary questions.
+        static readonly System.Text.RegularExpressions.Regex QuizRequest = new System.Text.RegularExpressions.Regex(
+            @"\b(?:quiz\w*|kuiz\w*|beni (?:test|sina|sinav)\w*|bilgi(?:mi|lerimi) (?:test|sina|olc)\w*|test yap\w*|sinav yap\w*|(?:soru|sorular) sor(?:un|sana|ar misin|abilir misin|ar misiniz)?)\b");
 
         public static bool IsQuizIntent(string message)
         {
             if (string.IsNullOrWhiteSpace(message)) return false;
-            var lower = message.ToLowerInvariant();
-            return QuizKeywords.Any(k => lower.Contains(k));
+            return QuizRequest.IsMatch(PikoLearningState.NormalizeForMatch(message));
         }
 
         public static string ExtractGotoHotspot(string replyText, out string hotspotId)
@@ -493,6 +511,32 @@ namespace WorkplaceStudio.Core
                 searchFrom = start;
             }
             return cleaned.Trim();
+        }
+
+        // The scene's trainings and, during one, where the learner is: added to the screen description (DescribeScreen).
+        // stepWords gives a step's text as its card shows it. A question's answer is never included.
+        public static string DescribeTraining(IEnumerable<Training> trainings, Training running, TrainingRun run, Func<TrainingStep, string> stepWords,
+            string feedback, PikoLanguage language)
+        {
+            var sb = new StringBuilder();
+            var titles = (trainings ?? Enumerable.Empty<Training>()).Select(t => t?.title?.In(language)).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+            if (titles.Count > 0) sb.AppendLine("Trainings of this scene (started from 'Training' in the bottom bar): " + string.Join("; ", titles) + ".");
+            if (running == null || run == null) return sb.ToString().TrimEnd();
+            sb.AppendLine("The user is in this training now: " + running.title?.In(language) + ". Mistakes so far: " + run.Mistakes + ".");
+            var current = run.Current;
+            if (current == null) { sb.AppendLine("Every step is done; the result is on the screen."); return sb.ToString().TrimEnd(); }
+            for (int i = 0; i < running.steps.Count; i++)
+            {
+                var step = running.steps[i];
+                if (step == null) continue;
+                sb.AppendLine((i + 1) + ". " + (step == current ? "[CURRENT STEP] " : "") + (stepWords(step) ?? "").Replace("\n", " "));
+            }
+            var hint = current.hint?.In(language);
+            if (!string.IsNullOrWhiteSpace(hint)) sb.AppendLine("Hint for the current step: " + hint);
+            if (!string.IsNullOrWhiteSpace(feedback)) sb.AppendLine("Message about the last mistake: " + feedback);
+            sb.AppendLine("If the user asks what to do now, what comes next or what went wrong, answer from this list and the current step.");
+            if (current.kind == StepKinds.Question) sb.AppendLine("The current step is a question to the user: help them think, but do not tell them the answer.");
+            return sb.ToString().TrimEnd();
         }
 
         public static string BuildSystemInstruction(PikoLearningState state) => BuildSystemInstruction(state, PikoLanguage.Turkish);
@@ -644,7 +688,7 @@ namespace WorkplaceStudio.Core
                 ["generationConfig"] = new JObject
                 {
                     ["temperature"] = 0.4,
-                    ["maxOutputTokens"] = 2048
+                    ["maxOutputTokens"] = 8192 // the model's thinking counts too
                 }
             };
             return payload.ToString(Formatting.None);
@@ -681,7 +725,8 @@ namespace WorkplaceStudio.Core
             }
             var result = sb.ToString().Trim();
             if (result.Length == 0) throw new InvalidDataException("Gemini metin üretmedi.");
-            return result;
+            // Cut off at the token limit: shown as unfinished.
+            return candidates[0]?["finishReason"]?.Value<string>() == "MAX_TOKENS" ? result + " …" : result;
         }
     }
 }
