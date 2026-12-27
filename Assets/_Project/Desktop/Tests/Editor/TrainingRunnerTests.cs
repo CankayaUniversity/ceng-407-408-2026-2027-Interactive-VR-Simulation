@@ -208,6 +208,9 @@ namespace WorkplaceStudio.Tests
             Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
             var goToPoint = typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             var spots = ((DesktopBootstrap)host).Project.editor.hotspots;
+            // The step first brings its own point into view.
+            yield return Settle(.3f);
+            yield return Until(() => !host.Navigation.Moving, 10f, () => "The step's view does not settle.");
             var eye = host.Navigation.View.transform.position;
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == other) });
             yield return Settle(.3f);

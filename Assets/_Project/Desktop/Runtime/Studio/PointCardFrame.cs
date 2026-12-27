@@ -27,6 +27,9 @@ namespace WorkplaceStudio.Desktop
         Vector2? point;
         CardSlot slot;
         float maxHeight = float.NaN;
+        // The full height of a card that had no room beside its point: it stays docked while that would not fit, although
+        // docking makes it shorter (else it would jump between the two places).
+        float crowdedHeight;
         bool placed, docked, faded, overCard, overLabel;
         // Counts the cards shown, so a step scheduled for one card does nothing to the next.
         int showing, tracked;
@@ -96,7 +99,7 @@ namespace WorkplaceStudio.Desktop
         protected void Open(Vector2? screenPoint)
         {
             int mine = ++showing;
-            point = screenPoint; placed = docked = faded = false; overCard = overLabel = false;
+            point = screenPoint; placed = docked = faded = false; crowdedHeight = 0; overCard = overLabel = false;
             layer.RemoveFromClassList("point-layer--shown");
             layer.style.display = DisplayStyle.Flex;
             Shown = true;
@@ -202,10 +205,12 @@ namespace WorkplaceStudio.Desktop
             }
             else
             {
-                ApplyMaxHeight(float.NaN);
-                slot = CardPlacement.Place(new ScreenPoint(point.Value.x, point.Value.y), new ScreenSize(width, cardHeight), screen, zones);
-                if (slot.Kind != CardKind.Card && DocksWhenCrowded)
+                float full = Mathf.Max(cardHeight, crowdedHeight);
+                slot = CardPlacement.Place(new ScreenPoint(point.Value.x, point.Value.y), new ScreenSize(width, full), screen, zones);
+                if (slot.Kind == CardKind.Card || !DocksWhenCrowded) { crowdedHeight = 0; ApplyMaxHeight(float.NaN); }
+                else
                 {
+                    crowdedHeight = full;
                     var room = DockRoom(screen, zones);
                     ApplyMaxHeight(room.Height);
                     slot = new CardSlot(CardKind.Card, new ScreenRect(room.X, room.Y, width, Mathf.Min(cardHeight, room.Height)));
