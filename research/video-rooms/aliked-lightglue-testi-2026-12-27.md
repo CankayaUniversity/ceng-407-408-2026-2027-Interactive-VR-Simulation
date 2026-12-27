@@ -101,12 +101,10 @@ Dryrun'da açılan ilk sürümlerde kullanıcı hareket edemedi. İncelemede, or
 - Bellek, kartın toplam kullanımından saniyede bir okundu; başka programların kullanımı da etkileyebilir.
 - Bu sayılar, aynı video ve kareler kullanılmadıkça ekipteki diğer araçların sonuçlarıyla doğrudan karşılaştırılamaz.
 
-## Öneriler
+## Sonraki adım için önerim
 
 1. Odayı daha yavaş yeniden çekmek. Dönüşleri ağır yapmak ve her duvarı en az iki yerden göstermek.
 2. Ekipteki herkesin aynı videoyu, aynı kareleri ve aynı ekran görüntüsü açısını kullanması.
-3. Yeni çekimde önce SIFT ile 10 dakikalık bir deneme yapmak, kamera yolu koparsa ALIKED + LightGlue'ya geçmek.
-4. ALIKED ile SIFT'i kesin karşılaştırmak gerekirse, ikisini de nokta sayısı ve ek eşleştirme ayarı eşitken çalıştırmak.
 
 ## Depoda olmayanlar
 
