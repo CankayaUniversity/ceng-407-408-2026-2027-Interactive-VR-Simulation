@@ -1061,7 +1061,7 @@ namespace WorkplaceStudio.Tests
             var lesson = room.trainings.First(TrainingRun.HasExamSteps);
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            Press(ui.Q<Button>("scene-activity-training-" + lesson.id + "-practice"));
+            Press(ActivityButton(lesson.title.en, "practice"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the training.");
             yield return Until(() => Visible("Leave training") != null, 5f, () => "The training did not start.");
             Press(Visible("Leave training"));
@@ -1069,7 +1069,7 @@ namespace WorkplaceStudio.Tests
 
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            Press(ui.Q<Button>("scene-activity-training-" + lesson.id + "-exam"));
+            Press(ActivityButton(lesson.title.en, "exam"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the exam.");
             yield return Until(() => Visible("Leave exam") != null, 5f, () => "The exam did not start.");
             Press(Visible("Leave exam"));
@@ -1077,14 +1077,13 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => UiTestHelpers.IsShown(hap), 5f, () => "The hap did not come back after the exam.");
         }
 
-        [UnityTest] public IEnumerator HapSlidesAwayFromPikoChatAndComesBack()
+        [UnityTest] public IEnumerator PikoChatLeavesTheBarAlone()
         {
             yield return new EnterPlayMode();
-            yield return HapSlidesAwayFromPikoChatAndComesBackInPlayMode();
+            yield return PikoChatLeavesTheBarAloneInPlayMode();
         }
 
-        // Piko's code is not changed: the test opens the chat panel by its style, as Piko itself does.
-        IEnumerator HapSlidesAwayFromPikoChatAndComesBackInPlayMode()
+        IEnumerator PikoChatLeavesTheBarAloneInPlayMode()
         {
             yield return OpenScene();
             var chat = ui.Q(className: "piko-scene-chat");
@@ -1093,16 +1092,12 @@ namespace WorkplaceStudio.Tests
             if (UiTestHelpers.IsShown(chat)) Press(toggle);
             yield return Settle(.5f);
             var centred = hap.worldBound;
-            // Recreate a collision at the bottom edge. The regular scene chat normally sits above the bar.
-            ui.Q("piko-scene-window").style.bottom = -40;
             Press(toggle);
-            yield return Settle(.05f);
-            Assert.That(centred.Overlaps(chat.worldBound), Is.True, $"The chat {chat.worldBound} does not reach the centred hap {centred}.");
-            yield return Until(() => !hap.worldBound.Overlaps(chat.worldBound) && hap.worldBound.center.x < centred.center.x - 1, 3f,
-                () => $"hap {hap.worldBound}, chat {chat.worldBound}");
+            yield return Settle(.5f);
+            Assert.That(UiTestHelpers.IsShown(chat), Is.True);
+            Assert.That(hap.worldBound.Overlaps(ui.Q("piko-scene-window").worldBound), Is.False, "Piko's window covers the bar.");
+            Assert.That(Mathf.Abs(hap.worldBound.center.x - centred.center.x), Is.LessThanOrEqualTo(2), "The bar moved.");
             Press(toggle);
-            yield return Until(() => Mathf.Abs(hap.worldBound.center.x - centred.center.x) <= 2, 3f,
-                () => $"hap {hap.worldBound}, centred {centred}");
         }
 
         [UnityTest] public IEnumerator SceneTitleAndHelpFadeAfterFourSeconds()

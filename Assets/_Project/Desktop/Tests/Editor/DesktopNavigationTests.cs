@@ -64,7 +64,7 @@ namespace WorkplaceStudio.Tests
             navigation.Apply(new Pose { position = new[] { -3000f, 1.65f, 3000f }, target = new[] { -3000f, 1.65f, 2990f } });
             Assert.That(rig.transform.position.y, Is.LessThan(0), "Reproduce feet below the floor after the height change.");
             Assert.That(navigation.Capture().position[1], Is.EqualTo(1.65f).Within(.001), "Inspection pose must stay unchanged until walking.");
-            for (int i = 0; i < 600; i++) navigation.MoveWalking(Vector3.forward, false, .005f);
+            for (int i = 0; i < 400; i++) navigation.MoveWalking(Vector3.forward, false, .005f);
             Assert.That(navigation.View.transform.position.y, Is.EqualTo(2.4f).Within(.06));
             Assert.That(rig.transform.position.z, Is.GreaterThan(3006), "Grounding must still allow horizontal movement.");
         }

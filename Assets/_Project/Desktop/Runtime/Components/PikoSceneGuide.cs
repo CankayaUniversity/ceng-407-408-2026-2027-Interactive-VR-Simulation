@@ -364,7 +364,7 @@ namespace WorkplaceStudio.Desktop
         {
             stage = stageOf?.Invoke();
             if (stage == null) return;
-            sceneTitle = stage.Q(className: "scene-screen-title");
+            sceneTitle = stage.Q(className: "scene-pill--home");
             bubble = new VisualElement { pickingMode = PickingMode.Ignore }; bubble.AddToClassList("piko-scene-bubble");
             bubbleTitle = new Label { pickingMode = PickingMode.Ignore }; bubbleTitle.AddToClassList("piko-scene-bubble-title");
             bubbleText = new Label { pickingMode = PickingMode.Ignore }; bubbleText.AddToClassList("piko-scene-bubble-text");
@@ -766,8 +766,13 @@ namespace WorkplaceStudio.Desktop
                 // Over Piko: never over the ask bar or the chat; it moves to their left.
                 if (inView && keepOut.Overlaps(new Rect(left, top, width, height)))
                     left = keepOut.xMin - width - 12 >= 8 ? keepOut.xMin - width - 12 : Mathf.Min(keepOut.xMax + 12, size.x - width - 8);
-                // The scene name fades in the top left when a room opens.
-                if (sceneTitle != null && sceneTitle.resolvedStyle.opacity > 0 &&
+                // Never over a lesson's card at the right: it moves to the card's left.
+                var card = stage.Q(className: "cockpit-card");
+                if (card != null && card.resolvedStyle.display != DisplayStyle.None && card.layout.width > 0
+                    && card.layout.Overlaps(new Rect(left, top, width, height)) && card.layout.xMin - width - 12 >= 8)
+                    left = card.layout.xMin - width - 12;
+                // The scene's name stands in the top left.
+                if (sceneTitle != null && sceneTitle.resolvedStyle.display != DisplayStyle.None &&
                     sceneTitle.layout.Overlaps(new Rect(left, top, width, height)))
                 {
                     var title = sceneTitle.layout;
