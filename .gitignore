@@ -57,3 +57,6 @@ crashlytics-build.properties
 
 # Piko local voice tools (Piper, whisper.cpp); downloaded, not committed
 /LocalVoice/
+
+# Local assistant settings
+.claude/
