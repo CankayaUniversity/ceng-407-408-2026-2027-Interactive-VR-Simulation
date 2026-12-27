@@ -349,9 +349,12 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => host.Navigation.Ready && UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), 60f,
                 () => "The room did not open" + (entering.IsFaulted ? ": " + entering.Exception : "."));
             yield return Settle();
-            yield return Until(() => HasText(ui.Q(className: "cockpit-start"), "Adjust the bed backrest"), 5f, () => "The nursing room does not offer its own training.");
+            Assert.That(ui.Q(className: "cockpit-start"), Is.Null);
             Press(ui.Q<Button>("hap-training"));
             yield return null;
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Adjust the bed backrest");
+            yield return Until(() => HasText(ui.Q(className: "cockpit-start"), "Adjust the bed backrest"), 5f,
+                () => "The nursing room does not offer its own training.");
             Assert.That(ui.panel.visualTree.Query<TextElement>().ToList().Any(t => t.text == "Takeoff training"), Is.False, "The menu offers the takeoff to the nursing room.");
         }
 

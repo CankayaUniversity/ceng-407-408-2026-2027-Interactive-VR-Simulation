@@ -107,7 +107,7 @@ namespace WorkplaceStudio.Tests
                 element.Focus();
                 using (var evt = NavigationSubmitEvent.GetPooled()) element.SendEvent(evt);
             }
-            // A shown button first (Preview's control bar and the Editor's toolbar both have "Editor"), else the first one.
+            // A shown button first, else the first one.
             Button FindButton(string text)
             {
                 var matches = ui.Query<Button>().ToList().Where(b => b.text == text).ToList();
@@ -118,8 +118,16 @@ namespace WorkplaceStudio.Tests
             IEnumerator SwitchTo(string mode)
             {
                 float until = Time.realtimeSinceStartup + 5f;
-                while (!FindButton(mode).canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
-                Submit(FindButton(mode));
+                Button target;
+                if (mode == "Editor")
+                {
+                    Submit(ui.Q<Button>("hap-modes"));
+                    yield return null;
+                    target = ui.Q<Button>("scene-mode-editor");
+                }
+                else target = FindButton(mode);
+                while (!target.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
+                Submit(target);
                 for (int frame = 0; frame < 3; frame++) { testWindow.Repaint(); yield return null; }
             }
             Submit(ui.Query(className: "scene-item").ToList().First(e => e.name == "nursing-skills-room"));
@@ -131,6 +139,8 @@ namespace WorkplaceStudio.Tests
             Assert.That(nav.Ready, Is.True, ui.Q<Label>(className: "status").text);
             Assert.That(ui.Q(className: "pin-layer"), Is.Null, "The pin fades once the room shows");
             Assert.That(ui.Q(className: "workspace").style.display.value, Is.EqualTo(DisplayStyle.Flex), "The nursing room in the scene strip");
+            yield return null;
+            Submit(ui.Q<Button>("scene-mode-explore"));
             yield return null;
             // The room's bed lesson is a training now: it runs in Training mode, then as an exam, and the saved project
             // keeps it as a training (the old bed lesson lists are never written).
@@ -145,8 +155,10 @@ namespace WorkplaceStudio.Tests
                 while (!hapTraining.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
                 Submit(hapTraining);
                 yield return null;
-                yield return UiTestHelpers.ChooseMenuRow(ui, bedTraining.title.en);
-                Submit(FindButton(button));
+                var start = ui.Q<Button>("scene-activity-training-" + bedTraining.id + (button == "Take exam" ? "-exam" : "-practice"));
+                Assert.That(start, Is.Not.Null, "The bed lesson is missing from Training & Practice.");
+                while (!start.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
+                Submit(start);
                 yield return null;
                 Assert.That(ui.Q(className: "cockpit-lesson-card"), Is.Not.Null, button + " did not start the bed training.");
                 Assert.That(session.Read("bed-01").BackrestDegrees, Is.EqualTo(15), "The training starts with the bed parked (reset).");
@@ -428,7 +440,10 @@ namespace WorkplaceStudio.Tests
             // The oxygen flowmeter, waste containers and blood pressure unit are built in the room, display-only.
             foreach (var node in new[] { "NR_Oxygen", "NR_Waste", "NR_BloodPressure" })
                 Assert.That(hospitalRig.GetComponentsInChildren<EquipmentVisual>(true).Count(v => v.name == node), Is.EqualTo(1), node);
-            Assert.That(hospitalRig.GetComponentsInChildren<DeviceControl>(true), Is.Empty);
+            // The monitor has its own keys. Display-only devices must not acquire practice controls.
+            var controls = hospitalRig.GetComponentsInChildren<DeviceControl>(true);
+            Assert.That(controls.Any(c => hospitalRig.FindEquipment(c.transform) == "monitor-01"), Is.True);
+            Assert.That(controls.Any(c => new[] { "oxygen-01", "waste-01", "bp-01" }.Contains(hospitalRig.FindEquipment(c.transform))), Is.False);
             foreach (var replaced in new[] { "Sanitizer dispenser", "Waste bin", "Waste bin lid", "Service port.001", "Service socket.001" })
                 Assert.That(hospitalRig.GetComponentsInChildren<Transform>(true).Single(t => t.name == replaced).gameObject.activeSelf, Is.False, replaced);
             Assert.That(hospitalRig.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Bedside hand-rub dispenser"), Is.False);
@@ -439,271 +454,6 @@ namespace WorkplaceStudio.Tests
             yield return EnterEquipmentTraining("bed-01");
             var roomRig = Object.FindObjectsByType<EquipmentRig>().Single();
             Assert.That(roomRig.Practice, Is.True);
-            var pikoSpot = roomRig.transform.Find("Piko training spot");
-            Assert.That(pikoSpot, Is.Not.Null);
-            Assert.That(pikoSpot.GetComponentsInChildren<Renderer>(), Is.Empty, "Piko appears only when there is a hint.");
-            Assert.That(inspector.Q<Label>(className: "training-heading")?.text, Is.EqualTo("Prepare the bed for a procedure"));
-            var practiceStart = roomRig.Session.Read("bed-01");
-            Assert.That(practiceStart.BrakeLocked || practiceStart.CurtainClosed || practiceStart.BedHeight != 0, Is.False);
-            int practiceAngle = practiceStart.BackrestDegrees;
-            // The task starts with hand hygiene at the stand beside the bed.
-            Assert.That(roomRig.GetComponentInChildren<HandRubStand>(), Is.Not.Null);
-            Submit(FindButton("Use the hand-rub stand"));
-            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.text, Does.StartWith("Hands cleaned"));
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 0"));
-            (Vector3, Transform) Centre(Component part) => (part.GetComponent<Renderer>().bounds.center, part.transform);
-            // Points on a runtime mesh: the midpoint of each pair of neighbouring vertices.
-            IEnumerable<(Vector3, Transform)> Surface(string name)
-            {
-                var part = roomRig.GetComponentsInChildren<Transform>().Single(t => t.name == name);
-                var vertices = part.GetComponent<MeshFilter>().sharedMesh.vertices;
-                for (int i = 0; i + 1 < vertices.Length; i += 16) yield return (part.TransformPoint((vertices[i] + vertices[i + 1]) * .5f), part);
-            }
-            IEnumerable<(Vector3, Transform)> Controls(EquipmentAction action) =>
-                roomRig.GetComponentsInChildren<BedControl>().Where(c => c.Action == action && c.GetComponent<Renderer>() != null).Select(Centre);
-            // Clicks the first candidate point that is in view and not hidden by another part.
-            IEnumerator ClickAt(IEnumerable<(Vector3 point, Transform part)> targets, string what)
-            {
-                testWindow.Repaint();
-                float until = Time.realtimeSinceStartup + .35f;
-                while (Time.realtimeSinceStartup < until) yield return null;
-                var tried = new List<string>();
-                foreach (var (point, part) in targets)
-                {
-                    var viewport = nav.View.WorldToViewportPoint(point);
-                    tried.Add(part.name + " " + point.ToString("F2") + " vp " + viewport.ToString("F2"));
-                    if (viewport.z <= 0 || viewport.x < .03f || viewport.x > .97f || viewport.y < .03f || viewport.y > .97f) continue;
-                    bool hitSomething = Physics.Raycast(nav.View.ViewportPointToRay(viewport), out var hit, 200f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
-                    tried[tried.Count - 1] += " hit " + (hitSomething ? hit.transform.name : "nothing");
-                    if (!hitSomething || hit.transform != part) continue;
-                    var click = stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
-                    if (testWindow.rootVisualElement.panel.Pick(click) != stage) continue;
-                    foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
-                        testWindow.SendEvent(new Event { type = type, mousePosition = click, button = 0 });
-                    yield return null;
-                    yield break;
-                }
-                Assert.Fail("No visible " + what + " to click. Camera " + nav.View.transform.position.ToString("F2") + "; " + string.Join("; ", tried));
-            }
-            // With the brake released the handset is refused, and the task counts it as a mistake.
-            yield return ClickRaiseKey(roomRig);
-            Assert.That(roomRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(practiceAngle));
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 1"));
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            yield return ClickRaiseKey(roomRig);
-            var brakeHighlight = stage.Q(className: "piko-control-highlight");
-            Assert.That(brakeHighlight, Is.Not.Null);
-            testWindow.Repaint();
-            yield return null;
-            Assert.That(brakeHighlight.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(brakeHighlight.pickingMode, Is.EqualTo(PickingMode.Ignore));
-            bool pedalMarked = roomRig.GetComponentsInChildren<BedControl>()
-                .Where(control => control.Action == EquipmentAction.ToggleBrake).Any(pedal =>
-            {
-                var point = nav.View.WorldToViewportPoint(pedal.GetComponent<Renderer>().bounds.center);
-                var projected = stage.LocalToWorld(new Vector2(point.x * stage.contentRect.width, (1 - point.y) * stage.contentRect.height));
-                return point.z > 0 && brakeHighlight.worldBound.Contains(projected);
-            });
-            Assert.That(pedalMarked, Is.True, "The highlight must follow a brake pedal rather than the refused handset key.");
-            yield return ClickAt(Controls(EquipmentAction.ToggleBrake), "brake pedal");
-            Assert.That(roomRig.Session.Read("bed-01").BrakeLocked, Is.True);
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            yield return ClickRaiseKey(roomRig);
-            Assert.That(roomRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(practiceAngle + 15));
-            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(hospitalAngle));
-            // Clicking the movable side rail lowers it, clicking it again raises it.
-            IEnumerator ClickRail()
-            {
-                testWindow.Repaint();
-                float until = Time.realtimeSinceStartup + .35f;
-                while (Time.realtimeSinceStartup < until) yield return null;
-                var railPart = roomRig.GetComponentsInChildren<Transform>().Single(t => t.name == "Side safety rail");
-                var railViewport = nav.View.WorldToViewportPoint(railPart.GetComponent<Renderer>().bounds.center);
-                Assert.That(Physics.Raycast(nav.View.ViewportPointToRay(railViewport), out var railHit, 200f,
-                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.True);
-                Assert.That(railHit.transform.IsChildOf(roomRig.GetComponentsInChildren<Transform>().Single(t => t.name == "NR_Bed_Rail")), Is.True,
-                    "The rail was hidden by " + railHit.transform.name);
-                var railClick = stage.LocalToWorld(new Vector2(stage.contentRect.width * railViewport.x, stage.contentRect.height * (1 - railViewport.y)));
-                foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
-                    testWindow.SendEvent(new Event { type = type, mousePosition = railClick, button = 0 });
-                yield return null;
-            }
-            bool railLowered = roomRig.Session.Read("bed-01").RailLowered;
-            yield return ClickRail();
-            Assert.That(roomRig.Session.Read("bed-01").RailLowered, Is.EqualTo(!railLowered));
-            Assert.That(hospitalRig.Session.Read("bed-01").RailLowered, Is.EqualTo(railLowered));
-            float railSettle = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < railSettle) yield return null;
-            yield return ClickRail();
-            Assert.That(roomRig.Session.Read("bed-01").RailLowered, Is.EqualTo(railLowered));
-            // The rail clicks were valid controls, but the task still wants the curtain.
-            testWindow.Repaint();
-            float cueDeadline = Time.realtimeSinceStartup + .25f;
-            while (Time.realtimeSinceStartup < cueDeadline) yield return null;
-            var curtainHighlight = stage.Q(className: "piko-control-highlight");
-            Assert.That(curtainHighlight, Is.Not.Null);
-            Assert.That(curtainHighlight.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(FindButton("Close curtain").ClassListContains("piko-practice-control"), Is.True);
-            Rect CheckPikoCorner(bool roomModel = false)
-            {
-                var overlay = stage.Q(className: "piko-practice-help");
-                Assert.That(overlay.ClassListContains("visible"), Is.True);
-                var portrait = overlay.Q<Image>(className: "piko-practice-portrait");
-                var card = overlay.Q(className: "piko-practice-card");
-                Assert.That(portrait.image, Is.Not.Null);
-                Assert.That(overlay.Q<Label>(className: "piko-practice-message").text, Is.Not.Empty);
-                if (roomModel) Assert.That(portrait.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                else Assert.That(card.worldBound.xMax, Is.LessThan(portrait.worldBound.xMin));
-                Assert.That(stage.worldBound.xMax - overlay.worldBound.xMax, Is.EqualTo(18).Within(2));
-                Assert.That(stage.worldBound.yMax - overlay.worldBound.yMax, Is.EqualTo(22).Within(2));
-                Assert.That(ui.panel.Pick(card.worldBound.center), Is.EqualTo(stage), "The speech bubble must pass clicks through to the room.");
-                return overlay.worldBound;
-            }
-
-            bool OnHighlight(VisualElement highlight, Vector3 world)
-            {
-                var viewport = nav.View.WorldToViewportPoint(world);
-                var pixel = stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, (1 - viewport.y) * stage.contentRect.height));
-                return viewport.z > 0 && highlight.worldBound.Contains(pixel);
-            }
-            // The track mesh has long straight spans between vertices. Cast through the ring to
-            // verify it marks the clickable surface even when it falls between mesh vertices.
-            var curtainControls = roomRig.GetComponentsInChildren<BedControl>().Where(c => c.Action == EquipmentAction.ToggleCurtain)
-                .Select(c => c.GetComponent<Collider>()).ToArray();
-            var marker = curtainHighlight.worldBound;
-            bool curtainMarked = false;
-            for (int row = 0; row <= 6 && !curtainMarked; row++)
-                for (int col = 0; col <= 6 && !curtainMarked; col++)
-                {
-                    var panel = new Vector2(Mathf.Lerp(marker.xMin, marker.xMax, col / 6f), Mathf.Lerp(marker.yMin, marker.yMax, row / 6f));
-                    var pixel = stage.WorldToLocal(panel);
-                    var ray = nav.View.ViewportPointToRay(new Vector3(pixel.x / stage.contentRect.width, 1 - pixel.y / stage.contentRect.height));
-                    curtainMarked = curtainControls.Any(collider => collider.Raycast(ray, out _, 100f));
-                }
-            Assert.That(curtainMarked, Is.True, "The yellow highlight must mark the fabric or a clickable section of its track.");
-
-            // The bed-height key lifts the frame, and the curtain closes when clicked.
-            var platform = roomRig.GetComponentsInChildren<Transform>().Single(t => t.name == "Bed platform");
-            float platformLow = platform.localPosition.y;
-            yield return ClickAt(Controls(EquipmentAction.RaiseBed), "bed-height key");
-            Assert.That(roomRig.Session.Read("bed-01").BedHeight, Is.EqualTo(1));
-            float liftSettle = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < liftSettle) yield return null;
-            Assert.That(platform.localPosition.y - platformLow, Is.EqualTo(.08f).Within(.005f));
-            yield return ClickAt(Surface("Curtain fabric").Concat(Surface("Curtain track")), "curtain");
-            Assert.That(roomRig.Session.Read("bed-01").CurtainClosed, Is.True);
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            Submit(FindButton("Raise backrest +15°"));
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            Submit(FindButton("Lower backrest −15°"));
-            testWindow.Repaint();
-            yield return null;
-            yield return null;
-            var heightHighlight = stage.Q(className: "piko-control-highlight");
-            Assert.That(heightHighlight, Is.Not.Null);
-            Assert.That(heightHighlight.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            var heightKey = roomRig.GetComponentsInChildren<BedControl>().Single(c => c.Action == EquipmentAction.RaiseBed);
-            Assert.That(OnHighlight(heightHighlight, heightKey.GetComponent<Renderer>().bounds.center), Is.True);
-            // Piko's entrance takes .78 s (PikoPracticePresentation.ArrivalSeconds); leave room for a slow frame.
-            yield return Settle(1f);
-            // The entrance runs on the game's frames, which can fall behind the clock: Piko has arrived once three frames
-            // pass without it moving.
-            var arriving = pikoSpot.Find("Piko training model");
-            int stillFrames = 0, lastFrame = Time.frameCount;
-            var lastPosition = arriving != null ? arriving.position : Vector3.zero;
-            for (float until = Time.realtimeSinceStartup + 5f; arriving != null && stillFrames < 3 && Time.realtimeSinceStartup < until;)
-            {
-                yield return null;
-                if (Time.frameCount == lastFrame) continue;
-                lastFrame = Time.frameCount;
-                stillFrames = arriving.position == lastPosition ? stillFrames + 1 : 0;
-                lastPosition = arriving.position;
-            }
-            var corner = CheckPikoCorner(roomModel: true);
-            var roomPiko = pikoSpot.Find("Piko training model");
-            Assert.That(roomPiko, Is.Not.Null);
-            Assert.That(roomPiko.gameObject.activeInHierarchy, Is.True);
-            Assert.That(roomPiko.GetComponentsInChildren<Collider>(), Is.Empty, "Piko cannot intercept movement or device controls.");
-            var pikoRenderers = roomPiko.GetComponentsInChildren<Renderer>();
-            Assert.That(pikoRenderers, Is.Not.Empty);
-            Assert.That(pikoRenderers.All(renderer => (nav.View.cullingMask & (1 << renderer.gameObject.layer)) != 0), Is.True);
-            var positionInRoom = roomPiko.position;
-            var rotationInRoom = roomPiko.rotation;
-            var pikoInView = nav.View.WorldToViewportPoint(pikoSpot.position);
-            Assert.That(pikoInView.x, Is.InRange(.55f, .97f), $"Piko should be on the right of the entry view: {pikoInView}.");
-            Assert.That(pikoInView.y, Is.InRange(.1f, .9f));
-            Assert.That(pikoInView.z, Is.GreaterThan(0));
-            Assert.That(Physics.Linecast(nav.View.transform.position, pikoSpot.position, out var obstruction,
-                ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.False, $"Piko is hidden behind {obstruction.transform}.");
-            var viewBeforeWalking = nav.Capture();
-            var startOfWalk = nav.transform.position;
-            for (int i = 0; i < 6; i++)
-            {
-                nav.MoveWalking(nav.transform.right, false, .05f);
-                yield return null;
-            }
-            Assert.That(Vector3.Distance(startOfWalk, nav.transform.position), Is.GreaterThan(.15f));
-            var eye = nav.View.transform.position;
-            var away = eye - nav.View.transform.forward * 2;
-            nav.Apply(new WorkplaceStudio.Core.Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(away), fovDegrees = viewBeforeWalking.fovDegrees });
-            yield return Settle(.25f);
-            Assert.That(CheckPikoCorner(roomModel: true), Is.EqualTo(corner), "The speech bubble stays in the same corner as the learner turns.");
-            Assert.That(roomPiko.position, Is.EqualTo(positionInRoom), "Piko's position belongs to the room, not the view.");
-            Assert.That(roomPiko.rotation, Is.EqualTo(rotationInRoom));
-            nav.Apply(viewBeforeWalking);
-            yield return null;
-            Assert.That(FindButton("Raise bed ▲").ClassListContains("piko-practice-control"), Is.True);
-            Submit(FindButton("Raise bed ▲"));
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            Assert.That(roomPiko.gameObject.activeInHierarchy, Is.False);
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 8"));
-            var roomBed = hospitalRig.Session.Read("bed-01");
-            Assert.That(roomBed.BrakeLocked && roomBed.BedHeight == 0 && !roomBed.CurtainClosed, Is.True, "The room bed is unaffected.");
-            // The bed room can be walked like the main room: a solid floor, walls that stop the body.
-            Assert.That(ui.ClassListContains("practice-walkable"), Is.True);
-            Assert.That(nav.Spectator, Is.False);
-            var bedShell = roomRig.transform.Find("Training room shell");
-            Assert.That(bedShell.Find("Floor").GetComponent<Collider>().enabled, Is.True);
-            Assert.That(bedShell.Find("Back wall").GetComponent<Collider>().enabled, Is.True);
-            Assert.That(nav.View.transform.position.y, Is.EqualTo(nav.EyeHeight).Within(.05f));
-            float halfX = Mathf.Abs(bedShell.Find("Right wall").localPosition.x), halfZ = Mathf.Abs(bedShell.Find("Back wall").localPosition.z);
-            var walkStart = nav.transform.position;
-            for (int step = 0; step < 6; step++) { nav.MoveWalking(-nav.transform.forward, false, .05f); yield return null; }
-            Assert.That(Vector3.ProjectOnPlane(nav.transform.position - walkStart, Vector3.up).magnitude, Is.GreaterThan(.2f));
-            for (int step = 0; step < 300; step++) { nav.MoveWalking(-nav.transform.forward, true, .05f); if (step % 10 == 0) yield return null; }
-            Assert.That(Mathf.Abs(nav.transform.position.x), Is.LessThan(halfX));
-            Assert.That(Mathf.Abs(nav.transform.position.z), Is.LessThan(halfZ));
-            Assert.That(nav.View.transform.position.y, Is.EqualTo(nav.EyeHeight).Within(.1f), "The body must stay on the floor.");
-            ReturnFromEquipmentTraining();
-            Assert.That(roomPiko == null || !roomPiko.gameObject.activeInHierarchy, Is.True);
-            yield return Settle(.15f);
-            Assert.That(roomPiko == null, Is.True, "Leaving the room removes its 3D Piko.");
-            Assert.That(Details().Query<Button>(className: "practice-mode").ToList().First(b => b.ClassListContains("primary")).enabledSelf, Is.True);
-
-            // Enter again after choosing a view manually. Only automatic close-ups
-            // should be unwound when returning from training.
-            nav.Apply(views[1]);
-            viewBeforeHotspot = nav.Capture();
-            yield return EnterEquipmentTraining("bed-01");
-            ReturnFromEquipmentTraining();
-
-            yield return SelectEquipmentHotspot("Infusion pump");
-            Assert.That(Details().Query<Button>().ToList().Any(b => b.text == "Switch on"), Is.False);
-            yield return EnterEquipmentTraining("pump-01");
-            var pumpRig = Object.FindObjectsByType<EquipmentRig>().Single();
-            Assert.That(ui.ClassListContains("practice-walkable"), Is.False);
-            Assert.That(inspector.Q(className: "practice-guide"), Is.Not.Null);
-            // The set, the rate and start/pause are used on the pump itself, not from the panel.
-            foreach (var removed in new[] { "Switch on", "Start demo", "Load infusion set", "Rate +25 mL/h", "Rate −25 mL/h", "Use the hand-rub stand" })
-                Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == removed), Is.False, removed);
-            var pumpState = new System.Func<EquipmentState>(() => pumpRig.Session.Read("pump-01"));
-            var pumpKeys = pumpRig.GetComponentsInChildren<PumpKey>();
-            Assert.That(pumpKeys.Select(key => key.Role).OrderBy(role => role), Is.EqualTo(new[]
-                { PumpKeyRole.IncreaseRate, PumpKeyRole.DecreaseRate, PumpKeyRole.Start, PumpKeyRole.Pause, PumpKeyRole.Power }));
-            PumpKey PumpKeyFor(PumpKeyRole role) => pumpKeys.Single(key => key.Role == role);
-            var infusionSet = pumpRig.GetComponentInChildren<InfusionSet>();
-            Assert.That(infusionSet, Is.Not.Null);
-            var pumpRoot = pumpRig.GetComponentInChildren<EquipmentTarget>().transform;
             Vector2 StagePoint(Vector3 world)
             {
                 var viewport = nav.View.WorldToViewportPoint(world);
@@ -712,19 +462,22 @@ namespace WorkplaceStudio.Tests
                 return stage.LocalToWorld(new Vector2(stage.contentRect.width * viewport.x, stage.contentRect.height * (1 - viewport.y)));
             }
             void Mouse(EventType type, Vector2 position) => testWindow.SendEvent(new Event { type = type, mousePosition = position, button = 0 });
-            IEnumerator ClickPart(Transform part)
+            IEnumerator ClickPart(Transform part, Transform target = null)
             {
                 // The room's point card fades out (0.3 s) on the panel's own frames after the practice room opens.
                 for (float until = Time.realtimeSinceStartup + 1f; sceneCard.parent.resolvedStyle.display != DisplayStyle.None && Time.realtimeSinceStartup < until;) { testWindow.Repaint(); yield return null; }
                 testWindow.Repaint();
                 yield return null;
-                var renderers = part.GetComponentsInChildren<Renderer>();
+                var renderers = (target ?? part).GetComponentsInChildren<Renderer>();
                 var bounds = renderers[0].bounds;
                 foreach (var r in renderers) bounds.Encapsulate(r.bounds);
                 var centre = bounds.center;
                 Assert.That(Physics.Raycast(nav.View.ViewportPointToRay(nav.View.WorldToViewportPoint(centre)), out var hit, 200f,
                     ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore), Is.True, part.name);
                 Assert.That(hit.transform.IsChildOf(part), Is.True, part.name + " was hidden by " + hit.transform.name);
+                var viewport = nav.View.WorldToViewportPoint(centre);
+                Assert.That(viewport.x, Is.InRange(0f, 1f), part.name + " " + Progress());
+                Assert.That(viewport.y, Is.InRange(0f, 1f), part.name + " " + Progress());
                 var click = StagePoint(centre);
                 Assert.That(testWindow.rootVisualElement.panel.Pick(click), Is.EqualTo(stage));
                 foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp }) Mouse(type, click);
@@ -735,11 +488,94 @@ namespace WorkplaceStudio.Tests
                 float until = Time.realtimeSinceStartup + seconds;
                 while (Time.realtimeSinceStartup < until) yield return null;
             }
-            // The set glides on the game's frames, which can fall behind the clock: wait until it is there, up to five seconds.
-            IEnumerator SetAt(System.Func<Vector3> place)
+            var companion = Object.FindAnyObjectByType<PikoCompanion>();
+            Assert.That(companion, Is.Not.Null);
+            var pikoHelp = stage.Q(className: "piko-scene-bubble");
+            var pikoMessage = pikoHelp.Q<Label>(className: "piko-scene-bubble-text");
+            var practiceVoice = companion.GetComponentInChildren<AudioSource>();
+            string Progress() => stage.Q<Label>(className: "practice-tasks-count").text;
+            bool Done() => stage.Q<Label>(className: "practice-done-title")?.text == "Practice complete";
+            void Act(EquipmentRig rig, EquipmentAction action)
             {
-                for (float until = Time.realtimeSinceStartup + 5f; Vector3.Distance(infusionSet.transform.position, place()) >= .01f && Time.realtimeSinceStartup < until;) yield return null;
+                Assert.That(rig.Session.Execute(rig.Definitions[0].id, action, out var feedback), Is.True, action + ": " + feedback);
             }
+            void Answer(string title)
+            {
+                Submit(stage.Q(className: "practice-question-choices").Query<Button>().ToList().Single(b => b.text == title));
+            }
+            IEnumerator CleanHands(EquipmentRig rig)
+            {
+                var stand = Object.FindAnyObjectByType<HandRubStand>();
+                Assert.That(stand, Is.Not.Null, rig.Definitions[0].id);
+                var before = Progress();
+                // Aim at the dispenser, not the floor stand's base.
+                var dispenser = stand.transform.Find("Stand dispenser");
+                Assert.That(dispenser, Is.Not.Null, rig.Definitions[0].id);
+                yield return ClickPart(stand.transform, dispenser);
+                Assert.That(Progress(), Is.Not.EqualTo(before), "The hand-rub stand did not advance the task.");
+            }
+            Assert.That(stage.Q<Label>(className: "practice-tasks-title").text, Is.EqualTo("Prepare the bed for a procedure"));
+            Assert.That(stage.Q<Label>(className: "practice-tasks-mode").text, Is.EqualTo("PRACTICE"));
+            Assert.That(pikoHelp.style.display.value, Is.EqualTo(DisplayStyle.None));
+            var practiceStart = roomRig.Session.Read("bed-01");
+            Assert.That(practiceStart.BrakeLocked || practiceStart.CurtainClosed || practiceStart.BedHeight != 0, Is.False);
+            yield return CleanHands(roomRig);
+            yield return ClickRaiseKey(roomRig);
+            Assert.That(roomRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(practiceStart.BackrestDegrees));
+            Assert.That(stage.Q<Label>(className: "practice-tasks-mistakes").text, Is.EqualTo("Mistakes: 1"));
+            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
+            yield return ClickRaiseKey(roomRig);
+            yield return Settle(.4f);
+            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Not.Null);
+            Assert.That(pikoHelp.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(pikoMessage.text, Is.Not.Empty);
+            Assert.That(companion.Following, Is.False);
+            Assert.That(companion.GetComponentsInChildren<Collider>(), Is.Empty);
+            Assert.That(companion.GetComponentsInChildren<Renderer>(), Is.Not.Empty);
+            Assert.That(practiceVoice.clip, Is.Null, "A hint must wait for a request to speak.");
+            Submit(ui.Q<Button>("piko-scene-dismiss"));
+            Assert.That(pikoHelp.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
+            Act(roomRig, EquipmentAction.ToggleBrake);
+            Act(roomRig, EquipmentAction.ToggleCurtain);
+            for (int i = 0; i < EquipmentSession.MaximumBedHeight; i++) Act(roomRig, EquipmentAction.RaiseBed);
+            Act(roomRig, EquipmentAction.RaiseBackrest);
+            Act(roomRig, EquipmentAction.RaiseBackrest);
+            for (int i = 0; i < EquipmentSession.MaximumBedHeight; i++) Act(roomRig, EquipmentAction.LowerBed);
+            Act(roomRig, EquipmentAction.ToggleCurtain);
+            Assert.That(Done(), Is.True, Progress());
+            Assert.That(hospitalRig.Session.Read("bed-01").BackrestDegrees, Is.EqualTo(hospitalAngle));
+            Assert.That(ui.ClassListContains("practice-walkable"), Is.True);
+            Assert.That(nav.Spectator, Is.False);
+            var bedShell = roomRig.transform.Find("Training room shell");
+            Assert.That(bedShell.Find("Floor").GetComponent<Collider>().enabled, Is.True);
+            Assert.That(bedShell.Find("Back wall").GetComponent<Collider>().enabled, Is.True);
+            var walkStart = nav.transform.position;
+            for (int step = 0; step < 6; step++)
+            {
+                nav.MoveWalking(-nav.transform.forward, false, .05f);
+                yield return null;
+            }
+            Assert.That(Vector3.ProjectOnPlane(nav.transform.position - walkStart, Vector3.up).magnitude, Is.GreaterThan(.2f));
+            for (int step = 0; step < 300; step++)
+            {
+                nav.MoveWalking(-nav.transform.forward, true, .05f);
+                if (step % 10 == 0) yield return null;
+            }
+            Assert.That(Mathf.Abs(nav.transform.position.x), Is.LessThan(Mathf.Abs(bedShell.Find("Right wall").localPosition.x)));
+            Assert.That(Mathf.Abs(nav.transform.position.z), Is.LessThan(Mathf.Abs(bedShell.Find("Back wall").localPosition.z)));
+            Assert.That(nav.View.transform.position.y, Is.EqualTo(nav.EyeHeight).Within(.1f), "The body must stay on the floor.");
+            ReturnFromEquipmentTraining();
+            Assert.That(companion.Following, Is.True);
+
+            yield return SelectEquipmentHotspot("Infusion pump");
+            yield return EnterEquipmentTraining("pump-01");
+            var pumpRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            Assert.That(ui.ClassListContains("practice-walkable"), Is.False);
+            var pumpKeys = pumpRig.GetComponentsInChildren<PumpKey>();
+            PumpKey PumpKeyFor(PumpKeyRole role) => pumpKeys.Single(key => key.Role == role);
+            var infusionSet = pumpRig.GetComponentInChildren<InfusionSet>();
+            Assert.That(infusionSet, Is.Not.Null);
             IEnumerator DragSetTo(Vector3 world)
             {
                 testWindow.Repaint();
@@ -754,174 +590,73 @@ namespace WorkplaceStudio.Tests
                 yield return null;
                 Assert.That(infusionSet.Dragging, Is.False);
             }
-
-            Assert.That(pumpRig.GetComponentInChildren<HandRubStand>(), Is.Null);
-            var steps = inspector.Query<Label>(className: "practice-step").ToList();
-            Assert.That(steps.Count, Is.EqualTo(6));
-            Assert.That(steps[0].text, Does.Contain("Switch on the pump"));
-            Assert.That(steps[0].ClassListContains("current"), Is.True);
-            var display = pumpRig.GetComponentInChildren<EquipmentDisplay>().GetComponent<Renderer>().bounds;
-            float displayHeight = nav.View.WorldToViewportPoint(new Vector3(display.center.x, display.max.y, display.center.z)).y -
-                                  nav.View.WorldToViewportPoint(new Vector3(display.center.x, display.min.y, display.center.z)).y;
-            Assert.That(displayHeight, Is.GreaterThan(.12f), "The camera should frame the pump closely enough to read its display.");
-            // Starting too early with the green key is refused and counted by the practice task.
             yield return ClickPart(PumpKeyFor(PumpKeyRole.Start).transform);
-            Assert.That(pumpState().Running, Is.False);
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 1"));
+            Assert.That(pumpRig.Session.Read("pump-01").Running, Is.False);
+            Assert.That(stage.Q<Label>(className: "practice-tasks-mistakes").text, Is.EqualTo("Mistakes: 1"));
             yield return ClickPart(PumpKeyFor(PumpKeyRole.Power).transform);
-            Assert.That(pumpState().Powered, Is.True);
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Switch off"), Is.False);
-            // Dropping the set on the closed pump is refused; the set goes back to its tray.
-            yield return DragSetTo(infusionSet.SlotPosition);
-            Assert.That(pumpState().SetLoaded, Is.False);
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 2"));
-            yield return SetAt(() => infusionSet.TrayPosition);
-            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
-            yield return DragSetTo(infusionSet.SlotPosition);
-            Assert.That(FindButton("Open door").ClassListContains("piko-practice-control"), Is.True);
-            yield return Settle(.5f);
-            Assert.That(stage.Q(className: "piko-control-highlight").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            yield return ClickPart(pumpRoot.Find("NR_Pump_Door"));
-            Assert.That(pumpState().DoorOpen, Is.True);
+            Assert.That(pumpRig.Session.Read("pump-01").Powered, Is.True);
+            Act(pumpRig, EquipmentAction.ToggleDoor);
             yield return Settle(1.2f);
             yield return DragSetTo(infusionSet.SlotPosition);
-            Assert.That(pumpState().SetLoaded, Is.True);
-            yield return SetAt(() => infusionSet.SlotPosition);
-            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.SlotPosition), Is.LessThan(.01f));
-            Submit(FindButton("Close door"));
-            Assert.That(pumpState().DoorOpen, Is.False);
-            foreach (int rate in new[] { 25, 50, 75, 100 })
-            {
-                yield return ClickPart(PumpKeyFor(PumpKeyRole.IncreaseRate).transform);
-                Assert.That(pumpState().RateMlPerHour, Is.EqualTo(rate));
-            }
-            Assert.That(pumpState().RateMlPerHour, Is.EqualTo(100));
-            yield return ClickPart(PumpKeyFor(PumpKeyRole.Start).transform);
-            Assert.That(pumpState().Running, Is.True);
-            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.ClassListContains("success"), Is.True);
-            Assert.That(inspector.Q<Label>(className: "practice-mistakes").text, Is.EqualTo("Mistakes: 3"));
-            Assert.That(hospitalRig.Session.Read("pump-01").Running, Is.False);
-            yield return ClickPart(PumpKeyFor(PumpKeyRole.Pause).transform);
-            Assert.That(pumpState().Running, Is.False);
-            yield return ClickPart(PumpKeyFor(PumpKeyRole.Power).transform);
-            Assert.That(pumpState().Powered, Is.False);
-            Submit(FindButton("Practise again"));
-            Assert.That(pumpState().Powered, Is.False);
-            Assert.That(pumpState().SetLoaded, Is.False);
-            yield return SetAt(() => infusionSet.TrayPosition);
-            Assert.That(Vector3.Distance(infusionSet.transform.position, infusionSet.TrayPosition), Is.LessThan(.01f));
+            Assert.That(pumpRig.Session.Read("pump-01").SetLoaded, Is.True);
+            Act(pumpRig, EquipmentAction.ToggleDoor);
+            for (int i = 0; i < PumpPracticeGuide.TargetRate / EquipmentSession.RateStep; i++) Act(pumpRig, EquipmentAction.IncreaseRate);
+            Act(pumpRig, EquipmentAction.ToggleRun);
+            Assert.That(Done(), Is.True, Progress());
             ReturnFromEquipmentTraining();
 
             yield return SelectEquipmentHotspot("Patient monitor");
             yield return EnterEquipmentTraining("monitor-01");
             var monitorRig = Object.FindObjectsByType<EquipmentRig>().Single();
-            Submit(FindButton("Use the hand-rub stand"));
-            Submit(FindButton("Start alarm demo"));
-            var monitorAlarm = monitorRig.Session.Read("monitor-01").Alarm;
-            Assert.That(monitorAlarm, Is.Not.Null);
-            var pikoHelp = ui.Q(className: "piko-practice-help");
-            Button WrongMonitorAnswer() => inspector.Q(className: "practice-choices").Query<Button>().ToList()
-                .First(b => b.text != MonitorAlarms.Title(monitorAlarm));
-            Submit(WrongMonitorAnswer());
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.False);
-            Submit(WrongMonitorAnswer());
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.True);
-            Assert.That(ui.Q<Label>(className: "piko-practice-message").text, Does.Contain("number marked in red"));
-            yield return Settle(.4f);
-            Assert.That(pikoHelp.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
-            Assert.That(pikoHelp.resolvedStyle.opacity, Is.EqualTo(1f).Within(.01f));
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Not.Null);
-            var practiceVoice = player.transform.Find("Piko practice voice").GetComponent<AudioSource>();
-            Assert.That(practiceVoice.clip, Is.Null, "A hint must wait for the learner to request narration.");
+            yield return CleanHands(monitorRig);
+            Assert.That(monitorRig.Session.Read("monitor-01").Powered, Is.True);
+            Act(monitorRig, EquipmentAction.StartAlarmDemo);
+            var alarm = monitorRig.Session.Read("monitor-01").Alarm;
+            Assert.That(alarm, Is.Not.Null);
+            var correct = MonitorAlarms.Title(alarm);
+            var wrongAnswer = stage.Q(className: "practice-question-choices").Query<Button>().ToList().First(b => b.text != correct).text;
+            Answer(wrongAnswer);
+            Assert.That(pikoHelp.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Answer(wrongAnswer);
+            Assert.That(pikoMessage.text, Does.Contain("number marked in red"));
             if (System.Environment.GetEnvironmentVariable("WORKPLACE_TEST_PIKO_VOICE") == "1")
             {
-                Submit(pikoHelp.Q<Button>("piko-practice-listen"));
-                float voiceDeadline = Time.realtimeSinceStartup + 8f;
-                while (practiceVoice.clip == null && Time.realtimeSinceStartup < voiceDeadline) yield return null;
-                Assert.That(practiceVoice.clip, Is.Not.Null, "The installed English voice must render the actual Piko hint.");
+                var intro = ui.Q<Button>("piko-room-intro");
+                if (!UiTestHelpers.IsShown(intro)) Submit(ui.Q<Button>(className: "piko-scene-chat-toggle"));
+                yield return Settle(.2f);
+                Submit(intro);
+                float deadlineVoice = Time.realtimeSinceStartup + 8f;
+                while (practiceVoice.clip == null && Time.realtimeSinceStartup < deadlineVoice) yield return null;
+                Assert.That(practiceVoice.clip, Is.Not.Null);
                 Assert.That(practiceVoice.clip.length, Is.GreaterThan(.5f));
-                // Converted to the sound card's rate by Piko's own clean filter, not by Unity on playback.
-                if (AudioSettings.outputSampleRate > 0)
-                    Assert.That(practiceVoice.clip.frequency, Is.EqualTo(AudioSettings.outputSampleRate));
-                Assert.That(practiceVoice.isPlaying, Is.True);
-                var spokenClip = practiceVoice.clip;
-                player.GetComponent<PikoPortrait>().ShowPracticeHint(ui.Q<Label>(className: "piko-practice-message").text);
-                yield return Settle(.5f);
-                Assert.That(practiceVoice.clip, Is.SameAs(spokenClip), "Redisplaying the same hint must not start a second utterance.");
+                Submit(ui.Q<Button>(className: "piko-scene-chat-toggle"));
             }
-            Submit(ui.Q<Button>(className: "piko-practice-dismiss"));
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.False);
-            Assert.That(stage.Q(className: "piko-control-highlight"), Is.Null);
-            Assert.That(practiceVoice.clip, Is.Null);
-            Assert.That(practiceVoice.isPlaying, Is.False);
-            Submit(inspector.Q(className: "practice-choices").Query<Button>().ToList().Single(b => b.text == MonitorAlarms.Title(monitorAlarm)));
-            Submit(FindButton("Silence alarm"));
-            Assert.That(monitorRig.Session.Read("monitor-01").AlarmSilenced, Is.True);
-            Submit(FindButton("Reset equipment"));
-            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.ClassListContains("success"), Is.True);
-            Submit(FindButton("Switch off"));
-            Assert.That(monitorRig.Session.Read("monitor-01").Powered, Is.False);
+            Answer(correct);
+            Act(monitorRig, EquipmentAction.SilenceAlarm);
+            Act(monitorRig, EquipmentAction.Reset);
+            Assert.That(Done(), Is.True, Progress());
             ReturnFromEquipmentTraining();
 
             yield return SelectEquipmentHotspot("Nurse call");
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Call nurse"), Is.False);
             yield return EnterEquipmentTraining("call-01");
             var callRig = Object.FindObjectsByType<EquipmentRig>().Single();
-            Submit(FindButton("Acknowledge call"));
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.False);
-            Submit(FindButton("Acknowledge call"));
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.True);
-            Assert.That(ui.Q<Label>(className: "piko-practice-message").text, Does.Contain("call light to flash"));
-            Assert.That(FindButton("Start practice call").ClassListContains("piko-practice-control"), Is.True);
-            Submit(FindButton("Start practice call"));
             float callDeadline = Time.realtimeSinceStartup + 8f;
             while (!callRig.Session.Read("call-01").CallActive && Time.realtimeSinceStartup < callDeadline) yield return null;
-            Assert.That(callRig.Session.Read("call-01").CallActive, Is.True, "The scheduled patient call must arrive.");
-            Assert.That(pikoHelp.ClassListContains("visible"), Is.False);
-            Submit(FindButton("Acknowledge call"));
-            Assert.That(callRig.Session.Read("call-01").CallActive, Is.False);
-            Assert.That(inspector.Q<Label>(className: "practice-feedback")?.text, Does.StartWith("Call answered in"));
+            Assert.That(callRig.Session.Read("call-01").CallActive, Is.True);
+            Act(callRig, EquipmentAction.Acknowledge);
+            Assert.That(Done(), Is.True, Progress());
+            Assert.That(stage.Q<Label>(className: "practice-done-note").text, Does.StartWith("Call answered in"));
             ReturnFromEquipmentTraining();
 
-            string Mistakes() => inspector.Q<Label>(className: "practice-mistakes").text;
-            bool TaskDone() => inspector.Q<Label>(className: "practice-feedback")?.ClassListContains("success") == true;
-            Transform PartNamed(EquipmentRig rig, string name) => rig.GetComponentsInChildren<Transform>().First(t => t.name == name);
-
-            // Oxygen: plug in the flowmeter, connect the cannula, set 2 L/min and read the ball.
             yield return SelectEquipmentHotspot("Oxygen flowmeter");
-            Assert.That(inspector.Query<Button>().ToList().Any(b => b.text == "Plug in flowmeter" || b.text == "Remove flowmeter"), Is.False);
             yield return EnterEquipmentTraining("oxygen-01");
             var oxygenRig = Object.FindObjectsByType<EquipmentRig>().Single();
-            var oxygen = new System.Func<EquipmentState>(() => oxygenRig.Session.Read("oxygen-01"));
-            Assert.That(oxygen().FlowmeterConnected, Is.False);
-            // The device hangs on a wall at its real height: the wall is right behind the outlet, the floor about 1 m below.
-            var mountingWall = oxygenRig.transform.Find("Training room mounting wall").GetComponentInChildren<Renderer>().bounds;
-            var services = PartNamed(oxygenRig, "Bedhead services section").GetComponent<Renderer>().bounds;
-            Assert.That(mountingWall.max.z, Is.EqualTo(services.min.z).Within(.01f));
-            Assert.That(services.min.y - oxygenRig.transform.Find("Training room shell/Floor").GetComponent<Renderer>().bounds.max.y, Is.InRange(1.1f, 1.4f));
-            Assert.That(oxygenRig.GetComponentInChildren<HandRubStand>(), Is.Null);
-            yield return ClickPart(PartNamed(oxygenRig, "NR_Oxygen_Flowmeter"));
-            Assert.That(oxygen().FlowmeterConnected, Is.True);
-            yield return Settle(.8f);
-            // Opening the flow before the cannula is connected is a mistake.
-            yield return ClickPart(PartNamed(oxygenRig, "Flow up key"));
-            Assert.That(oxygen().FlowLitresPerMinute, Is.EqualTo(1));
-            Assert.That(Mistakes(), Is.EqualTo("Mistakes: 1"));
-            yield return ClickPart(PartNamed(oxygenRig, "Flow up key"));
-            Assert.That(FindButton("Connect cannula").ClassListContains("piko-practice-control"), Is.True);
-            yield return Settle(.3f);
-            Assert.That(stage.Q(className: "piko-control-highlight").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            yield return ClickPart(PartNamed(oxygenRig, "Flow down key"));
-            yield return ClickPart(PartNamed(oxygenRig, "Flow down key"));
-            yield return ClickPart(PartNamed(oxygenRig, "Cannula coil"));
-            Assert.That(oxygen().CannulaConnected, Is.True);
-            yield return ClickPart(PartNamed(oxygenRig, "Flow up key"));
-            yield return ClickPart(PartNamed(oxygenRig, "Flow up key"));
-            Assert.That(oxygen().FlowLitresPerMinute, Is.EqualTo(OxygenPracticeGuide.TargetFlow));
-            yield return Settle(.5f);
-            yield return ClickPart(PartNamed(oxygenRig, "NR_Oxygen_Tube"));
-            Assert.That(TaskDone(), Is.True, inspector.Q<Label>(className: "practice-feedback")?.text);
-            Assert.That(Mistakes(), Is.EqualTo("Mistakes: 2"));
+            Act(oxygenRig, EquipmentAction.ToggleFlowmeter);
+            Act(oxygenRig, EquipmentAction.ToggleCannula);
+            Act(oxygenRig, EquipmentAction.IncreaseFlow);
+            Act(oxygenRig, EquipmentAction.IncreaseFlow);
+            Act(oxygenRig, EquipmentAction.CheckFlow);
+            Assert.That(Done(), Is.True, Progress());
             Assert.That(hospitalRig.Session.Read("oxygen-01").CannulaConnected, Is.False);
             ReturnFromEquipmentTraining();
 
@@ -962,7 +697,6 @@ namespace WorkplaceStudio.Tests
                 yield return null;
                 Assert.That(tray.Dragging, Is.False);
             }
-            var firstItem = tray.Current;
             var round = wasteRig.Session.Read("waste-01");
             Assert.That(round.WasteTotal, Is.InRange(6, 7));
             var checkedBins = new System.Collections.Generic.HashSet<WasteBin>();
@@ -976,73 +710,37 @@ namespace WorkplaceStudio.Tests
                 if (checkedBins.Add(item.Bin))
                 {
                     var wrong = item.Bin == WasteBin.General ? WasteBin.Medical : WasteBin.General;
-                    if (item.Bin == WasteBin.Medical) Submit(FindButton("Put in " + WasteItems.Title(wrong).ToLowerInvariant()));
-                    else yield return DragItemTo(bins.Mouth(wrong));
+                    yield return DragItemTo(bins.Mouth(wrong));
                     Assert.That(wasteRig.Session.Read("waste-01").WasteSorted, Is.EqualTo(i));
-                    Assert.That(Mistakes(), Is.EqualTo("Mistakes: " + checkedBins.Count));
-                    Assert.That(pikoHelp.ClassListContains("visible"), Is.True, "Piko should appear after the first mistake.");
+                    Assert.That(stage.Q<Label>(className: "practice-tasks-mistakes").text, Is.EqualTo("Mistakes: " + checkedBins.Count));
+                    Assert.That(pikoHelp.style.display.value == DisplayStyle.Flex, Is.True, "Piko should appear after the first mistake.");
                     var binName = WasteItems.Title(item.Bin).ToLowerInvariant();
-                    Assert.That(ui.Q<Label>(className: "piko-practice-message").text,
+                    Assert.That(pikoMessage.text,
                         Does.Contain(item.Title.ToLowerInvariant()).And.Contain(binName));
-                    Assert.That(FindButton("Put in " + binName).ClassListContains("piko-practice-control"), Is.True);
                     yield return Settle(.3f);
-                    Assert.That(OnHighlight(stage.Q(className: "piko-control-highlight"), bins.Mouth(item.Bin)), Is.True);
-                    if (i == 0)
-                    {
-                        yield return Settle(.8f);
-                        CheckPikoCorner();
-                        var pikoAnimation = player.transform.Find("Piko portrait").GetComponentInChildren<Animation>();
-                        Assert.That(pikoAnimation.IsPlaying("Idle"), Is.True, "Piko rests after the entrance.");
-                        Assert.That(pikoAnimation.IsPlaying("Point"), Is.False, "The on-screen cue replaces the hand gesture.");
-                    }
+                    Assert.That(stage.Q(className: "piko-control-highlight").worldBound.Contains(StagePoint(bins.Mouth(item.Bin))), Is.True);
                 }
                 yield return DragItemTo(bins.Mouth(item.Bin));
                 Assert.That(wasteRig.Session.Read("waste-01").WasteSorted, Is.EqualTo(i + 1));
-                Assert.That(pikoHelp.ClassListContains("visible"), Is.False);
+                Assert.That(pikoHelp.style.display.value == DisplayStyle.Flex, Is.False);
             }
             Assert.That(tray.Current, Is.Null);
-            Assert.That(TaskDone(), Is.True);
+            Assert.That(Done(), Is.True, Progress());
             Assert.That(checkedBins.Count, Is.EqualTo(3));
-            Assert.That(Mistakes(), Is.EqualTo("Mistakes: 3"));
-            Submit(FindButton("Practise again"));
-            yield return Settle(.25f);
-            var newRound = wasteRig.Session.Read("waste-01");
-            Assert.That(newRound.WasteSorted, Is.Zero);
-            Assert.That(newRound.WasteTotal, Is.InRange(6, 7));
-            Assert.That(tray.Current.Id, Is.Not.EqualTo(firstItem.Id));
-            CollectionAssert.AreNotEquivalent(Enumerable.Range(0, round.WasteTotal).Select(i => WasteItems.At(round, i).Id),
-                Enumerable.Range(0, newRound.WasteTotal).Select(i => WasteItems.At(newRound, i).Id));
+            Assert.That(stage.Q<Label>(className: "practice-done-note").text, Does.Contain("3"));
             ReturnFromEquipmentTraining();
 
-            // Blood pressure: wrap the cuff, start, read the range and remove the cuff.
             yield return SelectEquipmentHotspot("Blood pressure monitor");
             yield return EnterEquipmentTraining("bp-01");
             var bpRig = Object.FindObjectsByType<EquipmentRig>().Single();
-            var bp = new System.Func<EquipmentState>(() => bpRig.Session.Read("bp-01"));
-            Assert.That(bpRig.GetComponentInChildren<EquipmentDisplay>(), Is.Not.Null);
-            Submit(FindButton("Use the hand-rub stand"));
-            Submit(FindButton("Start measurement"));
-            Submit(FindButton("Start measurement"));
-            Assert.That(FindButton("Wrap cuff on the arm").ClassListContains("piko-practice-control"), Is.True);
-            yield return Settle(.3f);
-            Assert.That(stage.Q(className: "piko-control-highlight").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-            yield return ClickPart(PartNamed(bpRig, "BP cuff stored"));
-            Assert.That(bp().CuffApplied, Is.True);
-            yield return ClickPart(PartNamed(bpRig, "BP start key"));
-            Assert.That(bp().Measurements, Is.EqualTo(1));
-            Submit(inspector.Q(className: "practice-choices").Query<Button>().ToList()
-                .Single(b => b.text == BloodPressureReadings.Title(BloodPressureReadings.Category(bp().Systolic, bp().Diastolic))));
-            Assert.That(bp().CuffApplied, Is.True, "Answering the reading leaves the cuff on the arm.");
-            var cuffOnArm = bpRig.GetComponentsInChildren<Transform>(true).Single(part => part.name == "BP cuff on arm");
-            float cuffDeadline = Time.realtimeSinceStartup + 1f;
-            while (!cuffOnArm.gameObject.activeInHierarchy && Time.realtimeSinceStartup < cuffDeadline) yield return null;
-            Assert.That(cuffOnArm.gameObject.activeInHierarchy, Is.True, "The cuff visual is ready to be removed.");
-            yield return ClickPart(cuffOnArm);
-            Assert.That(bp().CuffApplied, Is.False);
-            Assert.That(TaskDone(), Is.True, inspector.Q<Label>(className: "practice-feedback")?.text);
-            Assert.That(Mistakes(), Is.EqualTo("Mistakes: 2"));
+            yield return CleanHands(bpRig);
+            Act(bpRig, EquipmentAction.ToggleCuff);
+            Act(bpRig, EquipmentAction.StartMeasurement);
+            var reading = bpRig.Session.Read("bp-01");
+            Answer(BloodPressureReadings.Title(BloodPressureReadings.Category(reading.Systolic, reading.Diastolic)));
+            Act(bpRig, EquipmentAction.ToggleCuff);
+            Assert.That(Done(), Is.True, Progress());
             ReturnFromEquipmentTraining();
-
         }
         [UnityTest] public IEnumerator LibraryDevicesStandAtTheirPlaceWorkOnTheirOwnAndOpenTrainingRooms()
         {

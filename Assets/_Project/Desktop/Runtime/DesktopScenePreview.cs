@@ -32,7 +32,7 @@ namespace WorkplaceStudio.Desktop
         Vector3 cardEye;
         Quaternion cardTurn;
         float cardStageHeight;
-        static readonly string[] PikoParts = { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help" };
+        static readonly string[] PikoParts = { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help", "piko-scene-chat", "piko-scene-ask" };
         Button listButton;
         readonly List<(string Id, string Title, Vector2 Screen)> dotPoints = new List<(string Id, string Title, Vector2 Screen)>();
         FadingLabel sceneTitle, sceneHelp;
@@ -138,11 +138,8 @@ namespace WorkplaceStudio.Desktop
         // Piko's open chat, which the bar slides away from; Rect.zero while it is closed.
         Rect PikoChatBounds()
         {
-            if (pikoChat == null || pikoChat.panel == null) pikoChat = stage.Q(className: "piko-chat-panel");
-            if (pikoChat == null || pikoChat.resolvedStyle.display == DisplayStyle.None ||
-                pikoChat.parent == null || pikoChat.parent.resolvedStyle.display == DisplayStyle.None) return Rect.zero;
-            var bounds = pikoChat.worldBound;
-            return float.IsNaN(bounds.width) ? Rect.zero : bounds;
+            if (pikoChat == null || pikoChat.panel == null) pikoChat = stage.Q(className: "piko-scene-chat");
+            return ShownBounds(pikoChat);
         }
 
         // List on the control bar: the areas and points over the left of the scene. A choice, Esc or a click on the

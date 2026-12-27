@@ -289,7 +289,11 @@ namespace WorkplaceStudio.Tests
             yield return OpenScene(copy => { copy.trainings.Clear(); copy.bedTrainings.Clear(); copy.bedExams.Clear(); });
             var project = ((DesktopBootstrap)host).Project;
             VisualElement Card() => ui.Q(className: "cockpit-start");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "No start card.");
+            Assert.That(Card(), Is.Null, "Device practice rooms wait for the learner to choose a lesson.");
+            Press(ui.Q<Button>("hap-training"));
+            yield return null;
+            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
+            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
             Assert.That(HasText(Card(), "Tour of the scene") && HasText(Card(), project.editor.hotspots.Count + " steps"), Is.True);
             Assert.That(Visible("Take exam"), Is.Null, "A tour has no exam.");
             Press(Visible("Close"));
@@ -298,7 +302,7 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-training"));
             yield return null;
             yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
+            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f);
             Press(Visible("Start training"));
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(PointOrder.For(project.editor)[0].id));
@@ -326,11 +330,15 @@ namespace WorkplaceStudio.Tests
                 var lesson = LessonOf();
                 Assert.That(lesson, Is.Not.Null, "No flight in " + mode);
                 Assert.That(Runner.Mode, Is.EqualTo(mode));
-                // Piko says the steps in training and nothing in the exam (the bubble itself shows only in the practice room).
-                var pikoHelp = ui.Q(className: "piko-practice-help");
-                Assert.That(pikoHelp.ClassListContains("visible"), Is.EqualTo(mode == TrainingMode.Training), "Piko in " + mode);
+                var bubble = ui.Q(className: "piko-scene-bubble");
+                var voice = UnityEngine.Object.FindObjectsByType<PikoPracticeVoice>(FindObjectsSortMode.None)
+                    .Single(v => v.name == "Piko scene voice");
+                Assert.That(voice.Current, Is.Null, "The lesson should wait for a request to speak.");
+                Assert.That(UiTestHelpers.IsShown(bubble), Is.EqualTo(mode == TrainingMode.Training), "Piko in " + mode);
                 if (mode == TrainingMode.Training)
-                    Assert.That(ui.Q<Label>(className: "piko-practice-message").text, Does.StartWith("Set the parking brake. Pull the T-handle"));
+                    Assert.That(bubble.Q<Label>(className: "piko-scene-bubble-text").text, Does.StartWith("Set the parking brake. Pull the T-handle"));
+                else
+                    Assert.That(UiTestHelpers.IsShown(ui.Q(className: "piko-scene-ask")), Is.False);
                 Time.timeScale = 8f;
                 try
                 {
@@ -345,7 +353,7 @@ namespace WorkplaceStudio.Tests
                 }
                 finally { Time.timeScale = 1f; }
                 Assert.That(Runner.Run.Finished && Runner.Run.Mistakes == 0, Is.True, mode + ": " + Runner.Run.Mistakes + " mistakes.");
-                Assert.That(pikoHelp.ClassListContains("visible"), Is.False, "Piko still talks on the result card.");
+                Assert.That(UiTestHelpers.IsShown(bubble), Is.False, "Piko still shows a hint on the result card.");
                 var result = ui.Q(className: "cockpit-result");
                 yield return Until(() => UiTestHelpers.IsShown(result = ui.Q(className: "cockpit-result")), 5f, () => "No result card in " + mode);
                 Assert.That(HasText(result, mode == TrainingMode.Exam ? "Exam · Passed" : "Training complete"), Is.True);

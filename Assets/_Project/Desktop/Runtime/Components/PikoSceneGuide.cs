@@ -27,7 +27,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement stage, sceneTitle, bubble, ask, arrow, chat;
         Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
-        Button askSend, chatToggle, chatClose, micToggle, roomIntro;
+        Button askSend, chatToggle, chatClose, micToggle, roomIntro, dismissHint;
         string guidance;
         bool readingPoint;
         public bool Speaking => voice?.Busy == true;
@@ -359,6 +359,10 @@ namespace WorkplaceStudio.Desktop
             bubbleTitle = new Label { pickingMode = PickingMode.Ignore }; bubbleTitle.AddToClassList("piko-scene-bubble-title");
             bubbleText = new Label { pickingMode = PickingMode.Ignore }; bubbleText.AddToClassList("piko-scene-bubble-text");
             bubble.Add(bubbleTitle); bubble.Add(bubbleText);
+            dismissHint = new Button(() => portrait?.DismissPracticeHint()) { text = "×", name = "piko-scene-dismiss" };
+            dismissHint.AddToClassList("piko-scene-dismiss");
+            dismissHint.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            bubble.Add(dismissHint);
             var tail = new VisualElement { pickingMode = PickingMode.Ignore }; tail.AddToClassList("piko-scene-bubble-tail"); bubble.Add(tail);
             bubble.style.display = DisplayStyle.None;
             stage.Add(bubble);
@@ -521,6 +525,10 @@ namespace WorkplaceStudio.Desktop
             if (bubble == null) return;
             bubbleTitle.text = title ?? "";
             bubbleTitle.style.display = string.IsNullOrWhiteSpace(title) ? DisplayStyle.None : DisplayStyle.Flex;
+            bool hint = practice && !string.IsNullOrWhiteSpace(guidance) && text == guidance;
+            dismissHint.style.display = hint ? DisplayStyle.Flex : DisplayStyle.None;
+            dismissHint.tooltip = T("dismissHint");
+            bubbleText.style.marginRight = hint ? 24 : 0;
             bubbleText.text = PikoSpeech.ForBubble(text);
             bubble.style.display = DisplayStyle.Flex;
             // Long enough to read; kept while Piko is still speaking (Tick).

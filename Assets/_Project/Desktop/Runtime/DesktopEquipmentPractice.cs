@@ -240,7 +240,9 @@ namespace WorkplaceStudio.Desktop
             // The explorer closes during training and the open inspector stays in place.
             else if (closeUp && sidebar.resolvedStyle.display != DisplayStyle.None)
                 widthInPractice += sidebar.layout.width;
-            var aspect = widthInPractice / Mathf.Max(1f, heightInPractice);
+            // The camera can be narrower than the UI (e.g. an editor Game view with a different aspect).
+            // Fit the props to the narrower view so the hand-rub stand stays reachable.
+            var aspect = Mathf.Min(widthInPractice / Mathf.Max(1f, heightInPractice), navigation.View.aspect);
             float vertical = fov * .5f * Mathf.Deg2Rad;
             float horizontal = Mathf.Atan(Mathf.Tan(vertical) * Mathf.Max(.25f, aspect));
             float angle = Mathf.Min(vertical, horizontal);
@@ -646,14 +648,15 @@ namespace WorkplaceStudio.Desktop
             }
             if (wasteTag.parent != stage) stage.Add(wasteTag);
             var above = tray.Holder.position + Vector3.up * .12f;
-            var view = navigation.View;
-            if (view.WorldToViewportPoint(above).z <= 0) { wasteTag.style.display = DisplayStyle.None; return; }
-            var local = stage.WorldToLocal(RuntimePanelUtils.CameraTransformWorldToPanel(stage.panel, above, view));
+            // The stage displays the camera texture, including in the editor's test window.
+            var viewport = navigation.View.WorldToViewportPoint(above);
+            if (viewport.z <= 0) { wasteTag.style.display = DisplayStyle.None; return; }
+            var size = stage.contentRect.size;
+            var local = new Vector2(viewport.x * size.x, (1 - viewport.y) * size.y);
             wasteTagText.text = item.Title + "  ·  drag it to a container";
             wasteTag.style.display = DisplayStyle.Flex;
             float width = wasteTag.resolvedStyle.width > 0 ? wasteTag.resolvedStyle.width : 180;
             float height = wasteTag.resolvedStyle.height > 0 ? wasteTag.resolvedStyle.height : 28;
-            var size = stage.contentRect.size;
             wasteTag.style.left = Mathf.Clamp(local.x - width / 2, 4, Mathf.Max(4, size.x - width - 4));
             wasteTag.style.top = Mathf.Clamp(local.y - height - 6, 4, Mathf.Max(4, size.y - height - 4));
         }

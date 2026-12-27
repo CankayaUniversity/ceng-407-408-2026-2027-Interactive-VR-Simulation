@@ -46,6 +46,7 @@ namespace WorkplaceStudio.Desktop
         Button dismissButton, clearButton, closeButton;
         Label chatTitle, welcomeBubble, activeThinkingBubble;
         public event Action PracticeHintDismissed;
+        internal void DismissPracticeHint() => PracticeHintDismissed?.Invoke();
         // For Piko in the scene (PikoSceneGuide): a question was sent, and its answer or a problem came back.
         public event Action<string> Asked;
         public event Action<string, bool> Answered;
@@ -110,7 +111,7 @@ namespace WorkplaceStudio.Desktop
             var header = new VisualElement { pickingMode = PickingMode.Ignore };
             header.AddToClassList("piko-practice-header");
             header.Add(new Label("Piko") { name = "piko-practice-title", pickingMode = PickingMode.Ignore });
-            dismissButton = new Button(() => PracticeHintDismissed?.Invoke()) { text = "×" };
+            dismissButton = new Button(DismissPracticeHint) { text = "×" };
             dismissButton.AddToClassList("piko-practice-dismiss");
             var listen = new Button(() =>
             {

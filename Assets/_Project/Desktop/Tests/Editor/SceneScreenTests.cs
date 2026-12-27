@@ -1106,17 +1106,20 @@ namespace WorkplaceStudio.Tests
         IEnumerator HapSlidesAwayFromPikoChatAndComesBackInPlayMode()
         {
             yield return OpenScene();
-            var chat = ui.Q(className: "piko-chat-panel");
-            Assert.That(chat, Is.Not.Null, "Piko has no chat panel in the scene.");
+            var chat = ui.Q(className: "piko-scene-chat");
+            var toggle = ui.Q<Button>(className: "piko-scene-chat-toggle");
             var hap = ui.Q(className: "scene-hap");
-            yield return Settle();
+            if (UiTestHelpers.IsShown(chat)) Press(toggle);
+            yield return Settle(.5f);
             var centred = hap.worldBound;
-            chat.style.display = DisplayStyle.Flex;
+            // Recreate a collision at the bottom edge. The regular scene chat normally sits above the bar.
+            chat.style.bottom = 24;
+            Press(toggle);
             yield return Settle(.05f);
             Assert.That(centred.Overlaps(chat.worldBound), Is.True, $"The chat {chat.worldBound} does not reach the centred hap {centred}.");
             yield return Until(() => !hap.worldBound.Overlaps(chat.worldBound) && hap.worldBound.center.x < centred.center.x - 1, 3f,
                 () => $"hap {hap.worldBound}, chat {chat.worldBound}");
-            chat.style.display = DisplayStyle.None;
+            Press(toggle);
             yield return Until(() => Mathf.Abs(hap.worldBound.center.x - centred.center.x) <= 2, 3f,
                 () => $"hap {hap.worldBound}, centred {centred}");
         }
