@@ -85,6 +85,8 @@ namespace WorkplaceStudio.Desktop
         void BindEquipmentUI()
         {
             ClearEquipmentUI(); boundEquipment = environment.Equipment;
+            // Every scene has the centre dot while walking: it also presses information points.
+            crosshair = Box("equipment-crosshair"); crosshair.pickingMode = PickingMode.Ignore; stage.Add(crosshair);
             if (boundEquipment == null) return;
             if (environment.Nodes.TryGetValue("NR_Bed_Controls", out var handset))
             {
@@ -101,7 +103,6 @@ namespace WorkplaceStudio.Desktop
             equipmentBadge = Label("Left-click or E to inspect equipment", "equipment-badge"); equipmentBadge.pickingMode = PickingMode.Ignore; stage.Add(equipmentBadge);
             // In Preview the controls hint carries this line instead.
             Conceal(equipmentBadge, PreviewLayout);
-            crosshair = Box("equipment-crosshair"); crosshair.pickingMode = PickingMode.Ignore; stage.Add(crosshair);
         }
         void AddEquipmentTree()
         {
@@ -217,9 +218,31 @@ namespace WorkplaceStudio.Desktop
 
             bool clicked = Mouse.current?.leftButton.wasPressedThisFrame == true;
             bool inspect = Keyboard.current?.eKey.wasPressedThisFrame == true;
-            if (clicked || inspect)
-                InspectEquipment(navigation.View.ViewportPointToRay(new Vector3(.5f, .5f)), pressHandsetKey: clicked);
+            if (clicked || inspect) UseCentreDot(clicked);
         }
+        // What the centre dot is on, the same in every scene: a click presses a device's own control first, then an
+        // information point, then the device or the thing itself. E skips the control, so a point on a knob can be read.
+        void UseCentreDot(bool clicked)
+        {
+            var ray = navigation.View.ViewportPointToRay(new Vector3(.5f, .5f));
+            bool hitSomething = Physics.Raycast(ray, out var hit, 8f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
+            var id = hitSomething ? environment.Equipment?.FindEquipment(hit.transform) : null;
+            bool control = clicked && id != null && CanControlRoomDevice(id)
+                && (environment.Equipment.SurfaceAction(hit.transform, id) != null || hit.transform.GetComponentInParent<BedHandsetKey>() != null);
+            if (!control)
+            {
+                if (dots != null && DotsShown && dots.PressAimed()) return;
+                if (id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
+            }
+            InspectEquipment(ray, pressHandsetKey: clicked);
+        }
+
+        // The information point of the thing that was hit: the nearest one that may be opened now.
+        Hotspot PointAtSurface(RaycastHit hit) => project.editor.hotspots
+            .Where(spot => PointOpen(spot.id) && (HotspotWorldPosition(spot) - hit.point).sqrMagnitude <= SurfacePointDistance * SurfacePointDistance)
+            .OrderBy(spot => (HotspotWorldPosition(spot) - hit.point).sqrMagnitude).FirstOrDefault();
+        const float SurfacePointDistance = .4f;
+
         // Names the bench control under the crosshair (or the pointer) and what a click on it does.
         Label benchHint;
         TrainingStep benchStep;

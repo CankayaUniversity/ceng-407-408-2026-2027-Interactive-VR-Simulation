@@ -23,7 +23,9 @@ namespace WorkplaceStudio.Desktop
         CharacterController body;
         float yaw, pitch, vertical;
         public float EyeHeight { get; private set; } = 1.65f;
-        public float MovementSpeed { get; private set; } = .8f;
+        // Metres per second in every room that does not ask for its own speed; Shift doubles it.
+        public const float DefaultWalkSpeed = 1.5f;
+        public float MovementSpeed { get; private set; } = DefaultWalkSpeed;
         Pose destination;
         Vector3 startPosition;
         Quaternion startRotation;
@@ -59,7 +61,7 @@ namespace WorkplaceStudio.Desktop
             var eye = View.transform.position;
             bool hospital = environmentId == "charite-operating-room";
             EyeHeight = hospital ? 2.4f : 1.65f;
-            MovementSpeed = hospital ? 2.4f : packSpeed ?? .8f;
+            MovementSpeed = hospital ? 2.4f : packSpeed ?? DefaultWalkSpeed;
             body.enabled = false;
             body.height = EyeHeight + .05f;
             body.center = Vector3.up * (body.height * .5f);

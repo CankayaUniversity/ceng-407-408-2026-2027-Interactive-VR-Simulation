@@ -17,7 +17,7 @@ namespace WorkplaceStudio.Desktop
         const string WalkCapturedHint = "Mouse captured · WASD: move · Shift: faster · Esc: release cursor";
         const string FlyHint = "Right-click: capture mouse · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
         const string FlyCapturedHint = "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
-        const string EquipmentHint = " · Left-click or E to inspect equipment";
+        const string EquipmentHint = " · Left-click or E: use what the centre dot is on";
         // A dot's click area in pixels (spec "Noktalar"; the dot itself is about 10 px).
         const float DotSpan = 28;
 
@@ -181,6 +181,7 @@ namespace WorkplaceStudio.Desktop
                 dotPoints.Add((spot.id, spot.title, rect.center));
             }
             dots.Render(dotPoints);
+            dots.Aim(navigation.Captured && !ResultCardShown ? size / 2 : (Vector2?)null);
         }
 
         // Points on the control bar and H (Preview only): the dots come and go. The choice is kept in Studio's settings
@@ -473,7 +474,7 @@ namespace WorkplaceStudio.Desktop
         // The movement hint; a room with equipment adds how to inspect it (the old bottom-left badge).
         string ControlsHint()
         {
-            bool device = boundEquipment != null, captured = navigation.Captured;
+            bool device = boundEquipment != null || project?.editor?.hotspots?.Count > 0, captured = navigation.Captured;
             if (navigation.Spectator) return captured ? (device ? FlyCapturedHint + EquipmentHint : FlyCapturedHint) : (device ? FlyHint + EquipmentHint : FlyHint);
             return captured ? (device ? WalkCapturedHint + EquipmentHint : WalkCapturedHint) : (device ? WalkHint + EquipmentHint : WalkHint);
         }

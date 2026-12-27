@@ -12,7 +12,7 @@ namespace WorkplaceStudio.Desktop
     // The dots and clusters are kept by name and reused, so a frame makes no new elements and the hover stays.
     public sealed class SceneDots
     {
-        const float DotSize = 28, ClusterSize = 26, LabelGap = 8, ListGap = 16;
+        const float DotSize = 28, ClusterSize = 26, LabelGap = 8, ListGap = 16, AimSlack = 8;
         readonly VisualElement layer, list;
         readonly Label label;
         readonly Dictionary<string, Button> dots = new Dictionary<string, Button>();
@@ -20,7 +20,7 @@ namespace WorkplaceStudio.Desktop
         readonly Dictionary<Button, string[]> members = new Dictionary<Button, string[]>();
         readonly HashSet<Button> used = new HashSet<Button>();
         readonly List<ScreenPoint> screen = new List<ScreenPoint>();
-        Button hovered;
+        Button hovered, aimed;
         bool any;
 
         public SceneDots(VisualElement parent)
@@ -86,7 +86,40 @@ namespace WorkplaceStudio.Desktop
             foreach (var cluster in clusters.Values) Hide(cluster);
             hovered = null;
             any = false;
+            used.Clear();
             UpdateLabel();
+        }
+
+        // While the learner walks there is no pointer: the dot or cluster at the centre of the view is the hovered one.
+        // Null when the mouse is free again.
+        public void Aim(Vector2? at)
+        {
+            Button found = null;
+            if (at.HasValue)
+            {
+                float best = float.MaxValue;
+                foreach (var element in used)
+                {
+                    float size = members.ContainsKey(element) ? ClusterSize : DotSize;
+                    float distance = (new Vector2(element.style.left.value.value + size / 2, element.style.top.value.value + size / 2) - at.Value).magnitude;
+                    if (distance <= size / 2 + AimSlack && distance < best) { best = distance; found = element; }
+                }
+            }
+            if (found == aimed && (found == null || hovered == found)) return;
+            aimed?.RemoveFromClassList("crosshair-target");
+            if (hovered == aimed) hovered = null;
+            aimed = found;
+            if (aimed != null) { aimed.AddToClassList("crosshair-target"); hovered = aimed; }
+            UpdateLabel();
+        }
+
+        // Presses the dot or cluster Aim found; false when there is none.
+        public bool PressAimed()
+        {
+            if (aimed == null || !used.Contains(aimed)) return false;
+            if (members.TryGetValue(aimed, out var ids)) ClusterClicked?.Invoke(ids);
+            else PointClicked?.Invoke(aimed.name.Substring("dot-".Length));
+            return true;
         }
 
         // A small list beside a cluster whose points do not part; `at` in the parent's pixels.
