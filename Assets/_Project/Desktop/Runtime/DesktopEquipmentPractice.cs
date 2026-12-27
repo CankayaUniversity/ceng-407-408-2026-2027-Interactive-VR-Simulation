@@ -70,12 +70,12 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
-        void AddEquipmentPracticeButton(Hotspot spot)
+        bool AddEquipmentPracticeButton(Hotspot spot)
         {
             var id = EquipmentForHotspot(spot);
-            if (id == null) return;
+            if (id == null) return false;
             var device = environment.Equipment.Definitions.FirstOrDefault(item => item.id == id);
-            if (device == null) return;
+            if (device == null) return false;
             if (PracticeTasks.For(device.kind) != null)
             {
                 // Two boxes: the guided practice, and the same task as an exam.
@@ -85,7 +85,20 @@ namespace WorkplaceStudio.Desktop
                 details.Add(modes);
             }
             else if (device.kind == CockpitChecklist.Kind)
-                details.Add(Label("Use Training on the control bar to fly the takeoff.", "muted"));
+                details.Add(Label("Use Training at the top to fly the takeoff.", "muted"));
+            else return false;
+            return true;
+        }
+
+        // A point whose device is taught by one of the scene's lessons (the electronics lab) gets the same two boxes.
+        void AddLessonButtons(Hotspot spot)
+        {
+            var training = TrainingForPoint(spot);
+            if (training == null) return;
+            var modes = Box("practice-modes");
+            modes.Add(ModeCard("practiceMode", "practiceModeNote", () => BeginTraining(training.id, TrainingMode.Training), true));
+            if (TrainingRun.HasExamSteps(training)) modes.Add(ModeCard("exam", "examModeNote", () => BeginTraining(training.id, TrainingMode.Exam), false));
+            details.Add(modes);
         }
 
         // A box with the mode's name and one line on what it is like.

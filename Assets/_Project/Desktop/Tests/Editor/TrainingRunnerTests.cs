@@ -202,8 +202,8 @@ namespace WorkplaceStudio.Tests
             });
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow("Point tour");
-            Press(Visible("Start training"));
+            yield return Settle();
+            Press(ui.Q<Button>("scene-activity-training-tour-practice"));
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
             var goToPoint = typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -311,7 +311,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(saved.equipment.Any(e => e.id == bedId), Is.False, "The save did not go through.");
         }
 
-        // A scene without trainings offers a tour of its points. Its card closes, and the Training entry brings it back.
+        // A scene without trainings offers a tour of its points. The Training list starts it.
         [UnityTest] public IEnumerator ASceneWithoutTrainingsOffersATour()
         {
             yield return new EnterPlayMode();
@@ -325,19 +325,10 @@ namespace WorkplaceStudio.Tests
             VisualElement Card() => ui.Q(className: "cockpit-start");
             Assert.That(Card(), Is.Null, "Device practice rooms wait for the learner to choose a lesson.");
             Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
-            Assert.That(HasText(Card(), "Tour of the scene") && HasText(Card(), project.editor.hotspots.Count + " steps"), Is.True);
-            Assert.That(Visible("Take exam"), Is.Null, "A tour has no exam.");
-            Press(Visible("Close"));
             yield return Settle();
-            Assert.That(Card(), Is.Null, "The card does not close.");
-            Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f);
-            Press(Visible("Start training"));
+            var tour = ui.Query(className: "scene-activity").ToList().Single(row => row.Q<Label>(className: "scene-activity-title")?.text == "Tour of the scene");
+            Assert.That(tour.Query<Button>().ToList().Select(b => b.text), Is.EqualTo(new[] { "Practice" }), "A tour has no exam.");
+            Press(tour.Q<Button>());
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(PointOrder.For(project.editor)[0].id));
             Assert.That(project.trainings, Is.Empty, "The tour was written into the project.");

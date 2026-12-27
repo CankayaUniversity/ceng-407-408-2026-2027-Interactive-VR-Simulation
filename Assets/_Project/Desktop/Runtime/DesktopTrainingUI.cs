@@ -53,20 +53,6 @@ namespace WorkplaceStudio.Desktop
             return steps == 0 ? "" : "\n" + steps + " training step" + (steps == 1 ? "" : "s") + " that use" + (steps == 1 ? "s" : "") + " it will be removed.";
         }
 
-        // The scene's trainings; choosing one shows its start card (in Preview) and closes the picker.
-        void ShowTrainingPicker()
-        {
-            if (project == null || busy || Running || itemPicker == null || !HasTrainings) return;
-            CloseDrawer(); CloseClusterList();
-            navigation.ReleasePointer();
-            itemPicker.Open(workspaceBody, "Trainings", new[] { PickerSection.Trainings }, choice =>
-            {
-                OfferTraining(choice.TrainingId);
-                itemPicker?.Close();
-            });
-            shell?.PushEscape(EscapePicker);
-        }
-
         void OfferTraining(string id)
         {
             if (editing) SetMode(false);
@@ -82,7 +68,7 @@ namespace WorkplaceStudio.Desktop
             // offers a training only when one is chosen from Trainings; the others (the cockpit) offer theirs on entry.
             bool chosenOnly = separateModes || HasDevicePractices;
             if (chosenOnly && offeredTraining == null) offered = null;
-            bool offer = CanRun(offered) && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
+            bool offer = CanRun(offered) && !TrainingPanelOpen && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
             if (!offer) { trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null; }
             else if (trainingStartCard == null || startCardFor != offered.id || startCardLanguage != TrainingLanguage)
             {

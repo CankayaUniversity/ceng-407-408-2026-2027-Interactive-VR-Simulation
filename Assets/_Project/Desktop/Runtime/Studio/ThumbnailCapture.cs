@@ -56,6 +56,38 @@ namespace WorkplaceStudio.Desktop
             }
         }
 
+        // A small picture of the room from a pose, for a list; the caller destroys it.
+        public static Texture2D Picture(Camera like, Pose pose, int width, int height)
+        {
+            if (like == null || pose?.position == null || pose.target == null) return null;
+            var holder = new GameObject("Picture camera") { hideFlags = HideFlags.HideAndDontSave };
+            var active = RenderTexture.active;
+            RenderTexture target = null;
+            try
+            {
+                var camera = holder.AddComponent<Camera>();
+                camera.CopyFrom(like);
+                camera.enabled = false; camera.rect = new Rect(0, 0, 1, 1);
+                var eye = Coordinates.ToUnity(pose.position);
+                holder.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(Coordinates.ToUnity(pose.target) - eye, Vector3.up));
+                camera.fieldOfView = pose.fovDegrees > 0 ? pose.fovDegrees : like.fieldOfView;
+                camera.aspect = width / (float)height;
+                target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+                Render(camera, target);
+                RenderTexture.active = target;
+                var picture = new Texture2D(width, height, TextureFormat.RGB24, false) { name = "Room picture", wrapMode = TextureWrapMode.Clamp };
+                picture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                picture.Apply(false, true);
+                return picture;
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                if (target != null) RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(holder);
+            }
+        }
+
         // What the camera shows right now, as a picture the size of the window, taken by a temporary camera in the
         // same place. The home screen holds it while the scene behind it is swapped. It is read back without alpha:
         // the render leaves alpha at 0 in places, and the interface would show the live camera through it.

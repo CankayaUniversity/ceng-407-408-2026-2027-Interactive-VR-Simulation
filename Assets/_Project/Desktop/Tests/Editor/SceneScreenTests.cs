@@ -69,7 +69,10 @@ namespace WorkplaceStudio.Tests
             Assert.That(explore.worldBound.xMax, Is.LessThan(training.worldBound.xMin));
             Press(training);
             yield return Settle();
-            Assert.That(ui.Q<Image>(className: "scene-mode-preview").image, Is.Not.Null);
+            // The room stays in view beside the list, without the points and their bar.
+            Assert.That(UiTestHelpers.IsShown(ui.Q("scene-trainings")), Is.True);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.False);
+            yield return Settle(2f);
             var pictures = ui.Query<Image>(className: "scene-activity-image").ToList();
             Assert.That(pictures.Count, Is.GreaterThanOrEqualTo(7));
             Assert.That(pictures.All(p => p.image != null), Is.True);
@@ -78,12 +81,10 @@ namespace WorkplaceStudio.Tests
             var monitor = ui.Q<Button>("scene-activity-device-monitor-01-practice");
             Assert.That(UiTestHelpers.IsShown(monitor), Is.True);
             Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("scene-activity-device-monitor-01-exam")), Is.True);
-            Press(ui.Q<Button>("scene-activities-back"));
+            Press(ui.Q<Button>("hap-explore"));
             yield return Settle();
-            Press(explore);
-            yield return Settle();
-            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-modes")), Is.True);
-            Assert.That(UiTestHelpers.IsShown(ui.Q<Button>("hap-editor")), Is.False);
+            Assert.That(UiTestHelpers.IsShown(ui.Q("scene-trainings")), Is.False);
+            Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.True);
             yield return ClickMonitorPoint(NursingRoom());
             Assert.That(ShownOf("practice-mode").Count, Is.EqualTo(2));
             Press(ui.Q<Button>("point-card-close"));
@@ -93,9 +94,7 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => ui.ClassListContains("equipment-practice-active"), 30f, () => "Practice did not start.");
             Press(ui.Q(className: "equipment-practice-toolbar").Q<Button>(className: "back-button"));
             yield return Settle();
-            Press(ui.Q<Button>("hap-modes"));
-            yield return Settle(1f);
-            Press(ui.Q<Button>("scene-mode-editor"));
+            Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "sidebar")), Is.True);
         }
@@ -119,7 +118,9 @@ namespace WorkplaceStudio.Tests
             Assert.That(host.Navigation.View.rect.height, Is.EqualTo(1f).Within(.01f));
             var hap = ui.Q(className: "scene-hap");
             Assert.That(hap.Query<Button>(className: "hap-button").ToList().Where(UiTestHelpers.IsShown).Select(b => b.text),
-                Is.EqualTo(new[] { "Points", "List", "Overview", "Training", "Editor", "⋯", "Home" }));
+                Is.EqualTo(new[] { "", "‹", "›", "Practice" }));
+            foreach (var name in new[] { "hap-home", "hap-explore", "hap-training", "hap-editor", "hap-help", "hap-full", "hap-list", "hap-overview", "hap-back", "hap-spectator" })
+                Assert.That(UiTestHelpers.IsShown(ui.Q<Button>(name)), Is.True, name + " is missing.");
 
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
@@ -127,7 +128,7 @@ namespace WorkplaceStudio.Tests
                 Assert.That(UiTestHelpers.IsShown(ui.Q(className: part)), Is.True, part + " is missing in the Editor.");
             Assert.That(UiTestHelpers.IsShown(hap), Is.False, "The hap shows in the Editor.");
 
-            Press(Visible("Preview"));
+            Press(Visible("Exploration"));
             yield return Settle();
             foreach (var bar in bars) Assert.That(UiTestHelpers.IsShown(ui.Q(className: bar)), Is.False, bar + " came back in Preview.");
             Assert.That(UiTestHelpers.IsShown(hap), Is.True, "The hap did not come back in Preview.");
@@ -285,7 +286,7 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
             Assert.That(ui.Query<Button>(className: "pin").ToList().Any(UiTestHelpers.IsShown), Is.True, "The Editor lost its points.");
-            Press(Visible("Preview"));
+            Press(Visible("Exploration"));
             yield return Settle();
             Assert.That(ShownOf("scene-dot"), Is.Empty);
 
@@ -378,7 +379,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(card.Q<Label>(className: "point-card-kicker").text, Is.EqualTo($"POINT {i} OF {n}"));
             Assert.That(card.Q<Label>(className: "point-card-title").text, Is.EqualTo(monitor.title));
             Assert.That(card.Q<Label>(className: "point-card-text").text, Is.EqualTo(monitor.description));
-            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"{i} / {n}"));
+            Assert.That(ui.Q<Label>("hap-point-count").text, Is.EqualTo($"{i} of {n}"));
             Assert.That(Vector3.Distance(host.Navigation.View.transform.position, eyeAtClick), Is.LessThan(.001f), "Clicking a point moved the camera.");
             Assert.That(card.worldBound.Overlaps(ui.Q(className: "scene-hap").worldBound), Is.False, "The card covers the control bar.");
             var piko = ui.Q(className: "piko-avatar");
@@ -553,7 +554,7 @@ namespace WorkplaceStudio.Tests
             yield return Settle(.5f);
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "point-card--scene")), Is.False, "The card stays in the Editor.");
             Assert.That(drawer.ClassListContains("scene-drawer--open"), Is.False, "The list stays open in the Editor.");
-            Press(Visible("Preview"));
+            Press(Visible("Exploration"));
             yield return Settle(.5f);
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "scene-hap")), Is.True);
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "point-card--scene")), Is.False, "The card came back with Preview.");
@@ -633,14 +634,14 @@ namespace WorkplaceStudio.Tests
             int n = order.Count;
             var card = ui.Q(className: "point-card--scene");
             yield return ChooseFromList(order[0]);
-            Assert.That(card.Q<Button>("point-card-prev").enabledSelf, Is.False, "‹ works on the first point.");
-            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"1 / {n}"));
-            Submit(card.Q<Button>("point-card-next"));
+            Assert.That(ui.Q<Button>("hap-prev").enabledSelf, Is.False, "‹ works on the first point.");
+            Assert.That(ui.Q<Label>("hap-point-count").text, Is.EqualTo($"1 of {n}"));
+            Submit(ui.Q<Button>("hap-next"));
             yield return UntilCardShows(order[1].title);
-            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"2 / {n}"));
+            Assert.That(ui.Q<Label>("hap-point-count").text, Is.EqualTo($"2 of {n}"));
             yield return ChooseFromList(order[n - 1]);
-            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"{n} / {n}"));
-            Assert.That(card.Q<Button>("point-card-next").enabledSelf, Is.False, "› works on the last point.");
+            Assert.That(ui.Q<Label>("hap-point-count").text, Is.EqualTo($"{n} of {n}"));
+            Assert.That(ui.Q<Button>("hap-next").enabledSelf, Is.False, "› works on the last point.");
         }
 
         // A ‹ or › with nowhere to go shows dimmed, not nearly gone: 40 % of its colour, from Button:disabled alone
@@ -657,7 +658,7 @@ namespace WorkplaceStudio.Tests
             var order = PointOrder.For(NursingRoom().editor);
             var card = ui.Q(className: "point-card--scene");
             yield return ChooseFromList(order[0]);
-            var previous = card.Q<Button>("point-card-prev");
+            var previous = ui.Q<Button>("hap-prev");
             Assert.That(previous.enabledSelf, Is.False, "‹ works on the first point.");
             yield return Settle();
             float shown = previous.resolvedStyle.opacity * previous.resolvedStyle.color.a;
@@ -689,11 +690,11 @@ namespace WorkplaceStudio.Tests
             yield return UntilCardShows("Near A");
             var card = ui.Q(className: "point-card--scene");
             var eye = host.Navigation.View.transform.position;
-            Submit(card.Q<Button>("point-card-next"));
+            Submit(ui.Q<Button>("hap-next"));
             yield return Settle(1f);
             Assert.That(Vector3.Distance(host.Navigation.View.transform.position, eye), Is.LessThan(.001f), "Next moved the camera to a point already on the screen.");
             Assert.That(card.Q<Label>(className: "point-card-title").text, Is.EqualTo("Near B"));
-            Submit(card.Q<Button>("point-card-next"));
+            Submit(ui.Q<Button>("hap-next"));
             yield return UntilCardShows("Far C");
             var viewport = host.Navigation.View.WorldToViewportPoint(Coordinates.ToUnity(farC.position));
             Assert.That(viewport.z, Is.GreaterThan(0), "Far C is behind the camera.");
@@ -716,12 +717,12 @@ namespace WorkplaceStudio.Tests
             var card = ui.Q(className: "point-card--scene");
             for (int press = 0; press < 3; press++)
             {
-                Submit(card.Q<Button>("point-card-next"));
+                Submit(ui.Q<Button>("hap-next"));
                 testWindow.Repaint();
                 yield return null;
             }
             yield return UntilCardShows(order[3].title);
-            Assert.That(card.Q<Label>(className: "point-card-count").text, Is.EqualTo($"4 / {order.Count}"));
+            Assert.That(ui.Q<Label>("hap-point-count").text, Is.EqualTo($"4 of {order.Count}"));
         }
 
         // A point from the list (List on the control bar), then its card once the camera has stopped.
@@ -897,22 +898,6 @@ namespace WorkplaceStudio.Tests
             Assert.That(CardOpen(), Is.True, "Esc on the large video also closed the card.");
         }
 
-        [UnityTest] public IEnumerator EscOnAMenuKeepsTheCard()
-        {
-            yield return new EnterPlayMode();
-            yield return EscOnAMenuKeepsTheCardInPlayMode();
-        }
-
-        IEnumerator EscOnAMenuKeepsTheCardInPlayMode()
-        {
-            yield return OpenMonitorCard();
-            Submit(ui.Q<Button>("hap-more"));
-            yield return Until(() => ui.panel.visualTree.Q(className: "unity-base-dropdown") != null, 5f, () => "The ⋯ menu did not open.");
-            Assert.That(host.Shell.HandleEscape(), Is.True);
-            yield return Settle();
-            Assert.That(CardOpen(), Is.True, "Esc on the ⋯ menu also closed the card.");
-        }
-
         [UnityTest] public IEnumerator EscCancelsADialogAndKeepsTheCard()
         {
             yield return new EnterPlayMode();
@@ -967,7 +952,7 @@ namespace WorkplaceStudio.Tests
             });
             yield return ClickDot("near-a");
             yield return UntilCardShows("Near A");
-            Submit(ui.Q(className: "point-card--scene").Q<Button>("point-card-next"));
+            Submit(ui.Q<Button>("hap-next"));
             yield return Until(() => host.Navigation.Moving, 2f, () => "Next did not glide to the point behind the camera.");
             Submit(ui.Q(className: "point-card--scene").Q<Button>("point-card-close"));
             yield return Until(() => !host.Navigation.Moving, 5f, () => "The glide did not end.");
@@ -1076,9 +1061,7 @@ namespace WorkplaceStudio.Tests
             var lesson = room.trainings.First(TrainingRun.HasExamSteps);
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow(lesson.title.en);
-            yield return Until(() => Visible("Start training") != null, 5f, () => "No start card for the training.");
-            Press(Visible("Start training"));
+            Press(ui.Q<Button>("scene-activity-training-" + lesson.id + "-practice"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the training.");
             yield return Until(() => Visible("Leave training") != null, 5f, () => "The training did not start.");
             Press(Visible("Leave training"));
@@ -1086,9 +1069,7 @@ namespace WorkplaceStudio.Tests
 
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow(lesson.title.en);
-            yield return Until(() => Visible("Take exam") != null, 5f, () => "No exam on the start card.");
-            Press(Visible("Take exam"));
+            Press(ui.Q<Button>("scene-activity-training-" + lesson.id + "-exam"));
             yield return Until(() => !UiTestHelpers.IsShown(hap), 5f, () => "The hap stays during the exam.");
             yield return Until(() => Visible("Leave exam") != null, 5f, () => "The exam did not start.");
             Press(Visible("Leave exam"));
@@ -1139,7 +1120,7 @@ namespace WorkplaceStudio.Tests
             var help = ui.Q<Label>(className: "scene-help");
             Assert.That(title.text, Is.EqualTo(openedScene.Title));
             Assert.That(help.text, Does.Contain("WASD"));
-            Assert.That(title.ClassListContains("fading-label--shown"), Is.True, "The title does not show on entering.");
+            Assert.That(UiTestHelpers.IsShown(title), Is.True, "The scene's name does not show.");
             Assert.That(help.ClassListContains("fading-label--shown"), Is.True, "The controls do not show on entering.");
             yield return Settle();
             foreach (var old in new[] { "stage-help", "equipment-badge" })
@@ -1147,14 +1128,12 @@ namespace WorkplaceStudio.Tests
 
             // Still there after three seconds, gone by four and a half.
             yield return Settle(3f - (Time.realtimeSinceStartup - entered));
-            Assert.That(title.ClassListContains("fading-label--shown") && help.ClassListContains("fading-label--shown"), Is.True,
-                "The title or the controls went before four seconds.");
-            yield return Until(() => !title.ClassListContains("fading-label--shown") && !help.ClassListContains("fading-label--shown"),
-                4.5f - (Time.realtimeSinceStartup - entered), () => "The title or the controls still show after 4.5 s.");
+            Assert.That(help.ClassListContains("fading-label--shown"), Is.True,
+                "The controls went before four seconds.");
+            yield return Until(() => !help.ClassListContains("fading-label--shown"),
+                4.5f - (Time.realtimeSinceStartup - entered), () => "The controls still show after 4.5 s.");
 
-            Press(ui.Q<Button>("hap-more"));
-            yield return null;
-            yield return ChooseMenuRow("Controls");
+            Press(ui.Q<Button>("hap-help"));
             Assert.That(help.ClassListContains("fading-label--shown"), Is.True, "Controls did not show the controls again.");
         }
 

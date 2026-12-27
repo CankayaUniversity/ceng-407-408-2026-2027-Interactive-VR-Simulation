@@ -121,9 +121,7 @@ namespace WorkplaceStudio.Tests
                 Button target;
                 if (mode == "Editor")
                 {
-                    Submit(ui.Q<Button>("hap-modes"));
-                    yield return null;
-                    target = ui.Q<Button>("scene-mode-editor");
+                    target = ui.Q<Button>("hap-editor");
                 }
                 else target = FindButton(mode);
                 while (!target.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
@@ -239,7 +237,7 @@ namespace WorkplaceStudio.Tests
             var views = new[] { room.overview, room.editor.zones.First(z => z.id == "nursing-bed").camera };
             var pin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "1");
             foreach (var view in views) yield return VerifyMarkerClear(pin, view);
-            yield return SwitchTo("Preview");
+            yield return SwitchTo("Exploration");
 
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             var monitorView = room.editor.zones.Single(z => z.id == monitor.zoneId).camera;
@@ -289,7 +287,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.None));
             inspector.Query<TextField>().ToList().Single(field => field.label == "YouTube URL").value = "https://youtu.be/M7lc1UVf-VE";
             Submit(FindButton("Save information point"));
-            yield return SwitchTo("Preview");
+            yield return SwitchTo("Exploration");
             nav.Apply(monitorView);
             testWindow.Repaint();
             monitorLayout = Time.realtimeSinceStartup + .35f;

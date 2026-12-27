@@ -487,10 +487,27 @@ namespace WorkplaceStudio.Desktop
             float tallest = Mathf.Round(size.y * (practice ? .38f : .46f));
             if (chat.style.maxHeight.value.value != tallest) chat.style.maxHeight = tallest;
             if (!(windowPlace is Vector2 place) || window.layout.width <= 0) return;
-            place = OnStage(place, window.layout.size, size);
+            place = OnStage(ClearOfControls(place, window.layout.size, size), window.layout.size, size);
             if (appliedPlace == place) return;
             appliedPlace = place;
             window.style.right = place.x; window.style.bottom = place.y;
+        }
+
+        // Dropped on the scene's controls, the window stands beside them: they are above it and would cover its own buttons.
+        Vector2 ClearOfControls(Vector2 place, Vector2 size, Vector2 stageSize)
+        {
+            if (practice) return place;
+            var dropped = new Rect(stageSize.x - place.x - size.x, stageSize.y - place.y - size.y, size.x, size.y);
+            foreach (var bar in stage.Query().Where(e => e.ClassListContains("scene-pill") || e.ClassListContains("scene-hap")).Build())
+            {
+                if (bar.resolvedStyle.display == DisplayStyle.None || !(bar.worldBound.width > 0)) continue;
+                var covered = new Rect(stage.WorldToLocal(bar.worldBound.min) - stage.contentRect.min, bar.worldBound.size);
+                if (!covered.Overlaps(dropped)) continue;
+                bool top = covered.center.y < stageSize.y / 2;
+                dropped.y = top ? covered.yMax + 8 : covered.yMin - 8 - size.y;
+                place.y = stageSize.y - dropped.yMax;
+            }
+            return place;
         }
 
         void ShowWindow(bool on)

@@ -265,6 +265,7 @@ namespace WorkplaceStudio.Desktop
                 string hint = Running ? "Left-click to use the handset  ·  E to inspect" : "Left-click or E to inspect equipment";
                 if (equipmentBadge.text != hint) equipmentBadge.text = hint;
             }
+            UpdateSitting();
             UpdateBenchHint();
             if (busy || modal != null || videoOverlay != null || !navigation.Captured || ResultCardShown || placing || libraryPlacer?.Active == true) return;
 
@@ -285,6 +286,7 @@ namespace WorkplaceStudio.Desktop
             var id = hitSomething ? environment.Equipment?.FindEquipment(hit.transform) : null;
             bool control = clicked && id != null && CanControlRoomDevice(id)
                 && (environment.Equipment.SurfaceAction(hit.transform, id) != null || hit.transform.GetComponentInParent<BedHandsetKey>() != null);
+            if (clicked && id == null && hitSomething && TrySit(hit)) return;
             if (!control && id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
             InspectEquipment(ray, pressHandsetKey: clicked);
         }
@@ -310,8 +312,7 @@ namespace WorkplaceStudio.Desktop
             string text = null;
             var bounds = stage.contentRect;
             var at = new Vector2(bounds.width / 2, bounds.height / 2);
-            if (environment?.Equipment != null && !editing && !busy && modal == null && videoOverlay == null && !ResultCardShown && bounds.width > 0
-                && environment.Equipment.Definitions.Any(d => BenchDevices.Is(d.kind)))
+            if (environment != null && !editing && !busy && modal == null && videoOverlay == null && !ResultCardShown && bounds.width > 0)
             {
                 bool over = navigation.Captured;
                 if (!over && Mouse.current != null && stage.panel != null)
@@ -322,10 +323,12 @@ namespace WorkplaceStudio.Desktop
                     at = stage.WorldToLocal(panel) - bounds.min;
                 }
                 if (over && Physics.Raycast(navigation.View.ViewportPointToRay(new Vector3(at.x / bounds.width, 1 - at.y / bounds.height)), out var hit, 8f,
-                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore) && DeviceControl.Find(hit.transform) is DeviceControl control)
+                    ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
                 {
-                    var id = environment.Equipment.FindEquipment(hit.transform);
-                    if (id != null && BenchDevices.Is(environment.Equipment.Session.KindOf(id))) text = "Click: " + BenchDevices.Title(control.Action, environment.Equipment.Session.Read(id));
+                    var control = DeviceControl.Find(hit.transform);
+                    var id = environment.Equipment?.FindEquipment(hit.transform);
+                    if (id == null && hit.distance <= SittingReach && SeatOf(hit.transform, out _) != null) text = "Click: sit down";
+                    if (control != null && id != null && BenchDevices.Is(environment.Equipment.Session.KindOf(id))) text = "Click: " + BenchDevices.Title(control.Action, environment.Equipment.Session.Read(id));
                 }
             }
             if (benchHint == null || benchHint.parent != stage)

@@ -435,7 +435,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .scene-run-side .unity-progress-bar__background { background-color: var(--raised); border-color: var(--hairline); min-height: 22px; }
 .scene-run-side .unity-progress-bar__progress { background-color: var(--accent); }
 .scene-run-side .unity-progress-bar__title { color: var(--text); -unity-font-style: bold; font-size: 13px; }
-.cockpit-card { position: absolute; top: 54px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.cockpit-card { position: absolute; top: 72px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .cockpit-head { flex-direction: row; justify-content: space-between; align-items: center; }
 .cockpit-title { font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
 .cockpit-subtitle, .cockpit-progress { font-size: 13px; color: var(--on-panel-2); }
@@ -641,7 +641,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 
 /* Practice room: everything inside the view, as it would float in a headset. */
 .practice-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.practice-tasks { position: absolute; top: 14px; right: 14px; width: 300px; max-width: 46%; padding: 12px 14px 10px 14px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.62); border-width: 1px; border-color: rgba(255, 255, 255, 0.14); }
+.practice-tasks { position: absolute; top: 14px; right: 14px; width: 300px; max-width: 46%; padding: 12px 14px 10px 14px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.9); border-width: 1px; border-color: rgba(255, 255, 255, 0.14); }
 .practice-tasks Label { white-space: normal; color: rgb(236, 240, 244); }
 .practice-tasks-head { flex-direction: row; justify-content: space-between; align-items: center; }
 .practice-tasks .practice-tasks-mode { font-size: 11px; letter-spacing: 1px; -unity-font-style: bold; color: rgb(126, 214, 223); }
@@ -653,7 +653,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-tasks .practice-task.done { color: rgb(134, 214, 150); }
 .practice-tasks .practice-task.current { color: rgb(255, 255, 255); background-color: rgba(255, 255, 255, 0.1); -unity-font-style: bold; }
 .practice-tasks .practice-tasks-mistakes { font-size: 12px; margin-top: 6px; color: rgb(255, 176, 150); }
-.practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.78); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
+.practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.9); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
 .practice-question .practice-question-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; -unity-font-style: bold; margin-bottom: 8px; }
 .practice-question-choices { flex-direction: row; flex-wrap: wrap; }
 .practice-question-choices Button { margin: 3px 6px 3px 0; }
@@ -677,7 +677,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .toolbar Button.spectator-on, .toolbar Button.spectator-on:hover, .toolbar Button.spectator-on:focus, .toolbar Button.spectator-on:focus:hover { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
 
 /* Piko's window in a scene: its bar moves it, the chat and the ask bar sit inside it. Bottom right until it is dragged. */
-.piko-scene-window { position: absolute; right: 16px; bottom: 84px; width: 340px; flex-direction: column; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.piko-scene-window { position: absolute; right: 16px; bottom: 24px; width: 340px; flex-direction: column; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .equipment-practice-active .piko-scene-window { bottom: 16px; }
 .stage--narrow .piko-scene-window { width: 240px; }
 .piko-scene-window.piko-scene-window--min { width: 280px; }
@@ -697,3 +697,4 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-tasks .practice-task-note { font-size: 12px; margin: 2px 0 4px 6px; padding-left: 8px; border-left-width: 2px; border-left-color: rgb(126, 214, 223); }
 .practice-reading .practice-reading-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; margin-bottom: 10px; }
 .practice-reading Button { align-self: flex-start; }
+.stage--compact .piko-scene-window { bottom: 80px; }

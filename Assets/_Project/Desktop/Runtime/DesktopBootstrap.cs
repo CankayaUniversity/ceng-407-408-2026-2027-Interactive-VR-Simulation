@@ -21,7 +21,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement root, stage, tree, markerLayer, modal, workspace, workspaceBody, dashboard, sidebar;
         ScrollView inspector;
         Label status, contextLabel, titleLabel, modeLabel, movementHelp;
-        Button spectatorToggle;
+        Button spectatorToggle, trainingTab;
         Button previewButton, editorButton, explorerToggle, inspectorToggle, focusToggle;
         UIDocument document;
         PanelSettings panel;
@@ -137,7 +137,8 @@ namespace WorkplaceStudio.Desktop
             toolbar = Box("toolbar"); titleLabel = Label("", "workspace-title"); toolbar.Add(titleLabel);
             VisualElement Group(string className = "toolbar-group") { var group = Box(className); toolbar.Add(group); return group; }
             var modes = Group("segmented");
-            previewButton = Button("Preview", () => SetMode(false), "selectable"); editorButton = Button("Editor", () => SetMode(true), "selectable"); modes.Add(previewButton); modes.Add(editorButton);
+            previewButton = Button("Exploration", () => SetMode(false), "selectable"); editorButton = Button("Editor", () => SetMode(true), "selectable"); modes.Add(previewButton);
+            trainingTab = Button("Training", OpenTrainingPanel, "selectable"); modes.Add(trainingTab); modes.Add(editorButton);
             toolbar.Add(Box("toolbar-separator"));
             var views = Group();
             views.Add(Button("Overview", ReturnToOverview));
@@ -152,7 +153,7 @@ namespace WorkplaceStudio.Desktop
             focusToggle = Button("Focus view", ToggleFocusView, "selectable"); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
             toolbar.Add(Box("toolbar-spacer"));
             var lessons = Group("toolbar-actions");
-            trainingButton = Button("Training", () => { if (editing) ToggleTrainingEditor(); else ShowTrainingPicker(); }, "lesson-button"); trainingButton.AddToClassList("selectable"); lessons.Add(trainingButton);
+            trainingButton = Button("Edit training", () => { if (editing) ToggleTrainingEditor(); else OpenTrainingPanel(); }, "lesson-button"); trainingButton.AddToClassList("selectable"); lessons.Add(trainingButton);
             lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
             var body = workspaceBody = Box("workspace-body"); workspace.Add(body);
@@ -488,9 +489,9 @@ namespace WorkplaceStudio.Desktop
             if (project == null) return;
             trainingButton.style.display = editing || HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateTrainingButtonState();
-            hap?.SetShown("hap-training", HasTrainings || separateModes && HasDevicePractices);
-            hap?.SetShown("hap-editor", !separateModes);
-            hap?.SetShown("hap-modes", separateModes);
+            trainingTab.style.display = HasActivities ? DisplayStyle.Flex : DisplayStyle.None;
+            hap?.SetShown("hap-training", HasActivities);
+            barKey = default;
             hap?.SetOn("hap-points", settings.showPoints);
             ShowSpectatorState();
             titleLabel.text = project.title + (dirty ? "  •" : "");

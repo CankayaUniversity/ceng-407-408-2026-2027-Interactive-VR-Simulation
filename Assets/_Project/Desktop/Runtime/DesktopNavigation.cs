@@ -34,6 +34,8 @@ namespace WorkplaceStudio.Desktop
         Action<DesktopMoveResult> moveCompleted;
         // Seated: the rig is a child of the seat, so a moving seat carries the camera with no per-frame correction.
         public bool Seated { get; private set; }
+        // On a chair of the scene (not in the cockpit): the captured mouse looks around as it does while walking.
+        public bool OnChair { get; private set; }
         public bool Looking { get; private set; }
         public bool HoldingToLook { get; private set; }
         Transform seatParent;
@@ -90,8 +92,8 @@ namespace WorkplaceStudio.Desktop
         }
         public void CapturePointer()
         {
-            if (!Ready || Moving || Seated) return;
-            if (!Spectator) PrepareWalking();
+            if (!Ready || Moving || Seated && !OnChair) return;
+            if (!Spectator && !Seated) PrepareWalking();
             Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
         }
         public void ReleasePointer()
@@ -123,6 +125,10 @@ namespace WorkplaceStudio.Desktop
             }
             else { transform.localPosition = eyeLocal; ApplySeatedLook(); }
         }
+        public void SitDown(Transform place, Vector3 eyeLocal, float yaw, float pitch, float seconds)
+        {
+            Seat(place, eyeLocal, yaw, pitch, seconds); OnChair = true;
+        }
         public void Unseat(Pose pose)
         {
             LeaveSeat(); Apply(pose);
@@ -134,7 +140,7 @@ namespace WorkplaceStudio.Desktop
             EndSeatedLook(); GlidingToSeat = false;
             if (HoldingToLook) ReleasePointer();
             var eye = View.transform.position; var look = View.transform.rotation.eulerAngles;
-            Seated = false;
+            Seated = false; OnChair = false;
             transform.SetParent(seatParent, false); seatParent = null;
             View.transform.localPosition = Vector3.up * EyeHeight;
             yaw = look.y; pitch = Mathf.Clamp(Mathf.DeltaAngle(0, look.x), -85, 85);
@@ -182,7 +188,7 @@ namespace WorkplaceStudio.Desktop
         {
             var mouse = Mouse.current;
             if (HoldingToLook) HoldToLook(mouse != null && mouse.rightButton.isPressed);
-            if (HoldingToLook && Captured && Application.isFocused && mouse != null)
+            if ((HoldingToLook || OnChair && !GlidingToSeat) && Captured && Application.isFocused && mouse != null)
             {
                 var movement = mouse.delta.ReadValue();
                 if (movement.sqrMagnitude > 0)

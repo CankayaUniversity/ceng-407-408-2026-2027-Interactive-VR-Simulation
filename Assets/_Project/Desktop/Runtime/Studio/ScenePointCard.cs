@@ -68,7 +68,8 @@ namespace WorkplaceStudio.Desktop
             shownKey = key;
             kicker.text = numbered ? "POINT " + (index + 1) + " OF " + total : "";
             this.count.text = numbered ? (index + 1) + " / " + total : "";
-            Display(kicker, numbered); Display(previous, numbered); Display(this.count, numbered); Display(next, numbered);
+            // The place and ‹ › are on the bar at the bottom (SceneHap).
+            Display(kicker, false); Display(previous, false); Display(this.count, false); Display(next, false);
             previous.SetEnabled(numbered && index > 0);
             next.SetEnabled(numbered && index < total - 1);
             title.text = heading ?? "";

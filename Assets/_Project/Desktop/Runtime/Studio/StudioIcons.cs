@@ -7,7 +7,7 @@ namespace WorkplaceStudio.Desktop
 {
     public enum StudioIconKind
     {
-        Scenes, Create, Settings, Glb, Close, Plus, Play, Language, Layers, Piko, Motion, About, Check, Lock, Trash, Sun, Moon, Folder, Search, Photos, Video, Alert
+        Scenes, Create, Settings, Glb, Close, Plus, Play, Language, Layers, Piko, Motion, About, Check, Lock, Trash, Sun, Moon, Folder, Search, Photos, Video, Alert, FullScreen, Back, Move, Points
     }
 
     // Crisp vector icons from the Threshold set, drawn on a 24x24 grid in resolvedStyle.color.
@@ -42,6 +42,32 @@ namespace WorkplaceStudio.Desktop
                 p.LineSegment(19.5f, 7.75f, 15.5f, 10f);
                 p.LineSegment(12f, 16f, 12f, 20.5f);
                 p.Dot(12f, 12f, 1.75f);
+            },
+            [StudioIconKind.FullScreen] = p =>
+            {
+                p.Polyline(false, 4.5f, 9f, 4.5f, 4.5f, 9f, 4.5f);
+                p.Polyline(false, 15f, 4.5f, 19.5f, 4.5f, 19.5f, 9f);
+                p.Polyline(false, 19.5f, 15f, 19.5f, 19.5f, 15f, 19.5f);
+                p.Polyline(false, 9f, 19.5f, 4.5f, 19.5f, 4.5f, 15f);
+            },
+            [StudioIconKind.Back] = p =>
+            {
+                p.LineSegment(19f, 12f, 5.5f, 12f);
+                p.Polyline(false, 11f, 6f, 5f, 12f, 11f, 18f);
+            },
+            [StudioIconKind.Move] = p =>
+            {
+                p.LineSegment(12f, 4f, 12f, 20f);
+                p.LineSegment(4f, 12f, 20f, 12f);
+                p.Polyline(false, 9.5f, 6.5f, 12f, 4f, 14.5f, 6.5f);
+                p.Polyline(false, 9.5f, 17.5f, 12f, 20f, 14.5f, 17.5f);
+                p.Polyline(false, 6.5f, 9.5f, 4f, 12f, 6.5f, 14.5f);
+                p.Polyline(false, 17.5f, 9.5f, 20f, 12f, 17.5f, 14.5f);
+            },
+            [StudioIconKind.Points] = p =>
+            {
+                p.CircleStroke(12f, 12f, 7.5f);
+                p.Dot(12f, 12f, 3f);
             },
             [StudioIconKind.Close] = p =>
             {

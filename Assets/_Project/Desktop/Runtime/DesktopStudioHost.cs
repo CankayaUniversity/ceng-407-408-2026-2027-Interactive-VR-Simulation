@@ -184,7 +184,7 @@ namespace WorkplaceStudio.Desktop
                 backdrop = scene;
                 separateModes = mode == EnterMode.Choose;
                 EnterWorkspace();
-                if (separateModes) OpenSceneModes(fromHome: true);
+                if (separateModes) OpenSceneModes();
                 else if (mode == EnterMode.EditPoints) SetMode(true);
                 else if (mode == EnterMode.WatchBuild) PlayForge(StageVoices(scene.Folder));
             }
@@ -338,8 +338,8 @@ namespace WorkplaceStudio.Desktop
             pikoScene?.SetShown(true);
             if (separateModes) startCardClosed = true;
             SetMode(false); SetRestingStatus(RestingStatus()); UpdateViewport();
-            // The scene's name and the controls show for four seconds (Watch build hides them until it ends).
-            sceneTitle.Show(project.title); ShowControls();
+            // The controls show for four seconds (Watch build hides them until it ends).
+            ShowControls();
             if (loadedKey == null) return;
             recent.Touch(loadedKey, DateTime.UtcNow); SaveRecent();
             RefreshScenes();
