@@ -675,3 +675,16 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-home-bubble-text { white-space: normal; color: var(--on-panel); font-size: 13px; }
 /* Spectator is lit while it is on. */
 .toolbar Button.spectator-on, .toolbar Button.spectator-on:hover, .toolbar Button.spectator-on:focus, .toolbar Button.spectator-on:focus:hover { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+
+/* Piko's window in a scene: its bar moves it, the chat and the ask bar sit inside it. Bottom right until it is dragged. */
+.piko-scene-window { position: absolute; right: 16px; bottom: 84px; width: 340px; flex-direction: column; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.equipment-practice-active .piko-scene-window { bottom: 16px; }
+.stage--narrow .piko-scene-window { width: 240px; }
+.piko-scene-window.piko-scene-window--min { width: 280px; }
+.stage--narrow .piko-scene-window.piko-scene-window--min { width: 240px; }
+.piko-window-bar { flex-direction: row; align-items: center; min-height: 36px; padding: 4px 6px 4px 14px; }
+.piko-window-title { flex-grow: 1; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-panel); -unity-font-style: bold; font-size: 13px; }
+.piko-window-button { flex-shrink: 0; min-height: 26px; margin: 0 0 0 4px; padding: 0 10px; border-radius: 13px; font-size: 12px; }
+.piko-window-minimise { min-width: 28px; padding: 0 6px; font-size: 15px; }
+.piko-scene-window .piko-scene-ask, .equipment-practice-active .piko-scene-window .piko-scene-ask { position: relative; right: auto; bottom: auto; width: auto; flex-shrink: 0; border-width: 0; background-color: transparent; }
+.piko-scene-window .piko-scene-chat, .equipment-practice-active .piko-scene-window .piko-scene-chat { position: relative; right: auto; bottom: auto; width: auto; border-radius: 0; border-width: 1px 0 1px 0; background-color: transparent; }

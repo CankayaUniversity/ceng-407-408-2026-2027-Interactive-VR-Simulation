@@ -3,7 +3,8 @@ using UnityEngine;
 namespace WorkplaceStudio.Desktop
 {
     // Piko's body in a scene. Piko has no feet: he glides through the air, bobbing a little, keeps beside the learner,
-    // or flies to a point and hovers there facing the learner. He rises over furniture in his way and stays inside the
+    // or flies to a point and hovers there facing the learner. Beside the learner he picks a place and stays there: looking
+    // around never moves him, only walking away does (ShouldMove). A pinned Piko does not move at all. He rises over furniture in his way and stays inside the
     // room's bounds, so any scene works: a shipped room, a generated one or a splat room (its parts still collide).
     public sealed class PikoCompanion : MonoBehaviour
     {
@@ -25,6 +26,45 @@ namespace WorkplaceStudio.Desktop
         Vector3 heading;
         public bool Arrived => (Position - heading).sqrMagnitude < ArriveDistance * ArriveDistance && velocity.sqrMagnitude < .05f;
         public bool Following => following;
+        // Held where he is, whatever he is asked to do meanwhile; another room ends it.
+        public bool Pinned { get; private set; }
+        // Sent away: his body is not in the room. His voice and words go on.
+        public bool Away { get; private set; }
+        const float FarAway = 2.4f, FarAwaySmall = 1.6f, LeftBehind = 4.5f;
+        Vector3 pinnedAt, visitAt, eyeThen, eyeBefore;
+        bool settled;
+        float still, hiddenFor;
+
+        public void SetPinned(bool value)
+        {
+            if (Pinned == value) return;
+            Pinned = value;
+            if (value) pinnedAt = transform.position;
+            // Free again: he stays here until the learner walks away.
+            else if (following) { goal = transform.position; eyeThen = view.transform.position; settled = true; }
+        }
+
+        public void SetAway(bool value)
+        {
+            if (Away == value) return;
+            Away = value; playing = null;
+            if (model != null) model.gameObject.SetActive(!value);
+            if (value) Pinned = false;
+            else { if (!parked) { Follow(); Place(); } Play(Pose.Wave); }
+        }
+
+        // Whether a Piko waiting at `at` should pick a new place. The learner stood at `eyeThen` when he took this one;
+        // `still` is how long the learner has stood still. Turning the head alone is never a reason.
+        public static bool ShouldMove(Vector3 eye, Vector3 forward, Vector3 eyeThen, Vector3 at, float still, float hiddenFor, bool smallRoom)
+        {
+            var toPiko = at - eye; toPiko.y = 0; forward.y = 0;
+            float distance = toPiko.magnitude;
+            if (distance > LeftBehind) return true;
+            if (still < .5f || (eye - eyeThen).sqrMagnitude < .25f) return false;
+            if (distance > (smallRoom ? FarAwaySmall : FarAway) || hiddenFor > 1f) return true;
+            // The learner walked up to him: too close, or in front of what they look at.
+            return distance < .45f || (distance < .9f && Vector3.Dot(toPiko.normalized, forward.normalized) > .94f);
+        }
         public Vector3 Position => transform.position;
         // Where a speech bubble goes: just over Piko's head.
         public Vector3 Head => transform.position + Vector3.up * (Height * .62f);
@@ -46,7 +86,7 @@ namespace WorkplaceStudio.Desktop
             if (!hasSceneRoom) { sceneRoom = room; hasSceneRoom = true; }
             if (other is Bounds b) { room = b; room.Expand(-.3f); if (room.size.x <= 0 || room.size.z <= 0) room = b; }
             else room = sceneRoom;
-            placed = false;
+            placed = false; Pinned = false;
         }
 
         // Puts a model copy (PikoPortrait.CreateSceneModel) inside, scaled to Piko's flying size and centred.
@@ -58,6 +98,7 @@ namespace WorkplaceStudio.Desktop
             model.SetParent(transform, false);
             model.localPosition = Vector3.zero; model.localRotation = Quaternion.identity; model.localScale = Vector3.one;
             clips = copy.GetComponentInChildren<Animation>(true);
+            playing = null;
             Play(Pose.Idle);
             var renderers = copy.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0) return;
@@ -67,15 +108,17 @@ namespace WorkplaceStudio.Desktop
             modelOffset = (transform.position - bounds.center) * scale;
             model.localPosition = modelOffset;
             foreach (var r in renderers) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            copy.SetActive(!Away);
         }
 
-        public void Follow() { following = true; hasLook = false; parked = false; }
+        // Comes beside the learner and waits there.
+        public void Follow() { following = true; hasLook = false; parked = false; settled = false; }
 
         // Put at a waiting spot at once and keep him there, even in the middle of the view (a training room).
         bool parked;
         public void Park(Vector3 spot)
         {
-            following = false; hasLook = false; parked = true;
+            following = false; hasLook = false; parked = true; Pinned = false;
             goal = Inside(spot); transform.position = goal; velocity = Vector3.zero; placed = true;
         }
 
@@ -89,7 +132,7 @@ namespace WorkplaceStudio.Desktop
         // Flies to hover beside a point, between it and the learner, and turns to the learner.
         public void Visit(Vector3 point, Vector3? surfaceTop = null)
         {
-            following = false; parked = false;
+            following = false; parked = false; settled = false;
             lookAt = point; hasLook = true;
             var eye = view.transform.position;
             var toLearner = eye - point; toLearner.y = 0;
@@ -105,13 +148,13 @@ namespace WorkplaceStudio.Desktop
         // Straight to a place at once (a scene just opened).
         public void Place()
         {
-            goal = FollowPoint();
+            goal = FollowPoint(); Settle(); Pinned = false;
             transform.position = goal; velocity = Vector3.zero; placed = true;
         }
 
         public void Play(Pose pose)
         {
-            if (clips == null) return;
+            if (clips == null || Away) return;
             string name = pose.ToString();
             if (clips[name] == null) name = pose == Pose.Talk ? "Idle" : pose == Pose.Point ? "Wave" : "Idle";
             if (clips[name] == null) return;
@@ -126,16 +169,39 @@ namespace WorkplaceStudio.Desktop
         {
             if (view == null) return;
             if (!placed) Place();
-            if (following) goal = FollowPoint();
             float dt = Mathf.Min(Time.deltaTime, .05f);
-            heading = following || parked ? goal : OutOfSight(goal);
-            var position = Vector3.SmoothDamp(transform.position, heading, ref velocity, following ? .45f : .6f, MaxSpeed, dt);
+            Choose(dt);
+            var position = Vector3.SmoothDamp(transform.position, heading, ref velocity, following ? .8f : .6f, MaxSpeed, dt);
             position = AvoidWalls(transform.position, position);
             bobPhase += dt * 1.6f;
             transform.position = position;
             if (model != null) model.localPosition = modelOffset + Vector3.up * (Mathf.Sin(bobPhase) * .035f);
             Face(dt);
             if (clips != null && playing != null && !clips.isPlaying) Play(Pose.Idle);
+        }
+
+        void Settle() { eyeThen = view.transform.position; settled = true; hiddenFor = 0; }
+
+        // Where he heads now. A place is chosen once and kept while the learner only looks around.
+        void Choose(float dt)
+        {
+            var eye = view.transform.position;
+            still = (eye - eyeBefore).magnitude > .1f * dt ? 0 : still + dt;
+            eyeBefore = eye;
+            if (Pinned) { heading = pinnedAt; return; }
+            if (parked) { heading = goal; return; }
+            if (following)
+            {
+                bool seen = !Physics.Linecast(eye, transform.position, Obstacles, QueryTriggerInteraction.Ignore);
+                hiddenFor = seen ? 0 : hiddenFor + dt;
+                bool small = Mathf.Min(room.size.x, room.size.z) < 3f;
+                if (!settled || ShouldMove(eye, view.transform.forward, eyeThen, goal, still, hiddenFor, small)) { goal = FollowPoint(); Settle(); }
+                heading = goal;
+                return;
+            }
+            // At a point: out of the middle of the view, chosen again only after the learner has moved there.
+            if (!settled || (still > .15f && (eye - eyeThen).sqrMagnitude > .06f)) { visitAt = OutOfSight(goal); Settle(); }
+            heading = visitAt;
         }
 
         // Front right of the learner, a little under the eyes; the left side when the right is in a wall.
@@ -145,7 +211,7 @@ namespace WorkplaceStudio.Desktop
             var forward = view.transform.forward; forward.y = 0;
             if (forward.sqrMagnitude < 1e-4f) forward = view.transform.up; forward.y = 0; forward.Normalize();
             var right = Vector3.Cross(Vector3.up, forward);
-            float ahead = Reserved ? .5f : .85f, aside = Reserved ? .9f : .55f;
+            float ahead = Reserved ? .5f : .95f, aside = Reserved ? .9f : .7f;
             // A small room (a cockpit) keeps Piko close and out of the view's middle.
             if (Mathf.Min(room.size.x, room.size.z) < 3f) { ahead *= .7f; aside *= .8f; }
             // Close to a bench the usual places are inside the furniture: then beside the learner at eye level, not in the middle of the view.

@@ -12,6 +12,30 @@ namespace WorkplaceStudio.Tests
     // the lists keep what Piko was asked to say (null = stop) and to have ready.
     public sealed class PikoGuideTests
     {
+        [Test] public void PikoStaysPutWhileTheLearnerOnlyLooksAround()
+        {
+            Vector3 eye = Vector3.up * 1.6f, waiting = new Vector3(.7f, 1.35f, .95f);
+            bool Moves(Vector3 at, Vector3 forward, float still = 5f, float hidden = 0f, bool small = false) =>
+                PikoCompanion.ShouldMove(at, forward, eye, waiting, still, hidden, small);
+            for (int angle = 0; angle < 360; angle += 15)
+                Assert.That(Moves(eye, new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad))), Is.False, "Turning to " + angle + " degrees moved him.");
+            Assert.That(Moves(eye + Vector3.back, Vector3.forward), Is.False, "A step away moved him.");
+            Assert.That(Moves(eye + Vector3.back * 2.5f, Vector3.forward), Is.True, "He was left behind.");
+            Assert.That(Moves(eye + Vector3.back * 2.5f, Vector3.forward, still: 0f), Is.False, "He flew while the learner was still walking.");
+            Assert.That(Moves(eye + Vector3.back * 5f, Vector3.forward, still: 0f), Is.True, "He did not catch up.");
+            Assert.That(Moves(eye + new Vector3(.6f, 0, .8f), Vector3.forward), Is.True, "He did not make way.");
+            Assert.That(Moves(eye + Vector3.back, Vector3.forward, hidden: 2f), Is.True, "He stayed behind a wall.");
+        }
+
+        [Test] public void PikosWindowStaysOnTheStage()
+        {
+            Vector2 stage = new Vector2(1280, 720), window = new Vector2(340, 90);
+            Assert.That(PikoSceneGuide.OnStage(new Vector2(200, 300), window, stage), Is.EqualTo(new Vector2(200, 300)));
+            Assert.That(PikoSceneGuide.OnStage(new Vector2(-50, -50), window, stage), Is.EqualTo(new Vector2(8, 8)));
+            Assert.That(PikoSceneGuide.OnStage(new Vector2(5000, 5000), window, stage), Is.EqualTo(new Vector2(932, 622)));
+            Assert.That(PikoSceneGuide.OnStage(new Vector2(200, 600), new Vector2(340, 420), stage), Is.EqualTo(new Vector2(200, 292)), "Opening the chat pushed the bar off the top.");
+        }
+
         readonly List<string> spoken = new List<string>(), prepared = new List<string>();
         GameObject root;
         SceneSession session;

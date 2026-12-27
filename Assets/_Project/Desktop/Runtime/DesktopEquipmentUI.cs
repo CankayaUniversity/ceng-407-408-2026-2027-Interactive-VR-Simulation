@@ -271,6 +271,7 @@ namespace WorkplaceStudio.Desktop
             bool clicked = Mouse.current?.leftButton.wasPressedThisFrame == true;
             bool inspect = Keyboard.current?.eKey.wasPressedThisFrame == true;
             if (!clicked && !inspect) return;
+            if (clicked && !editing && pikoScene?.UnderCentreDot == true) return;
             var ray = navigation.View.ViewportPointToRay(new Vector3(.5f, .5f));
             if (editing) SelectAt(ray); else UseSceneAt(ray, clicked, () => dots != null && DotsShown && dots.PressAimed());
         }

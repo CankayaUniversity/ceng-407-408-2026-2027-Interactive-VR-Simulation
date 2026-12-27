@@ -1113,7 +1113,7 @@ namespace WorkplaceStudio.Tests
             yield return Settle(.5f);
             var centred = hap.worldBound;
             // Recreate a collision at the bottom edge. The regular scene chat normally sits above the bar.
-            chat.style.bottom = 24;
+            ui.Q("piko-scene-window").style.bottom = -40;
             Press(toggle);
             yield return Settle(.05f);
             Assert.That(centred.Overlaps(chat.worldBound), Is.True, $"The chat {chat.worldBound} does not reach the centred hap {centred}.");
