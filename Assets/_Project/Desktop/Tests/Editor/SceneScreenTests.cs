@@ -779,7 +779,7 @@ namespace WorkplaceStudio.Tests
             yield return Until(() => !host.Navigation.Moving && CardOpen() && Shown() == title, 6f,
                 () => $"card {(CardOpen() ? Shown() : "closed")}, camera moving {host.Navigation.Moving}");
             var label = card.parent.Q(className: "point-label");
-            if (!UiTestHelpers.IsShown(label)) yield break;
+            if (!UiTestHelpers.IsShown(label)) { yield return Settle(.1f); yield break; }
             foreach (var type in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp })
                 testWindow.SendEvent(new Event { type = type, mousePosition = label.worldBound.center, button = 0 });
             yield return Settle(.4f);
