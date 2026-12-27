@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace WorkplaceStudio.Desktop
@@ -13,6 +15,10 @@ namespace WorkplaceStudio.Desktop
         readonly VisualElement viewport;
         readonly List<VisualElement> focusableControls = new List<VisualElement>();
         bool wasCaptured;
+        // A press the centre dot already used while walking. What it opened may have freed the mouse, and UI Toolkit
+        // brings the same press again at the cursor: it is held back until the button is up, or it would act twice.
+        bool pressUsed;
+        int freeFrame;
 
         public DesktopInputGate(VisualElement root, Func<bool> captured, VisualElement viewport = null)
         {
@@ -29,8 +35,15 @@ namespace WorkplaceStudio.Desktop
             SyncCapture();
         }
 
+        public void UsePress() { pressUsed = true; freeFrame = int.MaxValue; }
+
         public void SyncCapture()
         {
+            if (pressUsed)
+            {
+                if (freeFrame == int.MaxValue) { if (Mouse.current?.leftButton.isPressed != true) freeFrame = Time.frameCount + 2; }
+                else if (Time.frameCount >= freeFrame) pressUsed = false;
+            }
             bool active = captured();
             if (active != wasCaptured)
             {
@@ -64,7 +77,7 @@ namespace WorkplaceStudio.Desktop
             // Trickle-down stops controls' default focus/navigation actions as
             // well as their callbacks. Esc is handled by DesktopNavigation,
             // independently of UI focus; window focus loss still releases it.
-            if (captured()) evt.StopImmediatePropagation();
+            if (captured() || pressUsed && (evt is IPointerEvent || evt is ClickEvent)) evt.StopImmediatePropagation();
         }
 
         public void Dispose()
