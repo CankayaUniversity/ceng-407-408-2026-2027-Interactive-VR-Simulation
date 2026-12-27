@@ -73,7 +73,7 @@ namespace WorkplaceStudio.Desktop
             navigation.SitDown(seatHolder, eye - place, yaw, pitch, .7f);
             if (old != null) Destroy(old.gameObject);
             standingView = view;
-            sceneHelp?.Show("You are sitting · Right-click: look around · WASD: stand up");
+            ShowControls();
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);

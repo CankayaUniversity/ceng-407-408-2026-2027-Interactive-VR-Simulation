@@ -832,6 +832,7 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .hap-spectator, .hap-spectator:focus, .hap-spectator:focus:hover { width: 118px; padding: 0 14px 0 34px; }
 .hap-spectator StudioIcon { position: absolute; left: 10px; top: 7px; }
 .scene-pill--modes .hap-button--on, .scene-pill--modes .hap-button--on:hover, .scene-hap .hap-button--on, .scene-hap .hap-button--on:hover { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+#hap-stand, #hap-stand:hover, #hap-stand:focus { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
 .hap-button:disabled { color: var(--on-panel); background-color: rgba(0, 0, 0, 0); opacity: 0.45; }
 .hap-step { width: 32px; padding: 0; font-size: 20px; -unity-text-align: middle-center; }
 .hap-step:focus, .hap-step:focus:hover { padding: 0; }

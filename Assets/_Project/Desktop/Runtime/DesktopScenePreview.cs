@@ -489,6 +489,7 @@ namespace WorkplaceStudio.Desktop
         // The movement hint; a room with equipment adds how to inspect it (the old bottom-left badge).
         string ControlsHint()
         {
+            if (Sitting) return navigation.Captured ? "Sitting · WASD: stand up · Esc: release cursor" : "Sitting · Right-click: look around · WASD or Stand up: get up";
             bool device = boundEquipment != null || project?.editor?.hotspots?.Count > 0, captured = navigation.Captured;
             if (navigation.Spectator) return captured ? (device ? FlyCapturedHint + EquipmentHint : FlyCapturedHint) : (device ? FlyHint + EquipmentHint : FlyHint);
             return captured ? (device ? WalkCapturedHint + EquipmentHint : WalkCapturedHint) : (device ? WalkHint + EquipmentHint : WalkHint);
