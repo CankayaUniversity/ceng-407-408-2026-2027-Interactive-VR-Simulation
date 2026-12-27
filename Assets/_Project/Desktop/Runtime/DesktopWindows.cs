@@ -31,13 +31,7 @@ namespace WorkplaceStudio.Desktop
                 PlaceWindow(window);
             }, () =>
             {
-                if (!windowPlaces.Remove(key)) return;
-                window.Applied = null; window.Limit = -1;
-                var style = element.style;
-                style.left = style.top = style.right = style.bottom = StyleKeyword.Null;
-                style.height = style.maxHeight = StyleKeyword.Null;
-                style.translate = StyleKeyword.Null;
-                PlaceWindow(window);
+                if (windowPlaces.Remove(key)) PlaceWindow(window);
             });
             sceneWindows.Add(window);
             element.RegisterCallback<GeometryChangedEvent>(_ => PlaceWindow(window));
@@ -71,6 +65,15 @@ namespace WorkplaceStudio.Desktop
                 style.left = at.x; style.top = at.y; style.right = StyleKeyword.Auto; style.bottom = StyleKeyword.Auto;
                 if (window.Stretched) style.height = height;
                 else style.translate = new Translate(0, 0);
+                return;
+            }
+            if (window.Applied != null)
+            {
+                // Its remembered place is gone (a double click, another scene): back to where the style sheet puts it.
+                window.Applied = null; window.Limit = -1;
+                style.left = style.top = style.right = style.bottom = StyleKeyword.Null;
+                style.height = style.maxHeight = StyleKeyword.Null;
+                style.translate = StyleKeyword.Null;
                 return;
             }
             if (window.Stretched) return;
