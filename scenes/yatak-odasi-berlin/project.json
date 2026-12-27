@@ -1,0 +1,57 @@
+{
+  "formatVersion": 2,
+  "id": "yatak-odasi-berlin",
+  "title": "Yatak odası (Zip-NeRF Berlin)",
+  "environmentId": "yatak-odasi-berlin",
+  "modelFile": "assets/23d8b82b739e072421ccbad6494b15dba1aad5431d7e9138dac8ec138fc32340.glb",
+  "modelSha256": "23d8b82b739e072421ccbad6494b15dba1aad5431d7e9138dac8ec138fc32340",
+  "splatFile": "assets/ec9708f78f5f739e736dac79bd115bd8979145650ea1445b06779e9153850f4c.ply",
+  "splatSha256": "ec9708f78f5f739e736dac79bd115bd8979145650ea1445b06779e9153850f4c",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      -1.5,
+      1.55,
+      -0.45
+    ],
+    "target": [
+      1.5,
+      0.9,
+      0.15
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "yatak-odasi-berlin",
+    "modelUrl": "assets/23d8b82b739e072421ccbad6494b15dba1aad5431d7e9138dac8ec138fc32340.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "Barron et al., Zip-NeRF dataset (Google Research), scene \"berlin\"",
+    "sourceUrl": "https://smerf-3d.github.io",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "equipment": [],
+  "trainings": []
+}

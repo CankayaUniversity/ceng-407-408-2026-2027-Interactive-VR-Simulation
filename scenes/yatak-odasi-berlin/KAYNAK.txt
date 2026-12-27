@@ -1,0 +1,13 @@
+Yatak odasi (Zip-NeRF Berlin)
+
+Fotograflar: Barron ve ark., Zip-NeRF veri seti (Google Research), "berlin" sahnesi, yatak odasindan 261 fotograf.
+Sayfa: https://smerf-3d.github.io
+Dosya: https://storage.googleapis.com/gresearch/refraw360/zipnerf-undistorted/berlin.zip
+Lisans: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Bu oda ekibin kendi cekimi degildir. 3B sahne hazir indirilmedi: fotograflardan 27.12.2026 gecesi ekibin bilgisayarinda
+projenin COLMAP + Brush hattiyla uretildi (260 fotograf yerlesti, 30.000 egitim adimi).
+Degisiklikler: fotograflarin parlakligi birbirine esitlendi, sahne dogrultulup olceklendi, gorunmez zemin modeli eklendi.
+Olcek tahminidir: fotograf makinesinin yerden 1,5 m yukarida tutuldugu varsayildi.
+Bu kopyada duvardaki iki tablonun ici duz renkle kapatildi.
+Koridorda duvarin arkasina gecilmesin diye gorunmez bir engel eklendi. Kucuk resim uygulamanin icinden alindi.
