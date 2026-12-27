@@ -23,8 +23,8 @@ namespace WorkplaceStudio.Desktop
         CharacterController body;
         float yaw, pitch, vertical;
         public float EyeHeight { get; private set; } = 1.65f;
-        // Metres per second in every room that does not ask for its own speed; Shift doubles it.
-        public const float DefaultWalkSpeed = 1.5f;
+        // Metres per second in every room; Shift multiplies it.
+        public const float DefaultWalkSpeed = 2.6f, RunFactor = 1.8f;
         public float MovementSpeed { get; private set; } = DefaultWalkSpeed;
         Pose destination;
         Vector3 startPosition;
@@ -61,7 +61,7 @@ namespace WorkplaceStudio.Desktop
             var eye = View.transform.position;
             bool hospital = environmentId == "charite-operating-room";
             EyeHeight = hospital ? 2.4f : 1.65f;
-            MovementSpeed = hospital ? 2.4f : packSpeed ?? DefaultWalkSpeed;
+            MovementSpeed = hospital ? 3.6f : packSpeed ?? DefaultWalkSpeed;
             body.enabled = false;
             body.height = EyeHeight + .05f;
             body.center = Vector3.up * (body.height * .5f);
@@ -299,7 +299,7 @@ namespace WorkplaceStudio.Desktop
             float dt = Mathf.Clamp(deltaTime, 0, .05f);
             direction = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(direction, Vector3.up), 1);
             vertical = body.isGrounded ? -1 : Mathf.Max(-12, vertical - 9.81f * dt);
-            var collisions = body.Move((direction * MovementSpeed * (faster ? 2 : 1) + Vector3.up * vertical) * dt);
+            var collisions = body.Move((direction * MovementSpeed * (faster ? RunFactor : 1) + Vector3.up * vertical) * dt);
             if ((collisions & CollisionFlags.Below) != 0) vertical = -1;
         }
         void OnApplicationFocus(bool focused) { if (!focused) { CancelMove(); ReleasePointer(); } }

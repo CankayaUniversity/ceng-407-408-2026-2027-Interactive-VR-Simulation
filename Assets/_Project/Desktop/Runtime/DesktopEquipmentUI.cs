@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using WorkplaceStudio.Core;
+using Pose = WorkplaceStudio.Core.Pose;
 
 namespace WorkplaceStudio.Desktop
 {
@@ -109,7 +111,7 @@ namespace WorkplaceStudio.Desktop
             if (environment?.Equipment == null) return;
             tree.Add(Label("Devices", "section-title"));
             foreach (var d in environment.Equipment.Definitions)
-                tree.Add(Button(d.title + "  ↗", () => { CloseDrawer(); OpenEquipment(d.id, true); }, "equipment-item"));
+                tree.Add(Button(d.title + "  ↗", () => { CloseDrawer(); if (editing) FrameEquipment(d.id); else OpenEquipment(d.id, true); }, "equipment-item"));
             tree.Add(Label("Areas & information points", "section-title"));
         }
         void OpenEquipment(string id, bool frameEquipment = false, Vector3? inspectedPoint = null)
@@ -126,12 +128,62 @@ namespace WorkplaceStudio.Desktop
             }
             if (frameEquipment)
             {
+                if (EquipmentView(id) is Pose view && !project.editor.hotspots.Any(p => EquipmentForHotspot(p) == id)) { GlideTo(view, Show); return; }
                 var point = project.editor.hotspots.FirstOrDefault(p => EquipmentForHotspot(p) == id && project.editor.zones.Any(a => a.id == p.zoneId));
                 var area = project.editor.zones.Find(a => a.id == point?.zoneId);
                 if (area != null) { GoTo(area.camera, area.id, Show); return; }
             }
             StopPreviewMove(); navigation.ReleasePointer();
             Show();
+        }
+        // Scene Explorer in the Editor: the camera goes to the chosen area, point or device, past whatever stands between.
+        void FrameArea(Area area)
+        {
+            if (area?.camera == null) { selectedArea = area?.id; selectedHotspot = selectedEquipment = null; RenderInspector(); return; }
+            GlideTo(area.camera, () => { activeArea = selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); UpdateContext(); });
+        }
+        void FrameEquipment(string id)
+        {
+            void Select() { selectedEquipment = id; selectedHotspot = selectedArea = null; RenderInspector(); }
+            Select();
+            if (EquipmentView(id) is Pose view) GlideTo(view, Select);
+        }
+        void GlideTo(Pose view, Action arrived)
+        {
+            if (busy || equipmentPractice != null || Running) return;
+            navigation.ReleasePointer(); CloseClusterList();
+            int request = ++navigationRevision; var origin = navigation.Capture();
+            navigation.MoveTo(view, result =>
+            {
+                if (destroyed || request != navigationRevision || result != DesktopMoveResult.Completed) return;
+                previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
+                arrived?.Invoke();
+            }, ignoreObstacles: true);
+        }
+        // A view of the whole device from a side with nothing in the way, its front first; null when it has no shape.
+        Pose EquipmentView(string id)
+        {
+            var device = environment?.Equipment?.Definitions.FirstOrDefault(d => d.id == id);
+            if (device?.nodeName == null || !environment.Nodes.TryGetValue(device.nodeName, out var node)) return null;
+            Bounds? shape = null;
+            foreach (var part in node.GetComponentsInChildren<Renderer>()) { var all = shape ?? part.bounds; all.Encapsulate(part.bounds); shape = all; }
+            if (!shape.HasValue) return null;
+            var box = shape.Value;
+            float away = Mathf.Clamp(box.extents.magnitude * 2.6f, .7f, 4f);
+            var front = Vector3.ProjectOnPlane(node.forward, Vector3.up);
+            front = front.sqrMagnitude < .01f ? Vector3.forward : front.normalized;
+            Vector3 best = box.center + front * away; float bestClear = -1;
+            foreach (float turn in new[] { 0f, 35f, -35f, 70f, -70f, 180f, 145f, -145f, 110f, -110f })
+            {
+                var eye = box.center + (Quaternion.Euler(0, turn, 0) * front + Vector3.up * .35f).normalized * away;
+                var toward = box.center - eye;
+                float clear = away;
+                foreach (var hit in Physics.RaycastAll(box.center, -toward.normalized, away, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
+                    if (environment.Equipment.FindEquipment(hit.transform) != id) clear = Mathf.Min(clear, hit.distance);
+                if (clear > bestClear + .05f) { bestClear = clear; best = clear < away ? box.center - toward.normalized * Mathf.Max(.3f, clear - .1f) : eye; }
+                if (clear >= away) break;
+            }
+            return new Pose { position = Coordinates.ToSource(best), target = Coordinates.ToSource(box.center), fovDegrees = 50 };
         }
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
             ? environment.Equipment.FindEquipment(node) : null;
@@ -214,24 +266,25 @@ namespace WorkplaceStudio.Desktop
                 if (equipmentBadge.text != hint) equipmentBadge.text = hint;
             }
             UpdateBenchHint();
-            if (editing || busy || modal != null || videoOverlay != null || !navigation.Captured || ResultCardShown) return;
+            if (busy || modal != null || videoOverlay != null || !navigation.Captured || ResultCardShown || placing || libraryPlacer?.Active == true) return;
 
             bool clicked = Mouse.current?.leftButton.wasPressedThisFrame == true;
             bool inspect = Keyboard.current?.eKey.wasPressedThisFrame == true;
-            if (clicked || inspect) UseCentreDot(clicked);
-        }
-        // What the centre dot is on, the same in every scene: a click presses a device's own control first, then an
-        // information point, then the device or the thing itself. E skips the control, so a point on a knob can be read.
-        void UseCentreDot(bool clicked)
-        {
+            if (!clicked && !inspect) return;
             var ray = navigation.View.ViewportPointToRay(new Vector3(.5f, .5f));
+            if (editing) SelectAt(ray); else UseSceneAt(ray, clicked, () => dots != null && DotsShown && dots.PressAimed());
+        }
+        // What the centre dot (or the mouse) is on, the same in every scene: a click presses a device's own control first, then an
+        // information point, then the device or the thing itself. E skips the control, so a point on a knob can be read.
+        void UseSceneAt(Ray ray, bool clicked, Func<bool> pressDot = null)
+        {
             bool hitSomething = Physics.Raycast(ray, out var hit, 8f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
             var id = hitSomething ? environment.Equipment?.FindEquipment(hit.transform) : null;
             bool control = clicked && id != null && CanControlRoomDevice(id)
                 && (environment.Equipment.SurfaceAction(hit.transform, id) != null || hit.transform.GetComponentInParent<BedHandsetKey>() != null);
             if (!control)
             {
-                if (dots != null && DotsShown && dots.PressAimed()) return;
+                if (pressDot?.Invoke() == true) return;
                 if (id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
             }
             InspectEquipment(ray, pressHandsetKey: clicked);
@@ -241,7 +294,7 @@ namespace WorkplaceStudio.Desktop
         Hotspot PointAtSurface(RaycastHit hit) => project.editor.hotspots
             .Where(spot => PointOpen(spot.id) && (HotspotWorldPosition(spot) - hit.point).sqrMagnitude <= SurfacePointDistance * SurfacePointDistance)
             .OrderBy(spot => (HotspotWorldPosition(spot) - hit.point).sqrMagnitude).FirstOrDefault();
-        const float SurfacePointDistance = .4f;
+        const float SurfacePointDistance = .5f;
 
         // Names the bench control under the crosshair (or the pointer) and what a click on it does.
         Label benchHint;

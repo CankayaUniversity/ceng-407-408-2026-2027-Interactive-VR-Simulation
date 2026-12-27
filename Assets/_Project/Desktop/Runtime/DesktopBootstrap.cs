@@ -15,12 +15,13 @@ namespace WorkplaceStudio.Desktop
 {
     public sealed partial class DesktopBootstrap : MonoBehaviour, ITrainingActions
     {
-        const float PreviewHotspotDistance = 2f;
+        const float PreviewHotspotDistance = 6f;
         const float HotspotPinDiameter = 44f;
 
         VisualElement root, stage, tree, markerLayer, modal, workspace, workspaceBody, dashboard, sidebar;
         ScrollView inspector;
         Label status, contextLabel, titleLabel, modeLabel, movementHelp;
+        Button spectatorToggle;
         Button previewButton, editorButton, explorerToggle, inspectorToggle, focusToggle;
         UIDocument document;
         PanelSettings panel;
@@ -141,7 +142,7 @@ namespace WorkplaceStudio.Desktop
             var views = Group();
             views.Add(Button("Overview", ReturnToOverview));
             views.Add(Button("Previous view", GoToPreviousView));
-            views.Add(Button("Spectator", ToggleSpectator));
+            spectatorToggle = Button("Spectator", ToggleSpectator); spectatorToggle.tooltip = "Fly through the scene"; views.Add(spectatorToggle);
             toolbar.Add(Box("toolbar-separator"));
             var panels = Group();
             explorerToggle = Button("Explorer", () => { explorerOpen = !explorerOpen; focusView = false; UpdatePanels(); }, "selectable");
@@ -311,7 +312,7 @@ namespace WorkplaceStudio.Desktop
                     }
                     else
                     {
-                        branch.Add(Button(area.title, () => { if (editing) { selectedArea = area.id; selectedHotspot = selectedEquipment = null; RenderInspector(); } else OpenArea(area.id); }, "tree-item"));
+                        branch.Add(Button(area.title, () => { if (editing) FrameArea(area); else OpenArea(area.id); }, "tree-item"));
                         foreach (var spot in spots)
                             if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                                 branch.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
@@ -491,6 +492,7 @@ namespace WorkplaceStudio.Desktop
             hap?.SetShown("hap-editor", !separateModes);
             hap?.SetShown("hap-modes", separateModes);
             hap?.SetOn("hap-points", settings.showPoints);
+            ShowSpectatorState();
             titleLabel.text = project.title + (dirty ? "  •" : "");
             contextLabel.text = string.Join(" / ", AreaHierarchy.Path(project.editor, activeArea).Select(a => a.title));
             modeLabel.text = RunningExam ? "Exam" : (editing ? "Editor" : "Preview") + " · " + (navigation.Spectator ? "Spectator · WASD · Shift/Ctrl: up/down" : "Walking · WASD") + " · " + project.editor.zones.Count + " areas / " + project.editor.hotspots.Count + " points";
@@ -614,7 +616,7 @@ namespace WorkplaceStudio.Desktop
             var ray = navigation.View.ViewportPointToRay(new Vector3(point.x / bounds.width, 1 - point.y / bounds.height));
             if (equipmentPractice != null) { UsePracticeSurface(ray, evt.pointerId); return; }
             if (libraryPlacer != null && libraryPlacer.Active) { stagePointer = evt.position; libraryPlacer.Update(); libraryPlacer.Commit(); evt.StopPropagation(); return; }
-            if (!placing) { if (!editing) InspectEquipment(ray, pressHandsetKey: true); else SelectDeviceAt(ray); return; }
+            if (!placing) { if (!editing) UseSceneAt(ray, clicked: true); else SelectAt(ray); return; }
             if (!Physics.Raycast(ray, out var hit, 200, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) { Message("No model surface was selected."); return; }
             placing = false; inspector.Clear();
             HotspotForm(new Hotspot { id = Guid.NewGuid().ToString("N"), title = "", zoneId = selectedArea ?? activeArea, targetNode = hit.collider.name,

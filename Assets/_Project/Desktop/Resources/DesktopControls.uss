@@ -673,3 +673,5 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-home-dock Button { margin: 0 2px; }
 .piko-home-bubble { position: absolute; bottom: 100%; right: 0; width: 280px; margin-bottom: 6px; padding: 10px 12px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .piko-home-bubble-text { white-space: normal; color: var(--on-panel); font-size: 13px; }
+/* Spectator is lit while it is on. */
+.toolbar Button.spectator-on, .toolbar Button.spectator-on:hover, .toolbar Button.spectator-on:focus, .toolbar Button.spectator-on:focus:hover { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }

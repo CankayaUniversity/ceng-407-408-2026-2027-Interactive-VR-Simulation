@@ -75,6 +75,7 @@ namespace WorkplaceStudio.Desktop
             hap.AddButton("hap-points", "Points", TogglePoints, "Show or hide points (H)");
             listButton = hap.AddButton("hap-list", "List", ToggleDrawer, "Areas and points");
             hap.AddButton("hap-overview", "Overview", ReturnToOverview);
+            hap.AddButton("hap-spectator", "Spectator", ToggleSpectator, "Fly through the scene; lit while it is on").AddToClassList("hap-spectator");
             Button more = null;
             hap.AddButton("hap-training", "Training", () =>
             {
@@ -173,6 +174,7 @@ namespace WorkplaceStudio.Desktop
                 if (spot.id == selectedHotspot || !PointOpen(spot.id)) continue;
                 var world = HotspotWorldPosition(spot);
                 if (spot.zoneId != activeArea && (world - eye).sqrMagnitude > PreviewHotspotDistance * PreviewHotspotDistance) continue;
+                if (spot.zoneId != activeArea && Hidden(eye, world)) continue;
                 if (selectedEquipment != null && EquipmentForHotspot(spot) == selectedEquipment) continue;
                 var viewport = navigation.View.WorldToViewportPoint(world);
                 if (viewport.z <= navigation.View.nearClipPlane || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) continue;
@@ -182,6 +184,13 @@ namespace WorkplaceStudio.Desktop
             }
             dots.Render(dotPoints);
             dots.Aim(navigation.Captured && !ResultCardShown ? size / 2 : (Vector2?)null);
+        }
+
+        // Something stands between the eye and the point; what the point sits on does not count.
+        static bool Hidden(Vector3 eye, Vector3 point)
+        {
+            var toward = point - eye; float distance = toward.magnitude;
+            return distance > .5f && Physics.Raycast(eye, toward / distance, distance - .35f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
         }
 
         // Points on the control bar and H (Preview only): the dots come and go. The choice is kept in Studio's settings
@@ -331,7 +340,7 @@ namespace WorkplaceStudio.Desktop
         // the Editor still opens the point at its area.
         void ChoosePoint(string id)
         {
-            if (!PreviewLayout) { ActivateHotspot(id); return; }
+            if (!PreviewLayout) { if (Running) ActivateHotspot(id); else FocusHotspot(id); return; }
             CloseDrawer();
             GoToPoint(project.editor.hotspots.Find(s => s.id == id));
         }
@@ -512,6 +521,15 @@ namespace WorkplaceStudio.Desktop
             navigation.Spectator = !navigation.Spectator;
             UpdateContext();
             ShowControls();
+        }
+
+        // Lit while on: the bar's and the toolbar's buttons, and the label that stands in the bar's place while flying.
+        void ShowSpectatorState()
+        {
+            if (navigation == null) return;
+            hap?.SetOn("hap-spectator", navigation.Spectator);
+            hap?.SetChip(navigation.Spectator ? "Spectator on · Esc: release cursor" : "Esc · release cursor", navigation.Spectator);
+            spectatorToggle?.EnableInClassList("spectator-on", navigation.Spectator);
         }
 
         // F11 and ⋯ → Full screen: the whole display, and back to the window as it was, its size or maximized. Not

@@ -825,3 +825,6 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .scene-activity-title { flex-grow: 1; flex-shrink: 1; min-width: 180px; white-space: normal; color: var(--text); font-size: 18px; margin: 4px 12px 4px 0; }
 .scene-activity-actions { flex-direction: row; flex-shrink: 0; }
 .scene-activity-actions .btn { margin-left: 8px; }
+/* Spectator is lit while it is on. */
+.hap-spectator.hap-button--on, .hap-spectator.hap-button--on:hover, .hap-spectator.hap-button--on:focus, .hap-spectator.hap-button--on:focus:hover { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.scene-cursor-chip--lit { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }

@@ -47,6 +47,13 @@ namespace WorkplaceStudio.Desktop
                 button.EnableInClassList("hap-button--on", on);
         }
 
+        // The label shown while the mouse looks around; lit when a mode is on.
+        public void SetChip(string text, bool lit)
+        {
+            if (chip.text != text) chip.text = text;
+            chip.EnableInClassList("scene-cursor-chip--lit", lit);
+        }
+
         public void SetShown(string name, bool shown)
         {
             if (buttons.TryGetValue(name, out var button)) Display(button, shown);
