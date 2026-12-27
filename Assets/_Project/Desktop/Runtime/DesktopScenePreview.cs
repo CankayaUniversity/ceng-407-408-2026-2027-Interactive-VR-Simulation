@@ -13,10 +13,10 @@ namespace WorkplaceStudio.Desktop
     // The Editor and the device practice room keep their panels.
     public sealed partial class DesktopBootstrap
     {
-        const string WalkHint = "Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor";
-        const string WalkCapturedHint = "Mouse captured · WASD: move · Shift: faster · Esc: release cursor";
-        const string FlyHint = "Right-click: capture mouse · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
-        const string FlyCapturedHint = "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
+        const string WalkHint = "Right-click: look around · WASD: move · Shift: faster · Right-click again or Esc: free the mouse";
+        const string WalkCapturedHint = "WASD: move · Shift: faster · Right-click or Esc: free the mouse";
+        const string FlyHint = "Right-click: look around · WASD: move · Shift: up · Ctrl: down · Right-click again or Esc: free the mouse";
+        const string FlyCapturedHint = "WASD: move · Shift: up · Ctrl: down · Right-click or Esc: free the mouse";
         const string EquipmentHint = " · Left-click or E: use what the centre dot is on";
         // A dot's click area in pixels (spec "Noktalar"; the dot itself is about 10 px).
         const float DotSpan = 28;
@@ -69,6 +69,7 @@ namespace WorkplaceStudio.Desktop
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
             sceneHelp = new FadingLabel(helpRow, "scene-help");
             drawer = new SceneDrawer(stage);
+            Movable(drawer.Element, "scene-drawer", stretched: true);
             BuildTrainingPanel();
             hap = new SceneHap(stage);
             hap.AddButton(SceneHap.Place.Home, "hap-home", "Home", () => GoHome(false));
@@ -134,9 +135,9 @@ namespace WorkplaceStudio.Desktop
             bool visible = preview && !building && !Running;
             if (!visible) { CloseDrawer(); CloseClusterList(); CloseTrainingPanel(); }
             if (!DotsShown) dots.Clear();
-            // The card grows to at most 60 % of the scene's height.
+            // The card grows as far as the scene allows; past that its text scrolls.
             float stageHeight = stage.contentRect.height;
-            if (stageHeight > 0 && Mathf.Abs(stageHeight - cardStageHeight) > .5f) { cardStageHeight = stageHeight; sceneCard.SetMaxHeight(stageHeight * .6f); }
+            if (stageHeight > 0 && Mathf.Abs(stageHeight - cardStageHeight) > .5f) { cardStageHeight = stageHeight; sceneCard.SetMaxHeight(stageHeight - 32); }
             hap.Update(visible, navigation != null && navigation.Captured, !TrainingPanelOpen);
             if (visible)
             {
@@ -294,7 +295,8 @@ namespace WorkplaceStudio.Desktop
         {
             if (RenderSelectedEquipment()) return;
             var spot = project.editor.hotspots.Find(s => s.id == selectedHotspot);
-            if (spot == null || environment == null) { HideSceneCard(); return; }
+            // During a training its own card explains the point; a second card would lie over it.
+            if (spot == null || environment == null || Running) { HideSceneCard(); return; }
             var order = PointOrder.For(project.editor);
             int index = 0;
             for (int i = 0; i < order.Count; i++) if (order[i].id == spot.id) { index = i; break; }
@@ -387,7 +389,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedHotspot = id; selectedArea = selectedEquipment = null;
             piko?.NotifyHotspotVisited(id);
-            pikoScene?.StopPoint();
+            pikoScene?.StopPoint(id);
             ReachedPoint(id);
             RenderInspector();
         }
@@ -414,7 +416,8 @@ namespace WorkplaceStudio.Desktop
             bool moved = view.position != cardEye || view.rotation != cardTurn;
             cardEye = view.position; cardTurn = view.rotation;
             var screen = AnchorOnScreen(cardAnchor.Value);
-            if (cardAnchorWasOnScreen && screen == null && moved && !navigation.Moving) { CloseCard(); return; }
+            // The card Piko is reading, and one the user has put somewhere, stay: only × or Esc closes them.
+            if (cardAnchorWasOnScreen && screen == null && moved && !navigation.Moving && pikoScene?.ReadingPoint != true && !sceneCard.Moved) { CloseCard(); return; }
             cardAnchorWasOnScreen = screen != null;
             sceneCard.Follow(screen, navigation.Moving);
         }
@@ -489,7 +492,7 @@ namespace WorkplaceStudio.Desktop
         // The movement hint; a room with equipment adds how to inspect it (the old bottom-left badge).
         string ControlsHint()
         {
-            if (Sitting) return navigation.Captured ? "Sitting · WASD: stand up · Esc: release cursor" : "Sitting · Right-click: look around · WASD or Stand up: get up";
+            if (Sitting) return navigation.Captured ? "Sitting · WASD: stand up · Right-click or Esc: free the mouse" : "Sitting · Right-click: look around · WASD or Stand up: get up";
             bool device = boundEquipment != null || project?.editor?.hotspots?.Count > 0, captured = navigation.Captured;
             if (navigation.Spectator) return captured ? (device ? FlyCapturedHint + EquipmentHint : FlyCapturedHint) : (device ? FlyHint + EquipmentHint : FlyHint);
             return captured ? (device ? WalkCapturedHint + EquipmentHint : WalkCapturedHint) : (device ? WalkHint + EquipmentHint : WalkHint);
@@ -523,7 +526,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (navigation == null) return;
             hap?.SetOn("hap-spectator", navigation.Spectator);
-            hap?.SetChip(navigation.Spectator ? "Spectator on · Esc: release cursor" : "Esc · release cursor", navigation.Spectator);
+            hap?.SetChip(navigation.Spectator ? "Spectator on · Right-click or Esc: free the mouse" : "Right-click or Esc: free the mouse to use the windows", navigation.Spectator);
             spectatorToggle?.EnableInClassList("spectator-on", navigation.Spectator);
         }
 

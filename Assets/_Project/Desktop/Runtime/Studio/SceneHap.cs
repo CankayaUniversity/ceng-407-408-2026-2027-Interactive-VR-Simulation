@@ -7,7 +7,7 @@ namespace WorkplaceStudio.Desktop
 {
     // The scene screen's controls, the same in every scene. Each corner has one job: top left Home and the scene's name,
     // top centre the modes, top right help and full screen, bottom left getting around, bottom centre the points (the
-    // hap). Bottom right belongs to Piko's window. While the mouse looks around, a small "Esc · release cursor" chip
+    // hap). Bottom right belongs to Piko's window. While the mouse looks around, a small chip that says how to free it
     // stands in their place; while the Training list is open the points go.
     public sealed class SceneHap
     {
@@ -31,7 +31,7 @@ namespace WorkplaceStudio.Desktop
             modes.Add(pills[(int)Place.Modes]);
             row = new VisualElement { pickingMode = PickingMode.Ignore }; row.AddToClassList("scene-hap-row");
             var points = Pill(Place.Points, "scene-hap"); row.Add(points);
-            chip = new Label("Esc · release cursor") { pickingMode = PickingMode.Ignore }; chip.AddToClassList("scene-cursor-chip"); row.Add(chip);
+            chip = new Label("Right-click or Esc: free the mouse to use the windows") { pickingMode = PickingMode.Ignore }; chip.AddToClassList("scene-cursor-chip"); row.Add(chip);
             sceneName = new Label { pickingMode = PickingMode.Ignore }; sceneName.AddToClassList("scene-screen-title"); StudioTheme.ApplyDisplay(sceneName);
             pointTitle = new Label { name = "hap-point-title", pickingMode = PickingMode.Ignore }; pointTitle.AddToClassList("hap-point-title");
             pointCount = new Label { name = "hap-point-count", pickingMode = PickingMode.Ignore }; pointCount.AddToClassList("hap-point-count");

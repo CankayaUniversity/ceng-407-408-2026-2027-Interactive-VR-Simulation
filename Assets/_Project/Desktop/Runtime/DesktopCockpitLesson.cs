@@ -120,6 +120,7 @@ namespace WorkplaceStudio.Desktop
             var buttons = Box("cockpit-buttons"); card.Add(buttons);
             buttons.Add(Button(TrainingCards.Get(language, RunningExam ? "leaveExam" : "leaveTraining"), StopTraining, "cockpit-plain"));
             stage.Add(card);
+            Movable(card, "training-card");
         }
 
         // The ring around the next control (training only, until the pull): centred on the box's projection, a little

@@ -149,6 +149,15 @@ namespace WorkplaceStudio.Desktop
                 // Everything the task uses is in view, the hand-rub stand too: small devices still get a close view.
                 bool small = device.kind == "monitor" || prepared.WasteTray != null;
                 var practiceView = FramePractice(prepared.Bounds, direction, !prepared.Walkable || small);
+                if (prepared.WasteTray != null)
+                {
+                    // The tray is the rightmost thing of the view: move everything left, clear of the task card.
+                    Vector3 from = Coordinates.ToUnity(practiceView.position), to = Coordinates.ToUnity(practiceView.target);
+                    var stageSize = stage.contentRect.size;
+                    float wide = 2 * (to - from).magnitude * Mathf.Tan(practiceView.fovDegrees * Mathf.Deg2Rad / 2) * (stageSize.y > 0 ? stageSize.x / stageSize.y : 1.6f);
+                    var shift = Vector3.Cross(Vector3.up, (to - from).normalized).normalized * (wide * .1f);
+                    practiceView.position = Coordinates.ToSource(from + shift); practiceView.target = Coordinates.ToSource(to + shift);
+                }
                 if (prepared.Walkable)
                 {
                     // Start at standing eye height, so capturing the mouse to walk does not jump the view.
@@ -378,7 +387,7 @@ namespace WorkplaceStudio.Desktop
 
             // The task list: what to do, how far along, and (in practice) each step ticked off.
             var card = Box("practice-tasks");
-            card.pickingMode = PickingMode.Ignore;
+            card.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
             var head = Box("practice-tasks-head"); head.pickingMode = PickingMode.Ignore;
             var mode = Label(exam ? "EXAM" : "PRACTICE", "practice-tasks-mode"); mode.pickingMode = PickingMode.Ignore;
             var count = Label(done + " / " + total, "practice-tasks-count"); count.pickingMode = PickingMode.Ignore;
@@ -424,7 +433,9 @@ namespace WorkplaceStudio.Desktop
                 mistakes.pickingMode = PickingMode.Ignore;
                 card.Add(mistakes);
             }
+            WindowBody.Wrap(card, 3, lesson != null ? 1 : 0);
             practiceOverlay.Add(card);
+            Movable(card, "practice-tasks");
 
             // Practice explains where the exam asks: the text to read, and Continue.
             if (guide.Teaching && lesson == null && guide.Reading(session.Read(device.id)) is LocalText reading)
@@ -439,7 +450,9 @@ namespace WorkplaceStudio.Desktop
                 }, "primary");
                 go.name = "practice-continue";
                 read.Add(go);
+                WindowBody.Wrap(read, 0, 1);
                 practiceOverlay.Add(read);
+                Movable(read, "practice-question");
             }
 
             // A question for the current step (the abnormal monitor value, a hand hygiene moment, a reading's range).
@@ -461,7 +474,9 @@ namespace WorkplaceStudio.Desktop
                     }));
                 }
                 ask.Add(choices);
+                WindowBody.Wrap(ask, 0, 0);
                 practiceOverlay.Add(ask);
+                Movable(ask, "practice-question");
             }
 
             if (!guide.Completed) return;
@@ -491,6 +506,7 @@ namespace WorkplaceStudio.Desktop
             next.Add(Button("Back to the scene", ReturnFromEquipmentPractice, exam && passed ? "primary" : null));
             end.Add(next);
             practiceOverlay.Add(end);
+            Movable(end, "practice-done");
         }
 
         // What the device is for, how it works and how it is used, then the button that shows the steps.
@@ -737,7 +753,7 @@ namespace WorkplaceStudio.Desktop
         {
             bool captured = navigation.Captured;
             string hint = captured
-                ? "Walking · WASD: move · Shift: faster · E or left-click: press what the dot is on · Esc: release cursor"
+                ? "Walking · WASD: move · Shift: faster · E or left-click: press what the dot is on · Right-click or Esc: free the mouse"
                 : "Right-click: walk around the bed · Click a brake pedal, handset key, the side rail or the curtain to use it";
             if (movementHelp.text != hint) movementHelp.text = hint;
             if (crosshair != null && (crosshair.style.display == DisplayStyle.Flex) != captured)

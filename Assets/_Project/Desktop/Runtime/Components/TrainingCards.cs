@@ -100,12 +100,14 @@ namespace WorkplaceStudio.Desktop
                 from = Math.Max(0, Math.Min(steps.IndexOf(current) - 2, count - ListWindow));
                 to = from + ListWindow;
             }
+            // What to do now comes first, whole; the list of the steps follows and scrolls with it when it is long.
+            var list = new List<VisualElement>();
             foreach (var step in steps.Skip(from).Take(to - from))
             {
                 bool done = runner.IsDone(step), now = step == current;
                 var row = Text((done ? "✓ " : now ? "▶ " : "○ ") + runner.Describe(step, language).Replace('\n', ' '), "cockpit-row");
                 row.AddToClassList(done ? "cockpit-row--done" : now ? "cockpit-row--current" : "cockpit-row--pending");
-                card.Add(row);
+                list.Add(row);
             }
             if (current != null)
             {
@@ -120,8 +122,7 @@ namespace WorkplaceStudio.Desktop
                 if (run.HintsShown && !string.IsNullOrEmpty(hint)) card.Add(Text(hint, "cockpit-hint"));
                 var note = runner.Note(current, language);
                 if (!string.IsNullOrEmpty(note)) card.Add(Text(note, "lesson-note"));
-                if (current.kind == StepKinds.Say) Row(card).Add(Press(Get(language, "next"), runner.Next, "cockpit-begin"));
-                if (current.kind == StepKinds.Question && current.question?.choices != null)
+                                if (current.kind == StepKinds.Question && current.question?.choices != null)
                 {
                     var choices = Row(card);
                     choices.style.flexWrap = Wrap.Wrap;
@@ -137,7 +138,12 @@ namespace WorkplaceStudio.Desktop
             }
             if (!string.IsNullOrEmpty(feedback)) card.Add(Text(feedback, "cockpit-feedback"));
             if (!exam) card.Add(Text(Format(language, "mistakes", run.Mistakes), "cockpit-subtitle"));
-            Row(card).Add(Press(Get(language, exam ? "leaveExam" : "leaveTraining"), leave, "cockpit-plain"));
+            foreach (var row in list) card.Add(row);
+            if (list.Count > 0) list[0].AddToClassList("cockpit-row--first");
+            WindowBody.Wrap(card, exam ? 2 : 1, 0);
+            var buttons = Row(card);
+            if (current?.kind == StepKinds.Say) buttons.Add(Press(Get(language, "next"), runner.Next, "cockpit-begin"));
+            buttons.Add(Press(Get(language, exam ? "leaveExam" : "leaveTraining"), leave, "cockpit-plain"));
             return card;
         }
 

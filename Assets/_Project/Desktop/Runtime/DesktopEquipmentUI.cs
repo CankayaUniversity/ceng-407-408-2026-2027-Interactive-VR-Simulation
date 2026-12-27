@@ -70,6 +70,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (trainingEditor != null) trainingEditor.Toggled -= UpdateTrainingButtonState;
             session?.Dispose(); session = null;
+            ClearListPictures(); windowPlaces.Clear(); sceneCard?.ForgetPlace();
             if (itemPicker != null) itemPicker.Closed -= OnPickerClosed;
             itemPicker = null;
             trainingRunner = null; pikoScene = null; libraryExport = null; libraryPlacer = null; trainingEditor = null; offeredTraining = null; startCardClosed = false;
@@ -111,7 +112,7 @@ namespace WorkplaceStudio.Desktop
             if (environment?.Equipment == null) return;
             tree.Add(Label("Devices", "section-title"));
             foreach (var d in environment.Equipment.Definitions)
-                tree.Add(Button(d.title + "  ↗", () => { CloseDrawer(); if (editing) FrameEquipment(d.id); else OpenEquipment(d.id, true); }, "equipment-item"));
+                tree.Add(WithPicture(Button(d.title + "  ↗", () => { CloseDrawer(); if (editing) FrameEquipment(d.id); else OpenEquipment(d.id, true); }, "equipment-item"), "device-" + d.id, d, () => EquipmentView(d.id)));
             tree.Add(Label("Areas & information points", "section-title"));
         }
         void OpenEquipment(string id, bool frameEquipment = false, Vector3? inspectedPoint = null)
@@ -165,25 +166,10 @@ namespace WorkplaceStudio.Desktop
         {
             var device = environment?.Equipment?.Definitions.FirstOrDefault(d => d.id == id);
             if (device?.nodeName == null || !environment.Nodes.TryGetValue(device.nodeName, out var node)) return null;
-            Bounds? shape = null;
-            foreach (var part in node.GetComponentsInChildren<Renderer>()) { var all = shape ?? part.bounds; all.Encapsulate(part.bounds); shape = all; }
-            if (!shape.HasValue) return null;
-            var box = shape.Value;
-            float away = Mathf.Clamp(box.extents.magnitude * 2.6f, .7f, 4f);
+            if (ShapeOf(node) is not Bounds shape) return null;
             var front = Vector3.ProjectOnPlane(node.forward, Vector3.up);
             front = front.sqrMagnitude < .01f ? Vector3.forward : front.normalized;
-            Vector3 best = box.center + front * away; float bestClear = -1;
-            foreach (float turn in new[] { 0f, 35f, -35f, 70f, -70f, 180f, 145f, -145f, 110f, -110f })
-            {
-                var eye = box.center + (Quaternion.Euler(0, turn, 0) * front + Vector3.up * .35f).normalized * away;
-                var toward = box.center - eye;
-                float clear = away;
-                foreach (var hit in Physics.RaycastAll(box.center, -toward.normalized, away, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore))
-                    if (environment.Equipment.FindEquipment(hit.transform) != id) clear = Mathf.Min(clear, hit.distance);
-                if (clear > bestClear + .05f) { bestClear = clear; best = clear < away ? box.center - toward.normalized * Mathf.Max(.3f, clear - .1f) : eye; }
-                if (clear >= away) break;
-            }
-            return new Pose { position = Coordinates.ToSource(best), target = Coordinates.ToSource(box.center), fovDegrees = 50 };
+            return FrameSubject(shape, node, (front + Vector3.up * .35f).normalized, shape.center, besideCard: false);
         }
         string EquipmentForHotspot(Hotspot spot) => environment?.Equipment != null && spot.targetNode != null && environment.Nodes.TryGetValue(spot.targetNode, out var node)
             ? environment.Equipment.FindEquipment(node) : null;

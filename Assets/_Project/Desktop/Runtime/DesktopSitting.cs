@@ -65,7 +65,7 @@ namespace WorkplaceStudio.Desktop
             float yaw = Quaternion.LookRotation(Flat(look).sqrMagnitude > .001f ? Flat(look) : Vector3.forward).eulerAngles.y;
             float pitch = work.Count > 0 ? Mathf.Clamp(-Mathf.Atan2(look.y, Flat(look).magnitude) * Mathf.Rad2Deg, -10, 25) : 5;
 
-            CloseCard();
+            if (pikoScene?.ReadingPoint != true) CloseCard();
             navigation.Spectator = false;
             var old = seatHolder;
             seatHolder = new GameObject("Sitting place").transform;

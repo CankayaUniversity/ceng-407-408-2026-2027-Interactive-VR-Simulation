@@ -172,7 +172,7 @@ namespace WorkplaceStudio.Desktop
             stage.RegisterCallback<PointerCaptureOutEvent>(OnStagePointerCaptureOut);
             RegisterDeviceLibraryInput();
             markerLayer = Box("marker-layer"); markerLayer.pickingMode = PickingMode.Ignore; stage.Add(markerLayer);
-            movementHelp = Label("Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor", "stage-help"); movementHelp.pickingMode = PickingMode.Ignore; stage.Add(movementHelp);
+            movementHelp = Label("Right-click: capture mouse · WASD: move · Shift: faster · Right-click or Esc: free the mouse", "stage-help"); movementHelp.pickingMode = PickingMode.Ignore; stage.Add(movementHelp);
             inspector = new ScrollView(); inspector.AddToClassList("inspector"); body.Add(inspector);
             statusbar = Box("statusbar"); status = Label("", "status"); contextLabel = Label("", "context"); modeLabel = Label("", "mode-note");
             statusbar.Add(status); statusbar.Add(contextLabel); statusbar.Add(modeLabel); workspace.Add(statusbar);
@@ -276,7 +276,7 @@ namespace WorkplaceStudio.Desktop
         }
         void RenderTree(string query = "")
         {
-            tree.Clear(); if (project == null || Running) return;
+            tree.Clear(); listPictureQueue.Clear(); if (project == null || Running) return;
             AddEquipmentTree();
             if (editing)
             {
@@ -309,14 +309,14 @@ namespace WorkplaceStudio.Desktop
                     if (collapseSinglePoint)
                     {
                         var single = spots[0];
-                        branch.Add(Button(area.title, () => ChoosePoint(single.id), "tree-item"));
+                        branch.Add(WithPicture(Button(area.title, () => ChoosePoint(single.id), "tree-item"), "point-" + single.id, null, () => CloseView(single, false, false)));
                     }
                     else
                     {
                         branch.Add(Button(area.title, () => { if (editing) FrameArea(area); else OpenArea(area.id); }, "tree-item"));
                         foreach (var spot in spots)
                             if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || area.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                                branch.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
+                                branch.Add(WithPicture(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"), "point-" + spot.id, null, () => CloseView(spot, false, false)));
                     }
                     var children = Box("area-children"); branch.Add(children);
                     add(children, area.id); parent.Add(branch);
@@ -326,7 +326,7 @@ namespace WorkplaceStudio.Desktop
             var unassigned = project.editor.hotspots.Where(s => s.zoneId == null || !project.editor.zones.Any(a => a.id == s.zoneId)).ToList();
             if (unassigned.Count > 0) tree.Add(Label("Unassigned points", "section-title"));
             foreach (var spot in unassigned) if (term.Length == 0 || spot.title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                tree.Add(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"));
+                tree.Add(WithPicture(Button("• " + spot.title, () => ChoosePoint(spot.id), "point-item"), "point-" + spot.id, null, () => CloseView(spot, false, false)));
             if (project.attribution != null)
                 tree.Add(Label("Source: " + project.attribution.author + " · " + project.attribution.license + "\n" + project.attribution.sourceUrl, "attribution"));
         }
@@ -358,7 +358,8 @@ namespace WorkplaceStudio.Desktop
                     previewFocus = area != null && !editing ? (navigation.Capture(), roomView, roomArea, request, keepSelection) : null;
                     previousViews.Add(origin); if (previousViews.Count > 16) previousViews.RemoveAt(0);
                     activeArea = area; selectedArea = null;
-                    if (!keepSelection) selectedHotspot = selectedEquipment = null;
+                    // The point Piko is reading keeps its card.
+                    if (!keepSelection && pikoScene?.ReadingPoint != true) selectedHotspot = selectedEquipment = null;
                     piko?.SetActiveArea(activeArea);
                     RenderInspector(); RenderMarkers(); UpdateContext();
                     Status("Saved view opened.");
@@ -426,7 +427,7 @@ namespace WorkplaceStudio.Desktop
                 selectedHotspot = id;
                 selectedArea = selectedEquipment = null;
                 piko?.NotifyHotspotVisited(id);
-                pikoScene?.StopPoint();
+                pikoScene?.StopPoint(id);
                 ReachedPoint(id);
                 RenderInspector();
             };
@@ -440,7 +441,7 @@ namespace WorkplaceStudio.Desktop
             var spot = project.editor.hotspots.Find(s => s.id == id); if (spot == null) return;
             navigation.ReleasePointer();
             piko?.NotifyHotspotVisited(id);
-            pikoScene?.StopPoint();
+            pikoScene?.StopPoint(id);
 
             var area = project.editor.zones.Find(a => a.id == spot.zoneId);
             Vector3 spotUnity = environment != null
@@ -601,7 +602,8 @@ namespace WorkplaceStudio.Desktop
                 if (equipmentPractice == null && previewFocus is { PointZoom: true })
                 {
                     LeavePointZoom();
-                    CloseCard();
+                    // What Piko is reading stays on the screen, and he goes on reading.
+                    if (pikoScene?.ReadingPoint != true) CloseCard();
                 }
                 placing = false;
                 stage.Focus();
@@ -768,11 +770,19 @@ namespace WorkplaceStudio.Desktop
             // Esc closes the most recent Studio window; while the mouse is captured, Esc only releases it.
             // The navigation lets go of the mouse before this runs: the press that ended a capture closes nothing.
             bool wasCaptured = capturedLastFrame;
+            // A right click takes the mouse for looking around; the next one, like Esc, gives it back for the windows.
+            if (wasCaptured && navigation != null && navigation.Captured && !navigation.HoldingToLook && Mouse.current?.rightButton.wasPressedThisFrame == true)
+            {
+                navigation.ReleasePointer(); inputGate?.SyncCapture();
+            }
             capturedLastFrame = navigation != null && navigation.Captured;
             if (shell != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !wasCaptured && !navigation.Captured && !placing && (libraryPlacer?.Active != true || itemPicker?.IsOpen == true))
                 shell.HandleEscape();
             UpdateScenePreview();
             UpdateTrainingCards();
+            UpdateTrainingView();
+            UpdateSceneWindows();
+            UpdateListPictures();
             if (equipmentPractice != null) { UpdateEquipmentPractice(); return; }
             if (project == null || environment == null || navigation.View == null) return;
             libraryPlacer?.Update();

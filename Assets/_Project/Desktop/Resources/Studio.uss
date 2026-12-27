@@ -673,18 +673,13 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .scene-cluster-row:hover { background-color: var(--panel-hover); }
 .scene-cluster-row:focus, .scene-cluster-row:focus:hover { background-color: var(--panel-hover); border-width: 2px; border-color: var(--accent); padding: 4px 8px; }
 
-/* The scene's point card: a plain dark fill (no glass), the body scrolls past 60 % of the scene, ‹ n / m › and ×
+/* The scene's point card: a plain dark fill (no glass), the body scrolls when the card is as tall as the scene, ‹ n / m › and ×
    at the foot. */
 .point-card--scene { padding: 18px 18px 8px 18px; background-color: var(--panel); }
 .point-card--scene .point-card-title { margin-top: 8px; font-size: 22px; white-space: normal; }
 .point-card--scene .point-card-kicker, .point-card--scene .point-card-title { flex-shrink: 0; }
 .point-card-body { flex-grow: 0; flex-shrink: 1; min-height: 0; margin-top: 8px; }
-.point-card--scene .point-card-text { margin: 0; max-height: 80px; overflow: hidden; white-space: normal; }
-.point-card--scene .point-card-text--full { max-height: none; }
-.point-card-more { align-self: flex-start; margin: 4px 0 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 13px; }
-.point-card-more:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
-.point-card-more:focus, .point-card-more:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
-.point-card-more:active { background-color: rgba(0, 0, 0, 0); }
+.point-card--scene .point-card-text { margin: 0; white-space: normal; }
 .point-card-details { margin-top: 8px; }
 .point-card-details Button { margin: 4px 0; }
 .point-card-nav { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--hairline); }

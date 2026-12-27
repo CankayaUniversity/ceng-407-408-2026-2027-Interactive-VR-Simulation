@@ -437,15 +437,15 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .scene-run-side .unity-progress-bar__title { color: var(--text); -unity-font-style: bold; font-size: 13px; }
 .cockpit-card { position: absolute; top: 72px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .cockpit-head { flex-direction: row; justify-content: space-between; align-items: center; }
-.cockpit-title { font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
+.cockpit-title { flex-shrink: 1; white-space: normal; font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
 .cockpit-subtitle, .cockpit-progress { font-size: 13px; color: var(--on-panel-2); }
-.cockpit-buttons { flex-direction: row; margin-top: 12px; }
+.cockpit-buttons { flex-direction: row; flex-shrink: 0; flex-wrap: wrap; margin-top: 12px; }
 .cockpit-begin { margin: 0 8px 0 0; padding: 8px 14px; border-width: 0; border-radius: 8px; background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
 .cockpit-begin:focus, .cockpit-begin:focus:hover { border-width: 2px; border-color: var(--text); padding: 6px 12px; }
 .cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 8px; border-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
 .cockpit-plain:hover { background-color: var(--panel-hover); border-color: var(--on-panel); color: var(--on-panel); }
 .cockpit-plain:focus, .cockpit-plain:focus:hover { border-width: 2px; border-color: var(--accent); padding: 7px 13px; background-color: var(--panel-hover); color: var(--on-panel); }
-.cockpit-row { height: 18px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--on-panel-2); }
+.cockpit-row { min-height: 18px; flex-shrink: 0; white-space: normal; font-size: 13px; color: var(--on-panel-2); }
 .cockpit-row--done { color: var(--on-panel-2); }
 .cockpit-row--current { color: var(--on-panel); -unity-font-style: bold; }
 .cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: var(--on-panel); white-space: normal; }
@@ -656,7 +656,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.9); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
 .practice-question .practice-question-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; -unity-font-style: bold; margin-bottom: 8px; }
 .practice-question-choices { flex-direction: row; flex-wrap: wrap; }
-.practice-question-choices Button { margin: 3px 6px 3px 0; }
+.practice-question-choices Button { margin: 3px 6px 3px 0; max-width: 100%; height: auto; white-space: normal; }
 .practice-done { position: absolute; left: 50%; top: 50%; width: 380px; max-width: 80%; translate: -50% -50%; padding: 20px 22px; border-radius: 16px; background-color: rgba(14, 18, 24, 0.84); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); align-items: center; }
 .practice-done .practice-done-title { font-size: 22px; -unity-font-style: bold; color: rgb(255, 176, 150); }
 .practice-done .practice-done-title.passed { color: rgb(134, 214, 150); }
@@ -698,3 +698,15 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-reading .practice-reading-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; margin-bottom: 10px; }
 .practice-reading Button { align-self: flex-start; }
 .stage--compact .piko-scene-window { bottom: 80px; }
+
+/* Every window over the scene can be dragged (WindowDrag) and scrolls when it is as tall as the screen allows. */
+.window-grip { position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background-color: var(--on-panel-2); opacity: 0.55; }
+.practice-tasks .window-grip, .practice-question .window-grip, .practice-done .window-grip { background-color: rgb(236, 240, 244); }
+.window-body { flex-grow: 0; flex-shrink: 1; min-height: 0; }
+.cockpit-head, .practice-tasks-head, .practice-tasks-bar, .practice-tasks-title { flex-shrink: 0; }
+.practice-tasks > Button, .practice-reading > Button { flex-shrink: 0; }
+.cockpit-row--first { margin-top: 10px; }
+.cockpit-progress { flex-shrink: 0; margin-left: 10px; }
+/* A picture at the left of a row in the Scene Explorer. */
+.list-pictured, .list-pictured:hover, .list-pictured:focus, .list-pictured:focus:hover { min-height: 44px; padding-left: 60px; padding-right: 4px; white-space: normal; font-size: 13px; background-position-x: left 6px; background-position-y: center; background-size: 48px 36px; background-repeat: no-repeat; }
+.point-item.list-pictured, .point-item.list-pictured:hover, .point-item.list-pictured:focus, .point-item.list-pictured:focus:hover { min-height: 38px; padding-left: 50px; background-size: 36px 27px; }

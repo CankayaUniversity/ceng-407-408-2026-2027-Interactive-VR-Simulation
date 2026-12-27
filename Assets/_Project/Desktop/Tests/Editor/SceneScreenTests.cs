@@ -414,13 +414,13 @@ namespace WorkplaceStudio.Tests
             Assert.That(CardOpen(), Is.True, "Clicking the point opened no card.");
             var stage = ui.Q(className: "stage");
             var card = ui.Q(className: "point-card--scene");
-            float tallest = stage.worldBound.height * .6f + 1;
-            var more = card.Q<Button>("point-card-more");
-            Assert.That(UiTestHelpers.IsShown(more), Is.True, "A long description shows no More.");
-            Assert.That(card.worldBound.height, Is.LessThanOrEqualTo(tallest));
-            Press(more);
+            float tallest = stage.worldBound.height - 16;
             yield return Settle(.3f);
-            Assert.That(card.Q<ScrollView>("point-card-body").verticalScroller.highValue, Is.GreaterThan(0), "The long text does not scroll inside the card.");
+            var words = card.Q<Label>(className: "point-card-text");
+            float needed = words.MeasureTextSize(words.text, words.contentRect.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y;
+            Assert.That(words.contentRect.height, Is.GreaterThanOrEqualTo(needed - 1), "The text is cut.");
+            var body = card.Q<ScrollView>("point-card-body");
+            Assert.That(body.verticalScroller.highValue, Is.GreaterThan(0), "The long text does not scroll inside the card.");
             Assert.That(card.worldBound.height, Is.LessThanOrEqualTo(tallest));
             var title = card.Q<Label>(className: "point-card-title").worldBound;
             var box = card.worldBound;
@@ -486,6 +486,40 @@ namespace WorkplaceStudio.Tests
                 $"The card stayed open after the point left the screen: pinned before {pinnedBefore}, " +
                 $"point at {view.WorldToViewportPoint(host.PointWorldPosition(NursingRoom().editor.hotspots.Single(p => p.id == "nursing-monitor-point")))}, " +
                 $"camera moving {host.Navigation.Moving}, title {ui.Q(className: "point-card--scene").Q<Label>(className: "point-card-title").text}.");
+        }
+
+        [UnityTest] public IEnumerator ListenGoesOnWhenTheUserTurnsAway()
+        {
+            yield return new EnterPlayMode();
+            yield return ListenGoesOnWhenTheUserTurnsAwayInPlayMode();
+        }
+
+        IEnumerator ListenGoesOnWhenTheUserTurnsAwayInPlayMode()
+        {
+            yield return OpenScene();
+            yield return ClickMonitorPoint(NursingRoom());
+            var voice = UnityEngine.Object.FindObjectsByType<PikoPracticeVoice>(FindObjectsSortMode.None).Single(v => v.name == "Piko scene voice");
+            Press(ui.Q<Button>("point-card-listen"));
+            Assert.That(voice.Current, Is.Not.Null);
+            var view = host.Navigation.View;
+            var eye = view.transform.position;
+            host.Navigation.Apply(new WorkplaceStudio.Core.Pose
+            {
+                position = Coordinates.ToSource(eye), target = Coordinates.ToSource(eye - view.transform.forward * 2f), fovDegrees = view.fieldOfView
+            });
+            yield return Settle(.8f);
+            Assert.That(voice.Current, Is.Not.Null, "Turning away stopped Piko.");
+            Assert.That(CardOpen(), Is.True, "Turning away closed the card he is reading.");
+            Press(ui.Q<Button>("point-card-close"));
+            Assert.That(voice.Current, Is.Null, "Closing the card did not stop Piko.");
+        }
+
+        [Test] public void ADraggedWindowStaysOnTheScreen()
+        {
+            var area = new Vector2(1280, 720); var size = new Vector2(340, 400);
+            Assert.That(WindowDrag.Inside(new Vector2(300, 90), size, area), Is.EqualTo(new Vector2(300, 90)));
+            Assert.That(WindowDrag.Inside(new Vector2(-900, -50), size, area), Is.EqualTo(new Vector2(8, 8)));
+            Assert.That(WindowDrag.Inside(new Vector2(5000, 5000), size, area), Is.EqualTo(new Vector2(932, 312)));
         }
 
         [UnityTest] public IEnumerator CardFollowsAWindowResize()

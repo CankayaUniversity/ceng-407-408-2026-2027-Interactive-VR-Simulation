@@ -78,6 +78,7 @@ namespace WorkplaceStudio.Desktop
                 trainingStartCard = TrainingCards.Start(offered, startCardLanguage, mode => BeginTraining(id, mode),
                     () => { startCardClosed = true; offeredTraining = null; UpdateTrainingCards(); });
                 stage.Add(trainingStartCard);
+                Movable(trainingStartCard, "training-card");
             }
             UpdateCockpitLesson();
             UpdateResultCrosshair();
@@ -184,7 +185,9 @@ namespace WorkplaceStudio.Desktop
                 dim.schedule.Execute(() => dim.AddToClassList("cockpit-dim--shown"));
                 trainingResultCard = TrainingCards.Result(trainingRunner, language, AgainTraining, StopTraining);
                 AddCockpitTime(trainingResultCard);
+                WindowBody.Wrap(trainingResultCard, 1, 1);
                 stage.Add(trainingResultCard);
+                Movable(trainingResultCard, "training-result");
                 return;
             }
             if (trainingResultCard != null || cockpitFlightCard != null) RemoveTrainingCards();
@@ -192,6 +195,7 @@ namespace WorkplaceStudio.Desktop
             AddCockpitReadout(card);
             if (trainingStepCard?.parent == stage) { stage.Insert(stage.IndexOf(trainingStepCard), card); trainingStepCard.RemoveFromHierarchy(); }
             else stage.Add(card);
+            Movable(card, "training-card");
             trainingStepCard = card;
         }
 

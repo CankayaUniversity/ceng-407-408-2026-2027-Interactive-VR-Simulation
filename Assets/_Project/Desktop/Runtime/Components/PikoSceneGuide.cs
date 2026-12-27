@@ -152,10 +152,15 @@ namespace WorkplaceStudio.Desktop
             companion.Dress(portrait.CreateSceneModel(body.transform));
         }
 
-        public void StopPoint()
+        // Another point is opened, or the card is closed; `keep` is the point that may go on being read.
+        public void StopPoint(string keep = null)
         {
-            if (readingPoint) StopNarration();
+            if (readingPoint && (keep == null || keep != readingId)) StopNarration();
         }
+
+        // From Listen until it is stopped: the point's card stays open, wherever the user looks.
+        public bool ReadingPoint => readingPoint;
+        string readingId;
 
         void StopNarration()
         {
@@ -169,7 +174,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (Speaking) { StopNarration(); return; }
             if (spot == null || companion == null || !shown || suppressed() || Exam || waitingAnswer) return;
-            readingPoint = true;
+            readingPoint = true; readingId = spot.id;
             var position = pointPosition(spot);
             companion.Visit(position, position);
             companion.Play(PikoCompanion.Pose.Point);
@@ -751,7 +756,9 @@ namespace WorkplaceStudio.Desktop
             bool bubbleOn = bubble.style.display == DisplayStyle.Flex;
             if (bubbleOn)
             {
-                float width = Mathf.Min(BubbleWidth, size.x - 24);
+                // A long text gets a wider bubble, so it stays within the height of the scene.
+                int letters = bubbleText.text?.Length ?? 0;
+                float width = Mathf.Min(letters > 700 ? 620f : letters > 350 ? 480f : BubbleWidth, size.x - 24);
                 bubble.style.width = width;
                 float height = bubble.resolvedStyle.height > 0 ? bubble.resolvedStyle.height : 80;
                 Vector2 at = inView

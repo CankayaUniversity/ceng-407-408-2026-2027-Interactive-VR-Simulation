@@ -29,6 +29,7 @@ namespace WorkplaceStudio.Desktop
             trainingRows = scroll; trainingPanel.Add(scroll);
             trainingPanel.style.display = DisplayStyle.None;
             stage.Add(trainingPanel);
+            Movable(trainingPanel, "scene-trainings", stretched: true);
         }
 
         void OpenTrainingPanel()
@@ -115,7 +116,7 @@ namespace WorkplaceStudio.Desktop
             image.image = device == null ? null : DeviceThumbnail.Load(device, StudioPaths.Library, trainingPictures);
             if (image.image != null) return;
             Pose view = device != null ? EquipmentView(device.id) : null;
-            if (view == null && spot != null) view = PointView(spot);
+            if (view == null && spot != null) view = CloseView(spot, false, false);
             int revision = trainingPanelRevision;
             // One picture a frame at most, so the list opens at once.
             image.schedule.Execute(() =>
@@ -125,16 +126,6 @@ namespace WorkplaceStudio.Desktop
                 if (picture == null) return;
                 trainingPictures.Add(picture); image.image = picture; image.scaleMode = ScaleMode.ScaleAndCrop;
             }).ExecuteLater(30 + 40 * trainingRows.childCount);
-        }
-
-        // Close to a point, from the side its area is looked at.
-        Pose PointView(Hotspot spot)
-        {
-            var at = HotspotWorldPosition(spot);
-            var area = project.editor.zones.Find(a => a.id == spot.zoneId);
-            var from = Coordinates.ToUnity((area?.camera ?? project.overview).position) - at;
-            if (from.sqrMagnitude < .01f) from = new Vector3(0, .5f, 1);
-            return new Pose { position = Coordinates.ToSource(at + from.normalized * Mathf.Min(from.magnitude, 1.1f)), target = Coordinates.ToSource(at), fovDegrees = 45 };
         }
 
         // The lesson that belongs to a point: one that starts in the point's area, else one that comes to the point.
