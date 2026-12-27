@@ -275,19 +275,16 @@ namespace WorkplaceStudio.Desktop
             var ray = navigation.View.ViewportPointToRay(new Vector3(.5f, .5f));
             if (editing) SelectAt(ray); else UseSceneAt(ray, clicked, () => dots != null && DotsShown && dots.PressAimed());
         }
-        // What the centre dot (or the mouse) is on, the same in every scene: a click presses a device's own control first, then an
-        // information point, then the device or the thing itself. E skips the control, so a point on a knob can be read.
+        // What the centre dot (or the mouse) is on, the same in every scene: the information point drawn there
+        // first (also when it sits on a device's knob or screen), then a device's own control, then the thing's own point.
         void UseSceneAt(Ray ray, bool clicked, Func<bool> pressDot = null)
         {
+            if (pressDot?.Invoke() == true) return;
             bool hitSomething = Physics.Raycast(ray, out var hit, 8f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
             var id = hitSomething ? environment.Equipment?.FindEquipment(hit.transform) : null;
             bool control = clicked && id != null && CanControlRoomDevice(id)
                 && (environment.Equipment.SurfaceAction(hit.transform, id) != null || hit.transform.GetComponentInParent<BedHandsetKey>() != null);
-            if (!control)
-            {
-                if (pressDot?.Invoke() == true) return;
-                if (id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
-            }
+            if (!control && id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
             InspectEquipment(ray, pressHandsetKey: clicked);
         }
 
