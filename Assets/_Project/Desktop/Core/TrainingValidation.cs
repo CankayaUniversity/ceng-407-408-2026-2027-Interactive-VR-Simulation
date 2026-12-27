@@ -153,7 +153,7 @@ namespace WorkplaceStudio.Core
                 if (step == null) throw new InvalidDataException("Step is missing.");
                 Text(step.id, 100, "Step ID");
                 if (!ids.Add(step.id)) throw new InvalidDataException("Duplicate step ID.");
-                LocalText(step.text, "Step text"); LocalText(step.hint, "Step hint");
+                LocalText(step.text, "Step text"); LocalText(step.hint, "Step hint"); LocalText(step.lesson, "Practice explanation");
                 switch (step.kind)
                 {
                     case StepKinds.Visit:

@@ -801,7 +801,12 @@ namespace WorkplaceStudio.Desktop
                 }
             }
 
-            if (step.kind != StepKinds.Question)
+            if (step.kind == StepKinds.Question)
+                body.Add(FieldGroup("What practice teaches instead", step.lesson?.In(language) ?? "", "Practice asks nothing: explain the answer here", val =>
+                {
+                    Edit(t => t.steps[index].lesson = UpdateText(t.steps[index].lesson, val, language, allowNull: true), stepError);
+                }, "step-lesson"));
+            else
             {
                 bool allowNull = step.kind != StepKinds.Say;
                 body.Add(FieldGroup("What the trainee reads", step.text?.In(language) ?? "", "", val =>

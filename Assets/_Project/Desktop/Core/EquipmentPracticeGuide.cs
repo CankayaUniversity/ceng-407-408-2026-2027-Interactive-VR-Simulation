@@ -59,6 +59,14 @@ namespace WorkplaceStudio.Core
         }
 
         // The device's practice task: its standard guide, or the instructor's own steps when the project has them.
+        // With teach the guide is for practice and asks no questions; without it, for the exam.
+        public static EquipmentPracticeGuide For(EquipmentDefinition device, bool teach)
+        {
+            var guide = For(device);
+            if (teach) guide?.Teach();
+            return guide;
+        }
+
         public static EquipmentPracticeGuide For(EquipmentDefinition device)
         {
             var standard = Standard(device);
@@ -108,6 +116,36 @@ namespace WorkplaceStudio.Core
         // A question for the current step, answered with one of Choices.
         public virtual string Question => null;
         public virtual IReadOnlyList<PracticeChoice> Choices => NoChoices;
+        // Practice teaches: where the exam asks, the learner reads the answer explained and goes on with Continue.
+        public bool Teaching { get; private set; }
+        bool AtReading => Teaching && !Completed && Choices.Count > 0;
+        // The explanation to read at the current step; null when the step is done on the device.
+        public LocalText Reading(EquipmentState state)
+        {
+            if (!AtReading) return null;
+            var step = StepAt(CurrentStep);
+            var right = Choices.FirstOrDefault(choice => choice.Id == CorrectChoice)?.Label ?? "";
+            return DeviceLessons.Reading(step?.action, step?.value ?? 0, CorrectChoice, state) ?? new LocalText { en = right };
+        }
+        // Why the current step is done; null without a note.
+        public LocalText Note => Completed || AtReading ? null : DeviceLessons.Note(StepAt(CurrentStep)?.action);
+        public void Continue(EquipmentState state)
+        {
+            if (!AtReading || !Answer(CorrectChoice, state)) return;
+            if (!Completed) Feedback = null;
+        }
+        // The Id of the right one of Choices.
+        protected virtual string CorrectChoice => null;
+        // The task step behind a line of Steps.
+        protected virtual PracticeTaskStep StepAt(int index) =>
+            standardSteps != null && index >= 0 && index < standardSteps.Count ? standardSteps[index] : null;
+
+        void Teach()
+        {
+            Teaching = true;
+            for (int i = 0; i < steps.Length; i++)
+                if (StepAt(i) is PracticeTaskStep step) steps[i] = DeviceLessons.ReadingInstruction(step.action, step.value) ?? steps[i];
+        }
         public bool Answer(string choice, EquipmentState state)
         {
             int previousMistakes = Mistakes;
@@ -165,7 +203,7 @@ namespace WorkplaceStudio.Core
         // The learner clicked the device but did not activate a control for this step.
         public void MissedControl(EquipmentState state)
         {
-            if (Completed || StepHint(state) is not PracticeHint hint) return;
+            if (Completed || AtReading || StepHint(state) is not PracticeHint hint) return;
             int previousMistakes = Mistakes;
             RecordMistake(hint.Text, hint);
             UpdateHint(previousMistakes, state);
@@ -201,7 +239,7 @@ namespace WorkplaceStudio.Core
             }
             // Some rules only report what went wrong. Use the current step to say where to act.
             if (!mistakeHint.Control.HasValue && mistakeHint.Subject == PracticeHintSubject.None)
-                mistakeHint = StepHint(state) ?? mistakeHint;
+                mistakeHint = (AtReading ? null : StepHint(state)) ?? mistakeHint;
             if (!RaisesPikoHints) return;
             // A single action may add more than one scoring mistake, but it is one attempt.
             if (++consecutiveMistakes < MistakesBeforeHint) { PikoHintLikely?.Invoke(mistakeHint); return; }
@@ -357,6 +395,7 @@ namespace WorkplaceStudio.Core
             : "Bed task completed. Mistakes: " + Mistakes + ".";
 
         PracticeTaskStep Current => done < task.Length ? task[done] : null;
+        protected override PracticeTaskStep StepAt(int index) => index >= 0 && index < task.Length ? task[index] : null;
 
         protected override void ResetProgress() => done = 0;
 
@@ -479,6 +518,7 @@ namespace WorkplaceStudio.Core
         public override string Title => "Recognise and silence a monitor alarm";
         public override string Goal => "Start the alarm demo, identify the abnormal value and silence the alarm.";
         public override IReadOnlyList<PracticeChoice> Choices => !Completed && TaskStep == 2 ? Options : base.Choices;
+        protected override string CorrectChoice => alarm;
         protected override string CompletionMessage => Mistakes == 0
             ? "Alarm recognised and silenced with no mistakes."
             : $"Alarm handled. Mistakes: {Mistakes}.";
@@ -661,7 +701,8 @@ namespace WorkplaceStudio.Core
 
             }
         }
-        protected override string CompletionMessage => Mistakes == 0
+        protected override string CorrectChoice => "correct";
+        protected override string CompletionMessage => Teaching ? "Hand rub used and the moments for hand hygiene read." : Mistakes == 0
             ? "Hand rub used and all moments recognised with no mistakes."
             : "Hand hygiene practice finished. Mistakes: " + Mistakes + ".";
 
@@ -744,6 +785,7 @@ namespace WorkplaceStudio.Core
         public override string Goal => "Apply the cuff, take an automatic reading and recognise its range. Illustrative values only.";
         public override string Question => !Completed && TaskStep == 2 ? "Which range is the reading in?" : null;
         public override IReadOnlyList<PracticeChoice> Choices => Question != null ? Options : base.Choices;
+        protected override string CorrectChoice => category;
         protected override string CompletionMessage => Mistakes == 0
             ? "Blood pressure measured and read correctly with no mistakes."
             : "Blood pressure measured. Mistakes: " + Mistakes + ".";

@@ -29,6 +29,8 @@ namespace WorkplaceStudio.Desktop
         // until the task is done; then a result with the mistakes.
         bool practiceExam;
         Hotspot practiceSpot;
+        // Practice starts with the device's lesson in place of the task list; the first action on the device closes it.
+        bool practiceLessonOpen;
         // At most this many mistakes passes the equipment exam.
         const int PracticeExamMistakesAllowed = 1;
 
@@ -149,7 +151,8 @@ namespace WorkplaceStudio.Desktop
                 bool pikoFlies = pikoScene != null && pikoScene.Present;
                 piko?.SetPracticeAnchor(pikoFlies ? null : equipmentPractice.PikoAnchor);
                 var session = equipmentPractice.Rig.Session;
-                practiceGuide = EquipmentPracticeGuide.For(device);
+                practiceGuide = EquipmentPracticeGuide.For(device, teach: !practiceExam);
+                practiceLessonOpen = !practiceExam && practiceGuide != null && DeviceLessons.For(device.kind) != null;
                 if (practiceGuide != null && practiceExam) practiceGuide.Start(session.Read(device.id));
                 else if (practiceGuide != null)
                 {
@@ -182,6 +185,12 @@ namespace WorkplaceStudio.Desktop
                 practiceBar.Add(Box("toolbar-separator"));
                 practiceBar.Add(Label(spot?.title ?? device.title, "workspace-title"));
                 practiceBar.Add(Label(practiceExam ? "Equipment exam" : "Equipment training", "mode-chip"));
+                if (practiceLessonOpen)
+                {
+                    var about = Button(TrainingCards.Get(TrainingLanguage, "aboutDevice"), () => ShowPracticeLesson(!practiceLessonOpen));
+                    about.name = "practice-about";
+                    practiceBar.Add(about);
+                }
                 workspace.Insert(1, practiceBar);
                 root.AddToClassList("equipment-practice-active");
                 markerLayer.Clear();
@@ -314,6 +323,7 @@ namespace WorkplaceStudio.Desktop
             piko?.SetPracticeAnchor(null);
             practiceGuide = null;
             practiceExam = false;
+            practiceLessonOpen = false;
             practiceCallAt = null;
             equipmentPractice?.Dispose();
             equipmentPractice = null;
@@ -368,7 +378,9 @@ namespace WorkplaceStudio.Desktop
             fill.style.width = Length.Percent(100f * done / total);
             progress.Add(fill);
             card.Add(progress);
-            if (!exam)
+            var lesson = !exam && practiceLessonOpen && !guide.Completed ? DeviceLessons.For(device.kind) : null;
+            if (lesson != null) AddPracticeLesson(card, lesson);
+            else if (!exam)
             {
                 // A window of the list around the current step: the last one done, the current one, the next few.
                 int from = guide.Completed ? Mathf.Max(0, guide.Steps.Count - 5) : Mathf.Max(0, guide.CurrentStep - 1);
@@ -381,6 +393,10 @@ namespace WorkplaceStudio.Desktop
                     row.EnableInClassList("done", finished);
                     row.EnableInClassList("current", current);
                     card.Add(row);
+                    var why = current ? guide.Note?.In(TrainingLanguage) : null;
+                    if (string.IsNullOrEmpty(why)) continue;
+                    var reason = Label(why, "practice-task-note"); reason.pickingMode = PickingMode.Ignore;
+                    card.Add(reason);
                 }
             }
             else if (!guide.Completed)
@@ -397,8 +413,24 @@ namespace WorkplaceStudio.Desktop
             }
             practiceOverlay.Add(card);
 
+            // Practice explains where the exam asks: the text to read, and Continue.
+            if (guide.Teaching && lesson == null && guide.Reading(session.Read(device.id)) is LocalText reading)
+            {
+                var read = Box("practice-question"); read.AddToClassList("practice-reading");
+                read.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+                read.Add(Label(reading.In(TrainingLanguage), "practice-reading-text"));
+                var go = Button(TrainingCards.Get(TrainingLanguage, "continue"), () =>
+                {
+                    guide.Continue(session.Read(device.id));
+                    RenderInspector();
+                }, "primary");
+                go.name = "practice-continue";
+                read.Add(go);
+                practiceOverlay.Add(read);
+            }
+
             // A question for the current step (the abnormal monitor value, a hand hygiene moment, a reading's range).
-            if (guide.Choices.Count > 0 && !guide.Completed)
+            if (!guide.Teaching && guide.Choices.Count > 0 && !guide.Completed)
             {
                 var ask = Box("practice-question");
                 ask.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
@@ -448,6 +480,27 @@ namespace WorkplaceStudio.Desktop
             practiceOverlay.Add(end);
         }
 
+        // What the device is for, how it works and how it is used, then the button that shows the steps.
+        void AddPracticeLesson(VisualElement card, DeviceLesson lesson)
+        {
+            foreach (var (title, text) in lesson.Parts)
+            {
+                var heading = Label(title.In(TrainingLanguage), "practice-lesson-title"); heading.pickingMode = PickingMode.Ignore;
+                var words = Label(text.In(TrainingLanguage), "practice-lesson-text"); words.pickingMode = PickingMode.Ignore;
+                card.Add(heading); card.Add(words);
+            }
+            var start = Button(TrainingCards.Get(TrainingLanguage, "startPractice"), () => ShowPracticeLesson(false), "primary");
+            start.name = "practice-start";
+            card.Add(start);
+        }
+
+        void ShowPracticeLesson(bool open)
+        {
+            if (equipmentPractice == null || practiceGuide == null) return;
+            practiceLessonOpen = open && !practiceGuide.Completed;
+            RenderInspector();
+        }
+
         // From practice to the exam of the same point, or back: the room opens again in the other mode.
         void SwitchPracticeMode(EquipmentDefinition device)
         {
@@ -475,6 +528,7 @@ namespace WorkplaceStudio.Desktop
             equipmentPractice.HandRubStand?.Pump();
             equipmentPractice.Rig.GetComponent<EquipmentAudio>()?.PlayHandRub();
             var device = equipmentPractice.Rig.Definitions[0];
+            practiceLessonOpen = false;
             practiceGuide.CleanHands(equipmentPractice.Rig.Session.Read(device.id));
             if (practiceGuide.Completed) Message(practiceGuide.Feedback);
             else Message(string.IsNullOrEmpty(practiceGuide.Feedback) ? "Hands cleaned." : practiceGuide.Feedback);
@@ -483,6 +537,7 @@ namespace WorkplaceStudio.Desktop
 
         void OnPracticePerformed(EquipmentEvent evt)
         {
+            practiceLessonOpen = false;
             practiceGuide?.Observe(evt, Time.realtimeSinceStartupAsDouble);
             if (practiceGuide?.Completed == true) Message(practiceGuide.Feedback);
             RenderInspector();
@@ -490,6 +545,7 @@ namespace WorkplaceStudio.Desktop
 
         void OnPracticeRejected(EquipmentRejection rejection)
         {
+            practiceLessonOpen = false;
             practiceGuide?.Reject(rejection);
             RenderInspector();
         }
@@ -619,7 +675,8 @@ namespace WorkplaceStudio.Desktop
         // the hands are clean when the task starts with hand hygiene; the response time is measured from the call.
         void StartPracticeCall()
         {
-            if (practiceCallAt.HasValue || practiceGuide == null || practiceGuide.Completed) return;
+            // The patient does not call while the learner still reads the lesson.
+            if (practiceLessonOpen || practiceCallAt.HasValue || practiceGuide == null || practiceGuide.Completed) return;
             var device = equipmentPractice.Rig.Definitions[0];
             if (device.kind != "call") return;
             if (practiceGuide.StartsWithHandRub && !practiceGuide.HandsClean) return;

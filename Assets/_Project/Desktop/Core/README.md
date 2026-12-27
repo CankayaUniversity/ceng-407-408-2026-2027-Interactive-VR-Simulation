@@ -44,6 +44,8 @@ Data model
 Practice tasks
 - `EquipmentPracticeGuide.For(device)` and subclasses `PumpPracticeGuide`, `BedPracticeGuide`, `MonitorPracticeGuide`, `CallPracticeGuide`, `OxygenPracticeGuide`, `HygienePracticeGuide`, `WastePracticeGuide`, `BloodPressurePracticeGuide`; `PracticeChoice`, `PracticeHint`, `HandHygiene`, `PracticeHintSubject` (`EquipmentPracticeGuide.cs`).
 - `CustomPracticeGuide` (`CustomPracticeGuide.cs`); `BedTask`, `PracticeTaskStep` (`BedTask.cs`).
+- `PracticeLesson.For(training, project, kindOf)` (`PracticeLesson.cs`): the practice form of a training, made when `TrainingRunner` starts Training mode. Practice never asks: a `question` step becomes a `say` step with `TrainingStep.lesson` (or, without one, the question, its right answer and the hint); a visited point is followed by its description and the first step on a device kind by its lesson (`IsAdded` steps, not counted on the card). The saved training and its exam are not changed.
+- `DeviceLessons` (`DeviceLessons.cs`): the teaching texts in both languages: `For(kind)` (what it is for, how it works, how to use it), `Note(action)` (why a step is done) and what is read where the exam asks. `EquipmentPracticeGuide.For(device, teach: true)` is the practice guide without questions (`Reading`, `Continue`, `Note`); `teach: false` is the exam.
 - `PracticeTasks.For(kind)`, `PracticeTaskCatalogue` (with `Satisfied(action, value, state)`), `PracticeStepType`, `HandHygieneMoments`, `PracticeTasks.CleanHands`, `PracticeTasks.MaximumSteps = 12` (`PracticeTasks.cs`).
 
 Cockpit model and dial geometry

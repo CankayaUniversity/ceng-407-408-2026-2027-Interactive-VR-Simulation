@@ -1022,6 +1022,7 @@ static partial class Program
         TrainingModelTests();
         TrainingMigrationTests();
         TrainingRunTests();
+        PracticeLessonTests(root, nursing);
         SceneScreenCoreTests();
         CockpitCoreTests();
         StepCatalogueTests();

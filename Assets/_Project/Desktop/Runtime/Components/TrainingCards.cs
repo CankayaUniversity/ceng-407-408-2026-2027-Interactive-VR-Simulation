@@ -21,8 +21,11 @@ namespace WorkplaceStudio.Desktop
             ["takeExam"] = ("Take exam", "Sınava gir"),
             ["practice"] = ("Practice controls", "Kontrolleri dene"),
             ["practiceMode"] = ("Practice", "Pratik"),
-            ["practiceModeNote"] = ("Step by step, with hints from Piko", "Adım adım, Piko'nun ipuçlarıyla"),
+            ["practiceModeNote"] = ("Learn what it does and use it step by step", "Ne işe yaradığını öğren, adım adım kullan"),
             ["examModeNote"] = ("On your own: only the task, no steps or hints", "Kendi başına: sadece görev, adım ve ipucu yok"),
+            ["aboutDevice"] = ("About this device", "Cihazı tanı"),
+            ["startPractice"] = ("Start practising", "Uygulamaya başla"),
+            ["continue"] = ("Continue", "Devam"),
             ["close"] = ("Close", "Kapat"),
             ["progress"] = ("{0}/{1}", "{0}/{1}"),
             ["mistakes"] = ("Mistakes: {0}", "Hata: {0}"),
@@ -71,6 +74,8 @@ namespace WorkplaceStudio.Desktop
             return card;
         }
 
+        const int LongList = 14, ListWindow = 9;
+
         // The checklist: a row per step (done, current, pending), the current step, its hint in Training mode only, the
         // mistake feedback, the mistake count in Training mode, Next or the choices when the step asks for them, Leave.
         public static VisualElement Step(TrainingRunner runner, PikoLanguage language, string feedback, Action leave)
@@ -81,25 +86,40 @@ namespace WorkplaceStudio.Desktop
             var card = Card("cockpit-lesson-card");
             var head = new VisualElement(); head.AddToClassList("cockpit-head"); card.Add(head);
             head.Add(Text(training.title?.In(language), "cockpit-title"));
-            int count = training.steps.Count, finished = training.steps.Count(runner.IsDone);
-            head.Add(Text(Format(language, "progress", Math.Min(finished + 1, count), count), "cockpit-progress"));
-            if (exam) card.Add(Text(Get(language, "exam"), "cockpit-subtitle"));
+            // The explanations practice adds are not counted: they belong to the step they explain.
+            var steps = training.steps.Where(s => !PracticeLesson.IsAdded(s)).ToList();
             var current = run.Current;
-            foreach (var step in training.steps)
+            bool reading = PracticeLesson.IsAdded(current);
+            int count = steps.Count, finished = steps.Count(runner.IsDone);
+            head.Add(Text(Format(language, "progress", Math.Max(1, Math.Min(finished + (reading ? 0 : 1), count)), count), "cockpit-progress"));
+            if (exam) card.Add(Text(Get(language, "exam"), "cockpit-subtitle"));
+            // An explanation has the card to itself; in practice a long list shows the steps around the current one.
+            int from = 0, to = reading ? 0 : count;
+            if (!exam && to > LongList)
+            {
+                from = Math.Max(0, Math.Min(steps.IndexOf(current) - 2, count - ListWindow));
+                to = from + ListWindow;
+            }
+            foreach (var step in steps.Skip(from).Take(to - from))
             {
                 bool done = runner.IsDone(step), now = step == current;
-                var row = Text((done ? "✓ " : now ? "▶ " : "○ ") + runner.Describe(step, language), "cockpit-row");
+                var row = Text((done ? "✓ " : now ? "▶ " : "○ ") + runner.Describe(step, language).Replace('\n', ' '), "cockpit-row");
                 row.AddToClassList(done ? "cockpit-row--done" : now ? "cockpit-row--current" : "cockpit-row--pending");
                 card.Add(row);
             }
             if (current != null)
             {
-                card.Add(Text(runner.Describe(current, language), "cockpit-current"));
+                var heading = runner.Heading(current);
+                if (!string.IsNullOrEmpty(heading)) card.Add(Text(heading, "cockpit-current"));
+                // What is read is set as running text, what is done as a heading.
+                card.Add(Text(runner.Describe(current, language), !exam && current.kind == StepKinds.Say ? "lesson-text" : "cockpit-current"));
                 var hint = current.hint?.In(language);
                 // A step with its own text (a patient's request) still names the action in Training mode.
                 if (string.IsNullOrEmpty(hint) && current.kind == StepKinds.Device && !string.IsNullOrEmpty(current.text?.In(language)))
                     hint = runner.ActionTitle(current, language);
                 if (run.HintsShown && !string.IsNullOrEmpty(hint)) card.Add(Text(hint, "cockpit-hint"));
+                var note = runner.Note(current, language);
+                if (!string.IsNullOrEmpty(note)) card.Add(Text(note, "lesson-note"));
                 if (current.kind == StepKinds.Say) Row(card).Add(Press(Get(language, "next"), runner.Next, "cockpit-begin"));
                 if (current.kind == StepKinds.Question && current.question?.choices != null)
                 {
@@ -133,7 +153,7 @@ namespace WorkplaceStudio.Desktop
             var steps = runner.MistakeSteps.Where(i => i >= 0).Distinct().OrderBy(i => i).ToList();
             if (steps.Count == 0) card.Add(Text(Get(language, "resultClean"), "cockpit-hint"));
             foreach (var step in steps)
-                card.Add(Text(Format(language, "resultStep", step + 1, runner.Describe(runner.Training.steps[step], language)), "cockpit-feedback"));
+                card.Add(Text(Format(language, "resultStep", runner.Training.steps.Take(step + 1).Count(s => !PracticeLesson.IsAdded(s)), runner.Describe(runner.Training.steps[step], language)), "cockpit-feedback"));
             var buttons = Row(card);
             buttons.Add(Press(Get(language, "again"), again, "cockpit-begin"));
             buttons.Add(Press(Get(language, "finish"), finish, "cockpit-plain"));

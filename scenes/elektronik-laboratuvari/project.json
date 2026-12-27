@@ -1106,7 +1106,11 @@
             "tr": "Elektrikli yangında su kullanılmaz."
           },
           "id": "lab-guvenlik-4",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Cut the power to the desk first, if you can do it safely. Then use the extinguisher. Never pour water on an electrical fire: water conducts electricity and you can get a shock.",
+            "tr": "Güvenliyse önce masanın elektriğini kes, sonra yangın tüpünü kullan. Elektrikli yangına asla su dökme. Su elektriği iletir ve seni çarpabilir. Yanan cihazı elinle taşımaya da çalışma."
+          }
         },
         {
           "kind": "visit",
@@ -1148,7 +1152,11 @@
             "tr": "Buz yanığa doğrudan konmaz."
           },
           "id": "lab-guvenlik-6",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Hold a burn under cool running water straight away, for at least 10 to 20 minutes. Do not put ice or toothpaste on it: ice damages the skin and toothpaste holds the heat in.",
+            "tr": "Yanan yeri hemen serin akan suyun altına tut ve en az 10-20 dakika beklet. Buz ya da diş macunu sürme. Buz cilde zarar verir, diş macunu ısıyı içeride tutar."
+          }
         },
         {
           "kind": "visit",
@@ -1197,7 +1205,11 @@
           },
           "exam": true,
           "id": "lab-guvenlik-9",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Dead batteries and broken circuit boards go to the electronic waste collection point. They contain metals and chemicals that must not end up in the normal trash.",
+            "tr": "Bitmiş piller ve bozuk devre kartları elektronik atık toplama noktasına götürülür. İçlerindeki metaller ve kimyasallar normal çöpe karışmamalıdır."
+          }
         }
       ]
     },
@@ -1275,7 +1287,11 @@
             "tr": "Krokodil uç osiloskobun içinden şebeke toprağına bağlıdır."
           },
           "id": "osiloskop-egitimi-4",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "The crocodile clip of the probe goes to the circuit ground. Inside the oscilloscope the clip is connected to mains earth, so on any other point it can cause a short circuit.",
+            "tr": "Probun krokodil ucu devrenin toprağına bağlanır. Bu uç, osiloskobun içinden şebeke toprağına bağlıdır. Başka bir noktaya takarsan kısa devre olabilir."
+          }
         },
         {
           "kind": "visit",
@@ -1343,7 +1359,11 @@
             "tr": "Bölme sayısını VOLTS/DIV ile çarp."
           },
           "id": "osiloskop-egitimi-8",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Voltage is read by counting divisions. Example: the signal is 4 divisions peak to peak and the setting is 2 V per division. 4 x 2 V = 8 V peak to peak.",
+            "tr": "Gerilimi bölmeleri sayarak okursun. Örnek: sinyal tepeden tepeye 4 bölme, ayar 2 V/div. 4 x 2 V = 8 V, yani tepeden tepeye gerilim 8 V olur."
+          }
         },
         {
           "kind": "question",
@@ -1374,7 +1394,11 @@
             "tr": "Periyot 5 x 200 µs = 1 ms eder; frekans 1/T."
           },
           "id": "osiloskop-egitimi-9",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Frequency comes from the period. Example: one period is 5 divisions at 200 µs per division. 5 x 200 µs = 1 ms, and f = 1 / T = 1 / 1 ms = 1 kHz.",
+            "tr": "Frekansı periyottan bulursun. Örnek: bir periyot 5 bölme, ayar 200 µs/div. T = 5 x 200 µs = 1 ms. f = 1 / T = 1 kHz olur."
+          }
         },
         {
           "kind": "visit",
@@ -1389,7 +1413,11 @@
             "tr": "Çizimin başladığı seviyeyi seçen düğme."
           },
           "id": "osiloskop-egitimi-10",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "The picture drifts when the trigger level is outside the signal. Go to the TRIGGER LEVEL knob: it chooses the voltage where every drawing starts and makes the picture stand still.",
+            "tr": "Tetikleme seviyesi sinyalin dışında kalınca görüntü kayar. TRIGGER LEVEL düğmesine git. Bu düğme çizimin başlayacağı gerilimi seçer ve görüntüyü sabitler."
+          }
         }
       ]
     },
@@ -1496,7 +1524,11 @@
             "tr": "Devrenin çektiğinden biraz yüksek olmalı."
           },
           "id": "guc-kaynagi-egitimi-7",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Set the current limit a little above what the circuit draws. This circuit draws at most 100 mA, so about 150 mA is right. 10 mA would starve the circuit, and 5 A would not protect it.",
+            "tr": "Akım sınırını devrenin çektiğinden biraz yüksek ayarla. Bu devre en fazla 100 mA çeker, bu yüzden yaklaşık 150 mA uygundur. 10 mA devreye yetmez, 5 A ise devreyi korumaz."
+          }
         },
         {
           "kind": "visit",
@@ -1534,7 +1566,11 @@
           },
           "exam": true,
           "id": "guc-kaynagi-egitimi-9",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "When the C.C. light turns on and the voltage drops, the current has reached the limit. The supply is holding the current back. There may be a short circuit, so switch off and check the wiring.",
+            "tr": "C.C. ışığı yanıp gerilim düşerse akım sınıra ulaşmış demektir. Kaynak akımı sınırda tutuyordur. Kısa devre olabilir. Cihazı kapat ve bağlantıları kontrol et."
+          }
         },
         {
           "kind": "question",
@@ -1561,7 +1597,11 @@
           },
           "exam": true,
           "id": "guc-kaynagi-egitimi-10",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Always turn the supply off before you change a part in the circuit. This protects you, the part and the supply.",
+            "tr": "Devrede bir parçayı değiştirmeden önce her zaman güç kaynağını kapat. Bu seni, parçayı ve cihazı korur."
+          }
         }
       ]
     },
@@ -1643,7 +1683,11 @@
             "tr": "Panelin altındaki sarı uyarıya bak."
           },
           "id": "sinyal-ureteci-egitimi-5",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "The Output only gives a signal out. Never feed a voltage into it, for example 12 V from the supply: it damages the output stage. The yellow warning on the panel says the same.",
+            "tr": "Output yalnızca sinyal verir. Bu çıkışa dışarıdan gerilim uygulama. Örneğin güç kaynağından 12 V vermek çıkış katına zarar verir. Paneldeki sarı uyarı da bunu söyler."
+          }
         },
         {
           "kind": "visit",
@@ -1681,7 +1725,11 @@
           },
           "exam": true,
           "id": "sinyal-ureteci-egitimi-7",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Period and frequency are inverses: T = 1 / f. A 1 kHz sine repeats 1000 times in a second, so one period lasts 1 ms.",
+            "tr": "Periyot ile frekans birbirinin tersidir: T = 1 / f. 1 kHz sinüs saniyede 1000 kez tekrarlar, bu yüzden bir periyodu 1 ms sürer."
+          }
         }
       ]
     },
@@ -1792,7 +1840,11 @@
             "tr": "Lehim sıcak yüzeye akar."
           },
           "id": "lehimleme-egitimi-7",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Heat the lead and the pad together with the tip, then feed the solder into the joint. Solder flows to the hot surface. If you melt it on the tip and drip it, it does not bond well.",
+            "tr": "Önce uçla bacağı ve pedi birlikte ısıt, sonra lehimi birleşim yerine ver. Lehim sıcak yüzeye akar. Lehimi uçta eritip damlatırsan iyi tutunmaz."
+          }
         },
         {
           "kind": "visit",
@@ -1830,7 +1882,11 @@
           },
           "exam": true,
           "id": "lehimleme-egitimi-9",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "When you finish, put the iron in its stand, switch the station off and wash your hands. The tip stays hot for a while, and solder may contain lead.",
+            "tr": "İş bitince havyayı standa koy, istasyonu kapat ve ellerini yıka. Uç bir süre daha sıcak kalır ve lehimde kurşun bulunabilir."
+          }
         }
       ]
     },
@@ -1904,7 +1960,11 @@
           },
           "exam": true,
           "id": "breadboard-egitimi-4",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Put the two legs of a resistor into different groups of five. The holes of one group are joined inside, so with both legs in the same group the resistor is shorted and has no effect.",
+            "tr": "Direncin iki bacağını farklı beşli gruplara tak. Bir grubun delikleri içeriden birbirine bağlıdır. İki bacak aynı gruptaysa direnç kısa devre olur ve etkisi kalmaz."
+          }
         },
         {
           "kind": "visit",
@@ -1938,7 +1998,11 @@
           },
           "exam": true,
           "id": "breadboard-egitimi-6",
-          "value": 0
+          "value": 0,
+          "lesson": {
+            "en": "Use a red lead for the positive supply and a black lead for the negative. With fixed colours you see a wrong connection at once.",
+            "tr": "Artı besleme için kırmızı, eksi için siyah kablo kullan. Renkler sabit olunca yanlış bağlantıyı hemen fark edersin."
+          }
         },
         {
           "kind": "visit",
@@ -2076,7 +2140,11 @@
             "tr": "Güç, gerilim ile akımın çarpımıdır."
           },
           "value": 0,
-          "id": "guc-kaynagi-uygulama-7"
+          "id": "guc-kaynagi-uygulama-7",
+          "lesson": {
+            "en": "Power is voltage times current. The display shows 5.0 V and 0.10 A, so the circuit uses 5.0 x 0.10 = 0.5 W.",
+            "tr": "Güç, gerilim ile akımın çarpımıdır. Gösterge 5,0 V ve 0,10 A gösteriyor. Devre 5,0 x 0,10 = 0,5 W harcıyor."
+          }
         },
         {
           "kind": "device",
@@ -2123,7 +2191,11 @@
             "tr": "C.C. sabit akım demektir."
           },
           "value": 0,
-          "id": "guc-kaynagi-uygulama-9"
+          "id": "guc-kaynagi-uygulama-9",
+          "lesson": {
+            "en": "The C.C. light is on because the current has hit the limit. C.C. means constant current: the supply lowered the voltage to 2.5 V to hold the current at 0.05 A. Nothing is broken.",
+            "tr": "C.C. ışığı yandı, çünkü akım sınıra dayandı. C.C. sabit akım demektir. Kaynak, akımı 0,05 A değerinde tutmak için gerilimi 2,5 V değerine düşürdü. Cihaz bozulmadı."
+          }
         }
       ]
     },
@@ -2234,7 +2306,11 @@
             "tr": "Periyot 4 x 250 µs = 1 ms eder."
           },
           "value": 0,
-          "id": "osiloskop-uygulama-6"
+          "id": "osiloskop-uygulama-6",
+          "lesson": {
+            "en": "Count the divisions of one period and multiply. Here 4 divisions x 250 µs = 1 ms, so the frequency is 1 / 1 ms = 1 kHz. That matches the test signal of the instrument.",
+            "tr": "Bir periyodun bölmelerini say ve ölçekle çarp. Burada 4 bölme x 250 µs = 1 ms, yani frekans 1 / 1 ms = 1 kHz olur. Bu, cihazın kendi test sinyaliyle aynıdır."
+          }
         },
         {
           "kind": "device",

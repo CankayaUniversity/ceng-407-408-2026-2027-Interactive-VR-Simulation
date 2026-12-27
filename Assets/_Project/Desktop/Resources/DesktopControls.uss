@@ -688,3 +688,12 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-window-minimise { min-width: 28px; padding: 0 6px; font-size: 15px; }
 .piko-scene-window .piko-scene-ask, .equipment-practice-active .piko-scene-window .piko-scene-ask { position: relative; right: auto; bottom: auto; width: auto; flex-shrink: 0; border-width: 0; background-color: transparent; }
 .piko-scene-window .piko-scene-chat, .equipment-practice-active .piko-scene-window .piko-scene-chat { position: relative; right: auto; bottom: auto; width: auto; border-radius: 0; border-width: 1px 0 1px 0; background-color: transparent; }
+
+/* Practice teaches: the device's lesson, the explanations and the reason for a step. */
+.lesson-text { margin-top: 8px; font-size: 14px; color: var(--on-panel); white-space: normal; }
+.lesson-note { margin-top: 8px; padding-left: 8px; border-left-width: 2px; border-left-color: var(--accent); font-size: 13px; color: var(--on-panel); white-space: normal; }
+.practice-tasks .practice-lesson-title { font-size: 11px; -unity-font-style: bold; color: rgb(126, 214, 223); margin-top: 6px; }
+.practice-tasks .practice-lesson-text { font-size: 13px; margin: 1px 0 4px 0; }
+.practice-tasks .practice-task-note { font-size: 12px; margin: 2px 0 4px 6px; padding-left: 8px; border-left-width: 2px; border-left-color: rgb(126, 214, 223); }
+.practice-reading .practice-reading-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; margin-bottom: 10px; }
+.practice-reading Button { align-self: flex-start; }

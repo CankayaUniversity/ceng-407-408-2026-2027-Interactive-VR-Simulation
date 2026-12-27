@@ -124,11 +124,40 @@ namespace WorkplaceStudio.Tests
         {
             var (runner, _) = Open(BedTraining("Use the handset."));
             runner.Start("sit-up", TrainingMode.Training);
-            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q(className: "cockpit-hint"), Is.Not.Null);
+            // Practice introduces the bed first.
+            Assert.That(PracticeLesson.IsAdded(runner.Run.Current), Is.True);
+            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q<Label>(className: "cockpit-progress").text, Is.EqualTo("1/1"));
+            runner.Next();
+            var practice = TrainingCards.Step(runner, PikoLanguage.English, null, () => { });
+            Assert.That(practice.Q(className: "cockpit-hint"), Is.Not.Null);
+            Assert.That(practice.Q(className: "lesson-note"), Is.Not.Null);
             runner.Start("sit-up", TrainingMode.Exam);
             var card = TrainingCards.Step(runner, PikoLanguage.English, null, () => { });
             Assert.That(card.Q(className: "cockpit-hint"), Is.Null, "A hint in the exam.");
+            Assert.That(card.Q(className: "lesson-note"), Is.Null, "A reason in the exam.");
             Assert.That(card.Query<Label>().ToList().Any(l => l.text.StartsWith("Mistakes")), Is.False, "A mistake count in the exam.");
+        }
+
+        // Practice explains the answer; the exam asks the question.
+        [Test] public void QuestionsAreOnlyAskedInTheExam()
+        {
+            var training = BedTraining();
+            training.steps.Insert(0, new TrainingStep
+            {
+                id = "q", kind = StepKinds.Question, exam = true, lesson = new LocalText { en = "Lock the brake first." },
+                question = new StepQuestion
+                {
+                    prompt = new LocalText { en = "What comes first?" },
+                    choices = new List<LocalText> { new LocalText { en = "The brake" }, new LocalText { en = "The curtain" } }
+                }
+            });
+            var (runner, _) = Open(training);
+            List<string> Buttons() => TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Query<Button>().ToList().Select(b => b.text).ToList();
+            runner.Start("sit-up", TrainingMode.Training);
+            Assert.That(Buttons(), Is.EqualTo(new[] { "Next", "Leave training" }));
+            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q<Label>(className: "lesson-text").text, Is.EqualTo("Lock the brake first."));
+            runner.Start("sit-up", TrainingMode.Exam);
+            Assert.That(Buttons(), Is.EqualTo(new[] { "The brake", "The curtain", "Leave exam" }));
         }
 
         [Test] public void ExamEntryHiddenWithoutExamSteps()
@@ -187,10 +216,15 @@ namespace WorkplaceStudio.Tests
             foreach (var dot in ui.Query<Button>(className: "scene-dot").ToList().Where(UiTestHelpers.IsShown))
                 Assert.That(dot.name, Is.EqualTo("dot-" + first), "Only the step's point shows a dot.");
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == first) });
-            yield return Until(() => Runner.CurrentVisit == second, 10f, () => "Reaching the first point did not complete its step.");
+            yield return Until(() => Runner.IsDone(Runner.Training.steps[0]), 10f, () => "Reaching the first point did not complete its step.");
+            Assert.That(PracticeLesson.IsAdded(Runner.Run.Current), Is.True, "Practice does not explain the point.");
+            Press(Visible("Next"));
+            yield return Until(() => Runner.CurrentVisit == second, 5f, () => "The explanation does not lead to the next point.");
             Assert.That(Runner.IsDone(Runner.Training.steps[0]), Is.True);
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == second) });
-            yield return Until(() => Runner.Run.Finished, 10f, () => "Reaching the second point did not finish the tour.");
+            yield return Until(() => PracticeLesson.IsAdded(Runner.Run.Current), 10f, () => "The second point is not explained.");
+            Press(Visible("Next"));
+            yield return Until(() => Runner.Run.Finished, 5f, () => "The last explanation did not finish the tour.");
             Press(Visible("Finish"));
             yield return Until(() => !Runner.Active, 5f);
         }

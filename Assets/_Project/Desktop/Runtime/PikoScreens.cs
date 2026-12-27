@@ -28,7 +28,7 @@ namespace WorkplaceStudio.Desktop
         const string PracticeScreenText =
             "A device training room (practice or exam). There are no side panels: everything is done with the equipment itself, as with a VR headset.\n" +
             "- Task list (see-through card, top right): the task, steps done out of all, and in practice each step with a tick when done. The current step is highlighted.\n" +
-            "- Use the parts of the device by clicking them: keys, the door, a lever, the cuff, a tube. Click the hand-rub stand's dispenser to clean the hands. A question for a step (such as which value is abnormal) appears as a card at the bottom left.\n" +
+            "- Use the parts of the device by clicking them: keys, the door, a lever, the cuff, a tube. Click the hand-rub stand's dispenser to clean the hands. Practice opens with what the device is for, how it works and how to use it ('About this device' shows it again). Where the exam asks a question, practice explains the answer on a card at the bottom left with 'Continue'; in the exam the card there is the question.\n" +
             "- When the task is finished a card in the middle shows the result with 'Practise again', 'Take the exam' (or 'Try again' and 'Practise' after an exam) and 'Back to the scene'.\n" +
             "- '← Back to environment' (top left) leaves the training room.\n" +
             "- In practice Piko (you) flies to the part to use and says each hint; in an exam Piko stays quiet.";
