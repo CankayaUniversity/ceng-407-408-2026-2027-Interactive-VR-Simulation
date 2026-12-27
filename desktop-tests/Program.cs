@@ -925,11 +925,54 @@ static partial class Program
                 new PikoChatMessage { role = "user", text = "Bana quiz yap" }
             };
             var requestJson = PikoGeminiPayload.BuildRequestJson(state, history);
-            Check(requestJson.Contains("system_instruction") && requestJson.Contains("Bana quiz yap") && requestJson.Contains("2048"));
+            Check(requestJson.Contains("system_instruction") && requestJson.Contains("Bana quiz yap") && requestJson.Contains("8192"));
             var parsed = PikoGeminiPayload.ParseResponseText("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Soru 1/3: Patient bed socket ne işe yarar?\"}]}}]}");
             Check(parsed.StartsWith("Soru 1/3:"));
             var cleanGoto = PikoGeminiPayload.ExtractGotoHotspot("Seni hasta yatağı soketine götürüyorum. [GOTO_HOTSPOT:" + hospital.editor.hotspots[0].id + "]", out var gotoId);
             Check(cleanGoto == "Seni hasta yatağı soketine götürüyorum." && state.ResolveHotspotId(gotoId) == hospital.editor.hotspots[0].id);
+        });
+        Test("Piko tells questions from quiz requests and camera commands", () =>
+        {
+            foreach (var quiz in new[] { "Bana quiz yap", "Beni test et", "Bana soru sor", "Bana soru sorar mısın?", "Beni sına", "Sınav yap", "quiz me", "BENİ SINA" })
+                Check(PikoGeminiPayload.IsQuizIntent(quiz));
+            foreach (var question in new[] { "Sana bir soru sorabilir miyim?", "Bir soru soracağım", "Sınav modu nasıl çalışıyor?", "Devreyi nasıl test ederim?" })
+                Check(!PikoGeminiPayload.IsQuizIntent(question));
+            PikoLearningState Room(params string[] titles)
+            {
+                var room = new TrainingProject { id = "room" };
+                foreach (var title in titles) room.editor.hotspots.Add(new Hotspot { id = "p" + room.editor.hotspots.Count, title = title });
+                var learning = new PikoLearningState(); learning.SetProject(room); return learning;
+            }
+            var lab = Room("Osiloskop (Tektronix TDS 210)", "DC güç kaynağı (PS-3005D)", "Akım ve gerilim göstergesi");
+            string Goes(PikoLearningState state, string text) => state.TryMatchNavigationCommand(text, out var spot, out _) ? spot.title : null;
+            Check(Goes(lab, "Beni osiloskopa götür").StartsWith("Osiloskop") && Goes(lab, "Osiloskopa git").StartsWith("Osiloskop") && Goes(lab, "Osiloskopa yaklaş").StartsWith("Osiloskop"));
+            Check(Goes(lab, "Osiloskop yaklaşık kaç volt ölçer?") == null && Goes(lab, "Dijital osiloskop ne işe yarar?") == null);
+            Check(Goes(lab, "Kapıya git ve bekle") == null);
+            var ward = Room("Bed controls", "Patient monitor", "Infusion pump", "Blood pressure monitor");
+            Check(Goes(ward, "Can I read digital values on the patient monitor?") == null);
+            Check(Goes(ward, "Beni infüzyon pompasına götür") == "Infusion pump" && Goes(ward, "Beni yatağa götür") == "Bed controls");
+            Check(Goes(ward, "take me to the patient monitor") == "Patient monitor" && Goes(ward, "Beni tansiyon aletine götür") == "Blood pressure monitor");
+            Check(lab.PointAbout("Osiloskop ne işe yarar?").title.StartsWith("Osiloskop") && lab.PointAbout("Merhaba, nasılsın?") == null && lab.PointAbout("Bu ne?") == null);
+            lab.RecordHotspotVisit("p1");
+            Check(lab.PointAbout("Bu ne?").id == "p1" && lab.PointAbout("Merhaba") == null);
+        });
+        Test("Piko knows the training, the current step and the mistakes, but not a question's answer", () =>
+        {
+            LocalText Words(string text) => new LocalText { en = text, tr = text };
+            var training = new Training { id = "t", title = Words("Ölçme"), ordered = true, steps = new List<TrainingStep>
+            {
+                new TrainingStep { kind = StepKinds.Say, text = Words("Hazırlan") },
+                new TrainingStep { kind = StepKinds.Question, hint = Words("Ekrana bak"), question = new StepQuestion { prompt = Words("Kaç volt?"), choices = new List<LocalText> { Words("beş"), Words("dokuz") }, answer = 1 } }
+            } };
+            var run = new TrainingRun(training, TrainingMode.Training, id => null, null);
+            run.Start(); run.Next(); run.Answer(0);
+            string Text(Training running) => PikoGeminiPayload.DescribeTraining(new[] { training }, running, run, s => s.text?.tr ?? s.question.prompt.tr, "Yanlış cevap", PikoLanguage.Turkish);
+            var now = Text(training);
+            Check(now.Contains("2. [CURRENT STEP] Kaç volt?") && now.Contains("Mistakes so far: 1") && now.Contains("Ekrana bak") && now.Contains("Yanlış cevap"));
+            Check(!now.Contains("dokuz") && now.Contains("do not tell them the answer"));
+            Check(Text(null).Contains("Ölçme") && !Text(null).Contains("CURRENT STEP"));
+            var cut = "{\"candidates\":[{\"finishReason\":\"MAX_TOKENS\",\"content\":{\"parts\":[{\"text\":\"Yarım\"}]}}]}";
+            Check(PikoGeminiPayload.ParseResponseText(cut) == "Yarım …" && PikoGeminiPayload.ParseResponseText(cut.Replace("MAX_TOKENS", "STOP")) == "Yarım");
         });
         Test("scene engine command line quotes paths and finds the engine next to the app", () =>
         {
@@ -979,6 +1022,7 @@ static partial class Program
         TrainingModelTests();
         TrainingMigrationTests();
         TrainingRunTests();
+        PracticeLessonTests(root, nursing);
         SceneScreenCoreTests();
         CockpitCoreTests();
         StepCatalogueTests();

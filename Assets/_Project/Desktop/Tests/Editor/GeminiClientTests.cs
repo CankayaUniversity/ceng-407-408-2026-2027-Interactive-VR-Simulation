@@ -145,6 +145,33 @@ namespace WorkplaceStudio.Tests
             Assert.AreEqual("again", next.Result);
         }
 
+        [UnityTest] public IEnumerator ALimitedCallEndsWithAPlainMessage()
+        {
+            var handler = new StubHandler { Gate = new TaskCompletionSource<bool>() };
+            var client = new GeminiClient(() => new PikoAiConfig { apiKey = TestKey }, () => PikoLanguage.English, null, handler, TimeSpan.FromMilliseconds(200));
+            var task = client.Generate("{}", CancellationToken.None);
+            yield return Finish(task);
+            Assert.IsInstanceOf<TimeoutException>(task.Exception.GetBaseException());
+            Assert.AreEqual(PikoText.Get(PikoLanguage.English, "slow"), GeminiClient.Explain(task.Exception.GetBaseException(), PikoLanguage.English));
+            Assert.IsFalse(client.Busy);
+        }
+
+        [UnityTest] public IEnumerator ProblemsAreExplainedWithoutTechnicalWords()
+        {
+            foreach (var (status, body, expected) in new[] { (429, "Quota exceeded", "quota"), (403, "Forbidden", "badKey"), (400, "API key not valid.", "badKey"),
+                (503, "overloaded", "serverBusy"), (400, "Bad field", "noReply") })
+            {
+                var handler = new StubHandler();
+                for (int i = 0; i < 4; i++) handler.Replies.Enqueue(Reply((HttpStatusCode)status, "{\"error\":{\"message\":\"" + body + "\"}}"));
+                var task = Client(handler).Generate("{}", CancellationToken.None);
+                yield return Finish(task);
+                Assert.AreEqual(PikoText.Get(PikoLanguage.Turkish, expected), GeminiClient.Explain(task.Exception.GetBaseException(), PikoLanguage.Turkish), "HTTP " + status);
+            }
+            var offline = new GeminiClient(() => new PikoAiConfig { apiKey = TestKey }, () => PikoLanguage.English, null, new OfflineHandler()).Generate("{}", CancellationToken.None);
+            yield return Finish(offline);
+            Assert.AreEqual(PikoText.Get(PikoLanguage.English, "offline"), GeminiClient.Explain(offline.Exception.InnerException, PikoLanguage.English));
+        }
+
         [UnityTest] public IEnumerator ErrorsNeverCarryTheKey()
         {
             var handler = new StubHandler();

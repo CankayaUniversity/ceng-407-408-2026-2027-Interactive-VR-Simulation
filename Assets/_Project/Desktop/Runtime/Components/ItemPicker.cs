@@ -329,7 +329,7 @@ namespace WorkplaceStudio.Desktop
             list.Add(sayKindRow);
 
             questionKindRow = StepKindRow("picker-step-question", PickerIconKind.Question, "Ask a question",
-                "Two to four choices, one right answer.", () => ChooseSimpleStep(StepKinds.Question));
+                "Asked in the exam. Practice explains the answer.", () => ChooseSimpleStep(StepKinds.Question));
             list.Add(questionKindRow);
 
             contentHost.Add(list);

@@ -68,6 +68,8 @@ namespace WorkplaceStudio.Desktop
             if (context == null) throw new InvalidOperationException("The runner is not attached to a scene.");
             var training = Find(trainingId) ?? throw new ArgumentException("No training " + trainingId + " in this scene.", nameof(trainingId));
             if (mode == TrainingMode.Exam && !TrainingRun.HasExamSteps(training)) throw new InvalidOperationException("This training has no exam steps.");
+            // Practice teaches instead of asking; the exam runs the training as it is saved.
+            if (mode == TrainingMode.Training) training = PracticeLesson.For(training, context.Project, KindOf);
             var room = context.Scene?.Equipment?.Session;
             var run = new TrainingRun(training, mode, KindOf, context.Rules);
             Release();
@@ -125,6 +127,15 @@ namespace WorkplaceStudio.Desktop
             return ActionTitle(step, language);
         }
 
+        // What an explanation practice added is about: the point's or the device's title; null for every other step.
+        public string Heading(TrainingStep step) => !PracticeLesson.IsAdded(step) ? null
+            : context?.Project?.editor?.hotspots?.FirstOrDefault(s => s?.id == step.target)?.title
+              ?? context?.Project?.equipment?.FirstOrDefault(d => d?.id == step.target)?.title;
+
+        // Why a device step is done, for practice; null in an exam and without a note.
+        public string Note(TrainingStep step, PikoLanguage language) =>
+            Mode == TrainingMode.Training && step?.kind == StepKinds.Device ? DeviceLessons.Note(step.action)?.In(language) : null;
+
         // The device action's catalogue title with its value ("Set the backrest · 30"), else the action's name.
         public string ActionTitle(TrainingStep step, PikoLanguage language)
         {
@@ -148,6 +159,8 @@ namespace WorkplaceStudio.Desktop
         {
             // A reset is the runner's or the scene's own (Start, a cold start), never the trainee's action.
             if (Run == null || e.Action == EquipmentAction.Reset) return;
+            // Using a device of the training passes over an explanation that is still open.
+            if (Uses(e.EquipmentId)) while (PracticeLesson.IsAdded(Run.Current)) Run.Next();
             var kind = KindOf(e.EquipmentId);
             var current = Run.Current;
             var reached = new[] { current }.Concat(Training.steps)
@@ -168,6 +181,7 @@ namespace WorkplaceStudio.Desktop
         void OnRejected(EquipmentRejection rejection)
         {
             if (Run == null) return;
+            if (Uses(rejection.EquipmentId)) while (PracticeLesson.IsAdded(Run.Current)) Run.Next();
             lastAction = rejection.Action.ToString();
             Run.Refused(rejection.EquipmentId, lastAction);
         }

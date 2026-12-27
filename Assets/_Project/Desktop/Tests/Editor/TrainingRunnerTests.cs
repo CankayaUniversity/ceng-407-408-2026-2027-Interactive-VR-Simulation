@@ -124,11 +124,40 @@ namespace WorkplaceStudio.Tests
         {
             var (runner, _) = Open(BedTraining("Use the handset."));
             runner.Start("sit-up", TrainingMode.Training);
-            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q(className: "cockpit-hint"), Is.Not.Null);
+            // Practice introduces the bed first.
+            Assert.That(PracticeLesson.IsAdded(runner.Run.Current), Is.True);
+            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q<Label>(className: "cockpit-progress").text, Is.EqualTo("1/1"));
+            runner.Next();
+            var practice = TrainingCards.Step(runner, PikoLanguage.English, null, () => { });
+            Assert.That(practice.Q(className: "cockpit-hint"), Is.Not.Null);
+            Assert.That(practice.Q(className: "lesson-note"), Is.Not.Null);
             runner.Start("sit-up", TrainingMode.Exam);
             var card = TrainingCards.Step(runner, PikoLanguage.English, null, () => { });
             Assert.That(card.Q(className: "cockpit-hint"), Is.Null, "A hint in the exam.");
+            Assert.That(card.Q(className: "lesson-note"), Is.Null, "A reason in the exam.");
             Assert.That(card.Query<Label>().ToList().Any(l => l.text.StartsWith("Mistakes")), Is.False, "A mistake count in the exam.");
+        }
+
+        // Practice explains the answer; the exam asks the question.
+        [Test] public void QuestionsAreOnlyAskedInTheExam()
+        {
+            var training = BedTraining();
+            training.steps.Insert(0, new TrainingStep
+            {
+                id = "q", kind = StepKinds.Question, exam = true, lesson = new LocalText { en = "Lock the brake first." },
+                question = new StepQuestion
+                {
+                    prompt = new LocalText { en = "What comes first?" },
+                    choices = new List<LocalText> { new LocalText { en = "The brake" }, new LocalText { en = "The curtain" } }
+                }
+            });
+            var (runner, _) = Open(training);
+            List<string> Buttons() => TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Query<Button>().ToList().Select(b => b.text).ToList();
+            runner.Start("sit-up", TrainingMode.Training);
+            Assert.That(Buttons(), Is.EqualTo(new[] { "Next", "Leave training" }));
+            Assert.That(TrainingCards.Step(runner, PikoLanguage.English, null, () => { }).Q<Label>(className: "lesson-text").text, Is.EqualTo("Lock the brake first."));
+            runner.Start("sit-up", TrainingMode.Exam);
+            Assert.That(Buttons(), Is.EqualTo(new[] { "The brake", "The curtain", "Leave exam" }));
         }
 
         [Test] public void ExamEntryHiddenWithoutExamSteps()
@@ -173,12 +202,15 @@ namespace WorkplaceStudio.Tests
             });
             Press(ui.Q<Button>("hap-training"));
             yield return null;
-            yield return ChooseMenuRow("Point tour");
-            Press(Visible("Start training"));
+            yield return Settle();
+            Press(ui.Q<Button>("scene-activity-training-tour-practice"));
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(first));
             var goToPoint = typeof(DesktopBootstrap).GetMethod("GoToPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             var spots = ((DesktopBootstrap)host).Project.editor.hotspots;
+            // The step first brings its own point into view.
+            yield return Settle(.3f);
+            yield return Until(() => !host.Navigation.Moving, 10f, () => "The step's view does not settle.");
             var eye = host.Navigation.View.transform.position;
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == other) });
             yield return Settle(.3f);
@@ -187,10 +219,15 @@ namespace WorkplaceStudio.Tests
             foreach (var dot in ui.Query<Button>(className: "scene-dot").ToList().Where(UiTestHelpers.IsShown))
                 Assert.That(dot.name, Is.EqualTo("dot-" + first), "Only the step's point shows a dot.");
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == first) });
-            yield return Until(() => Runner.CurrentVisit == second, 10f, () => "Reaching the first point did not complete its step.");
+            yield return Until(() => Runner.IsDone(Runner.Training.steps[0]), 10f, () => "Reaching the first point did not complete its step.");
+            Assert.That(PracticeLesson.IsAdded(Runner.Run.Current), Is.True, "Practice does not explain the point.");
+            Press(Visible("Next"));
+            yield return Until(() => Runner.CurrentVisit == second, 5f, () => "The explanation does not lead to the next point.");
             Assert.That(Runner.IsDone(Runner.Training.steps[0]), Is.True);
             goToPoint.Invoke(host, new object[] { spots.First(h => h.id == second) });
-            yield return Until(() => Runner.Run.Finished, 10f, () => "Reaching the second point did not finish the tour.");
+            yield return Until(() => PracticeLesson.IsAdded(Runner.Run.Current), 10f, () => "The second point is not explained.");
+            Press(Visible("Next"));
+            yield return Until(() => Runner.Run.Finished, 5f, () => "The last explanation did not finish the tour.");
             Press(Visible("Finish"));
             yield return Until(() => !Runner.Active, 5f);
         }
@@ -277,7 +314,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(saved.equipment.Any(e => e.id == bedId), Is.False, "The save did not go through.");
         }
 
-        // A scene without trainings offers a tour of its points. Its card closes, and the Training entry brings it back.
+        // A scene without trainings offers a tour of its points. The Training list starts it.
         [UnityTest] public IEnumerator ASceneWithoutTrainingsOffersATour()
         {
             yield return new EnterPlayMode();
@@ -291,19 +328,10 @@ namespace WorkplaceStudio.Tests
             VisualElement Card() => ui.Q(className: "cockpit-start");
             Assert.That(Card(), Is.Null, "Device practice rooms wait for the learner to choose a lesson.");
             Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f, () => "The Training entry does not bring the card back.");
-            Assert.That(HasText(Card(), "Tour of the scene") && HasText(Card(), project.editor.hotspots.Count + " steps"), Is.True);
-            Assert.That(Visible("Take exam"), Is.Null, "A tour has no exam.");
-            Press(Visible("Close"));
             yield return Settle();
-            Assert.That(Card(), Is.Null, "The card does not close.");
-            Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Tour of the scene");
-            yield return Until(() => UiTestHelpers.IsShown(Card()), 5f);
-            Press(Visible("Start training"));
+            var tour = ui.Query(className: "scene-activity").ToList().Single(row => row.Q<Label>(className: "scene-activity-title")?.text == "Tour of the scene");
+            Assert.That(tour.Query<Button>().ToList().Select(b => b.text), Is.EqualTo(new[] { "Practice" }), "A tour has no exam.");
+            Press(tour.Q<Button>());
             yield return Until(() => Runner.Active, 5f, () => "The tour did not start.");
             Assert.That(Runner.CurrentVisit, Is.EqualTo(PointOrder.For(project.editor)[0].id));
             Assert.That(project.trainings, Is.Empty, "The tour was written into the project.");

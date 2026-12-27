@@ -9,7 +9,7 @@ namespace WorkplaceStudio.Desktop
     // The nursing skills room: patient devices, hand hygiene, the sunny window.
     public sealed class NursingPack : IContentPack
     {
-        public const float WalkSpeed = 1.5f;
+        public const float WalkSpeed = DesktopNavigation.DefaultWalkSpeed;
         const string RoomNode = "NR_Bed";
         // The room the catalogue ships; the device library takes its bed, monitor, pump and nurse call from its model.
         const string ShippedRoom = "nursing-skills-room";

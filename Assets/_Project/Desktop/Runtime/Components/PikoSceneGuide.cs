@@ -24,10 +24,18 @@ namespace WorkplaceStudio.Desktop
         GameObject body;
         PikoCompanion companion;
         PikoPracticeVoice voice;
-        VisualElement stage, sceneTitle, bubble, ask, arrow, chat;
+        VisualElement stage, sceneTitle, bubble, ask, arrow, chat, window, windowBar;
         Label bubbleTitle, bubbleText, arrowLabel, chatTitle, chatEmpty;
         TextField askField;
-        Button askSend, chatToggle, chatClose, micToggle, roomIntro, dismissHint;
+        Button askSend, chatToggle, callToggle, minimise, micToggle, roomIntro, dismissHint;
+        // The window's place (its distance from the stage's right and bottom edges once it was dragged), whether it is
+        // minimised and whether Piko was sent away: the same in every scene until the program closes.
+        static Vector2? windowPlace;
+        static bool minimised, sentAway;
+        Vector2? appliedPlace;
+        Vector2 dragFrom;
+        int dragPointer = -1;
+        Rect bodyOnStage;
         string guidance;
         bool readingPoint;
         public bool Speaking => voice?.Busy == true;
@@ -66,6 +74,7 @@ namespace WorkplaceStudio.Desktop
             body = new GameObject("Piko in the scene");
             companion = body.AddComponent<PikoCompanion>();
             companion.Initialize(context.Navigation.View, context.Scene.Bounds);
+            if (sentAway) companion.SetAway(true);
             var voiceObject = new GameObject("Piko scene voice"); voiceObject.transform.SetParent(body.transform, false);
             voice = voiceObject.AddComponent<PikoPracticeVoice>();
             if (portrait != null)
@@ -86,8 +95,9 @@ namespace WorkplaceStudio.Desktop
             SetMic(false);
             StopNarration();
             ticker?.Pause(); ticker = null;
-            bubble?.RemoveFromHierarchy(); ask?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy(); chat?.RemoveFromHierarchy();
-            bubble = ask = arrow = chat = null; chatList = null; pendingAnswer = null;
+            stage?.UnregisterCallback<PointerDownEvent>(OnStagePress, TrickleDown.TrickleDown);
+            bubble?.RemoveFromHierarchy(); window?.RemoveFromHierarchy(); arrow?.RemoveFromHierarchy();
+            bubble = ask = arrow = chat = window = windowBar = null; dragPointer = -1; bodyOnStage = default; appliedPlace = null; chatList = null; pendingAnswer = null;
             if (body != null) UnityEngine.Object.Destroy(body);
             body = null; companion = null; voice = null; context = null; shown = false; applied = null;
         }
@@ -130,8 +140,7 @@ namespace WorkplaceStudio.Desktop
             if (body != null && body.activeSelf != on) body.SetActive(on);
             if (applied == on) return;
             applied = on;
-            if (ask != null) ask.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            ShowChat(on && chatOpen && !Exam);
+            ShowWindow(on);
             if (!on) { StopNarration(); if (arrow != null) arrow.style.display = DisplayStyle.None; }
             portrait?.SetInScene(on);
             if (askField != null) askField.textEdition.placeholder = T("sceneAsk");
@@ -143,10 +152,15 @@ namespace WorkplaceStudio.Desktop
             companion.Dress(portrait.CreateSceneModel(body.transform));
         }
 
-        public void StopPoint()
+        // Another point is opened, or the card is closed; `keep` is the point that may go on being read.
+        public void StopPoint(string keep = null)
         {
-            if (readingPoint) StopNarration();
+            if (readingPoint && (keep == null || keep != readingId)) StopNarration();
         }
+
+        // From Listen until it is stopped: the point's card stays open, wherever the user looks.
+        public bool ReadingPoint => readingPoint;
+        string readingId;
 
         void StopNarration()
         {
@@ -160,7 +174,7 @@ namespace WorkplaceStudio.Desktop
         {
             if (Speaking) { StopNarration(); return; }
             if (spot == null || companion == null || !shown || suppressed() || Exam || waitingAnswer) return;
-            readingPoint = true;
+            readingPoint = true; readingId = spot.id;
             var position = pointPosition(spot);
             companion.Visit(position, position);
             companion.Play(PikoCompanion.Pose.Point);
@@ -269,6 +283,7 @@ namespace WorkplaceStudio.Desktop
             guidance = null;
             if (companion == null) return;
             companion.Reserved = runner.Mode == TrainingMode.Exam;
+            companion.SetPinned(false);
             if (companion.Reserved) { companion.Follow(); HideBubble(); voice?.SetHint(null); return; }
             run = started;
             run.StepStarted += GoToStep;
@@ -354,7 +369,7 @@ namespace WorkplaceStudio.Desktop
         {
             stage = stageOf?.Invoke();
             if (stage == null) return;
-            sceneTitle = stage.Q(className: "scene-screen-title");
+            sceneTitle = stage.Q(className: "scene-pill--home");
             bubble = new VisualElement { pickingMode = PickingMode.Ignore }; bubble.AddToClassList("piko-scene-bubble");
             bubbleTitle = new Label { pickingMode = PickingMode.Ignore }; bubbleTitle.AddToClassList("piko-scene-bubble-title");
             bubbleText = new Label { pickingMode = PickingMode.Ignore }; bubbleText.AddToClassList("piko-scene-bubble-text");
@@ -372,8 +387,13 @@ namespace WorkplaceStudio.Desktop
             arrow.Add(arrowLabel); arrow.style.display = DisplayStyle.None;
             stage.Add(arrow);
 
+            // One window for everything of Piko's: its bar (drag it, call Piko, minimise), the written chat and the ask bar.
+            window = new VisualElement { name = "piko-scene-window" }; window.AddToClassList("piko-scene-window");
+            window.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
+            BuildWindowBar();
+            stage.RegisterCallback<PointerDownEvent>(OnStagePress, TrickleDown.TrickleDown);
+
             ask = new VisualElement(); ask.AddToClassList("piko-scene-ask");
-            ask.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
             askField = new TextField { maxLength = 500 }; askField.AddToClassList("piko-scene-ask-field");
             askField.tooltip = T("sceneAskTip");
             askField.RegisterCallback<FocusInEvent>(_ => context?.Navigation?.ReleasePointer());
@@ -398,25 +418,163 @@ namespace WorkplaceStudio.Desktop
             }
             micToggle.Add(micIcon);
             ask.Add(chatToggle); ask.Add(micToggle); ask.Add(askField); ask.Add(askSend);
-            stage.Add(ask);
 
             // The written chat above the ask bar: every question, answer and point Piko read stays here until closed.
             chat = new VisualElement(); chat.AddToClassList("piko-scene-chat");
-            chat.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
             chat.RegisterCallback<WheelEvent>(evt => evt.StopPropagation());
-            var header = new VisualElement(); header.AddToClassList("piko-scene-chat-header");
-            chatTitle = new Label(T("sceneChatTitle")); chatTitle.AddToClassList("piko-scene-chat-title");
-            chatClose = new Button(() => SetChatOpen(false)) { text = "×", tooltip = T("sceneChatClose") }; chatClose.AddToClassList("piko-scene-chat-close");
-            header.Add(chatTitle); header.Add(chatClose);
             chatList = new ScrollView(ScrollViewMode.Vertical); chatList.AddToClassList("piko-scene-chat-list");
             chatEmpty = new Label(T("sceneChatEmpty")); chatEmpty.AddToClassList("piko-scene-chat-empty");
             chatList.Add(chatEmpty);
             roomIntro = new Button(ToggleRoomIntro) { name = "piko-room-intro" };
             roomIntro.AddToClassList("piko-narrate");
-            chat.Add(header); chat.Add(roomIntro); chat.Add(chatList);
+            chat.Add(roomIntro); chat.Add(chatList);
             chat.style.display = DisplayStyle.None;
-            stage.Add(chat);
+            window.Add(chat); window.Add(ask);
+            window.style.display = DisplayStyle.None;
+            stage.Add(window);
             ticker = stage.schedule.Execute(Tick).Every(16);
+        }
+
+        void BuildWindowBar()
+        {
+            windowBar = new VisualElement { name = "piko-window-bar" }; windowBar.AddToClassList("piko-window-bar");
+            chatTitle = new Label { pickingMode = PickingMode.Ignore }; chatTitle.AddToClassList("piko-window-title");
+            callToggle = new Button(() => SetAway(!sentAway)) { name = "piko-window-call" }; callToggle.AddToClassList("piko-window-button");
+            minimise = new Button(() => SetMinimised(!minimised)) { name = "piko-window-minimise" };
+            minimise.AddToClassList("piko-window-button"); minimise.AddToClassList("piko-window-minimise");
+            windowBar.Add(chatTitle); windowBar.Add(callToggle); windowBar.Add(minimise);
+            window.Add(windowBar);
+            SetWindowTexts();
+            windowBar.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                // The bar's own buttons are not a grip.
+                if (evt.button != 0 || evt.target != windowBar) return;
+                var at = stage.WorldToLocal(evt.position);
+                dragFrom = new Vector2(window.layout.xMax, window.layout.yMax) - at;
+                dragPointer = evt.pointerId;
+                windowBar.CapturePointer(evt.pointerId);
+            });
+            windowBar.RegisterCallback<PointerMoveEvent>(evt =>
+            {
+                if (evt.pointerId != dragPointer) return;
+                var corner = stage.WorldToLocal(evt.position) + dragFrom;
+                windowPlace = stage.contentRect.size - corner;
+                PlaceWindow();
+            });
+            windowBar.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                if (evt.pointerId != dragPointer) return;
+                dragPointer = -1;
+                // Where it can be seen, not where the pointer went past the edge.
+                if (windowPlace is Vector2 place) windowPlace = OnStage(place, window.layout.size, stage.contentRect.size);
+                if (windowBar.HasPointerCapture(evt.pointerId)) windowBar.ReleasePointer(evt.pointerId);
+            });
+            windowBar.RegisterCallback<PointerCaptureOutEvent>(_ => dragPointer = -1);
+        }
+
+        void SetWindowTexts()
+        {
+            chatTitle.text = T("sceneChatTitle"); windowBar.tooltip = T("pikoWindowTip");
+            callToggle.text = T(sentAway ? "pikoCall" : "pikoSend"); callToggle.tooltip = T("pikoCallTip");
+            minimise.text = minimised ? "+" : "–"; minimise.tooltip = T(minimised ? "pikoRestore" : "pikoMinimise");
+        }
+
+        // The distances from the right and bottom edges that keep a window of this size inside the stage.
+        public static Vector2 OnStage(Vector2 place, Vector2 size, Vector2 stageSize) => new Vector2(
+            Mathf.Clamp(place.x, 8, Mathf.Max(8, stageSize.x - size.x - 8)),
+            Mathf.Clamp(place.y, 8, Mathf.Max(8, stageSize.y - size.y - 8)));
+
+        // Kept inside the stage when the chat opens or the program's window shrinks. Undragged, the style sheet places it.
+        void PlaceWindow()
+        {
+            var size = stage.contentRect.size;
+            if (size.x <= 0 || size.y <= 0) return;
+            float tallest = Mathf.Round(size.y * (practice ? .38f : .46f));
+            if (chat.style.maxHeight.value.value != tallest) chat.style.maxHeight = tallest;
+            if (!(windowPlace is Vector2 place) || window.layout.width <= 0) return;
+            place = OnStage(ClearOfControls(place, window.layout.size, size), window.layout.size, size);
+            if (appliedPlace == place) return;
+            appliedPlace = place;
+            window.style.right = place.x; window.style.bottom = place.y;
+        }
+
+        // Dropped on the scene's controls, the window stands beside them: they are above it and would cover its own buttons.
+        Vector2 ClearOfControls(Vector2 place, Vector2 size, Vector2 stageSize)
+        {
+            if (practice) return place;
+            var dropped = new Rect(stageSize.x - place.x - size.x, stageSize.y - place.y - size.y, size.x, size.y);
+            foreach (var bar in stage.Query().Where(e => e.ClassListContains("scene-pill") || e.ClassListContains("scene-hap")).Build())
+            {
+                if (bar.resolvedStyle.display == DisplayStyle.None || !(bar.worldBound.width > 0)) continue;
+                var covered = new Rect(stage.WorldToLocal(bar.worldBound.min) - stage.contentRect.min, bar.worldBound.size);
+                if (!covered.Overlaps(dropped)) continue;
+                bool top = covered.center.y < stageSize.y / 2;
+                dropped.y = top ? covered.yMax + 8 : covered.yMin - 8 - size.y;
+                place.y = stageSize.y - dropped.yMax;
+            }
+            return place;
+        }
+
+        void ShowWindow(bool on)
+        {
+            if (window == null) return;
+            window.style.display = on && !Exam ? DisplayStyle.Flex : DisplayStyle.None;
+            window.EnableInClassList("piko-scene-window--min", minimised);
+            ask.style.display = on && !Exam && !minimised ? DisplayStyle.Flex : DisplayStyle.None;
+            ShowChat(on && chatOpen && !Exam && !minimised);
+        }
+
+        void SetMinimised(bool value)
+        {
+            minimised = value;
+            // No microphone is left on behind a closed window.
+            if (value) { SetMic(false); askField?.Blur(); }
+            SetWindowTexts();
+            ShowWindow(shown && !suppressed());
+            if (!value && chatOpen) ScrollChatToEnd();
+        }
+
+        void SetAway(bool value)
+        {
+            sentAway = value;
+            companion?.SetAway(value);
+            SetWindowTexts();
+            if (value) StopNarration(); else ShowBubble(null, T("pikoCalled"));
+        }
+
+        // Pressing Piko holds him where he is; pressing him again lets him go. Not while a device is being worked on: there
+        // he waits by himself, and a press beside him is meant for the device.
+        bool CanPin => companion != null && shown && !companion.Away && !practice && !Exam && runner?.Active != true && !suppressed();
+
+        void OnStagePress(PointerDownEvent evt)
+        {
+            if (evt.button != 0 || evt.target != stage || !CanPin) return;
+            if (!bodyOnStage.Contains(stage.WorldToLocal(evt.position))) return;
+            evt.StopImmediatePropagation();
+            TogglePin();
+        }
+
+        // Walking: a left click now is Piko's, not the thing's behind him.
+        public bool UnderCentreDot => CanPin && bodyOnStage.Contains(stage.contentRect.size / 2) && stage.Q(className: "crosshair-target") == null;
+
+        void TogglePin()
+        {
+            companion.SetPinned(!companion.Pinned);
+            if (!companion.Pinned) { if (!Speaking && !waitingAnswer) HideBubble(); return; }
+            // His last words stay readable; without any he says what the press did.
+            if (bubble.style.display != DisplayStyle.Flex) ShowBubble(null, T("pikoPinned"));
+        }
+
+        // Piko's body on the stage, for a press; empty when he is out of view or behind something.
+        Rect BodyOnStage(Camera camera, Vector2 size)
+        {
+            var centre = camera.WorldToViewportPoint(companion.Position);
+            if (companion.Away || centre.z <= camera.nearClipPlane) return default;
+            var top = camera.WorldToViewportPoint(companion.Position + Vector3.up * .27f);
+            var bottom = camera.WorldToViewportPoint(companion.Position - Vector3.up * .27f);
+            if (Physics.Linecast(camera.transform.position, companion.Position, ~((1 << 31) | (1 << 30)), QueryTriggerInteraction.Ignore)) return default;
+            float height = Mathf.Abs(top.y - bottom.y) * size.y, width = height * .7f;
+            return new Rect(centre.x * size.x - width / 2, (1 - centre.y) * size.y - height / 2, width, height);
         }
 
         void Send()
@@ -486,7 +644,7 @@ namespace WorkplaceStudio.Desktop
             if (!open && !readingPoint && Speaking) StopNarration();
             chatOpen = open;
             PlayerPrefs.SetInt(ChatOpenKey, open ? 1 : 0);
-            ShowChat(open && shown && !suppressed() && !Exam);
+            ShowChat(open && shown && !suppressed() && !Exam && !minimised);
             if (open) ScrollChatToEnd();
         }
 
@@ -551,15 +709,21 @@ namespace WorkplaceStudio.Desktop
                 && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame) && !Exam)
             {
                 context.Navigation.ReleasePointer();
+                if (minimised) SetMinimised(false);
                 askField?.Focus();
             }
             // No help in an exam: the ask bar goes, and comes back when it ends.
-            ask.style.display = Exam ? DisplayStyle.None : DisplayStyle.Flex;
+            window.style.display = Exam ? DisplayStyle.None : DisplayStyle.Flex;
+            ask.style.display = Exam || minimised ? DisplayStyle.None : DisplayStyle.Flex;
             ListenTick();
-            bool chatShown = chatOpen && !Exam;
+            bool chatShown = chatOpen && !Exam && !minimised;
             if ((chat.style.display == DisplayStyle.Flex) != chatShown) ShowChat(chatShown);
+            PlaceWindow();
+            // Walking, the centre dot presses him; an information point under the dot comes first.
+            if (CanPin && context?.Navigation?.Captured == true && Mouse.current?.leftButton.wasPressedThisFrame == true
+                && UnderCentreDot) TogglePin();
             var chatWord = T("sceneChat");
-            if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); micToggle.tooltip = T("sceneMicTip"); chatTitle.text = T("sceneChatTitle"); chatClose.tooltip = T("sceneChatClose"); chatEmpty.text = T("sceneChatEmpty"); }
+            if (chatToggle.text != chatWord) { chatToggle.text = chatWord; chatToggle.tooltip = T("sceneChatTip"); micToggle.tooltip = T("sceneMicTip"); chatEmpty.text = T("sceneChatEmpty"); SetWindowTexts(); }
             var introLabel = T(Speaking ? "stop" : string.IsNullOrWhiteSpace(guidance) ? "listenRoom" : "listenHint");
             if (roomIntro.text != introLabel) roomIntro.text = introLabel;
             if (roomIntro.enabledSelf == waitingAnswer) roomIntro.SetEnabled(!waitingAnswer);
@@ -569,24 +733,13 @@ namespace WorkplaceStudio.Desktop
             if (talking) { companion.Play(PikoCompanion.Pose.Talk); bubbleUntil = Mathf.Max(bubbleUntil, Time.unscaledTime + LingerSeconds); }
             else if (wasTalking) companion.Play(PikoCompanion.Pose.Idle);
             wasTalking = talking;
-            if (bubble.style.display == DisplayStyle.Flex && !waitingAnswer && Time.unscaledTime > bubbleUntil) HideBubble();
+            if (bubble.style.display == DisplayStyle.Flex && !waitingAnswer && Time.unscaledTime > bubbleUntil
+                && !(companion.Pinned && bodyOnStage.width > 0)) HideBubble();
             Place();
         }
 
-        // The ask bar and the open chat, in stage coordinates: the bubble keeps clear of them.
-        Rect KeepOut()
-        {
-            Rect area = default; bool any = false;
-            foreach (var part in new[] { ask, chat })
-            {
-                if (part == null || part.resolvedStyle.display == DisplayStyle.None) continue;
-                var box = part.layout;
-                if (box.width <= 0 || box.height <= 0) continue;
-                area = any ? Rect.MinMaxRect(Mathf.Min(area.xMin, box.xMin), Mathf.Min(area.yMin, box.yMin), Mathf.Max(area.xMax, box.xMax), Mathf.Max(area.yMax, box.yMax)) : box;
-                any = true;
-            }
-            return area;
-        }
+        // Piko's window in stage coordinates: the bubble keeps clear of it.
+        Rect KeepOut() => window == null || window.resolvedStyle.display == DisplayStyle.None || !(window.layout.height > 0) ? default : window.layout;
 
         // The bubble over Piko's head when he is in view; else docked above the ask bar with an arrow at the edge
         // pointing to where Piko is.
@@ -596,13 +749,16 @@ namespace WorkplaceStudio.Desktop
             var size = stage.contentRect.size;
             if (size.x <= 0 || size.y <= 0 || stage.panel == null) return;
             var viewport = camera.WorldToViewportPoint(companion.Head);
-            bool inView = viewport.z > camera.nearClipPlane && viewport.x > .02f && viewport.x < .98f && viewport.y > .02f && viewport.y < .98f;
+            bodyOnStage = BodyOnStage(camera, size);
+            bool inView = !companion.Away && viewport.z > camera.nearClipPlane && viewport.x > .02f && viewport.x < .98f && viewport.y > .02f && viewport.y < .98f;
             // The scene fills the stage. Use the same projection as the point markers, including in editor panels.
             var local = new Vector2(viewport.x * size.x, (1 - viewport.y) * size.y);
             bool bubbleOn = bubble.style.display == DisplayStyle.Flex;
             if (bubbleOn)
             {
-                float width = Mathf.Min(BubbleWidth, size.x - 24);
+                // A long text gets a wider bubble, so it stays within the height of the scene.
+                int letters = bubbleText.text?.Length ?? 0;
+                float width = Mathf.Min(letters > 700 ? 620f : letters > 350 ? 480f : BubbleWidth, size.x - 24);
                 bubble.style.width = width;
                 float height = bubble.resolvedStyle.height > 0 ? bubble.resolvedStyle.height : 80;
                 Vector2 at = inView
@@ -610,14 +766,20 @@ namespace WorkplaceStudio.Desktop
                     : new Vector2(size.x - width - 16, size.y - height - 84);
                 // Docked: above the chat or the ask bar, whichever is higher.
                 var keepOut = KeepOut();
-                if (!inView && keepOut.height > 0) at.y = keepOut.yMin - height - 10;
+                if (!inView && keepOut.height > 0)
+                    at = new Vector2(keepOut.xMax - width, keepOut.yMin - height - 10 >= 8 ? keepOut.yMin - height - 10 : keepOut.yMax + 10);
                 float left = Mathf.Clamp(at.x, 8, Mathf.Max(8, size.x - width - 8));
                 float top = Mathf.Clamp(at.y, 8, Mathf.Max(8, size.y - height - 8));
                 // Over Piko: never over the ask bar or the chat; it moves to their left.
                 if (inView && keepOut.Overlaps(new Rect(left, top, width, height)))
-                    left = Mathf.Max(8, keepOut.xMin - width - 12);
-                // The scene name fades in the top left when a room opens.
-                if (sceneTitle != null && sceneTitle.resolvedStyle.opacity > 0 &&
+                    left = keepOut.xMin - width - 12 >= 8 ? keepOut.xMin - width - 12 : Mathf.Min(keepOut.xMax + 12, size.x - width - 8);
+                // Never over a lesson's card at the right: it moves to the card's left.
+                var card = stage.Q(className: "cockpit-card");
+                if (card != null && card.resolvedStyle.display != DisplayStyle.None && card.layout.width > 0
+                    && card.layout.Overlaps(new Rect(left, top, width, height)) && card.layout.xMin - width - 12 >= 8)
+                    left = card.layout.xMin - width - 12;
+                // The scene's name stands in the top left.
+                if (sceneTitle != null && sceneTitle.resolvedStyle.display != DisplayStyle.None &&
                     sceneTitle.layout.Overlaps(new Rect(left, top, width, height)))
                 {
                     var title = sceneTitle.layout;
@@ -633,7 +795,7 @@ namespace WorkplaceStudio.Desktop
                 bubble.style.visibility = !inView && chatShown ? Visibility.Hidden : Visibility.Visible;
                 bubble.EnableInClassList("piko-scene-bubble--docked", !inView);
             }
-            bool showArrow = !inView && (bubbleOn || !companion.Following);
+            bool showArrow = !inView && !companion.Away && (bubbleOn || !companion.Following);
             arrow.style.display = showArrow ? DisplayStyle.Flex : DisplayStyle.None;
             if (!showArrow) return;
             // Direction to Piko on the screen, also when he is behind the learner.

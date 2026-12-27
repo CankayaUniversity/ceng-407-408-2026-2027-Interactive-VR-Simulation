@@ -48,6 +48,8 @@ namespace WorkplaceStudio.Core
             : CurrentType.Question(last, CurrentStepData.value, done);
         public override string Question => Asked?.Prompt;
         public override IReadOnlyList<PracticeChoice> Choices => Asked?.Choices ?? base.Choices;
+        protected override string CorrectChoice => Asked?.Correct;
+        protected override PracticeTaskStep StepAt(int index) => index >= 0 && index < task.Length ? task[index] : null;
 
         protected override bool AnswerChoice(string choice, EquipmentState state)
         {

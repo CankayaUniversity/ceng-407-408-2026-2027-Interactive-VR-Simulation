@@ -53,20 +53,6 @@ namespace WorkplaceStudio.Desktop
             return steps == 0 ? "" : "\n" + steps + " training step" + (steps == 1 ? "" : "s") + " that use" + (steps == 1 ? "s" : "") + " it will be removed.";
         }
 
-        // The scene's trainings; choosing one shows its start card (in Preview) and closes the picker.
-        void ShowTrainingPicker()
-        {
-            if (project == null || busy || Running || itemPicker == null || !HasTrainings) return;
-            CloseDrawer(); CloseClusterList();
-            navigation.ReleasePointer();
-            itemPicker.Open(workspaceBody, "Trainings", new[] { PickerSection.Trainings }, choice =>
-            {
-                OfferTraining(choice.TrainingId);
-                itemPicker?.Close();
-            });
-            shell?.PushEscape(EscapePicker);
-        }
-
         void OfferTraining(string id)
         {
             if (editing) SetMode(false);
@@ -82,7 +68,7 @@ namespace WorkplaceStudio.Desktop
             // offers a training only when one is chosen from Trainings; the others (the cockpit) offer theirs on entry.
             bool chosenOnly = separateModes || HasDevicePractices;
             if (chosenOnly && offeredTraining == null) offered = null;
-            bool offer = CanRun(offered) && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
+            bool offer = CanRun(offered) && !TrainingPanelOpen && !startCardClosed && !Running && project != null && PreviewLayout && !busy && forge == null;
             if (!offer) { trainingStartCard?.RemoveFromHierarchy(); trainingStartCard = null; startCardFor = null; }
             else if (trainingStartCard == null || startCardFor != offered.id || startCardLanguage != TrainingLanguage)
             {
@@ -92,6 +78,7 @@ namespace WorkplaceStudio.Desktop
                 trainingStartCard = TrainingCards.Start(offered, startCardLanguage, mode => BeginTraining(id, mode),
                     () => { startCardClosed = true; offeredTraining = null; UpdateTrainingCards(); });
                 stage.Add(trainingStartCard);
+                Movable(trainingStartCard, "training-card");
             }
             UpdateCockpitLesson();
             UpdateResultCrosshair();
@@ -198,7 +185,9 @@ namespace WorkplaceStudio.Desktop
                 dim.schedule.Execute(() => dim.AddToClassList("cockpit-dim--shown"));
                 trainingResultCard = TrainingCards.Result(trainingRunner, language, AgainTraining, StopTraining);
                 AddCockpitTime(trainingResultCard);
+                WindowBody.Wrap(trainingResultCard, 1, 1);
                 stage.Add(trainingResultCard);
+                Movable(trainingResultCard, "training-result");
                 return;
             }
             if (trainingResultCard != null || cockpitFlightCard != null) RemoveTrainingCards();
@@ -206,6 +195,7 @@ namespace WorkplaceStudio.Desktop
             AddCockpitReadout(card);
             if (trainingStepCard?.parent == stage) { stage.Insert(stage.IndexOf(trainingStepCard), card); trainingStepCard.RemoveFromHierarchy(); }
             else stage.Add(card);
+            Movable(card, "training-card");
             trainingStepCard = card;
         }
 

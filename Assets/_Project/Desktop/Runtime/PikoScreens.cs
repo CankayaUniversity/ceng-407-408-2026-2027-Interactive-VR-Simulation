@@ -1,3 +1,6 @@
+using System.Linq;
+using WorkplaceStudio.Core;
+
 namespace WorkplaceStudio.Desktop
 {
     // What each screen shows and what its controls do, in plain words, for Piko: asked about a button ("what does
@@ -25,7 +28,7 @@ namespace WorkplaceStudio.Desktop
         const string PracticeScreenText =
             "A device training room (practice or exam). There are no side panels: everything is done with the equipment itself, as with a VR headset.\n" +
             "- Task list (see-through card, top right): the task, steps done out of all, and in practice each step with a tick when done. The current step is highlighted.\n" +
-            "- Use the parts of the device by clicking them: keys, the door, a lever, the cuff, a tube. Click the hand-rub stand's dispenser to clean the hands. A question for a step (such as which value is abnormal) appears as a card at the bottom left.\n" +
+            "- Use the parts of the device by clicking them: keys, the door, a lever, the cuff, a tube. Click the hand-rub stand's dispenser to clean the hands. Practice opens with what the device is for, how it works and how to use it ('About this device' shows it again). Where the exam asks a question, practice explains the answer on a card at the bottom left with 'Continue'; in the exam the card there is the question.\n" +
             "- When the task is finished a card in the middle shows the result with 'Practise again', 'Take the exam' (or 'Try again' and 'Practise' after an exam) and 'Back to the scene'.\n" +
             "- '← Back to environment' (top left) leaves the training room.\n" +
             "- In practice Piko (you) flies to the part to use and says each hint; in an exam Piko stays quiet.";
@@ -35,9 +38,13 @@ namespace WorkplaceStudio.Desktop
             if (equipmentPractice != null)
                 return PracticeScreenText + "\nNow: " + (practiceExam ? "exam" : "practice") + " · " + practiceGuide?.Title
                     + (practiceGuide != null && !practiceGuide.Completed && practiceGuide.CurrentStep < practiceGuide.Steps.Count && !practiceExam
-                        ? " · current step: " + practiceGuide.Steps[practiceGuide.CurrentStep] : "");
+                        ? " · current step: " + practiceGuide.Steps[practiceGuide.CurrentStep] : "")
+                    + (practiceGuide != null && !practiceExam ? " · mistakes so far: " + practiceGuide.Mistakes
+                        + (string.IsNullOrWhiteSpace(practiceGuide.Feedback) ? "" : " · last message: " + practiceGuide.Feedback) : "");
             if (project != null && workspace != null && workspace.resolvedStyle.display != UnityEngine.UIElements.DisplayStyle.None)
-                return SceneScreenText;
+                return SceneScreenText + "\n" + PikoGeminiPayload.DescribeTraining(trainingRunner?.Trainings.Where(CanRun),
+                    Running && !RunningExam ? trainingRunner.Training : null, trainingRunner?.Run, step => trainingRunner.Describe(step, TrainingLanguage),
+                    Running && !RunningExam && trainingRunner.LastMistake.HasValue ? TrainingCards.MistakeText(TrainingLanguage, false, trainingRunner.LastMistake.Value.Code) : null, TrainingLanguage);
             return HomeScreenText;
         }
     }

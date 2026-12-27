@@ -39,12 +39,14 @@ namespace WorkplaceStudio.Core
         public string id, kind, target, action;
         public int value;
         public LocalText text, hint;
+        // What practice says at this step instead of its text or its question (PracticeLesson). The exam never shows it.
+        public LocalText lesson;
         public bool exam;
         public StepQuestion question;
         public TrainingStep Copy() => new TrainingStep
         {
             id = id, kind = kind, target = target, action = action, value = value, exam = exam,
-            text = text?.Copy(), hint = hint?.Copy(), question = question?.Copy()
+            text = text?.Copy(), hint = hint?.Copy(), lesson = lesson?.Copy(), question = question?.Copy()
         };
     }
 

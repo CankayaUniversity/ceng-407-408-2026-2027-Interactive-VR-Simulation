@@ -64,7 +64,7 @@ namespace WorkplaceStudio.Tests
             navigation.Apply(new Pose { position = new[] { -3000f, 1.65f, 3000f }, target = new[] { -3000f, 1.65f, 2990f } });
             Assert.That(rig.transform.position.y, Is.LessThan(0), "Reproduce feet below the floor after the height change.");
             Assert.That(navigation.Capture().position[1], Is.EqualTo(1.65f).Within(.001), "Inspection pose must stay unchanged until walking.");
-            for (int i = 0; i < 600; i++) navigation.MoveWalking(Vector3.forward, false, .005f);
+            for (int i = 0; i < 400; i++) navigation.MoveWalking(Vector3.forward, false, .005f);
             Assert.That(navigation.View.transform.position.y, Is.EqualTo(2.4f).Within(.06));
             Assert.That(rig.transform.position.z, Is.GreaterThan(3006), "Grounding must still allow horizontal movement.");
         }
@@ -138,6 +138,22 @@ namespace WorkplaceStudio.Tests
             var before = navigation.View.transform.position;
             navigation.MoveWalking(Vector3.forward, false, 1);
             Assert.That(navigation.View.transform.position, Is.EqualTo(before));
+        }
+        [Test] public void AChairIsLeftByStandingUpAndByAnyOtherMove()
+        {
+            var seat = CreateSeat(new Vector3(5, 0, 5), 0); navigation.Ready = true;
+            navigation.SitDown(seat, new Vector3(0, 1.3f, 0), 90, 5, 0);
+            Assert.That(navigation.Seated && navigation.OnChair, Is.True);
+            Assert.That(navigation.View.transform.position.y, Is.EqualTo(1.3f).Within(1e-3f));
+            var pose = new Pose { position = new[] { -3000f, 2f, 3000f }, target = new[] { -3000f, 2f, 2990f } };
+            navigation.Unseat(pose);
+            Assert.That(navigation.Seated || navigation.OnChair, Is.False);
+            navigation.SitDown(seat, new Vector3(0, 1.3f, 0), 90, 5, 0);
+            navigation.Apply(pose);
+            Assert.That(navigation.Seated || navigation.OnChair, Is.False);
+            // The cockpit's seat is no chair: walking keys and the mouse stay with its own lesson.
+            navigation.Seat(seat, new Vector3(0, 1.3f, 0), 0, 0);
+            Assert.That(navigation.OnChair, Is.False);
         }
         [Test] public void ApplyWhileSeatedLeavesTheSeatFirst()
         {

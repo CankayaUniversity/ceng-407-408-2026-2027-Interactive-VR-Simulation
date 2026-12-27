@@ -121,9 +121,7 @@ namespace WorkplaceStudio.Tests
                 Button target;
                 if (mode == "Editor")
                 {
-                    Submit(ui.Q<Button>("hap-modes"));
-                    yield return null;
-                    target = ui.Q<Button>("scene-mode-editor");
+                    target = ui.Q<Button>("hap-editor");
                 }
                 else target = FindButton(mode);
                 while (!target.canGrabFocus && Time.realtimeSinceStartup < until) { testWindow.Repaint(); yield return null; }
@@ -239,7 +237,7 @@ namespace WorkplaceStudio.Tests
             var views = new[] { room.overview, room.editor.zones.First(z => z.id == "nursing-bed").camera };
             var pin = ui.Query<Button>(className: "pin").ToList().Single(b => b.text == "1");
             foreach (var view in views) yield return VerifyMarkerClear(pin, view);
-            yield return SwitchTo("Preview");
+            yield return SwitchTo("Exploration");
 
             var monitor = room.editor.hotspots.Single(p => p.id == "nursing-monitor-point");
             var monitorView = room.editor.zones.Single(z => z.id == monitor.zoneId).camera;
@@ -289,7 +287,7 @@ namespace WorkplaceStudio.Tests
             Assert.That(formError.style.display.value, Is.EqualTo(DisplayStyle.None));
             inspector.Query<TextField>().ToList().Single(field => field.label == "YouTube URL").value = "https://youtu.be/M7lc1UVf-VE";
             Submit(FindButton("Save information point"));
-            yield return SwitchTo("Preview");
+            yield return SwitchTo("Exploration");
             nav.Apply(monitorView);
             testWindow.Repaint();
             monitorLayout = Time.realtimeSinceStartup + .35f;
@@ -499,9 +497,13 @@ namespace WorkplaceStudio.Tests
             {
                 Assert.That(rig.Session.Execute(rig.Definitions[0].id, action, out var feedback), Is.True, action + ": " + feedback);
             }
-            void Answer(string title)
+            // Practice explains where the exam asks.
+            void ReadOn()
             {
-                Submit(stage.Q(className: "practice-question-choices").Query<Button>().ToList().Single(b => b.text == title));
+                Assert.That(stage.Q(className: "practice-question-choices"), Is.Null, "Practice asks a question.");
+                Assert.That(stage.Q<Label>(className: "practice-reading-text").text, Is.Not.Empty);
+                Submit(stage.Q<Button>("practice-continue"));
+                Assert.That(stage.Q(className: "practice-reading"), Is.Null, "Continue does not go on.");
             }
             IEnumerator CleanHands(EquipmentRig rig)
             {
@@ -611,14 +613,7 @@ namespace WorkplaceStudio.Tests
             yield return CleanHands(monitorRig);
             Assert.That(monitorRig.Session.Read("monitor-01").Powered, Is.True);
             Act(monitorRig, EquipmentAction.StartAlarmDemo);
-            var alarm = monitorRig.Session.Read("monitor-01").Alarm;
-            Assert.That(alarm, Is.Not.Null);
-            var correct = MonitorAlarms.Title(alarm);
-            var wrongAnswer = stage.Q(className: "practice-question-choices").Query<Button>().ToList().First(b => b.text != correct).text;
-            Answer(wrongAnswer);
-            Assert.That(pikoHelp.style.display.value, Is.EqualTo(DisplayStyle.None));
-            Answer(wrongAnswer);
-            Assert.That(pikoMessage.text, Does.Contain("number marked in red"));
+            Assert.That(monitorRig.Session.Read("monitor-01").Alarm, Is.Not.Null);
             if (System.Environment.GetEnvironmentVariable("WORKPLACE_TEST_PIKO_VOICE") == "1")
             {
                 var intro = ui.Q<Button>("piko-room-intro");
@@ -631,7 +626,7 @@ namespace WorkplaceStudio.Tests
                 Assert.That(practiceVoice.clip.length, Is.GreaterThan(.5f));
                 Submit(ui.Q<Button>(className: "piko-scene-chat-toggle"));
             }
-            Answer(correct);
+            ReadOn();
             Act(monitorRig, EquipmentAction.SilenceAlarm);
             Act(monitorRig, EquipmentAction.Reset);
             Assert.That(Done(), Is.True, Progress());
@@ -640,6 +635,10 @@ namespace WorkplaceStudio.Tests
             yield return SelectEquipmentHotspot("Nurse call");
             yield return EnterEquipmentTraining("call-01");
             var callRig = Object.FindObjectsByType<EquipmentRig>().Single();
+            // The call waits until the lesson is read.
+            Assert.That(stage.Query<Label>(className: "practice-lesson-text").ToList().Count, Is.EqualTo(3));
+            Submit(stage.Q<Button>("practice-start"));
+            Assert.That(stage.Q(className: "practice-lesson-text"), Is.Null);
             float callDeadline = Time.realtimeSinceStartup + 8f;
             while (!callRig.Session.Read("call-01").CallActive && Time.realtimeSinceStartup < callDeadline) yield return null;
             Assert.That(callRig.Session.Read("call-01").CallActive, Is.True);
@@ -736,8 +735,7 @@ namespace WorkplaceStudio.Tests
             yield return CleanHands(bpRig);
             Act(bpRig, EquipmentAction.ToggleCuff);
             Act(bpRig, EquipmentAction.StartMeasurement);
-            var reading = bpRig.Session.Read("bp-01");
-            Answer(BloodPressureReadings.Title(BloodPressureReadings.Category(reading.Systolic, reading.Diastolic)));
+            ReadOn();
             Act(bpRig, EquipmentAction.ToggleCuff);
             Assert.That(Done(), Is.True, Progress());
             ReturnFromEquipmentTraining();

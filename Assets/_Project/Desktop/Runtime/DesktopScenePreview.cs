@@ -13,15 +13,15 @@ namespace WorkplaceStudio.Desktop
     // The Editor and the device practice room keep their panels.
     public sealed partial class DesktopBootstrap
     {
-        const string WalkHint = "Right-click: capture mouse · WASD: move · Shift: faster · Esc: release cursor";
-        const string WalkCapturedHint = "Mouse captured · WASD: move · Shift: faster · Esc: release cursor";
-        const string FlyHint = "Right-click: capture mouse · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
-        const string FlyCapturedHint = "Mouse captured · WASD: move · Shift: up · Ctrl: down · Esc: release cursor";
-        const string EquipmentHint = " · Left-click or E to inspect equipment";
+        const string WalkHint = "Right-click: look around · WASD: move · Shift: faster · Right-click again or Esc: free the mouse";
+        const string WalkCapturedHint = "WASD: move · Shift: faster · Right-click or Esc: free the mouse";
+        const string FlyHint = "Right-click: look around · WASD: move · Shift: up · Ctrl: down · Right-click again or Esc: free the mouse";
+        const string FlyCapturedHint = "WASD: move · Shift: up · Ctrl: down · Right-click or Esc: free the mouse";
+        const string EquipmentHint = " · Left-click or E: use what the centre dot is on";
         // A dot's click area in pixels (spec "Noktalar"; the dot itself is about 10 px).
         const float DotSpan = 28;
 
-        VisualElement toolbar, statusbar, pikoChat, explorerContent;
+        VisualElement toolbar, statusbar, pikoWindow, explorerContent;
         SceneHap hap;
         SceneDrawer drawer;
         SceneDots dots;
@@ -35,7 +35,7 @@ namespace WorkplaceStudio.Desktop
         static readonly string[] PikoParts = { "piko-capsule", "piko-avatar", "piko-chat-panel", "piko-practice-help", "piko-scene-chat", "piko-scene-ask" };
         Button listButton;
         readonly List<(string Id, string Title, Vector2 Screen)> dotPoints = new List<(string Id, string Title, Vector2 Screen)>();
-        FadingLabel sceneTitle, sceneHelp;
+        FadingLabel sceneHelp;
         bool forgeWasRunning;
         // The window before full screen, its size and whether it was maximized; the first values are for an app that
         // starts in full screen.
@@ -47,7 +47,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement details => PreviewLayout && sceneCard != null ? sceneCard.Details : inspector;
         bool DetailsOpen => PreviewLayout ? sceneCard != null && sceneCard.Shown && !sceneCard.AsLabel : inspectorOpen;
         // Preview's dots: not while Watch build plays or an exam runs, nor with Points off.
-        bool DotsShown => PreviewLayout && forge == null && (!Running || trainingRunner.CurrentVisit != null) && settings.showPoints;
+        bool DotsShown => PreviewLayout && forge == null && (!Running || trainingRunner.CurrentVisit != null) && settings.showPoints && !TrainingPanelOpen;
 
         // Over the stage, above the marker layer and below what scenes add later (Piko, training cards, the build).
         void BuildScenePreview()
@@ -66,25 +66,32 @@ namespace WorkplaceStudio.Desktop
                 if (project == null || !sceneCard.Shown || Running || selectedHotspot == null) return;
                 pikoScene?.TogglePoint(project.editor.hotspots.Find(s => s.id == selectedHotspot));
             };
-            sceneTitle = new FadingLabel(stage, "scene-screen-title");
-            StudioTheme.ApplyDisplay(sceneTitle.Element);
             var helpRow = Box("scene-help-row"); helpRow.pickingMode = PickingMode.Ignore; stage.Add(helpRow);
             sceneHelp = new FadingLabel(helpRow, "scene-help");
             drawer = new SceneDrawer(stage);
+            Movable(drawer.Element, "scene-drawer", stretched: true);
+            BuildTrainingPanel();
             hap = new SceneHap(stage);
-            hap.AddButton("hap-points", "Points", TogglePoints, "Show or hide points (H)");
-            listButton = hap.AddButton("hap-list", "List", ToggleDrawer, "Areas and points");
-            hap.AddButton("hap-overview", "Overview", ReturnToOverview);
-            Button more = null;
-            hap.AddButton("hap-training", "Training", () =>
-            {
-                if (separateModes) OpenSceneModes(fromHome: false, trainings: true);
-                else ShowTrainingPicker();
-            });
-            hap.AddButton("hap-modes", "Modes", () => OpenSceneModes(fromHome: false));
-            hap.AddButton("hap-editor", "Editor", () => SetMode(true));
-            more = hap.AddButton("hap-more", "⋯", () => ShowMoreMenu(more));
-            hap.AddButton("hap-home", "Home", () => GoHome(false));
+            hap.AddButton(SceneHap.Place.Home, "hap-home", "Home", () => GoHome(false));
+            hap.AddSceneName();
+            hap.AddButton(SceneHap.Place.Modes, "hap-explore", "Exploration", () => CloseTrainingPanel(), "Move freely and inspect the points");
+            hap.AddButton(SceneHap.Place.Modes, "hap-training", "Training", OpenTrainingPanel, "Practice and exams for this scene");
+            hap.AddButton(SceneHap.Place.Modes, "hap-editor", "Editor", () => SetMode(true), "Edit the scene, points and training");
+            hap.AddButton(SceneHap.Place.View, "hap-help", "?", ShowControls, "Show the controls");
+            hap.AddButton(SceneHap.Place.View, "hap-full", null, ToggleFullScreen, "Full screen (F11)", StudioIconKind.FullScreen);
+            listButton = hap.AddButton(SceneHap.Place.Around, "hap-list", "List", ToggleDrawer, "Areas and points");
+            hap.AddButton(SceneHap.Place.Around, "hap-overview", "Overview", ReturnToOverview, "See the whole scene");
+            hap.AddButton(SceneHap.Place.Around, "hap-back", null, GoToPreviousView, "Previous view", StudioIconKind.Back);
+            hap.AddButton(SceneHap.Place.Around, "hap-spectator", "Spectator", ToggleSpectator, "Fly through the scene; lit while it is on", StudioIconKind.Move).AddToClassList("hap-spectator");
+            hap.AddButton(SceneHap.Place.Around, "hap-stand", "Stand up", StandUp, "You are sitting; W, A, S or D stands up too").AddToClassList("hap-button--on");
+            hap.AddButton(SceneHap.Place.Points, "hap-points", null, TogglePoints, "Show or hide points (H)", StudioIconKind.Points);
+            hap.AddButton(SceneHap.Place.Points, "hap-prev", "‹", () => StepPoint(-1), "Previous point").AddToClassList("hap-step");
+            hap.AddPointTitle();
+            hap.AddButton(SceneHap.Place.Points, "hap-next", "›", () => StepPoint(1), "Next point").AddToClassList("hap-step");
+            hap.AddButton(SceneHap.Place.Points, "hap-practice", "Practice", PracticeChosenPoint, "Practise the chosen device or lesson").AddToClassList("hap-practice");
+            ShowSceneTab();
+            // A narrow window puts the bottom left controls above the points.
+            stage.RegisterCallback<GeometryChangedEvent>(e => stage.EnableInClassList("stage--compact", e.newRect.width < 1340f));
         }
 
         // Called when the panels change (UpdatePanels): Preview hides the Studio bars and the old stage labels.
@@ -122,24 +129,23 @@ namespace WorkplaceStudio.Desktop
         {
             if (hap == null) return;
             bool preview = PreviewLayout, building = forge != null;
-            if (!preview || building) { sceneTitle.Hide(); sceneHelp.Hide(); }
-            else if (forgeWasRunning) { sceneTitle.Show(project.title); ShowControls(); }
+            if (!preview || building) sceneHelp.Hide();
+            else if (forgeWasRunning) ShowControls();
             forgeWasRunning = building;
             bool visible = preview && !building && !Running;
-            if (!visible) { CloseDrawer(); CloseClusterList(); }
+            if (!visible) { CloseDrawer(); CloseClusterList(); CloseTrainingPanel(); }
             if (!DotsShown) dots.Clear();
-            // The card grows to at most 60 % of the scene's height.
+            // The card grows as far as the scene allows; past that its text scrolls.
             float stageHeight = stage.contentRect.height;
-            if (stageHeight > 0 && Mathf.Abs(stageHeight - cardStageHeight) > .5f) { cardStageHeight = stageHeight; sceneCard.SetMaxHeight(stageHeight * .6f); }
-            hap.Update(visible, navigation != null && navigation.Captured, visible ? PikoChatBounds() : Rect.zero);
+            if (stageHeight > 0 && Mathf.Abs(stageHeight - cardStageHeight) > .5f) { cardStageHeight = stageHeight; sceneCard.SetMaxHeight(stageHeight - 32); }
+            hap.Update(visible, navigation != null && navigation.Captured, !TrainingPanelOpen);
+            if (visible)
+            {
+                hap.SetSceneName(project.title); UpdatePointBar();
+                if (pikoWindow == null || pikoWindow.panel == null) pikoWindow = stage.Q("piko-scene-window");
+                hap.KeepAbove(pikoWindow);
+            }
             if (preview && navigation != null) sceneHelp.SetText(ControlsHint());
-        }
-
-        // Piko's open chat, which the bar slides away from; Rect.zero while it is closed.
-        Rect PikoChatBounds()
-        {
-            if (pikoChat == null || pikoChat.panel == null) pikoChat = stage.Q(className: "piko-scene-chat");
-            return ShownBounds(pikoChat);
         }
 
         // List on the control bar: the areas and points over the left of the scene. A choice, Esc or a click on the
@@ -147,6 +153,7 @@ namespace WorkplaceStudio.Desktop
         void ToggleDrawer()
         {
             if (drawer == null || !PreviewLayout || CloseDrawer()) return;
+            CloseTrainingPanel();
             drawer.Open();
             hap.SetOn("hap-list", true);
             shell?.PushEscape(CloseDrawer);
@@ -173,6 +180,7 @@ namespace WorkplaceStudio.Desktop
                 if (spot.id == selectedHotspot || !PointOpen(spot.id)) continue;
                 var world = HotspotWorldPosition(spot);
                 if (spot.zoneId != activeArea && (world - eye).sqrMagnitude > PreviewHotspotDistance * PreviewHotspotDistance) continue;
+                if (spot.zoneId != activeArea && Hidden(eye, world)) continue;
                 if (selectedEquipment != null && EquipmentForHotspot(spot) == selectedEquipment) continue;
                 var viewport = navigation.View.WorldToViewportPoint(world);
                 if (viewport.z <= navigation.View.nearClipPlane || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) continue;
@@ -181,6 +189,14 @@ namespace WorkplaceStudio.Desktop
                 dotPoints.Add((spot.id, spot.title, rect.center));
             }
             dots.Render(dotPoints);
+            dots.Aim(navigation.Captured && !ResultCardShown ? size / 2 : (Vector2?)null);
+        }
+
+        // Something stands between the eye and the point; what the point sits on does not count.
+        static bool Hidden(Vector3 eye, Vector3 point)
+        {
+            var toward = point - eye; float distance = toward.magnitude;
+            return distance > .5f && Physics.Raycast(eye, toward / distance, distance - .35f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore);
         }
 
         // Points on the control bar and H (Preview only): the dots come and go. The choice is kept in Studio's settings
@@ -279,12 +295,13 @@ namespace WorkplaceStudio.Desktop
         {
             if (RenderSelectedEquipment()) return;
             var spot = project.editor.hotspots.Find(s => s.id == selectedHotspot);
-            if (spot == null || environment == null) { HideSceneCard(); return; }
+            // During a training its own card explains the point; a second card would lie over it.
+            if (spot == null || environment == null || Running) { HideSceneCard(); return; }
             var order = PointOrder.For(project.editor);
             int index = 0;
             for (int i = 0; i < order.Count; i++) if (order[i].id == spot.id) { index = i; break; }
             OpenSceneCard(index, order.Count, spot.title, spot.DescriptionIn(TrainingLanguage), HotspotWorldPosition(spot), spot.targetNode == "NR_Bed_Controls");
-            if (!Running) AddEquipmentPracticeButton(spot);
+            if (!Running && !AddEquipmentPracticeButton(spot)) AddLessonButtons(spot);
             AddHotspotVideoPreview(spot);
             AddHotspotEquipment(spot);
         }
@@ -317,11 +334,12 @@ namespace WorkplaceStudio.Desktop
         // as the Editor can change it), never past either end.
         void StepPoint(int delta)
         {
-            if (project == null || selectedHotspot == null) return;
+            if (project == null) return;
             var order = PointOrder.For(project.editor);
             int index = -1;
             for (int i = 0; i < order.Count; i++) if (order[i].id == selectedHotspot) { index = i; break; }
             int next = index + delta;
+            if (index < 0 && order.Count > 0) { GoToPoint(delta > 0 ? order[0] : order[order.Count - 1]); return; }
             if (index < 0 || next < 0 || next >= order.Count) return;
             GoToPoint(order[next]);
         }
@@ -330,7 +348,7 @@ namespace WorkplaceStudio.Desktop
         // the Editor still opens the point at its area.
         void ChoosePoint(string id)
         {
-            if (!PreviewLayout) { ActivateHotspot(id); return; }
+            if (!PreviewLayout) { if (Running) ActivateHotspot(id); else FocusHotspot(id); return; }
             CloseDrawer();
             GoToPoint(project.editor.hotspots.Find(s => s.id == id));
         }
@@ -371,7 +389,7 @@ namespace WorkplaceStudio.Desktop
         {
             selectedHotspot = id; selectedArea = selectedEquipment = null;
             piko?.NotifyHotspotVisited(id);
-            pikoScene?.StopPoint();
+            pikoScene?.StopPoint(id);
             ReachedPoint(id);
             RenderInspector();
         }
@@ -398,7 +416,8 @@ namespace WorkplaceStudio.Desktop
             bool moved = view.position != cardEye || view.rotation != cardTurn;
             cardEye = view.position; cardTurn = view.rotation;
             var screen = AnchorOnScreen(cardAnchor.Value);
-            if (cardAnchorWasOnScreen && screen == null && moved && !navigation.Moving) { CloseCard(); return; }
+            // The card Piko is reading, and one the user has put somewhere, stay: only × or Esc closes them.
+            if (cardAnchorWasOnScreen && screen == null && moved && !navigation.Moving && pikoScene?.ReadingPoint != true && !sceneCard.Moved) { CloseCard(); return; }
             cardAnchorWasOnScreen = screen != null;
             sceneCard.Follow(screen, navigation.Moving);
         }
@@ -420,7 +439,7 @@ namespace WorkplaceStudio.Desktop
         // Where the card may not go: the bar (or the cursor label), Piko, the open lists and a training's card.
         IEnumerable<Rect> SceneKeepOut()
         {
-            if (hap != null) yield return hap.Bounds;
+            if (hap != null) foreach (var pill in hap.Covered) yield return pill;
             foreach (var part in PikoParts)
                 foreach (var element in root.Query(className: part).ToList()) yield return ShownBounds(element);
             if (drawer != null) yield return drawer.Bounds;
@@ -473,7 +492,8 @@ namespace WorkplaceStudio.Desktop
         // The movement hint; a room with equipment adds how to inspect it (the old bottom-left badge).
         string ControlsHint()
         {
-            bool device = boundEquipment != null, captured = navigation.Captured;
+            if (Sitting) return navigation.Captured ? "Sitting · WASD: stand up · Right-click or Esc: free the mouse" : "Sitting · Right-click: look around · WASD or Stand up: get up";
+            bool device = boundEquipment != null || project?.editor?.hotspots?.Count > 0, captured = navigation.Captured;
             if (navigation.Spectator) return captured ? (device ? FlyCapturedHint + EquipmentHint : FlyCapturedHint) : (device ? FlyHint + EquipmentHint : FlyHint);
             return captured ? (device ? WalkCapturedHint + EquipmentHint : WalkCapturedHint) : (device ? WalkHint + EquipmentHint : WalkHint);
         }
@@ -483,18 +503,6 @@ namespace WorkplaceStudio.Desktop
         {
             if (sceneHelp == null || !PreviewLayout || forge != null || navigation == null) return;
             sceneHelp.Show(ControlsHint());
-        }
-
-        void ShowMoreMenu(VisualElement anchor)
-        {
-            if (project == null || navigation == null) return;
-            var menu = new GenericDropdownMenu();
-            if (previousViews.Count > 0) menu.AddItem("Previous view", false, GoToPreviousView);
-            else menu.AddDisabledItem("Previous view", false);
-            menu.AddItem("Spectator", navigation.Spectator, ToggleSpectator);
-            menu.AddItem("Full screen (F11)", FullScreenToggle.IsFullScreen(Screen.fullScreenMode), ToggleFullScreen);
-            menu.AddItem("Controls", false, ShowControls);
-            DropDown(menu, anchor);
         }
 
         void GoToPreviousView()
@@ -511,6 +519,15 @@ namespace WorkplaceStudio.Desktop
             navigation.Spectator = !navigation.Spectator;
             UpdateContext();
             ShowControls();
+        }
+
+        // Lit while on: the bar's and the toolbar's buttons, and the label that stands in the bar's place while flying.
+        void ShowSpectatorState()
+        {
+            if (navigation == null) return;
+            hap?.SetOn("hap-spectator", navigation.Spectator);
+            hap?.SetChip(navigation.Spectator ? "Spectator on · Right-click or Esc: free the mouse" : "Right-click or Esc: free the mouse to use the windows", navigation.Spectator);
+            spectatorToggle?.EnableInClassList("spectator-on", navigation.Spectator);
         }
 
         // F11 and ⋯ → Full screen: the whole display, and back to the window as it was, its size or maximized. Not

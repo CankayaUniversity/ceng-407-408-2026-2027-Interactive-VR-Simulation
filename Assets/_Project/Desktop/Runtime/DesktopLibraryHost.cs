@@ -96,13 +96,15 @@ namespace WorkplaceStudio.Desktop
         }
 
         // In the editor a click on a device opens its panel (move, turn, remove).
-        void SelectDeviceAt(Ray ray)
+        void SelectAt(Ray ray)
         {
-            if (environment?.Equipment == null) return;
+            if (environment == null) return;
             if (!Physics.Raycast(ray, out var hit, 60f, ~((1 << 30) | (1 << 31)), QueryTriggerInteraction.Ignore)) return;
-            var id = environment.Equipment.FindEquipment(hit.transform);
-            if (id == null) return;
-            selectedEquipment = id; selectedHotspot = selectedArea = null;
+            var id = environment.Equipment?.FindEquipment(hit.transform);
+            var spot = id == null ? PointAtSurface(hit) : null;
+            if (id == null && spot == null) return;
+            navigation.ReleasePointer();
+            selectedEquipment = id; selectedHotspot = spot?.id; selectedArea = null;
             RenderInspector();
         }
 

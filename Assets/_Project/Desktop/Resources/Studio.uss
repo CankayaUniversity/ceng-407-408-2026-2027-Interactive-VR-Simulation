@@ -94,7 +94,7 @@
 
 /* Light glass lets the scene through, so the weak colours of the light set (text-3, positive, negative) take darker values inside the
    panels: every text on them reaches 4.5:1 over a black and over a white scene. */
-#studio.theme-light .scene-drawer, #studio.theme-light .scene-hap, #studio.theme-light .scene-help, #studio.theme-light .scene-cursor-chip,
+#studio.theme-light .scene-drawer, #studio.theme-light .scene-hap, #studio.theme-light .scene-pill, #studio.theme-light .scene-trainings, #studio.theme-light .scene-help, #studio.theme-light .scene-cursor-chip,
 #studio.theme-light .scene-screen-title, #studio.theme-light .scene-cluster, #studio.theme-light .scene-cluster-list, #studio.theme-light .scene-dot-label,
 #studio.theme-light .point-label, #studio.theme-light .point-card, #studio.theme-light .training-card, #studio.theme-light .cockpit-card,
 #studio.theme-light .piko-practice-card, #studio.theme-light .stage-help, #studio.theme-light .equipment-badge {
@@ -635,14 +635,12 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 /* Labels that show for four seconds, then fade over 0.8 s. */
 .fading-label { position: absolute; margin: 0; opacity: 0; transition-property: opacity; transition-duration: 0.8s; transition-timing-function: ease-out-cubic; }
 .fading-label--shown { opacity: 1; transition-duration: 0.3s; }
-.scene-screen-title { left: 28px; top: 24px; max-width: 60%; padding: 6px 14px; border-radius: 12px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); font-size: 22px; color: var(--on-panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The controls hint: bottom centre, 16 px above the hap (24 + 44 + 16). */
 .scene-help-row { position: absolute; left: 0; right: 0; bottom: 84px; align-items: center; }
 .scene-help { position: relative; max-width: 90%; padding: 6px 14px; border-radius: 8px; background-color: var(--panel); color: var(--on-panel); font-size: 13px; white-space: normal; -unity-text-align: middle-center; }
 
 /* The hap: one row of buttons at the bottom centre; it slides away from Piko's chat (translate, 0.4 s). */
 .scene-hap-row { position: absolute; left: 0; right: 0; bottom: 24px; flex-direction: row; justify-content: center; }
-.scene-hap { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); transition-property: translate; transition-duration: 0.4s; transition-timing-function: ease-in-out-cubic; }
 .hap-button { height: 32px; min-height: 0; margin: 0 2px; padding: 0 14px; border-width: 0; border-radius: 16px; background-color: rgba(0, 0, 0, 0); color: var(--on-panel-2); font-size: 14px; white-space: nowrap; transition-property: background-color, color; transition-duration: 0.15s; }
 .hap-button:hover { background-color: var(--panel-hover); border-width: 0; color: var(--on-panel); }
 .hap-button:focus, .hap-button:focus:hover { background-color: var(--panel-hover); border-width: 2px; border-color: var(--accent); padding: 0 12px; color: var(--on-panel); }
@@ -653,7 +651,7 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 
 /* The scene's list (List on the control bar): over the left of the scene; slid away and hidden while closed. */
 .explorer-content { flex-grow: 1; min-height: 0; }
-.scene-drawer { position: absolute; left: 16px; top: 16px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-list); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; }
+.scene-drawer { position: absolute; left: 16px; top: 76px; bottom: 84px; width: 300px; padding: 12px 10px 10px 10px; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-list); translate: -316px 0; visibility: hidden; transition-property: translate, visibility; transition-duration: 0.3s, 0s; transition-delay: 0s, 0.3s; transition-timing-function: ease-out-cubic, linear; }
 .scene-drawer TextField.explorer-search .unity-base-text-field__input { border-color: var(--dashed); }
 .scene-drawer--open { translate: 0 0; visibility: visible; transition-delay: 0s, 0s; }
 .scene-drawer-content { flex-grow: 1; min-height: 0; }
@@ -675,18 +673,13 @@ TextField.settings-key .unity-base-text-field__input--placeholder { color: var(-
 .scene-cluster-row:hover { background-color: var(--panel-hover); }
 .scene-cluster-row:focus, .scene-cluster-row:focus:hover { background-color: var(--panel-hover); border-width: 2px; border-color: var(--accent); padding: 4px 8px; }
 
-/* The scene's point card: a plain dark fill (no glass), the body scrolls past 60 % of the scene, ‹ n / m › and ×
+/* The scene's point card: a plain dark fill (no glass), the body scrolls when the card is as tall as the scene, ‹ n / m › and ×
    at the foot. */
 .point-card--scene { padding: 18px 18px 8px 18px; background-color: var(--panel); }
 .point-card--scene .point-card-title { margin-top: 8px; font-size: 22px; white-space: normal; }
 .point-card--scene .point-card-kicker, .point-card--scene .point-card-title { flex-shrink: 0; }
 .point-card-body { flex-grow: 0; flex-shrink: 1; min-height: 0; margin-top: 8px; }
-.point-card--scene .point-card-text { margin: 0; max-height: 80px; overflow: hidden; white-space: normal; }
-.point-card--scene .point-card-text--full { max-height: none; }
-.point-card-more { align-self: flex-start; margin: 4px 0 0 -2px; padding: 0 2px; min-height: 0; border-width: 2px; border-radius: 4px; border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 13px; }
-.point-card-more:hover { border-color: rgba(0, 0, 0, 0); border-bottom-color: var(--on-panel); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
-.point-card-more:focus, .point-card-more:focus:hover { border-color: var(--accent); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
-.point-card-more:active { background-color: rgba(0, 0, 0, 0); }
+.point-card--scene .point-card-text { margin: 0; white-space: normal; }
 .point-card-details { margin-top: 8px; }
 .point-card-details Button { margin: 4px 0; }
 .point-card-nav { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--hairline); }
@@ -815,13 +808,55 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .iris--still .scene-mode-choice { transition-duration: 0s; translate: 0 0; }
 .scene-mode-name { margin: 25px 0 10px; color: var(--text); font-size: 27px; -unity-font-style: bold; white-space: normal; -unity-text-align: middle-center; }
 .scene-mode-note { color: var(--text-2); font-size: 15px; white-space: normal; -unity-text-align: middle-center; }
-.scene-activities { align-self: center; width: 100%; max-width: 900px; padding: 20px 28px; background-color: var(--card); border-radius: 20px; }
-.scene-activities .iris-kicker { color: var(--text); }
-.scene-activities .iris-kicker { margin-top: 24px; }
-.scene-activities-back { align-self: flex-start; padding: 6px 12px; border-width: 0; background-color: var(--card); color: var(--text); }
-.scene-activities-back:hover, .scene-activities-back:focus { color: var(--accent); }
-.scene-activity { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 0; border-bottom-width: 1px; border-color: var(--hairline); }
-.scene-activity-image { width: 88px; height: 66px; margin-right: 18px; flex-shrink: 0; border-radius: 10px; background-color: var(--raised); overflow: hidden; }
-.scene-activity-title { flex-grow: 1; flex-shrink: 1; min-width: 180px; white-space: normal; color: var(--text); font-size: 18px; margin: 4px 12px 4px 0; }
-.scene-activity-actions { flex-direction: row; flex-shrink: 0; }
-.scene-activity-actions .btn { margin-left: 8px; }
+/* Spectator is lit while it is on. */
+.hap-spectator.hap-button--on, .hap-spectator.hap-button--on:hover, .hap-spectator.hap-button--on:focus, .hap-spectator.hap-button--on:focus:hover { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.scene-cursor-chip--lit { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+/* The scene's controls: one pill in each corner and one at the top and bottom centre. Bottom right is Piko's. */
+.scene-pill { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); }
+.scene-hap { flex-direction: row; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; border-width: 1px; border-color: var(--panel-edge); background-color: var(--panel); }
+.scene-pill--home, .scene-pill--view, .scene-pill--around { position: absolute; }
+.scene-pill--home { left: 16px; top: 16px; max-width: 34%; }
+.scene-pill--view { right: 16px; top: 16px; }
+.scene-pill--around { left: 16px; bottom: 24px; }
+.scene-modes-row { position: absolute; left: 0; right: 0; top: 16px; flex-direction: row; justify-content: center; }
+.scene-screen-title { flex-shrink: 1; margin: 0 12px 0 4px; padding: 0 0 0 12px; border-left-width: 1px; border-left-color: var(--panel-edge); font-size: 15px; color: var(--on-panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-left; }
+.scene-pill .hap-button, .scene-hap .hap-button { flex-shrink: 0; }
+.scene-pill--modes .hap-button { padding: 0 18px; }
+.hap-button--icon, .hap-button--icon:focus, .hap-button--icon:focus:hover { flex-direction: row; align-items: center; padding: 0 10px; }
+.hap-button--icon StudioIcon { width: 18px; height: 18px; }
+.hap-spectator, .hap-spectator:focus, .hap-spectator:focus:hover { width: 118px; padding: 0 14px 0 34px; }
+.hap-spectator StudioIcon { position: absolute; left: 10px; top: 7px; }
+.scene-pill--modes .hap-button--on, .scene-pill--modes .hap-button--on:hover, .scene-hap .hap-button--on, .scene-hap .hap-button--on:hover { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+#hap-stand, #hap-stand:hover, #hap-stand:focus { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.hap-button:disabled { color: var(--on-panel); background-color: rgba(0, 0, 0, 0); opacity: 0.45; }
+.hap-step { width: 32px; padding: 0; font-size: 20px; -unity-text-align: middle-center; }
+.hap-step:focus, .hap-step:focus:hover { padding: 0; }
+.hap-point { width: 230px; margin: 0 6px; }
+.hap-point-line { flex-direction: row; align-items: center; }
+.hap-point-title { flex-grow: 1; flex-shrink: 1; margin: 0; padding: 0; font-size: 13px; -unity-font-style: bold; color: var(--on-panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hap-point-count { flex-shrink: 0; margin: 0 0 0 8px; padding: 0; font-size: 12px; color: var(--on-panel-2); }
+.hap-segments { flex-direction: row; height: 3px; margin-top: 5px; }
+.hap-segment { flex-grow: 1; flex-basis: 0; margin: 0 1px 0 0; border-radius: 1px; background-color: var(--panel-edge); }
+.hap-segment--on { background-color: var(--accent); }
+.hap-practice, .hap-practice:hover, .hap-practice:active { background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.hap-practice:focus, .hap-practice:focus:hover { background-color: var(--accent); color: var(--on-accent); border-color: var(--on-panel); }
+.stage--compact .scene-pill--around { bottom: 80px; }
+.stage--compact .scene-drawer, .stage--compact .scene-trainings { bottom: 136px; }
+
+/* The Training tab: devices and lessons on the left, each with Practice and Exam. */
+.scene-trainings { position: absolute; left: 16px; top: 76px; bottom: 84px; width: 340px; padding: 14px 10px 10px 14px; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-list); }
+.scene-trainings-title { margin: 0 0 8px 0; font-size: 14px; color: var(--on-panel); -unity-font-style: bold; white-space: normal; }
+.scene-trainings-list { flex-grow: 1; min-height: 0; }
+.scene-activity { flex-direction: row; align-items: center; flex-shrink: 0; padding: 8px 4px 8px 0; border-bottom-width: 1px; border-color: var(--hairline); }
+.scene-activity-image { width: 72px; height: 54px; margin-right: 12px; flex-shrink: 0; border-radius: 8px; background-color: var(--raised); overflow: hidden; }
+.scene-activity-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
+.scene-activity-title { margin: 0 0 6px 0; padding: 0; color: var(--on-panel); font-size: 14px; white-space: normal; }
+.scene-activity-actions { flex-direction: row; }
+.scene-activity-button { min-height: 0; height: 28px; margin: 0 6px 0 0; padding: 0 14px; border-width: 1px; border-radius: 14px; border-color: var(--panel-edge); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); font-size: 13px; }
+.scene-activity-button:hover { background-color: var(--panel-hover); border-color: var(--on-panel-2); color: var(--on-panel); }
+.scene-activity-button:focus, .scene-activity-button:focus:hover { border-width: 2px; padding: 0 13px; border-color: var(--accent); color: var(--on-panel); }
+.scene-activity-button--practice, .scene-activity-button--practice:hover { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+.scene-activity-button--practice:focus, .scene-activity-button--practice:focus:hover { background-color: var(--accent); border-color: var(--on-panel); color: var(--on-accent); }
+
+/* The point's place and ‹ › are on the bar at the bottom. */
+.point-card--scene .point-card-kicker, .point-card--scene .point-card-prev, .point-card--scene .point-card-count, .point-card--scene .point-card-next { display: none; }

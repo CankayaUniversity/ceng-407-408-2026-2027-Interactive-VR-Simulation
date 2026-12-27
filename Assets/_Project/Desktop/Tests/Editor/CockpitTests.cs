@@ -301,24 +301,20 @@ namespace WorkplaceStudio.Tests
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
             Assert.That(UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), Is.False, "The card stays in the Editor.");
-            Press(ui.Query<Button>().ToList().First(b => b.text == "Preview" && UiTestHelpers.IsShown(b)));
+            Press(ui.Query<Button>().ToList().First(b => b.text == "Exploration" && UiTestHelpers.IsShown(b)));
             yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The card did not come back in Preview.");
 
-            // The Training menu lists the takeoff; choosing it offers its start card, and the exam starts and ends.
+            // The Training list has the takeoff; its exam starts and ends.
             Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
-            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
-            Press(Visible("Take exam"));
+            yield return Settle();
+            Press(ActivityButton("Takeoff training", "exam"));
             yield return Until(() => LessonOf() != null, 5f, () => "The exam did not start.");
             Assert.That(LessonOf().Exam, Is.True);
             Press(Visible("Leave exam"));
             yield return Until(() => LessonOf() == null && UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "The start card did not come back.");
             Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Takeoff training");
-            yield return Until(() => UiTestHelpers.IsShown(ui.Q(className: "cockpit-start")), 5f, () => "No start card from the menu.");
-            Press(Visible("Start training"));
+            yield return Settle();
+            Press(ActivityButton("Takeoff training", "practice"));
             yield return Until(() => LessonOf() != null && !LessonOf().Exam, 5f, () => "The training did not start from the menu.");
             Press(Visible("Leave training"));
             yield return Until(() => LessonOf() == null, 5f);
@@ -351,12 +347,14 @@ namespace WorkplaceStudio.Tests
             yield return Settle();
             Assert.That(ui.Q(className: "cockpit-start"), Is.Null);
             Press(ui.Q<Button>("hap-training"));
-            yield return null;
-            yield return UiTestHelpers.ChooseMenuRow(ui, "Adjust the bed backrest");
-            yield return Until(() => HasText(ui.Q(className: "cockpit-start"), "Adjust the bed backrest"), 5f,
-                () => "The nursing room does not offer its own training.");
+            yield return Settle();
+            Assert.That(ActivityButton("Adjust the bed backrest", "practice"), Is.Not.Null, "The nursing room does not offer its own training.");
             Assert.That(ui.panel.visualTree.Query<TextElement>().ToList().Any(t => t.text == "Takeoff training"), Is.False, "The menu offers the takeoff to the nursing room.");
         }
+
+        // The Practice or Exam button of a row in the Training list.
+        Button ActivityButton(string title, string which) => ui.Query(className: "scene-activity").ToList()
+            .FirstOrDefault(row => row.Q<Label>(className: "scene-activity-title")?.text == title)?.Query<Button>().ToList().FirstOrDefault(b => b.name.EndsWith("-" + which));
 
         [UnityTest] public IEnumerator CockpitTrainingWalksTheChecklist()
         {

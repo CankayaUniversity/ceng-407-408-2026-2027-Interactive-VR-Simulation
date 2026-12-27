@@ -22,10 +22,14 @@ namespace WorkplaceStudio.Desktop
         readonly Label labelTitle;
         readonly PinLogo marker;
         readonly Func<IEnumerable<Rect>> keepOut;
-        readonly float width;
+        float width;
+        Vector2? userPlace;
         Vector2? point;
         CardSlot slot;
         float maxHeight = float.NaN;
+        // The full height of a card that had no room beside its point: it stays docked while that would not fit, although
+        // docking makes it shorter (else it would jump between the two places).
+        float crowdedHeight;
         bool placed, docked, faded, overCard, overLabel;
         // Counts the cards shown, so a step scheduled for one card does nothing to the next.
         int showing, tracked;
@@ -37,6 +41,20 @@ namespace WorkplaceStudio.Desktop
         public Vector2 Area => new Vector2(layer.layout.width, layer.layout.height);
 
         protected VisualElement Card => card;
+        // The user dragged the card somewhere; it stays there, for the next points too, until a double click on it.
+        public bool Moved => userPlace.HasValue;
+        protected virtual bool DocksWhenCrowded => false;
+
+        protected void SetWidth(float pixels)
+        {
+            if (width == pixels) return;
+            width = pixels; card.style.width = pixels;
+        }
+
+        // Back to the automatic place, for a new scene.
+        public void ForgetPlace() => userPlace = null;
+
+        protected void AllowMoving() => WindowDrag.Attach(card, at => { userPlace = at; if (Shown) Place(); }, () => { userPlace = null; if (Shown) Place(); });
 
         protected PointCardFrame(VisualElement parent, Func<IEnumerable<Rect>> keepOut, float width)
         {
@@ -81,7 +99,7 @@ namespace WorkplaceStudio.Desktop
         protected void Open(Vector2? screenPoint)
         {
             int mine = ++showing;
-            point = screenPoint; placed = docked = faded = false; overCard = overLabel = false;
+            point = screenPoint; placed = docked = faded = false; crowdedHeight = 0; overCard = overLabel = false;
             layer.RemoveFromClassList("point-layer--shown");
             layer.style.display = DisplayStyle.Flex;
             Shown = true;
@@ -172,17 +190,31 @@ namespace WorkplaceStudio.Desktop
                 .Select(zone => layer.WorldToLocal(zone))
                 .Select(zone => new ScreenRect(zone.x, zone.y, zone.width, zone.height)).ToList();
             var screen = new ScreenRect(0, 0, areaWidth, areaHeight);
-            if (docked || !point.HasValue)
+            if (userPlace is Vector2 wanted)
+            {
+                ApplyMaxHeight(areaHeight - 16);
+                var at = WindowDrag.Inside(wanted, new Vector2(width, cardHeight), new Vector2(areaWidth, areaHeight));
+                slot = new CardSlot(CardKind.Card, new ScreenRect(at.x, at.y, width, cardHeight));
+            }
+            else if (docked || !point.HasValue)
             {
                 // The height free at the top right, so a tall card scrolls instead of covering the bar or Piko.
-                var room = CardPlacement.Dock(new ScreenSize(width, float.MaxValue), screen, zones);
+                var room = DockRoom(screen, zones);
                 ApplyMaxHeight(room.Height);
                 slot = new CardSlot(CardKind.Card, new ScreenRect(room.X, room.Y, width, Mathf.Min(cardHeight, room.Height)));
             }
             else
             {
-                ApplyMaxHeight(float.NaN);
-                slot = CardPlacement.Place(new ScreenPoint(point.Value.x, point.Value.y), new ScreenSize(width, cardHeight), screen, zones);
+                float full = Mathf.Max(cardHeight, crowdedHeight);
+                slot = CardPlacement.Place(new ScreenPoint(point.Value.x, point.Value.y), new ScreenSize(width, full), screen, zones);
+                if (slot.Kind == CardKind.Card || !DocksWhenCrowded) { crowdedHeight = 0; ApplyMaxHeight(float.NaN); }
+                else
+                {
+                    crowdedHeight = full;
+                    var room = DockRoom(screen, zones);
+                    ApplyMaxHeight(room.Height);
+                    slot = new CardSlot(CardKind.Card, new ScreenRect(room.X, room.Y, width, Mathf.Min(cardHeight, room.Height)));
+                }
             }
             placed = true;
             bool asCard = slot.Kind == CardKind.Card;
@@ -200,6 +232,16 @@ namespace WorkplaceStudio.Desktop
             }
             Placed(slot);
             leader.MarkDirtyRepaint();
+        }
+
+        // The free height at the top right: below what stands at the top there (the scene's own buttons), above the rest.
+        ScreenRect DockRoom(ScreenRect screen, List<ScreenRect> zones)
+        {
+            float left = screen.Right - 24 - width, top = 0;
+            var above = zones.Where(zone => zone.X < left + width && zone.Right > left && zone.Bottom < screen.Height * .25f).ToList();
+            foreach (var zone in above) top = Mathf.Max(top, zone.Bottom - 12);
+            var below = new ScreenRect(screen.X, screen.Y + top, screen.Width, screen.Height - top);
+            return CardPlacement.Dock(new ScreenSize(width, float.MaxValue), below, zones.Where(zone => !above.Contains(zone)).ToList());
         }
 
         // The subclass's limit and, when docked, the room left above what the card must not cover.

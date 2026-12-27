@@ -435,17 +435,17 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .scene-run-side .unity-progress-bar__background { background-color: var(--raised); border-color: var(--hairline); min-height: 22px; }
 .scene-run-side .unity-progress-bar__progress { background-color: var(--accent); }
 .scene-run-side .unity-progress-bar__title { color: var(--text); -unity-font-style: bold; font-size: 13px; }
-.cockpit-card { position: absolute; top: 54px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.cockpit-card { position: absolute; top: 72px; right: 16px; width: 336px; padding: 14px 16px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .cockpit-head { flex-direction: row; justify-content: space-between; align-items: center; }
-.cockpit-title { font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
+.cockpit-title { flex-shrink: 1; white-space: normal; font-size: 16px; -unity-font-style: bold; color: var(--on-panel); }
 .cockpit-subtitle, .cockpit-progress { font-size: 13px; color: var(--on-panel-2); }
-.cockpit-buttons { flex-direction: row; margin-top: 12px; }
+.cockpit-buttons { flex-direction: row; flex-shrink: 0; flex-wrap: wrap; margin-top: 12px; }
 .cockpit-begin { margin: 0 8px 0 0; padding: 8px 14px; border-width: 0; border-radius: 8px; background-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
 .cockpit-begin:focus, .cockpit-begin:focus:hover { border-width: 2px; border-color: var(--text); padding: 6px 12px; }
 .cockpit-plain { margin: 0; padding: 8px 14px; border-width: 1px; border-radius: 8px; border-color: var(--on-panel-2); background-color: rgba(0, 0, 0, 0); color: var(--on-panel); }
 .cockpit-plain:hover { background-color: var(--panel-hover); border-color: var(--on-panel); color: var(--on-panel); }
 .cockpit-plain:focus, .cockpit-plain:focus:hover { border-width: 2px; border-color: var(--accent); padding: 7px 13px; background-color: var(--panel-hover); color: var(--on-panel); }
-.cockpit-row { height: 18px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--on-panel-2); }
+.cockpit-row { min-height: 18px; flex-shrink: 0; white-space: normal; font-size: 13px; color: var(--on-panel-2); }
 .cockpit-row--done { color: var(--on-panel-2); }
 .cockpit-row--current { color: var(--on-panel); -unity-font-style: bold; }
 .cockpit-current { margin-top: 10px; font-size: 17px; -unity-font-style: bold; color: var(--on-panel); white-space: normal; }
@@ -641,7 +641,7 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 
 /* Practice room: everything inside the view, as it would float in a headset. */
 .practice-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.practice-tasks { position: absolute; top: 14px; right: 14px; width: 300px; max-width: 46%; padding: 12px 14px 10px 14px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.62); border-width: 1px; border-color: rgba(255, 255, 255, 0.14); }
+.practice-tasks { position: absolute; top: 14px; right: 14px; width: 300px; max-width: 46%; padding: 12px 14px 10px 14px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.9); border-width: 1px; border-color: rgba(255, 255, 255, 0.14); }
 .practice-tasks Label { white-space: normal; color: rgb(236, 240, 244); }
 .practice-tasks-head { flex-direction: row; justify-content: space-between; align-items: center; }
 .practice-tasks .practice-tasks-mode { font-size: 11px; letter-spacing: 1px; -unity-font-style: bold; color: rgb(126, 214, 223); }
@@ -653,10 +653,10 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .practice-tasks .practice-task.done { color: rgb(134, 214, 150); }
 .practice-tasks .practice-task.current { color: rgb(255, 255, 255); background-color: rgba(255, 255, 255, 0.1); -unity-font-style: bold; }
 .practice-tasks .practice-tasks-mistakes { font-size: 12px; margin-top: 6px; color: rgb(255, 176, 150); }
-.practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.78); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
+.practice-question { position: absolute; left: 16px; bottom: 16px; width: 440px; max-width: 52%; padding: 14px 16px; border-radius: 14px; background-color: rgba(14, 18, 24, 0.9); border-width: 1px; border-color: rgba(255, 255, 255, 0.16); }
 .practice-question .practice-question-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; -unity-font-style: bold; margin-bottom: 8px; }
 .practice-question-choices { flex-direction: row; flex-wrap: wrap; }
-.practice-question-choices Button { margin: 3px 6px 3px 0; }
+.practice-question-choices Button { margin: 3px 6px 3px 0; max-width: 100%; height: auto; white-space: normal; }
 .practice-done { position: absolute; left: 50%; top: 50%; width: 380px; max-width: 80%; translate: -50% -50%; padding: 20px 22px; border-radius: 16px; background-color: rgba(14, 18, 24, 0.84); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); align-items: center; }
 .practice-done .practice-done-title { font-size: 22px; -unity-font-style: bold; color: rgb(255, 176, 150); }
 .practice-done .practice-done-title.passed { color: rgb(134, 214, 150); }
@@ -673,3 +673,40 @@ TextField.explorer-search .unity-base-text-field__input--placeholder { color: va
 .piko-home-dock Button { margin: 0 2px; }
 .piko-home-bubble { position: absolute; bottom: 100%; right: 0; width: 280px; margin-bottom: 6px; padding: 10px 12px; border-radius: 14px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
 .piko-home-bubble-text { white-space: normal; color: var(--on-panel); font-size: 13px; }
+/* Spectator is lit while it is on. */
+.toolbar Button.spectator-on, .toolbar Button.spectator-on:hover, .toolbar Button.spectator-on:focus, .toolbar Button.spectator-on:focus:hover { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); -unity-font-style: bold; }
+
+/* Piko's window in a scene: its bar moves it, the chat and the ask bar sit inside it. Bottom right until it is dragged. */
+.piko-scene-window { position: absolute; right: 16px; bottom: 24px; width: 340px; flex-direction: column; border-radius: 16px; border-width: 1px; border-color: var(--hairline); background-color: var(--panel-card); }
+.equipment-practice-active .piko-scene-window { bottom: 16px; }
+.stage--narrow .piko-scene-window { width: 240px; }
+.piko-scene-window.piko-scene-window--min { width: 280px; }
+.stage--narrow .piko-scene-window.piko-scene-window--min { width: 240px; }
+.piko-window-bar { flex-direction: row; align-items: center; min-height: 36px; padding: 4px 6px 4px 14px; }
+.piko-window-title { flex-grow: 1; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-panel); -unity-font-style: bold; font-size: 13px; }
+.piko-window-button { flex-shrink: 0; min-height: 26px; margin: 0 0 0 4px; padding: 0 10px; border-radius: 13px; font-size: 12px; }
+.piko-window-minimise { min-width: 28px; padding: 0 6px; font-size: 15px; }
+.piko-scene-window .piko-scene-ask, .equipment-practice-active .piko-scene-window .piko-scene-ask { position: relative; right: auto; bottom: auto; width: auto; flex-shrink: 0; border-width: 0; background-color: transparent; }
+.piko-scene-window .piko-scene-chat, .equipment-practice-active .piko-scene-window .piko-scene-chat { position: relative; right: auto; bottom: auto; width: auto; border-radius: 0; border-width: 1px 0 1px 0; background-color: transparent; }
+
+/* Practice teaches: the device's lesson, the explanations and the reason for a step. */
+.lesson-text { margin-top: 8px; font-size: 14px; color: var(--on-panel); white-space: normal; }
+.lesson-note { margin-top: 8px; padding-left: 8px; border-left-width: 2px; border-left-color: var(--accent); font-size: 13px; color: var(--on-panel); white-space: normal; }
+.practice-tasks .practice-lesson-title { font-size: 11px; -unity-font-style: bold; color: rgb(126, 214, 223); margin-top: 6px; }
+.practice-tasks .practice-lesson-text { font-size: 13px; margin: 1px 0 4px 0; }
+.practice-tasks .practice-task-note { font-size: 12px; margin: 2px 0 4px 6px; padding-left: 8px; border-left-width: 2px; border-left-color: rgb(126, 214, 223); }
+.practice-reading .practice-reading-text { white-space: normal; color: rgb(244, 246, 248); font-size: 14px; margin-bottom: 10px; }
+.practice-reading Button { align-self: flex-start; }
+.stage--compact .piko-scene-window { bottom: 80px; }
+
+/* Every window over the scene can be dragged (WindowDrag) and scrolls when it is as tall as the screen allows. */
+.window-grip { position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background-color: var(--on-panel-2); opacity: 0.55; }
+.practice-tasks .window-grip, .practice-question .window-grip, .practice-done .window-grip { background-color: rgb(236, 240, 244); }
+.window-body { flex-grow: 0; flex-shrink: 1; min-height: 0; }
+.cockpit-head, .practice-tasks-head, .practice-tasks-bar, .practice-tasks-title { flex-shrink: 0; }
+.practice-tasks > Button, .practice-reading > Button { flex-shrink: 0; }
+.cockpit-row--first { margin-top: 10px; }
+.cockpit-progress { flex-shrink: 0; margin-left: 10px; }
+/* A picture at the left of a row in the Scene Explorer. */
+.list-pictured, .list-pictured:hover, .list-pictured:focus, .list-pictured:focus:hover { min-height: 44px; padding-left: 60px; padding-right: 4px; white-space: normal; font-size: 13px; background-position-x: left 6px; background-position-y: center; background-size: 48px 36px; background-repeat: no-repeat; }
+.point-item.list-pictured, .point-item.list-pictured:hover, .point-item.list-pictured:focus, .point-item.list-pictured:focus:hover { min-height: 38px; padding-left: 50px; background-size: 36px 27px; }

@@ -63,7 +63,7 @@ namespace WorkplaceStudio.Desktop
             releasePointer = onReleasePointer;
             navigateHotspot = onNavigateHotspot;
             config = PikoAiConfig.Load();
-            gemini = new GeminiClient(() => config, () => language, text => statusMessage?.Invoke(text));
+            gemini = new GeminiClient(() => config, () => language, text => statusMessage?.Invoke(text), limit: TimeSpan.FromSeconds(30));
 
             container = new VisualElement(); container.AddToClassList("piko");
             container.RegisterCallback<PointerDownEvent>(evt => evt.StopPropagation());
@@ -528,8 +528,9 @@ namespace WorkplaceStudio.Desktop
                 config = PikoAiConfig.Load();
                 if (string.IsNullOrWhiteSpace(config.apiKey))
                 {
-                    AddBubble("system", T("noKey"));
-                    Answered?.Invoke(T("noKey"), true);
+                    var noKey = WithSavedNote(T("noKey"), userText);
+                    AddBubble("system", noKey);
+                    Answered?.Invoke(noKey, true);
                     return;
                 }
             }
@@ -572,7 +573,8 @@ namespace WorkplaceStudio.Desktop
             {
                 if (history.Count > 0 && history[history.Count - 1].role == "user")
                     history.RemoveAt(history.Count - 1);
-                thinkingBubble.text = T("noReply", error.Message);
+                Debug.LogWarning("Piko: no answer from Gemini: " + error.Message);
+                thinkingBubble.text = WithSavedNote(GeminiClient.Explain(error, language), userText);
                 Answered?.Invoke(thinkingBubble.text, true);
                 thinkingBubble.RemoveFromClassList("piko-msg-assistant");
                 thinkingBubble.AddToClassList("piko-msg-system");
@@ -592,6 +594,14 @@ namespace WorkplaceStudio.Desktop
                         messagesScroll.verticalScroller.value = messagesScroll.verticalScroller.highValue;
                 }).ExecuteLater(25);
             }
+        }
+
+        // Without Gemini, the scene's own words on the point the question is about.
+        string WithSavedNote(string problem, string question)
+        {
+            var spot = learningState.PointAbout(question);
+            var note = spot?.DescriptionIn(language);
+            return string.IsNullOrWhiteSpace(note) ? problem : T("savedNote", problem, spot.title, note);
         }
 
         string BuildQuizLockedReply()

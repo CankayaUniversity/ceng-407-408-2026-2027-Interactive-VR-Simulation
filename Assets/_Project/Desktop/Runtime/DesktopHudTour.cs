@@ -1046,7 +1046,7 @@ namespace WorkplaceStudio.Desktop
                 itemPicker?.Close();
                 SaveProject();
                 Debug.Log("HUD tour: library saved " + projectDirectory + " devices " + string.Join(",", project.equipment.Select(e => e.id)));
-                if (Press("Preview") && PressPoint("Infusion pump 2"))
+                if (Press("Exploration") && PressPoint("Infusion pump 2"))
                 {
                     yield return Wait(2.5f);
                     yield return Shot("11g-library-pump-hotspot");
