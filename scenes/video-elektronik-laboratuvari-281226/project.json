@@ -1,0 +1,57 @@
+{
+  "formatVersion": 2,
+  "id": "video-elektronik-laboratuvari-281226",
+  "title": "Elektronik laboratuvarı (videodan)",
+  "environmentId": "video-elektronik-laboratuvari-281226",
+  "modelFile": "assets/3285ffb5c6691dbb296a3b7c97562de9392fb72633bd8ab1c620d9f5f25775b0.glb",
+  "modelSha256": "3285ffb5c6691dbb296a3b7c97562de9392fb72633bd8ab1c620d9f5f25775b0",
+  "splatFile": "assets/137ec16d4cef95f5a20ba3b17713d2957354a72e0f1ef3aeac874e9d29ae1400.ply",
+  "splatSha256": "137ec16d4cef95f5a20ba3b17713d2957354a72e0f1ef3aeac874e9d29ae1400",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      2.658,
+      1.587,
+      1.189
+    ],
+    "target": [
+      3.108,
+      1.339,
+      -0.762
+    ],
+    "fovDegrees": 68
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "video-elektronik-laboratuvari-281226",
+    "modelUrl": "assets/3285ffb5c6691dbb296a3b7c97562de9392fb72633bd8ab1c620d9f5f25775b0.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [],
+  "trainings": []
+}
