@@ -43,8 +43,352 @@
         1
       ]
     },
-    "zones": [],
-    "hotspots": []
+    "zones": [
+      {
+        "id": "alan-bed",
+        "title": "Single bed",
+        "environmentId": "student-bedroom",
+        "order": 0,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.65,
+            1.4,
+            0.25
+          ],
+          "target": [
+            0.675,
+            0.597,
+            -1.03
+          ],
+          "fovDegrees": 62
+        }
+      },
+      {
+        "id": "alan-desk",
+        "title": "Study desk",
+        "environmentId": "student-bedroom",
+        "order": 1,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.25,
+            1.35,
+            0.25
+          ],
+          "target": [
+            -1.045,
+            0.407,
+            -0.56
+          ],
+          "fovDegrees": 58
+        }
+      },
+      {
+        "id": "alan-office-chair",
+        "title": "Office chair",
+        "environmentId": "student-bedroom",
+        "order": 2,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.25,
+            1.25,
+            0.25
+          ],
+          "target": [
+            -0.62,
+            0.505,
+            -0.49
+          ],
+          "fovDegrees": 55
+        }
+      },
+      {
+        "id": "alan-laptop",
+        "title": "Laptop",
+        "environmentId": "student-bedroom",
+        "order": 3,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.25,
+            1.35,
+            -0.2
+          ],
+          "target": [
+            -1.005,
+            0.905,
+            -0.66
+          ],
+          "fovDegrees": 50
+        }
+      },
+      {
+        "id": "alan-desk-lamp",
+        "title": "Desk lamp",
+        "environmentId": "student-bedroom",
+        "order": 4,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            -0.45,
+            1.3,
+            -0.75
+          ],
+          "target": [
+            -1.27,
+            0.965,
+            -1.16
+          ],
+          "fovDegrees": 50
+        }
+      },
+      {
+        "id": "alan-bookcase",
+        "title": "Bookcase",
+        "environmentId": "student-bedroom",
+        "order": 5,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.3,
+            1.5,
+            -0.9
+          ],
+          "target": [
+            -1.075,
+            0.98,
+            -1.62
+          ],
+          "fovDegrees": 68
+        }
+      },
+      {
+        "id": "alan-nightstand",
+        "title": "Nightstand",
+        "environmentId": "student-bedroom",
+        "order": 6,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.6,
+            1.45,
+            0.1
+          ],
+          "target": [
+            -0.23,
+            0.285,
+            -1.817
+          ],
+          "fovDegrees": 42
+        }
+      },
+      {
+        "id": "alan-wall-shelf",
+        "title": "Wall shelf",
+        "environmentId": "student-bedroom",
+        "order": 7,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.35,
+            1.5,
+            -0.2
+          ],
+          "target": [
+            -1.255,
+            1.525,
+            -0.64
+          ],
+          "fovDegrees": 60
+        }
+      },
+      {
+        "id": "alan-waste-bin",
+        "title": "Waste bin",
+        "environmentId": "student-bedroom",
+        "order": 8,
+        "calibration": "reviewed",
+        "camera": {
+          "position": [
+            0.5,
+            1.35,
+            0.15
+          ],
+          "target": [
+            -1.01,
+            0.215,
+            -1.095
+          ],
+          "fovDegrees": 36
+        }
+      }
+    ],
+    "hotspots": [
+      {
+        "id": "nokta-bed",
+        "title": "Single bed",
+        "description": "Upholstered single bed with a padded headboard for sleeping and rest. Airing the duvet daily and rotating the mattress every few months keeps support even and reduces moisture.",
+        "descriptionTr": "Kapitone başlıklı tek kişilik yatak; dinlenme ve uyku için kullanılır. Yorganı her gün havalandırmak ve yatağı birkaç ayda bir çevirmek nem birikimini azaltıp desteği korur.",
+        "zoneId": "alan-bed",
+        "targetNode": "PART_bed",
+        "position": [
+          0.675,
+          1.129,
+          -1.03
+        ],
+        "targetPosition": [
+          0,
+          0.532,
+          0
+        ]
+      },
+      {
+        "id": "nokta-desk",
+        "title": "Study desk",
+        "description": "Rectangular study desk with angled legs for computer work and writing. Keeping the surface clear and matching chair height so forearms rest level helps prevent wrist and shoulder strain.",
+        "descriptionTr": "Bilgisayar çalışması ve yazı için kullanılan, açılı ayaklı dikdörtgen çalışma masası. Yüzeyi düzenli tutmak ve ön kollar yere paralel olacak şekilde koltuk yüksekliğini ayarlamak bilek ve omuz yorgunluğunu azaltır.",
+        "zoneId": "alan-desk",
+        "targetNode": "PART_desk",
+        "position": [
+          -1.045,
+          0.744,
+          -0.56
+        ],
+        "targetPosition": [
+          0,
+          0.337,
+          0
+        ]
+      },
+      {
+        "id": "nokta-office-chair",
+        "title": "Office chair",
+        "description": "Swivel desk chair on a five-star caster base with a padded backrest for seated work. Adjust seat height so feet rest flat on the floor with knees near ninety degrees to support lower-back posture.",
+        "descriptionTr": "Beş kollu tekerlekli tabana ve dolgulu sırtlığa sahip döner çalışma koltuğu. Bel sağlığını korumak için oturma yüksekliğini ayaklar yere tam basacak ve dizler yaklaşık doksan derece bükülecek biçimde ayarlayın.",
+        "zoneId": "alan-office-chair",
+        "targetNode": "PART_office-chair",
+        "position": [
+          -0.62,
+          0.94,
+          -0.49
+        ],
+        "targetPosition": [
+          0,
+          0.435,
+          0
+        ]
+      },
+      {
+        "id": "nokta-laptop",
+        "title": "Laptop",
+        "description": "Portable computer placed open on the desk for study and daily tasks. Raising the screen closer to eye level and keeping bottom air vents unobstructed prevents neck strain and overheating.",
+        "descriptionTr": "Ders ve günlük işler için masa üzerinde açık duran taşınabilir bilgisayar. Ekranı göz hizasına yakın tutmak ve alt havalandırma deliklerini kapatmamak boyun ağrısını ve aşırı ısınmayı önler.",
+        "zoneId": "alan-laptop",
+        "targetNode": "PART_laptop",
+        "position": [
+          -1.005,
+          1.06,
+          -0.66
+        ],
+        "targetPosition": [
+          0,
+          0.155,
+          0
+        ]
+      },
+      {
+        "id": "nokta-desk-lamp",
+        "title": "Desk lamp",
+        "description": "Compact metal task lamp providing focused warm light over the work surface. Position the shade slightly to the side and below eye level to light pages clearly without screen glare.",
+        "descriptionTr": "Çalışma yüzeyine odaklanmış sıcak ışık veren kompakt metal masa lambası. Göz kamaşmasını ve ekran yansımasını önlemek için başlığı göz hizasının biraz altında ve yan tarafta konumlandırın.",
+        "zoneId": "alan-desk-lamp",
+        "targetNode": "PART_desk-lamp",
+        "position": [
+          -1.27,
+          1.185,
+          -1.16
+        ],
+        "targetPosition": [
+          0,
+          0.22,
+          0
+        ]
+      },
+      {
+        "id": "nokta-bookcase",
+        "title": "Bookcase",
+        "description": "Tall storage unit combining open display cubbies with a closed cabinet section for books and supplies. Store heavier items on lower shelves and anchor tall units to the wall to prevent tipping.",
+        "descriptionTr": "Kitaplar ve eşyalar için açık bölmeler ile kapaklı dolap bölümünü birleştiren yüksek depolama ünitesi. Ağırlık merkezini alçakta tutmak için ağır eşyaları alt raflara yerleştirin ve devrilmeye karşı duvara sabitleyin.",
+        "zoneId": "alan-bookcase",
+        "targetNode": "PART_bookcase",
+        "position": [
+          -0.815,
+          1.13,
+          -1.62
+        ],
+        "targetPosition": [
+          0,
+          0.15,
+          0.26
+        ]
+      },
+      {
+        "id": "nokta-nightstand",
+        "title": "Nightstand",
+        "description": "Low bedside table with a single drawer for keeping small essentials within reach. Leave a small gap from the wall so power plugs are not bent and keep loose cords off the walking path.",
+        "descriptionTr": "Küçük eşyaları el altında tutmak için tek çekmeceli alçak başucu sehpası. Prizdeki fişlerin bükülmemesi için duvarla arada küçük bir boşluk bırakın ve kabloları yürüme yolundan uzak tutun.",
+        "zoneId": "alan-nightstand",
+        "targetNode": "PART_nightstand",
+        "position": [
+          -0.23,
+          0.505,
+          -1.817
+        ],
+        "targetPosition": [
+          0,
+          0.22,
+          0
+        ]
+      },
+      {
+        "id": "nokta-wall-shelf",
+        "title": "Wall shelf",
+        "description": "Wall-mounted floating shelf above the desk for books and light items. Distribute weight evenly near wall brackets and avoid overloading the front edge so anchors stay secure.",
+        "descriptionTr": "Masa üstü duvara monte edilen, kitap ve hafif eşyalar için kullanılan askılı duvar rafı. Bağlantıların sağlam kalması için yükü duvar dübellerine yakın ve dengeli dağıtın.",
+        "zoneId": "alan-wall-shelf",
+        "targetNode": "PART_wall-shelf",
+        "position": [
+          -1.165,
+          1.675,
+          -0.64
+        ],
+        "targetPosition": [
+          0,
+          0.15,
+          0.09
+        ]
+      },
+      {
+        "id": "nokta-waste-bin",
+        "title": "Waste bin",
+        "description": "Small cylindrical swing-top bin tucked beneath the desk for dry paper and light waste. Emptying it regularly and using a liner keeps odours away and makes cleaning quick.",
+        "descriptionTr": "Kâğıt ve hafif atıklar için çalışma masasının altına yerleştirilen kapaklı silindirik çöp kovası. Düzenli boşaltmak ve çöp poşeti kullanmak koku oluşumunu önler ve temizliği kolaylaştırır.",
+        "zoneId": "alan-waste-bin",
+        "targetNode": "PART_waste-bin",
+        "position": [
+          -1.01,
+          0.375,
+          -1.095
+        ],
+        "targetPosition": [
+          0,
+          0.16,
+          0
+        ]
+      }
+    ]
   },
   "attribution": {
     "author": "",
@@ -53,5 +397,223 @@
     "licenseUrl": ""
   },
   "equipment": [],
-  "trainings": []
+  "trainings": [],
+  "parts": [
+    {
+      "id": "bed",
+      "modelSha256": "929c5897a8c584e114c374cc8fe0ad61ec0642828c040699d3402a08781d80e1",
+      "title": {
+        "en": "Single bed",
+        "tr": "Tek kişilik yatak"
+      },
+      "description": {
+        "en": "Upholstered single bed with a padded headboard for sleeping and rest. Airing the duvet daily and rotating the mattress every few months keeps support even and reduces moisture.",
+        "tr": "Kapitone başlıklı tek kişilik yatak; dinlenme ve uyku için kullanılır. Yorganı her gün havalandırmak ve yatağı birkaç ayda bir çevirmek nem birikimini azaltıp desteği korur."
+      },
+      "center": [
+        0.675,
+        0.597,
+        -1.03
+      ],
+      "size": [
+        1.04,
+        1.065,
+        2.04
+      ],
+      "yawDegrees": 0.0,
+      "mount": 0
+    },
+    {
+      "id": "desk",
+      "modelSha256": "2b924a4c391866141ac2ccabc4c3354058ab35bd7749abfa03838327b3260ca8",
+      "title": {
+        "en": "Study desk",
+        "tr": "Çalışma masası"
+      },
+      "description": {
+        "en": "Rectangular study desk with angled legs for computer work and writing. Keeping the surface clear and matching chair height so forearms rest level helps prevent wrist and shoulder strain.",
+        "tr": "Bilgisayar çalışması ve yazı için kullanılan, açılı ayaklı dikdörtgen çalışma masası. Yüzeyi düzenli tutmak ve ön kollar yere paralel olacak şekilde koltuk yüksekliğini ayarlamak bilek ve omuz yorgunluğunu azaltır."
+      },
+      "center": [
+        -1.045,
+        0.407,
+        -0.56
+      ],
+      "size": [
+        1.28,
+        0.674,
+        0.59
+      ],
+      "yawDegrees": 90.0,
+      "mount": 0
+    },
+    {
+      "id": "office-chair",
+      "modelSha256": "5cec09c312adc5251d67d81893856db37a138256ac0905856fdc674d20b4e627",
+      "title": {
+        "en": "Office chair",
+        "tr": "Ofis koltuğu"
+      },
+      "description": {
+        "en": "Swivel desk chair on a five-star caster base with a padded backrest for seated work. Adjust seat height so feet rest flat on the floor with knees near ninety degrees to support lower-back posture.",
+        "tr": "Beş kollu tekerlekli tabana ve dolgulu sırtlığa sahip döner çalışma koltuğu. Bel sağlığını korumak için oturma yüksekliğini ayaklar yere tam basacak ve dizler yaklaşık doksan derece bükülecek biçimde ayarlayın."
+      },
+      "center": [
+        -0.62,
+        0.505,
+        -0.49
+      ],
+      "size": [
+        0.56,
+        0.87,
+        0.43
+      ],
+      "yawDegrees": -99.0,
+      "mount": 0
+    },
+    {
+      "id": "laptop",
+      "modelSha256": "33ade4f5e8d6d8ac1f50db8250f9f717bdd36a50aba4778bb659ea7c15a85368",
+      "title": {
+        "en": "Laptop",
+        "tr": "Dizüstü bilgisayar"
+      },
+      "description": {
+        "en": "Portable computer placed open on the desk for study and daily tasks. Raising the screen closer to eye level and keeping bottom air vents unobstructed prevents neck strain and overheating.",
+        "tr": "Ders ve günlük işler için masa üzerinde açık duran taşınabilir bilgisayar. Ekranı göz hizasına yakın tutmak ve alt havalandırma deliklerini kapatmamak boyun ağrısını ve aşırı ısınmayı önler."
+      },
+      "center": [
+        -1.005,
+        0.905,
+        -0.66
+      ],
+      "size": [
+        0.36,
+        0.31,
+        0.32
+      ],
+      "yawDegrees": 111.0,
+      "mount": 2
+    },
+    {
+      "id": "desk-lamp",
+      "modelSha256": "16ce70eb2e3b8fff94f0dd0ae617e4bb55ffe88ecdcb9a7c7fcf89ce31b416c6",
+      "title": {
+        "en": "Desk lamp",
+        "tr": "Masa lambası"
+      },
+      "description": {
+        "en": "Compact metal task lamp providing focused warm light over the work surface. Position the shade slightly to the side and below eye level to light pages clearly without screen glare.",
+        "tr": "Çalışma yüzeyine odaklanmış sıcak ışık veren kompakt metal masa lambası. Göz kamaşmasını ve ekran yansımasını önlemek için başlığı göz hizasının biraz altında ve yan tarafta konumlandırın."
+      },
+      "center": [
+        -1.27,
+        0.965,
+        -1.16
+      ],
+      "size": [
+        0.12,
+        0.44,
+        0.14
+      ],
+      "yawDegrees": 125.0,
+      "mount": 2
+    },
+    {
+      "id": "bookcase",
+      "modelSha256": "797df5be29b040e7b6ba6a37b2cf5039a87200b07682df025299f8e4374af5c3",
+      "title": {
+        "en": "Bookcase",
+        "tr": "Kitaplık"
+      },
+      "description": {
+        "en": "Tall storage unit combining open display cubbies with a closed cabinet section for books and supplies. Store heavier items on lower shelves and anchor tall units to the wall to prevent tipping.",
+        "tr": "Kitaplar ve eşyalar için açık bölmeler ile kapaklı dolap bölümünü birleştiren yüksek depolama ünitesi. Ağırlık merkezini alçakta tutmak için ağır eşyaları alt raflara yerleştirin ve devrilmeye karşı duvara sabitleyin."
+      },
+      "center": [
+        -1.075,
+        0.98,
+        -1.62
+      ],
+      "size": [
+        0.82,
+        1.85,
+        0.52
+      ],
+      "yawDegrees": 90.0,
+      "mount": 0
+    },
+    {
+      "id": "nightstand",
+      "modelSha256": "3db4d1ee0b5d64fcdeaf193e40426e52526a92a7db5a2e7136ac6154e7ce6766",
+      "title": {
+        "en": "Nightstand",
+        "tr": "Komodin"
+      },
+      "description": {
+        "en": "Low bedside table with a single drawer for keeping small essentials within reach. Leave a small gap from the wall so power plugs are not bent and keep loose cords off the walking path.",
+        "tr": "Küçük eşyaları el altında tutmak için tek çekmeceli alçak başucu sehpası. Prizdeki fişlerin bükülmemesi için duvarla arada küçük bir boşluk bırakın ve kabloları yürüme yolundan uzak tutun."
+      },
+      "center": [
+        -0.23,
+        0.285,
+        -1.817
+      ],
+      "size": [
+        0.62,
+        0.44,
+        0.435
+      ],
+      "yawDegrees": 0.0,
+      "mount": 0
+    },
+    {
+      "id": "wall-shelf",
+      "modelSha256": "43e99d433a9f33a128c3e4a160aa0aa61078892830b8c444b2e962d24b6069ee",
+      "title": {
+        "en": "Wall shelf",
+        "tr": "Duvar rafı"
+      },
+      "description": {
+        "en": "Wall-mounted floating shelf above the desk for books and light items. Distribute weight evenly near wall brackets and avoid overloading the front edge so anchors stay secure.",
+        "tr": "Masa üstü duvara monte edilen, kitap ve hafif eşyalar için kullanılan askılı duvar rafı. Bağlantıların sağlam kalması için yükü duvar dübellerine yakın ve dengeli dağıtın."
+      },
+      "center": [
+        -1.255,
+        1.525,
+        -0.64
+      ],
+      "size": [
+        1.18,
+        0.25,
+        0.18
+      ],
+      "yawDegrees": 90.0,
+      "mount": 1
+    },
+    {
+      "id": "waste-bin",
+      "modelSha256": "f62bb669f69d396f019db19cd885c8cec1219d6c188f25f8508a3f568131f559",
+      "title": {
+        "en": "Waste bin",
+        "tr": "Çöp kovası"
+      },
+      "description": {
+        "en": "Small cylindrical swing-top bin tucked beneath the desk for dry paper and light waste. Emptying it regularly and using a liner keeps odours away and makes cleaning quick.",
+        "tr": "Kâğıt ve hafif atıklar için çalışma masasının altına yerleştirilen kapaklı silindirik çöp kovası. Düzenli boşaltmak ve çöp poşeti kullanmak koku oluşumunu önler ve temizliği kolaylaştırır."
+      },
+      "center": [
+        -1.01,
+        0.215,
+        -1.095
+      ],
+      "size": [
+        0.21,
+        0.32,
+        0.24
+      ],
+      "yawDegrees": 90.0,
+      "mount": 0
+    }
+  ]
 }
