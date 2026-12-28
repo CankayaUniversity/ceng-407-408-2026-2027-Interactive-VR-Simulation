@@ -137,7 +137,26 @@ def run_atelier_job(job: Job) -> None:
     job.emit("phase", phase="built")
 
 
+def run_model_job(job: Job) -> None:
+    from . import model_maker
+
+    def log(tag: str, text: str) -> None:
+        job.emit("log", tag=tag, text=text)
+
+    def progress(value: float) -> None:
+        job.progress = max(job.progress, value)
+        job.emit("progress", value=round(job.progress, 3))
+
+    r = model_maker.run(job, log, progress)
+    log("DONE", f"Done: {r['minutes']} min, {r['turns']} steps. {r['title']['en']}")
+    job.progress = 1.0
+    job.emit("progress", value=1.0)
+    job.emit("result", **r)
+
+
 def run_job(job: Job) -> None:
+    if job.options.get("mode") == "model":
+        return run_model_job(job)
     if job.options.get("mode") == "atelier":  # no local models needed: skip the heavy imports
         return run_atelier_job(job)
     import sys

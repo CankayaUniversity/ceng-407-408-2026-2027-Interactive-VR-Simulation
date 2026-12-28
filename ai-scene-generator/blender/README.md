@@ -3,7 +3,8 @@
 ## Overview
 Blender 5.2 scripts for medium-poly scenes. Two hand-written rooms (`living_room.py`, `bedroom.py`) double as
 the shared modelling kit. `atelier.py` + `atelier_kit.py` let Claude Code (Atelier mode, see `../web/atelier.py`)
-build a scene in seven layers and render each one. `bake.py` bakes a `.blend` into a textured GLB, and
+build a scene in seven layers and render each one; `atelier_model.py` + `atelier.py model` build one standalone
+object and render four views. `bake.py` bakes a `.blend` into a textured GLB (`--one` for single objects), and
 `to_studio.py` turns a GLB plus hotspots into a validated Workplace Studio project. `report_shots.py` and
 `verify_glb.py` render check images. Every script except `to_studio.py` and `atelier.py` runs inside Blender
 (`bpy`).
@@ -20,12 +21,21 @@ build a scene in seven layers and render each one. `bake.py` bakes a `.blend` in
 - `atelier_kit.py`: imported by a generated `scene.py`; run as `blender -b --python scene.py -- <workdir> <stage>`.
   Exports `K` (living_room), `D` (bedroom_detail), `M`, `box`, `cyl`, `group`, `look_at`, `srgb`, `CLAY`,
   `meshes_under(target)`, `paint(target, material, only=None)`, `run(*layers)` (exactly 7 layer functions).
+- `atelier_model.py`: imported by a generated `model.py`; run as `blender -b --python model.py -- <workdir>`.
+  Exports `K`, `D`, `M`, `box`, `cyl`, `group`, `look_at`, `srgb`, `make(build)`. Saves `model.blend` with only the
+  thing, prints `STATS` + `WARNING` checks, adds a neutral studio and renders four 640x480 views (`front`, `3q`,
+  `side`, `back`).
 - `atelier.py` (plain Python, run with the job folder as cwd): `python atelier.py stage <1-7> --voice "<line>"`
   builds layers 1..n in headless Blender and renders `stages/<n>.jpg`; `python atelier.py hotspots` validates
-  `hotspots.json`. Exit codes 0 ok, 1 failure, 2 bad args / missing `scene.py`. Functions `event(**data)`,
-  `stage(n, voice)`, `hotspots()`.
-- `bake.py`: `blender -b <scene.blend> --python bake.py -- <out.glb>`. Cycles bake of colour (× AO) and normal
-  maps under a texel budget (`TEXEL_BUDGET=28_000_000`, side 256-2048), then glTF export.
+  `hotspots.json`; `python atelier.py model --voice "<line>"` builds `model.py` and joins the four views into
+  `stages/<n>.jpg`; `python atelier.py model-check` validates `model.json`. Exit codes 0 ok, 1 failure, 2 bad args /
+  missing script. Functions `event(**data)`, `stage(n, voice)`, `hotspots()`, `model(voice)`, `model_check()`,
+  `validate_model_json(data)`.
+- `training_room.py`: builds `scenes/training-room` and, with `lit`, bakes the room's own light into unlit textures;
+  the commands are in its docstring.
+- `bake.py`: `blender -b <scene.blend> --python bake.py -- <out.glb> [--one] [--no-ao]`. Cycles bake of colour (× AO) and
+  normal maps under a texel budget (`TEXEL_BUDGET=28_000_000`, side 256-2048), then glTF export. `--one` joins
+  all opaque meshes into one mesh (`Model`) and raises density (`1800 px/m`, min 512) for 1024-2048 px on 0.3-2 m things.
 - `to_studio.py`: `.venv\Scripts\python.exe blender\to_studio.py [living_room|bedroom] [--no-export]`.
   API: `g(x,y,z)` (Blender to Studio), `project_dict`, `build(glb, env_id, title, objects, overview, export=True,
   log=print, author=...) -> (out_dir, studio_dir|None)`, `from_hotspots_json(path, glb, env_id, export, log)`,
@@ -45,8 +55,13 @@ build a scene in seven layers and render each one. `bake.py` bakes a `.blend` in
   [`atelier_kit.py:run`].
 - `hotspots.json` contract: non-empty `title`; `overview.eye/target` 3-vectors; 3-24 hotspots, each with title,
   description, 3-number `position` and `eye`; subs need title and position [`atelier.py:hotspots`].
-- `bake.py` groups meshes by root parent (loose meshes go to `Room`); materials `Daylight`, `Lampshade` or
-  `Emit*` stay unbaked; volume-only meshes are dropped [`bake.py:is_emissive`, `is_volume_only`].
+- `model.json` contract: `title_en`, `title_tr` (1-40 chars), `description_en`, `description_tr` (1-400 chars),
+  `mount` (`floor`, `wall`, or `floor_or_wall`) [`atelier.py:validate_model_json`].
+- `atelier_model.py` prints `WARNING` lines (non-fatal) when triangles > 60k, materials > 12, largest side outside
+  0.02-8 m, lowest point off z=0 by > 1 cm (except wall things on y=0), centre off x=0/y=0 by > 5 cm (y for standing),
+  or loose meshes outside root [`atelier_model.py:_report_stats`].
+- `bake.py` groups meshes by root parent (loose meshes go to `Room`, or all opaque into `Model` with `--one`);
+  materials `Daylight`, `Lampshade` or `Emit*` stay unbaked; volume-only meshes are dropped [`bake.py:is_emissive`, `is_volume_only`].
 - `to_studio` keeps a hotspot id only if it matches `^[A-Za-z0-9_-]{1,100}\Z` and is unused; otherwise a fallback
   id with `-2`, `-3` ... [`to_studio.py:ID`, `project_dict`]. Fixed env ids: `ai-oturma-odasi-medium-poly`,
   `ai-calisma-odasi-medium-poly` [`to_studio.py:SCENES`].
@@ -67,6 +82,8 @@ File-system writes (`ROOT` = `ai-scene-generator/`; `<blender_out>` = `paths.eng
 - WRITE: `blender/atelier_kit.py:141` | `.blend` (stage 7 only) | `<WORKDIR>/scene.blend`; `WORKDIR` = argv after `--` (abspath), default `<blender_out>/atelier/`
 - WRITE: `blender/atelier_kit.py:143` | mkdir | `<WORKDIR>/stages/`
 - WRITE: `blender/atelier_kit.py:122-123` | EEVEE 960x720 PNG | `<WORKDIR>/stages/<stage>.png`
+- WRITE: `blender/atelier_model.py:163-167` | `.blend` with only the thing, 4 EEVEE 640x480 PNGs | `<WORKDIR>/model.blend`, `<WORKDIR>/stages/view_*.png`
+- WRITE: `blender/atelier.py:104-109` | 1280x960 2x2 JPEG (`stages/<n>.jpg`) and unlinks `view_*.png` | `<work>/stages/<n>.jpg`
 - WRITE: `blender/bake.py:21` | mkdir at import | `dirname(<out.glb>)/textures/` (Atelier: `<work>/out/textures/`)
 - WRITE: `blender/bake.py:179-181` | baked colour and normal JPEGs per group | `dirname(<out.glb>)/textures/<Group>_color.jpg`, `<Group>_normal.jpg`
 - WRITE: `blender/bake.py:257` | baked `.blend` | `<out.glb minus .glb>_baked.blend` (Atelier: `<work>/out/scene_baked.blend`)
@@ -87,5 +104,5 @@ Other side effects:
 - No network calls and no threads.
 
 ## Verification
-- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_revise` (covers
-  `to_studio` id handling).
+- Run (from `ai-scene-generator`): `.venv\Scripts\python.exe -m unittest -v tests.test_revise tests.test_model_maker` (covers
+  `to_studio` id handling, `atelier_model`, `atelier.py model/model-check`, and `bake.py --one`).

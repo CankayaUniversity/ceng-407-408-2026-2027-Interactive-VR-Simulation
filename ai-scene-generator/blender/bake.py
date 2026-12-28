@@ -1,6 +1,6 @@
 """Bake a procedural Blender scene into a Studio-ready GLB.
 
-blender -b <scene.blend> --python bake.py -- <out.glb>
+blender -b <scene.blend> --python bake.py -- <out.glb> [--one] [--no-ao]
 
 Every top-level group (a furniture empty with its children, or the loose room
 shell) becomes one mesh with one material: base colour x ambient occlusion and
@@ -21,15 +21,18 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bake_parts import role  # noqa: E402
 
-OUT_GLB = sys.argv[sys.argv.index("--") + 1]
+_ARGS = sys.argv[sys.argv.index("--") + 1:]
+OUT_GLB = _ARGS[0]
+ONE = "--one" in _ARGS[1:]
 TEX_DIR = os.path.join(os.path.dirname(OUT_GLB), "textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 PX_PER_M = 380
+ONE_PX_PER_M = 1800
 MAX_SIDE = 2048           # per object; 4096 maps cost minutes of AO baking and tens of MB in the GLB
 TEXEL_BUDGET = 28_000_000  # colour pixels for the whole scene (about 7 maps of 2048 x 2048); big scenes scale down
 AO_SAMPLES = 24
 EMISSIVE = {"Daylight", "Lampshade"}
-AO_STRENGTH = 0.85
+AO_STRENGTH = 0.0 if "--no-ao" in _ARGS[1:] else 0.85  # training_room.py bakes real light afterwards
 
 scene = bpy.context.scene
 
@@ -117,7 +120,8 @@ def merged(name, objs, frame):
 
 def only(ob):
     for o in bpy.context.view_layer.objects:
-        o.select_set(False)
+        if o is not None:
+            o.select_set(False)
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
 
@@ -130,17 +134,18 @@ def unwrap(ob):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def tex_size(ob, px_per_m=PX_PER_M):
+def tex_size(ob, px_per_m=PX_PER_M, min_side=256):
     area = sum(p.area for p in ob.data.polygons) * max(ob.scale) ** 2
     side = math.sqrt(area) * px_per_m
-    return int(min(MAX_SIDE, max(256, 2 ** round(math.log2(max(side, 1))))))
+    return int(min(MAX_SIDE, max(min_side, 2 ** round(math.log2(max(side, 1))))))
 
 
 def plan_sizes(objs):
     """Texture side per object: PX_PER_M for normal rooms, lowered step by step until a big scene fits the budget."""
-    ppm = PX_PER_M
+    ppm = ONE_PX_PER_M if ONE else PX_PER_M
+    min_side = 512 if ONE else 256
     while True:
-        sizes = {ob.name: tex_size(ob, ppm) for ob in objs}
+        sizes = {ob.name: tex_size(ob, ppm, min_side) for ob in objs}
         total = sum(v * v for v in sizes.values())
         if total <= TEXEL_BUDGET or ppm < 40:
             print(f"BAKE texel plan: {ppm:.0f} px/m, {total / 1e6:.1f} Mpx over {len(objs)} maps")
@@ -159,9 +164,17 @@ def bake_pass(ob, size, kind, label, colorspace="sRGB"):
     only(ob)
     if kind == "COLOR":
         scene.cycles.samples = 1
+        for m in ob.data.materials:  # a metal has no diffuse colour: baked as it is, chrome and brass come out black
+            for n in m.node_tree.nodes:
+                if n.type == "BSDF_PRINCIPLED":
+                    for link in list(n.inputs["Metallic"].links):
+                        m.node_tree.links.remove(link)
+                    n.inputs["Metallic"].default_value = 0.0
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=8, use_clear=True)
     elif kind == "AO":
         scene.cycles.samples = AO_SAMPLES
+        if scene.world is None:  # model.blend saves without a studio world
+            scene.world = bpy.data.worlds.new("BakeWorld")
         scene.world.light_settings.distance = 0.45  # contact shadows only; a closed room must not read as fully occluded
         bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
     else:
@@ -221,6 +234,9 @@ def main():
         if is_emissive(ob):
             keep.append(ob)
             continue
+        if ONE:
+            groups.setdefault("Model", []).append(ob)
+            continue
         if role(ob.name) != "merge":
             parts.append(ob)
             continue
@@ -232,8 +248,9 @@ def main():
     scene.collection.children.link(out)
     built = []
     for key, objs in groups.items():
-        frame = bpy.data.objects[key].matrix_world.copy() if key in bpy.data.objects and bpy.data.objects[key].type == "EMPTY" else \
-            __import__("mathutils").Matrix.Identity(4)
+        frame = (bpy.data.objects[key].matrix_world.copy()
+                 if not ONE and key in bpy.data.objects and bpy.data.objects[key].type == "EMPTY"
+                 else __import__("mathutils").Matrix.Identity(4))
         ob = merged(key, objs, frame)
         out.objects.link(ob)
         built.append(ob)
@@ -258,6 +275,7 @@ def main():
     for ob in list(scene.objects):
         if ob.users_collection and out not in ob.users_collection:
             bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.context.view_layer.update()
 
     for ob in built:
         ob.name = ob.name.split(".")[0]

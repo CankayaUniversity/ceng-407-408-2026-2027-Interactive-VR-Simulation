@@ -10,6 +10,8 @@ page used are kept, and each one also gets a matching *_path field with the abso
     python -m web.engine revise --project <Studio scene folder> [--request "..."] [--request-file request.txt]
                                 [--photo extra.jpg (up to 3)] [--title ...]
                                     # changes a saved Atelier scene; the result is a new project, the old one stays
+    python -m web.engine model --request <utf-8 text file> [--photo <image>]... [--voice en|tr]
+                                    # models one thing in Blender and outputs one baked GLB
     python -m web.engine status        # one JSON line: what is ready (Atelier login, AI director, local vision)
 
 Anything else the pipeline prints (Blender, model loading) goes to stderr, so stdout stays clean JSON lines.
@@ -121,6 +123,16 @@ def _drive(job, started: dict) -> int:
     return 0 if produced else 1
 
 
+def _require_atelier() -> bool:
+    from . import atelier
+    atelier.probe()
+    if atelier.status().get("state") != "ready":
+        send({"type": "error", "message": "Atelier is not ready: Claude Code must be logged in "
+                                          "(run `claude` in a terminal, then /login)."})
+        return False
+    return True
+
+
 def run(args) -> int:
     if args.mode == "video":
         from video2scene import pipeline
@@ -138,11 +150,7 @@ def run(args) -> int:
         send({"type": "error", "message": f"Photo not found: {photo}"})
         return 1
     if args.mode == "atelier":
-        from . import atelier
-        atelier.probe()
-        if atelier.status().get("state") != "ready":
-            send({"type": "error", "message": "Atelier is not ready: Claude Code must be logged in "
-                                              "(run `claude` in a terminal, then /login)."})
+        if not _require_atelier():
             return 1
     else:
         ensure_ollama()
@@ -162,8 +170,6 @@ def run(args) -> int:
 
 def revise_scene(args) -> int:
     """Checks the scene and the new photos first, then whether Atelier is ready; then runs the revision."""
-    from PIL import Image
-
     from . import jobs, revise
 
     project = Path(args.project).resolve()
@@ -174,34 +180,63 @@ def revise_scene(args) -> int:
     if not sources:
         send({"type": "error", "message": "This scene has no source photo."})
         return 1
-    photos = [Path(p).resolve() for p in args.photo]
-    if len(photos) > revise.MAX_NEW_PHOTOS:
-        send({"type": "error", "message": "At most three new photos can be added."})
+    photos = _validate_photos(args.photo, revise.MAX_NEW_PHOTOS, extra=sources)
+    if photos is None:
         return 1
-    for photo in sources + photos:
-        if not photo.is_file():
-            send({"type": "error", "message": f"Photo not found: {photo}"})
-            return 1
-        try:
-            with Image.open(photo) as image:
-                image.verify()
-        except Exception:  # noqa: BLE001  (any decoder error means it is not a usable photo)
-            send({"type": "error", "message": f"This file is not a photo: {photo.name}"})
-            return 1
     request = _request(args)
     if request is None:
         return 1
-    from . import atelier
-    atelier.probe()
-    if atelier.status().get("state") != "ready":
-        send({"type": "error", "message": "Atelier is not ready: Claude Code must be logged in "
-                                          "(run `claude` in a terminal, then /login)."})
+    if not _require_atelier():
         return 1
     options = {"title": (args.title or "").strip()[:100], "mode": "atelier", "revise": True,
                "project": str(project), "photos": [str(p) for p in photos], "voice": "en"}
     job = jobs.Job(sources[0], request, options)
     return _drive(job, {"type": "started", "job_id": job.id, "mode": "atelier", "revise": True,
                         "project": str(project), "photo": str(sources[0]), "t": round(time.time(), 2)})
+
+
+def _validate_photos(paths_in: list[str], max_photos: int, extra: list[Path] = ()) -> list[Path] | None:
+    from PIL import Image
+
+    photos = [Path(p).resolve() for p in paths_in]
+    if len(photos) > max_photos:
+        words = {3: "three", 4: "four"}
+        send({"type": "error", "message": f"At most {words.get(max_photos, max_photos)} photos can be added."})
+        return None
+    for photo in [*extra, *photos]:
+        if not photo.is_file():
+            send({"type": "error", "message": f"Photo not found: {photo}"})
+            return None
+        try:
+            with Image.open(photo) as image:
+                image.verify()
+        except Exception:  # noqa: BLE001  (any decoder error means it is not a usable photo)
+            send({"type": "error", "message": f"This file is not a photo: {photo.name}"})
+            return None
+    return photos
+
+
+def model_object(args) -> int:
+    from . import jobs, model_maker
+
+    photos = _validate_photos(args.photo, model_maker.MAX_PHOTOS)
+    if photos is None:
+        return 1
+    request = ""
+    if args.request:
+        try:
+            request = Path(args.request).read_text(encoding="utf-8-sig").strip()[:1200]
+        except OSError as exc:
+            send({"type": "error", "message": f"The request file could not be read: {exc}"})
+            return 1
+    if not request and not photos:
+        send({"type": "error", "message": "Provide a request or at least one photo."})
+        return 1
+    if not _require_atelier():
+        return 1
+    options = {"mode": "model", "photos": [str(p) for p in photos], "voice": args.voice}
+    job = jobs.Job(photos[0] if photos else None, request, options)
+    return _drive(job, {"type": "started", "job_id": job.id, "mode": "model", "t": round(time.time(), 2)})
 
 
 def main(argv=None) -> int:
@@ -226,6 +261,10 @@ def main(argv=None) -> int:
     v.add_argument("--request-file", default="", help="UTF-8 text file with the request")
     v.add_argument("--photo", action="append", default=[], help="a new photo of the same place (up to 3)")
     v.add_argument("--title", default="")
+    m = sub.add_parser("model")
+    m.add_argument("--request", default="", help="UTF-8 text file describing the thing to model")
+    m.add_argument("--photo", action="append", default=[], help="a reference photo (up to 4)")
+    m.add_argument("--voice", choices=("en", "tr"), default="en")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -236,6 +275,8 @@ def main(argv=None) -> int:
         return 0
     if args.command == "revise":
         return revise_scene(args)
+    if args.command == "model":
+        return model_object(args)
     return run(args)
 
 

@@ -148,8 +148,12 @@ def _short_tool(block: dict) -> str | None:
     name, args = block.get("name"), block.get("input") or {}
     if name == "Read":
         target = Path(str(args.get("file_path", ""))).name
-        return {"photo.jpg": "Looking at the photo", "atelier_kit.py": "Reading the kit", "living_room.py": "Reading the kit",
-                "bedroom.py": "Reading the sample scene"}.get(target, f"Looking at {target}" if target else None)
+        if target.startswith("photo_"):
+            return f"Looking at {target}"
+        return {"photo.jpg": "Looking at the photo", "atelier_kit.py": "Reading the kit",
+                "atelier_model.py": "Reading the model runner", "living_room.py": "Reading the kit",
+                "bedroom_detail.py": "Reading the kit", "bedroom.py": "Reading the sample scene"
+                }.get(target, f"Looking at {target}" if target else None)
     if name in ("Write", "Edit"):
         return f"Writing {Path(str(args.get('file_path', ''))).name}"
     if name == "Bash":
@@ -157,6 +161,10 @@ def _short_tool(block: dict) -> str | None:
         m = re.search(r"stage\s+(\d)", cmd)
         if m:
             return f"Blender: building layer {m.group(1)} ({TR[NAMES[int(m.group(1)) - 1]]})"
+        if "model-check" in cmd:
+            return "Checking model.json"
+        if re.search(r"\bmodel\b", cmd):
+            return "Blender: building the model"
         if "hotspots" in cmd:
             return "Checking the training points"
     return None
@@ -174,15 +182,17 @@ def run(job, log, progress) -> dict:
             "job_dir": str(work)}
 
 
-def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
-    """Runs Claude Code headless in the job folder until scene.blend and hotspots.json exist; returns its result."""
+def drive_claude(work: Path, brief_text: str, job, log, progress,
+                 required: tuple[str, ...] = ("scene.blend", "hotspots.json"), max_turns: int = 150) -> dict:
+    """Runs Claude Code headless in the job folder until `required` files exist; returns its result."""
     exe = claude_exe()
     if not exe:
         raise RuntimeError("Claude Code was not found. Install it with npm i -g @anthropic-ai/claude-code, then run `claude` and /login.")
     args = [exe, "-p", brief_text, "--output-format", "stream-json", "--verbose",
             "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk",
             "--allowedTools", "Read", "Glob", "Grep", "Edit(./**)", "Write(./**)", "Bash(python atelier.py:*)",
-            "--max-turns", "150"]
+            "PowerShell(python atelier.py:*)",  # the shell newer Claude Code versions use on Windows
+            "--max-turns", str(max_turns)]
     if os.environ.get("SAHNE_ATELIER_MODEL"):
         args += ["--model", os.environ["SAHNE_ATELIER_MODEL"]]
     log("CLAUDE", "Claude Code is entering the workshop (subscription login, no API key)...")
@@ -212,12 +222,21 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
                         job.emit("stage_shot", stage=n, name=ev["name"], voice=ev.get("voice", ""),
                                  url=f"/api/atelier/{job.id}/stages/{n}.jpg?v={int(ev['t'])}", redo=not first,
                                  stats=ev.get("stats", ""), seconds=ev.get("seconds"))
-                        log("BLENDER", f"Layer {n} · {TR[ev['name']]} ready ({ev.get('seconds')} s · {ev.get('stats', '')})")
-                        progress(0.06 + 0.11 * n)
+                        if ev["name"] == "model":
+                            log("BLENDER", f"Model pass {n} ready ({ev.get('seconds')} s · {ev.get('stats', '')})")
+                            progress(min(0.82, 0.12 + 0.12 * n))
+                        else:
+                            log("BLENDER", f"Layer {n} · {TR[ev['name']]} ready ({ev.get('seconds')} s · {ev.get('stats', '')})")
+                            progress(0.06 + 0.11 * n)
                     elif ev.get("type") == "retry":
-                        log("BLENDER", f"Layer {ev['stage']} failed; Claude is fixing it.")
+                        if ev.get("name") == "model":
+                            log("BLENDER", f"Model pass {ev['stage']} failed; Claude is fixing it.")
+                        else:
+                            log("BLENDER", f"Layer {ev['stage']} failed; Claude is fixing it.")
                     elif ev.get("type") == "hotspots":
                         log("OBJECTS", f"{ev['count']} training points written: {ev['title']}")
+                    elif ev.get("type") == "model":
+                        log("MODEL", f"Model details checked: {ev['title']}")
             time.sleep(0.5)
 
     follower = threading.Thread(target=follow_events, daemon=True)
@@ -256,8 +275,9 @@ def drive_claude(work: Path, brief_text: str, job, log, progress) -> dict:
     denied = final.get("permission_denials") or []
     if denied:
         log("CLAUDE", f"{len(denied)} disallowed actions were blocked.")
-    if not (work / "scene.blend").is_file() or not (work / "hotspots.json").is_file():
-        raise RuntimeError("Claude Code did not complete the scene (scene.blend or hotspots.json is missing).")
+    missing = [name for name in required if not (work / name).is_file()]
+    if missing:
+        raise RuntimeError(f"Claude Code did not complete the job ({' or '.join(missing)} is missing).")
     return final
 
 
