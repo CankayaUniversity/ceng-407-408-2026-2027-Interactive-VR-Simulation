@@ -90,6 +90,17 @@ namespace WorkplaceStudio.Core
             return string.Join(" ", parts.Select(Quote));
         }
 
+        // Models one thing from words, pictures or both; the engine answers with a .glb and its texts.
+        public static string ModelArguments(string requestFile, IReadOnlyList<string> photos, string voice)
+        {
+            photos = photos ?? new string[0];
+            if (photos.Count > MaxRevisePhotos) throw new ArgumentException("At most three pictures can be added.", nameof(photos));
+            var parts = new List<string> { "-m", "web.engine", "model", "--request", requestFile };
+            foreach (var photo in photos) { parts.Add("--photo"); parts.Add(photo); }
+            parts.Add("--voice"); parts.Add(voice);
+            return string.Join(" ", parts.Select(Quote));
+        }
+
         public static bool CanRevise(string request, int newPhotos) => !string.IsNullOrWhiteSpace(request) || newPhotos > 0;
 
         // Windows command-line quoting (CommandLineToArgvW rules): backslashes double only before a quote.

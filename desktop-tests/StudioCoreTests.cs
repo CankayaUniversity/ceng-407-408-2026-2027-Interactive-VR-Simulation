@@ -69,7 +69,7 @@ static partial class Program
                     Check(Ratio(Rgba(Token(light, "on-panel")), hovered) >= 4.5 && Ratio(Rgba(Token(light, "on-panel-2")), hovered) >= 4.5, "hover on " + fill);
                     Check(Ratio(Rgba(Token(light, "on-panel")), Rgba(Token(light, "panel-selected"))) >= 4.5, "selected");
                 }
-            Check(Token(light, "panel") == "rgba(245, 247, 250, 0.9)" && Token(light, "on-panel") == "#111827" && Token(light, "on-panel-2") == "#4b5565");
+            Check(Token(light, "panel") == "rgba(228, 232, 238, 0.9)" && Token(light, "on-panel") == "#111827" && Token(light, "on-panel-2") == "#3a4352");
             Check(Token(dark, "panel") == "rgba(7, 8, 13, 0.84)" && Token(dark, "panel-pin") == "rgba(7, 8, 13, 0.86)" && Token(dark, "panel-card") == "rgba(7, 8, 13, 0.88)"
                 && Token(dark, "panel-list") == "rgba(7, 8, 13, 0.9)" && Token(dark, "panel-up") == "rgba(7, 8, 13, 0.96)" && Token(dark, "panel-press") == "rgba(7, 8, 13, 0.92)");
             var shade = Rgba(Regex.Match(uss, @"#studio\.theme-light \.scenes-shade \{ background-color: ([^;]+);").Groups[1].Value);

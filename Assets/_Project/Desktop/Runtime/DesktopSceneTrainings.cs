@@ -132,6 +132,9 @@ namespace WorkplaceStudio.Desktop
         Training TrainingForPoint(Hotspot spot)
         {
             if (spot == null || trainingRunner == null) return null;
+            // A plain library model and a thing marked in a captured room only explain themselves: no lesson to offer.
+            if (spot.targetNode?.StartsWith(ScenePart.NodePrefix, StringComparison.Ordinal) == true ||
+                project.equipment.Any(e => e.nodeName == spot.targetNode && e.kind == DeviceLibrary.ModelKind)) return null;
             var usable = trainingRunner.Trainings.Where(CanRun).ToList();
             return usable.FirstOrDefault(t => FirstPoint(t) is Hotspot first && (first.id == spot.id || first.zoneId != null && first.zoneId == spot.zoneId))
                 ?? usable.FirstOrDefault(t => t.steps.Any(s => s?.kind == StepKinds.Visit && s.target == spot.id));

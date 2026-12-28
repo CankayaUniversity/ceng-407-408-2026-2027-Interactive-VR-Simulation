@@ -53,7 +53,8 @@ namespace WorkplaceStudio.Core
             CopyAsset(sourceModel, LocalPaths.Resolve(directory, saved.modelFile), saved.modelSha256, GlbFiles.Verify);
             if (saved.splatFile != null)
                 CopyAsset(sourceSplat, LocalPaths.Resolve(directory, saved.splatFile), saved.splatSha256, SplatPly.Verify);
-            foreach (var sha in saved.equipment.Where(d => d?.librarySha256 != null).Select(d => d.librarySha256).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var sha in saved.equipment.Where(d => d?.librarySha256 != null).Select(d => d.librarySha256)
+                .Concat((saved.parts ?? Enumerable.Empty<ScenePart>()).Where(p => p?.modelSha256 != null).Select(p => p.modelSha256)).Distinct(StringComparer.OrdinalIgnoreCase))
                 CopyAsset(DeviceModel(sourceModel, sha), LocalPaths.Resolve(directory, "assets/" + sha.ToLowerInvariant() + ".glb"), sha, GlbFiles.Verify);
             foreach (var spot in saved.editor.hotspots)
             {

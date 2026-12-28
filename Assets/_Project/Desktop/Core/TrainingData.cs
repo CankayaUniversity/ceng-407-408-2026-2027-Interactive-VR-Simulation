@@ -59,6 +59,19 @@ namespace WorkplaceStudio.Core
         public int targetDegrees;
         public BedTraining Copy() => (BedTraining)MemberwiseClone();
     }
+    // A thing in a captured room: the splats inside its box light up and open its explanation when it is clicked.
+    // Box and turn are in the model's coordinates, like hotspot positions; its clean 3D model, if any, is assets/<sha>.glb.
+    [Serializable] public sealed class ScenePart
+    {
+        public const string NodePrefix = "PART_";
+        public const int Maximum = 64;
+        public string id, modelSha256;
+        public LocalText title, description;
+        public float[] center, size;
+        public float yawDegrees;
+        public DeviceMount mount;
+    }
+
     [Serializable] public sealed class TrainingProject
     {
         public int formatVersion = 2;
@@ -76,6 +89,7 @@ namespace WorkplaceStudio.Core
         public bool ShouldSerializebedExams() => false;
         public List<Training> trainings = new List<Training>();
         public string defaultTrainingId;
+        public List<ScenePart> parts;
 
         // Older projects used their training list for both menus. An explicit
         // empty exam list in a newer save means the author deleted every exam.

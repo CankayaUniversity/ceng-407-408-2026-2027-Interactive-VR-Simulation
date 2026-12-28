@@ -19,6 +19,7 @@ param(
     [string]$Exe = '',
     [string]$SplatProject = '',
     [string]$SceneEngine = '',
+    [string]$LibraryModel = '',
     [int]$TimeoutSeconds = 360
 )
 $ErrorActionPreference = 'Stop'
@@ -44,6 +45,10 @@ if ($Only -eq 'cockpit' -or $Only -eq 'library') {
     if ($v2) { Copy-Item -LiteralPath $v2.FullName -Destination $projects -Recurse }
     else { Write-Warning "Pist 27 v2 bulunamadı: $userProjects" }
 }
+if ($Only -eq 'library') {
+    # The empty room and a captured room with models come from the repository, so the tour never changes the user's copies.
+    foreach ($scene in 'training-room', 'hasan-room-4') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\scenes\$scene") -Destination $projects -Recurse }
+}
 
 $output = Join-Path $HudTourDir $Name
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
@@ -51,6 +56,7 @@ New-Item -ItemType Directory -Path $output -Force | Out-Null
 $log = Join-Path $output 'player.log'
 $arguments = @('--hud-tour', ('"' + $output + '"'), '--fps-log')
 if ($Only) { $arguments += @('--hud-tour-only', $Only) }
+if ($LibraryModel) { $arguments += @('--library-model', ('"' + (Resolve-Path -LiteralPath $LibraryModel).Path + '"')) }
 if ($Only -eq 'splat') {
     if (-not $SplatProject) { throw 'The splat tour needs -SplatProject <folder with project.json>.' }
     $arguments += @('--splat-project', ('"' + (Resolve-Path -LiteralPath $SplatProject).Path + '"'))

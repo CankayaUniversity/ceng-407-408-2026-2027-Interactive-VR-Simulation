@@ -404,7 +404,7 @@ namespace WorkplaceStudio.Tests
             var bootstrap = (DesktopBootstrap)host;
             Press(ui.Q<Button>("hap-editor"));
             yield return Settle();
-            bootstrap.ShowAddToScenePicker();
+            bootstrap.ShowLibrary(PickerSection.Devices);
             Assert.That(bootstrap.Picker.IsOpen, Is.True);
 
             for (int round = 0; round < 2; round++)

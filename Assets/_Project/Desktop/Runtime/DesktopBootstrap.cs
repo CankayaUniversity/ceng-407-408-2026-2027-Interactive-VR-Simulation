@@ -21,7 +21,7 @@ namespace WorkplaceStudio.Desktop
         VisualElement root, stage, tree, markerLayer, modal, workspace, workspaceBody, dashboard, sidebar;
         ScrollView inspector;
         Label status, contextLabel, titleLabel, modeLabel, movementHelp;
-        Button spectatorToggle, trainingTab;
+        Button spectatorToggle, trainingTab, libraryButton;
         Button previewButton, editorButton, explorerToggle, inspectorToggle, focusToggle;
         UIDocument document;
         PanelSettings panel;
@@ -153,6 +153,7 @@ namespace WorkplaceStudio.Desktop
             focusToggle = Button("Focus view", ToggleFocusView, "selectable"); focusToggle.tooltip = "Use the full workspace for the 3D environment"; panels.Add(focusToggle);
             toolbar.Add(Box("toolbar-spacer"));
             var lessons = Group("toolbar-actions");
+            libraryButton = Button("Library", ToggleLibrary, "lesson-button"); libraryButton.AddToClassList("selectable"); lessons.Add(libraryButton);
             trainingButton = Button("Edit training", () => { if (editing) ToggleTrainingEditor(); else OpenTrainingPanel(); }, "lesson-button"); trainingButton.AddToClassList("selectable"); lessons.Add(trainingButton);
             lessons.Add(Button("Save", SaveProject, "primary"));
             workspace.Add(toolbar);
@@ -282,7 +283,7 @@ namespace WorkplaceStudio.Desktop
             {
                 tree.Add(Button("Save an area", () => AreaForm(null, null), "tree-action"));
                 tree.Add(Button("Add information point", StartPlacing, "tree-action"));
-                tree.Add(Button("Add to scene", ShowAddToScenePicker, "tree-action"));
+                tree.Add(Button("Library", () => ShowLibrary(), "tree-action"));
             }
             tree.Add(Button("Environment overview", ReturnToOverview, "tree-item"));
             var visible = new HashSet<string>(); string term = query.Trim();
@@ -488,6 +489,8 @@ namespace WorkplaceStudio.Desktop
         void UpdateContext()
         {
             if (project == null) return;
+            libraryButton.style.display = editing ? DisplayStyle.Flex : DisplayStyle.None;
+            UpdateLibraryButtonState();
             trainingButton.style.display = editing || HasTrainings ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateTrainingButtonState();
             trainingTab.style.display = HasActivities ? DisplayStyle.Flex : DisplayStyle.None;
@@ -537,7 +540,7 @@ namespace WorkplaceStudio.Desktop
             {
                 inspector.Add(Label(editing ? "Create training content" : "Explore the training", "panel-title"));
                 inspector.Add(Label(editing ? "Frame the equipment, save an area, then add an information point to its surface." : "Choose an area or information point in Scene Explorer.", "description"));
-                if (editing) { inspector.Add(Button("Save an area", () => AreaForm(null, activeArea))); inspector.Add(Button("Add information point", StartPlacing)); inspector.Add(Button("Add to scene", ShowAddToScenePicker)); }
+                if (editing) { inspector.Add(Button("Save an area", () => AreaForm(null, activeArea))); inspector.Add(Button("Add information point", StartPlacing)); inspector.Add(Button("Library", () => ShowLibrary())); }
                 var siblings = AreaHierarchy.Children(project.editor, project.editor.zones.Find(a => a.id == activeArea)?.parentZoneId);
                 int index = siblings.FindIndex(a => a.id == activeArea);
                 if (!editing && activeArea != null)
@@ -694,7 +697,7 @@ namespace WorkplaceStudio.Desktop
         }
         void Changed()
         {
-            try { TrainingValidation.Project(project); dirty = true; session?.Context.RaiseChanged(); RenderTree(); RenderInspector(); RenderMarkers(); UpdateContext(); Message("Changes are ready. Use Save to write the project to disk."); }
+            try { TrainingValidation.Project(project); dirty = true; InvalidateSceneModels(); session?.Context.RaiseChanged(); RenderTree(); RenderInspector(); RenderMarkers(); UpdateContext(); Message("Changes are ready. Use Save to write the project to disk."); }
             catch (Exception error) { Message(error.Message); }
         }
         void RenderMarkers()
@@ -753,6 +756,7 @@ namespace WorkplaceStudio.Desktop
 
         void LateUpdate()
         {
+            UpdateModels();
             // F11 works on every screen, so it comes before any early return.
             if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && ShortcutGuard.Allows(root?.focusController?.focusedElement))
                 ToggleFullScreen();
@@ -787,6 +791,7 @@ namespace WorkplaceStudio.Desktop
             if (project == null || environment == null || navigation.View == null) return;
             libraryPlacer?.Update();
             UpdatePlacerHint();
+            UpdateParts();
             string hint = MovementHint();
             if (movementHelp.text != hint) movementHelp.text = hint;
             UpdateEquipmentInput();
@@ -926,8 +931,9 @@ namespace WorkplaceStudio.Desktop
         }
         bool WantsToQuit()
         {
-            if (!dirty || allowQuit) return true;
-            Confirm("Exit Dryrun?", "You have unsaved changes. Choose Cancel to return and save them.", () => { allowQuit = true; Application.Quit(); }); return false;
+            bool making = modelJobs?.Busy == true;
+            if (allowQuit || (!dirty && !making)) return true;
+            Confirm("Exit Dryrun?", (dirty ? "You have unsaved changes. Choose Cancel to return and save them. " : "") + (making ? "Claude is still making a model; it stops when you exit." : ""), () => { allowQuit = true; Application.Quit(); }); return false;
         }
         void OnDestroy()
         {
@@ -940,7 +946,7 @@ namespace WorkplaceStudio.Desktop
             destroyed = true; navigationRevision++; loading?.Cancel(); loading?.Dispose();
             inputGate?.Dispose();
             ClearEquipmentUI();
-            Application.wantsToQuit -= WantsToQuit; CloseSession(); environment?.Dispose(); LibraryDevices.Release();
+            Application.wantsToQuit -= WantsToQuit; modelJobs?.Dispose(); CloseSession(); environment?.Dispose(); LibraryDevices.Release();
             GraphicsSettings.defaultRenderPipeline = previousPipeline; QualitySettings.renderPipeline = previousQualityPipeline;
             RenderSettings.ambientMode = previousAmbientMode; RenderSettings.ambientLight = previousAmbientLight;
             if (panel != null) Destroy(panel);

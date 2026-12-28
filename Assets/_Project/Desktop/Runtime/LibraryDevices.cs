@@ -144,7 +144,7 @@ namespace WorkplaceStudio.Desktop
                             device = matches[0];
                             device.SetParent(holder.transform, true);
                         }
-                        finally { Object.Destroy(staging); }
+                        finally { if (Application.isPlaying) Object.Destroy(staging); else Object.DestroyImmediate(staging); }
                     }
                 }
                 else
@@ -165,7 +165,7 @@ namespace WorkplaceStudio.Desktop
                 return device;
             }
             // A device that failed to build is still in the holder and goes with it.
-            finally { Object.Destroy(holder); }
+            finally { if (Application.isPlaying) Object.Destroy(holder); else Object.DestroyImmediate(holder); }
         }
 
         // Bounds of the visible meshes below a node, in another transform's space; renderer bounds are

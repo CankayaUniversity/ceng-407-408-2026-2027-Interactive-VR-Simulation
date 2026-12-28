@@ -91,6 +91,11 @@ namespace WorkplaceStudio.Desktop
                 foreach (var file in files) revise.AddPhoto(file);
                 return;
             }
+            if ((create == null || !create.IsOpen) && itemPicker != null && itemPicker.IsCreateTab)
+            {
+                itemPicker.DropFiles(files);
+                return;
+            }
             if (create == null || !create.IsOpen || JobRunning) return;
             create.UseFiles(files);
         }
@@ -273,6 +278,39 @@ namespace WorkplaceStudio.Desktop
             OpenCreate(root.worldBound.center);
         }
 
+        // Starts the engine; its output lines and its exit code come back through the queues.
+        static Process RunEngine(string engineRoot, string arguments, ConcurrentQueue<string> lines, ConcurrentQueue<int> exits)
+        {
+            var info = new ProcessStartInfo(SceneEngine.Python(engineRoot), arguments)
+            {
+                WorkingDirectory = engineRoot, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            };
+            info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+            StudioPaths.PassTo(info);
+            var process = new Process { StartInfo = info, EnableRaisingEvents = true };
+            process.OutputDataReceived += (_, line) => { if (line.Data != null) lines.Enqueue(line.Data); };
+            process.ErrorDataReceived += (_, __) => { }; // Blender and model logs: not shown, the events carry what matters
+            process.Exited += (_, __) => { try { exits.Enqueue(process.ExitCode); } catch (Exception) { exits.Enqueue(-1); } };
+            process.Start(); process.BeginOutputReadLine(); process.BeginErrorReadLine();
+            return process;
+        }
+
+        // The engine runs Claude Code and Blender as its own children: end the whole tree.
+        static void StopEngine(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    using (var kill = Process.Start(new ProcessStartInfo("taskkill", $"/PID {process.Id} /T /F") { UseShellExecute = false, CreateNoWindow = true }))
+                        kill?.WaitForExit(5000);
+            }
+            catch (Exception) { try { process.Kill(); } catch (Exception) { } }
+            try { process.Dispose(); } catch (Exception) { }
+        }
+
         // Runs the engine with these arguments and follows its events in `job`; false (with a notice) when it cannot
         // start. Revise and Rebuild start through here too.
         bool StartSceneProcess(string arguments, SceneJob job)
@@ -282,24 +320,10 @@ namespace WorkplaceStudio.Desktop
             if (engineRoot == null) { ShowNotice("Could not start the scene engine", CreateWindow.NoEngine); return false; }
             try
             {
-                var info = new ProcessStartInfo(SceneEngine.Python(engineRoot), arguments)
-                {
-                    WorkingDirectory = engineRoot, UseShellExecute = false, CreateNoWindow = true,
-                    RedirectStandardOutput = true, RedirectStandardError = true,
-                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-                };
-                info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-                info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
-                StudioPaths.PassTo(info);
                 sceneJob = job;
                 while (sceneLines.TryDequeue(out _)) { }
                 while (sceneExit.TryDequeue(out _)) { }
-                var process = new Process { StartInfo = info, EnableRaisingEvents = true };
-                process.OutputDataReceived += (_, line) => { if (line.Data != null) sceneLines.Enqueue(line.Data); };
-                process.ErrorDataReceived += (_, __) => { }; // Blender and model logs: not shown, the events carry what matters
-                process.Exited += (_, __) => { try { sceneExit.Enqueue(process.ExitCode); } catch (Exception) { sceneExit.Enqueue(-1); } };
-                process.Start(); process.BeginOutputReadLine(); process.BeginErrorReadLine();
-                sceneProcess = process;
+                sceneProcess = RunEngine(engineRoot, arguments, sceneLines, sceneExit);
                 scenePump ??= root.schedule.Execute(PumpPhotoScene).Every(250);
                 return true;
             }
@@ -578,15 +602,8 @@ namespace WorkplaceStudio.Desktop
 
         void KillSceneProcess()
         {
-            var process = sceneProcess; if (process == null) return;
-            try
-            {
-                // The engine runs Claude Code and Blender as its own children: end the whole tree.
-                if (!process.HasExited)
-                    using (var kill = Process.Start(new ProcessStartInfo("taskkill", $"/PID {process.Id} /T /F") { UseShellExecute = false, CreateNoWindow = true }))
-                        kill?.WaitForExit(5000);
-            }
-            catch (Exception) { try { process.Kill(); } catch (Exception) { } }
+            if (sceneProcess == null) return;
+            StopEngine(sceneProcess);
             FinishSceneProcess();
         }
 

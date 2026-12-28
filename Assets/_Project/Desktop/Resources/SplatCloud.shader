@@ -25,6 +25,8 @@ Shader "WorkplaceStudio/SplatCloud"
             StructuredBuffer<uint> _Order;         // splat index per instance, far first
             float4x4 _SplatToWorld;
             float _Linear;
+            float4x4 _GlowBox;                     // world to the box of a marked thing, inside from -0.5 to 0.5
+            float4 _Glow;                          // its light; alpha 0: none
 
             static const float Sigma = 2.8284271;      // the quad reaches 2.83 standard deviations
             static const float MaximumExtent = 1500.0; // half size of a quad in pixels, at most
@@ -76,6 +78,7 @@ Shader "WorkplaceStudio/SplatCloud"
                 uint packed = _Colours[i];
                 float4 rgba = float4(packed & 255, (packed >> 8) & 255, (packed >> 16) & 255, packed >> 24) / 255.0;
                 if (_Linear > 0.5) rgba.rgb = rgba.rgb <= 0.04045 ? rgba.rgb / 12.92 : pow((rgba.rgb + 0.055) / 1.055, 2.4);
+                if (_Glow.a > 0 && all(abs(mul(_GlowBox, mul(_SplatToWorld, float4(centre, 1))).xyz) < 0.5)) rgba.rgb = lerp(rgba.rgb, _Glow.rgb, _Glow.a);
                 Varyings o;
                 o.positionCS = float4(clip.xy + offsetNdc * clip.w, clip.z, clip.w);
                 o.offset = corner * Sigma;

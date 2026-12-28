@@ -89,7 +89,44 @@ namespace WorkplaceStudio.Desktop
                 mount = device.Mount;
             }
             else throw new InvalidOperationException("Unknown library device kind: " + kind);
+            return await Cut(scene, sourceNames, kind == CockpitChecklist.Kind ? scene.Cockpit.AircraftRoots : null,
+                new LibraryItem { equipmentKind = kind, title = title, sourceScene = project?.title, mount = mount }, cancellation);
+        }
 
+        // Keeps any model of the open scene (SceneModels lists them).
+        public async Task<LibraryItem> Add(SceneModel model, CancellationToken cancellation = default)
+        {
+            var scene = context?.Scene ?? throw new InvalidOperationException("No scene is open.");
+            var item = new LibraryItem
+            {
+                equipmentKind = model.Kind, title = new LocalText { en = model.Title }, description = model.Description?.Copy(),
+                sourceScene = context.Project?.title, sourceNode = model.Key, mount = model.Mount,
+            };
+            if (model.Sha256 == null) return await Cut(scene, model.Parts.Where(p => p != null).Select(p => p.name).Distinct().ToArray(), model.Parts, item, cancellation);
+            if (model.Marked?.title != null) item.title = model.Marked.title.Copy();
+            var libraryFolder = folder();
+            var added = LibraryIndex.Add(libraryFolder, ProjectStore.DeviceModel(scene.ModelFile, model.Sha256), item);
+            await SavePicture(libraryFolder, added, scene.ModelFile, cancellation);
+            return added;
+        }
+
+        // The picture of a model that has no node in the scene: it is loaded, photographed and thrown away.
+        internal static async Task SavePicture(string libraryFolder, LibraryItem item, string sceneModel, CancellationToken cancellation)
+        {
+            var stage = new GameObject("Library picture");
+            stage.SetActive(false);
+            try
+            {
+                var model = await LibraryDevices.Build(item.equipmentKind, stage.transform, null, false, cancellation, item.sha256, sceneModel);
+                await SaveThumbnail(libraryFolder, item.sha256, new[] { model.gameObject }, cancellation);
+            }
+            catch (Exception error) when (!(error is OperationCanceledException)) { Debug.LogWarning("Could not render library thumbnail: " + error.Message); }
+            finally { Discard(stage); }
+        }
+
+        async Task<LibraryItem> Cut(LoadedScene scene, IReadOnlyList<string> sourceNames, IReadOnlyList<Transform> live, LibraryItem item, CancellationToken cancellation)
+        {
+            item.sourceNode ??= item.equipmentKind == CockpitChecklist.Kind ? CockpitChecklist.Kind : sourceNames.FirstOrDefault();
             var libraryFolder = folder();
             Directory.CreateDirectory(libraryFolder);
             var tempGlb = Path.Combine(libraryFolder, "." + Guid.NewGuid().ToString("N") + ".tmp.glb");
@@ -98,29 +135,23 @@ namespace WorkplaceStudio.Desktop
             {
                 cancellation.ThrowIfCancellationRequested();
                 pristine = await scene.Pristine(cancellation);
+                // Built by the app in this room (the nursing workstation): the file has no such node, the open room has.
+                if (pristine != null && live != null && sourceNames.Any(name => !Has(pristine.transform, name))) { Discard(pristine); pristine = null; }
                 List<GameObject> targets;
                 if (pristine != null) targets = FindNodes(pristine.transform, sourceNames);
                 else
                 {
                     cloneHolder = new GameObject("Library export clones");
                     cloneHolder.SetActive(false);
-                    var live = kind == CockpitChecklist.Kind
-                        ? scene.Cockpit.AircraftRoots.Where(r => r != null).Select(r => r.gameObject).ToList()
-                        : FindNodes(scene.Root.transform, sourceNames);
-                    targets = CloneNodes(live, cloneHolder.transform);
+                    targets = CloneNodes(live != null ? live.Where(r => r != null).Select(r => r.gameObject).ToList()
+                        : FindNodes(scene.Root.transform, sourceNames), cloneHolder.transform);
                 }
                 if (targets.Count == 0) throw new InvalidDataException("Could not find the device nodes to export.");
                 cancellation.ThrowIfCancellationRequested();
                 bool ok = await write(targets, tempGlb);
                 cancellation.ThrowIfCancellationRequested();
                 if (!ok || !File.Exists(tempGlb)) throw new InvalidDataException("Could not export the device to GLB.");
-                var added = LibraryIndex.Add(libraryFolder, tempGlb, new LibraryItem
-                {
-                    equipmentKind = kind,
-                    title = title,
-                    sourceScene = project?.title,
-                    mount = mount,
-                });
+                var added = LibraryIndex.Add(libraryFolder, tempGlb, item);
                 await SaveThumbnail(libraryFolder, added.sha256, targets, cancellation);
                 return added;
             }
@@ -157,6 +188,8 @@ namespace WorkplaceStudio.Desktop
             bool saved = await export.SaveToFileAndDispose(path);
             return added && saved;
         }
+
+        static bool Has(Transform root, string name) => root.GetComponentsInChildren<Transform>(true).Any(node => node != root && node.name == name);
 
         static List<GameObject> FindNodes(Transform root, IReadOnlyList<string> names)
         {

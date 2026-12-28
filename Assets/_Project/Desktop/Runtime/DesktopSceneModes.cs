@@ -63,8 +63,10 @@ namespace WorkplaceStudio.Desktop
                     () => Enter(() => owner.SetMode(true))));
                 choices.Add(Choice("explore", "Exploration", "Move freely and inspect the points.", StudioIconKind.Search,
                     () => Enter(() => owner.SetMode(false))));
-                choices.Add(Choice("training", "Training & Practice", "Choose a device or a lesson.", StudioIconKind.Play,
-                    () => Enter(() => { owner.SetMode(false); owner.OpenTrainingPanel(); })));
+                var trainingChoice = Choice("training", "Training & Practice", "Choose a device or a lesson.", StudioIconKind.Play,
+                    () => Enter(() => { owner.SetMode(false); owner.OpenTrainingPanel(); }));
+                trainingChoice.SetEnabled(owner.HasActivities);
+                choices.Add(trainingChoice);
                 ShowChoices();
             }
 

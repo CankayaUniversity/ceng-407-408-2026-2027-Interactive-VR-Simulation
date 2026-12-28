@@ -77,6 +77,7 @@ namespace WorkplaceStudio.Desktop
             hap.AddButton(SceneHap.Place.Modes, "hap-explore", "Exploration", () => CloseTrainingPanel(), "Move freely and inspect the points");
             hap.AddButton(SceneHap.Place.Modes, "hap-training", "Training", OpenTrainingPanel, "Practice and exams for this scene");
             hap.AddButton(SceneHap.Place.Modes, "hap-editor", "Editor", () => SetMode(true), "Edit the scene, points and training");
+            hap.AddButton(SceneHap.Place.Modes, "hap-library", "Library", () => { SetMode(true); ShowLibrary(); }, "Add models to this scene");
             hap.AddButton(SceneHap.Place.View, "hap-help", "?", ShowControls, "Show the controls");
             hap.AddButton(SceneHap.Place.View, "hap-full", null, ToggleFullScreen, "Full screen (F11)", StudioIconKind.FullScreen);
             listButton = hap.AddButton(SceneHap.Place.Around, "hap-list", "List", ToggleDrawer, "Areas and points");

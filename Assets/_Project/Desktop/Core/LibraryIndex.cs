@@ -10,8 +10,10 @@ namespace WorkplaceStudio.Core
     // Content-addressed library of devices cut from user scenes: library.json + <sha256>.glb files.
     public static class LibraryIndex
     {
-        public const int FormatVersion = 1, MaximumItems = 200;
-        public const long MaximumIndexBytes = 256 * 1024;
+        // The kind of a model Claude made; every other one was cut from a scene.
+        public const string Created = "created";
+        public const int FormatVersion = 1, MaximumItems = 200, MaximumDescription = 500;
+        public const long MaximumIndexBytes = 1024 * 1024;
         const string IndexFileName = "library.json";
 
         [Serializable] sealed class IndexDocument
@@ -51,12 +53,14 @@ namespace WorkplaceStudio.Core
             var entry = new LibraryItem
             {
                 id = Guid.NewGuid().ToString("N"),
-                kind = "scene",
+                kind = item.kind == Created ? Created : "scene",
                 equipmentKind = item.equipmentKind,
                 file = sha256 + ".glb",
                 sha256 = sha256,
                 sourceScene = item.sourceScene,
                 title = item.title?.Copy(),
+                description = item.description?.Copy(),
+                sourceNode = item.sourceNode,
                 mount = item.mount,
             };
             Validate(entry);
@@ -118,11 +122,14 @@ namespace WorkplaceStudio.Core
                 throw new InvalidDataException("Library item title is invalid.");
             TrainingValidation.Text(item.title.en, 100, "Library item title", false);
             TrainingValidation.Text(item.title.tr, 100, "Library item title", false);
+            TrainingValidation.Text(item.description?.en, MaximumDescription, "Library item description", false);
+            TrainingValidation.Text(item.description?.tr, MaximumDescription, "Library item description", false);
             TrainingValidation.Text(item.equipmentKind, 50, "Equipment kind");
             if (!IsHex64(item.sha256)) throw new InvalidDataException("Library item hash is invalid.");
             if (!string.Equals(item.file, item.sha256 + ".glb", StringComparison.Ordinal))
                 throw new InvalidDataException("Library item file must match its hash.");
             TrainingValidation.Text(item.sourceScene, 100, "Source scene", false);
+            TrainingValidation.Text(item.sourceNode, 200, "Source node", false);
             if (!Enum.IsDefined(typeof(DeviceMount), item.mount)) throw new InvalidDataException("Library item mount is invalid.");
         }
 

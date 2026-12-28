@@ -30,6 +30,7 @@ namespace WorkplaceStudio.Desktop
         GameObject modelRoot, cameraRoot;
         Vector3 portraitCenter, portraitRestPosition;
         GltfImport importer;
+        bool importing;
         RenderTexture texture;
         Animation animationPlayer;
         CancellationTokenSource cancellation, requestCancellation;
@@ -637,8 +638,13 @@ namespace WorkplaceStudio.Desktop
                 GlbFiles.Verify(path, ExpectedHash);
                 modelRoot = new GameObject("Piko portrait"); modelRoot.transform.SetParent(transform); modelRoot.transform.position = new Vector3(1000, 0, 0);
                 importer = new GltfImport(downloadProvider: new NoExternalDownloads());
-                if (!await importer.LoadFile(path, importSettings: new ImportSettings { AnimationMethod = AnimationMethod.Legacy }, cancellationToken: token) ||
-                    !await importer.InstantiateMainSceneAsync(new GameObjectInstantiator(importer, modelRoot.transform, settings: new InstantiationSettings { Mask = ComponentType.Mesh | ComponentType.Animation, Layer = 30 }), token)) throw new InvalidDataException("Piko could not be loaded.");
+                importing = true;
+                try
+                {
+                    if (!await importer.LoadFile(path, importSettings: new ImportSettings { AnimationMethod = AnimationMethod.Legacy }, cancellationToken: token) ||
+                        !await importer.InstantiateMainSceneAsync(new GameObjectInstantiator(importer, modelRoot.transform, settings: new InstantiationSettings { Mask = ComponentType.Mesh | ComponentType.Animation, Layer = 30 }), token)) throw new InvalidDataException("Piko could not be loaded.");
+                }
+                finally { importing = false; if (this == null) importer.Dispose(); }
                 token.ThrowIfCancellationRequested();
                 foreach (var child in modelRoot.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = 30;
                 animationPlayer = modelRoot.GetComponentInChildren<Animation>(true);
@@ -699,7 +705,9 @@ namespace WorkplaceStudio.Desktop
             var cts = requestCancellation;
             requestCancellation = null;
             cts?.Cancel();
-            cancellation?.Cancel(); cancellation?.Dispose(); importer?.Dispose();
+            cancellation?.Cancel(); cancellation?.Dispose();
+            // Its import jobs still write while it loads: the loader throws it away then.
+            if (!importing) importer?.Dispose();
             if (texture != null) { texture.Release(); Destroy(texture); }
             if (modelRoot != null) Destroy(modelRoot); if (cameraRoot != null) Destroy(cameraRoot);
         }

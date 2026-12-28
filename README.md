@@ -30,6 +30,7 @@ This report traces the branch history from the first commit on 2026-10-17 to 202
 - [10. Cockpit takeoff training and exam](#10-cockpit-takeoff-training-and-exam) (2026-12-14)
 - [11. Procedural cockpit dials and release verification](#11-procedural-cockpit-dials-and-release-verification) (2026-12-14 – 2026-12-15)
 - [12. Folder documentation and workspace layout design](#12-folder-documentation-and-workspace-layout-design) (2026-12-18)
+- [13. A model library for every scene](#13-a-model-library-for-every-scene) (2026-12-28)
 - [Who did what](#who-did-what)
 - [Tools and AI assistance](#tools-and-ai-assistance)
 
@@ -126,6 +127,14 @@ Because baked cockpit gauges shared a single texture atlas and were hard to read
 *2026-12-18 · commits `fc61198`, `99fa794`*
 
 On 2026-12-18 (`fc61198`), Yiğit added a `README.md` to every code folder in the repository describing its interface, invariants, side effects, and verification commands. The same commit added the EGM-reviewed design document `docs/designs/2026-12-18-workspace-layout.md`, which defines a single external `workspace/` root for generated scenes, downloaded models, builds, test results, and tools so programs stop scattering outputs across repository and vendor folders. The design also retires the duplicate `ai3d` folder outside Git in favour of `ai-scene-generator` and consolidates Gemini and Claude API keys into one Windows DPAPI-encrypted secret store shared by Studio and the scene engine. Commit `99fa794` brought the 2026-12-13 scene-screen fixes, per-folder READMEs, and workspace layout design onto this release branch, ready for the workspace migration to be implemented next.
+
+### 13. A model library for every scene
+
+*2026-12-28*
+
+The editor of every scene has a **Library** button. Its panel has four tabs: *In this scene* lists the models of the open scene with a picture and an "Add to library" button, *My library* puts a kept model into the open scene, *Devices* holds the training devices, and *Create* asks Claude for a new model from a sentence or pictures (up to four). Claude works in the background; the finished model goes into the library and into the scene it was asked for.
+
+`scenes/training-room` is a bright empty classroom to fill from the library. In the captured bedroom (`scenes/hasan-room-4`) nine things light up under the cursor, open an explanation when clicked, and can be kept as clean models.
 
 ### Who did what
 

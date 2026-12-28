@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -37,7 +38,10 @@ namespace WorkplaceStudio.Desktop
             public LibraryDevice Item;
             // A device already in the room that is being moved, or null for a new one.
             public EquipmentDefinition Moving;
-            public string Title, Sha256;
+            // Name: what the hints call it. Mounts: where this one may go. Source: the library entry of a new model.
+            public string Title, Sha256, Name;
+            public DeviceMount Mounts;
+            public LibraryItem Source;
             public Transform Ghost;
             public LibraryDeviceMarker Marker;
             public readonly Dictionary<Renderer, (Material[] Materials, ShadowCastingMode Shadows)> Looks =
@@ -74,13 +78,13 @@ namespace WorkplaceStudio.Desktop
             context = null;
         }
 
-        internal string LimitProblem()
+        internal string LimitProblem(bool ownArea = true)
         {
             var project = context?.Project;
             if (project == null) return null;
             return project.equipment.Count >= 64 ? "A project can hold up to 64 devices." :
                 project.editor.hotspots.Count >= 100 ? "A project can hold up to 100 information points. Remove one to add a device." :
-                project.editor.zones.Count >= 32 ? "A project can hold up to 32 areas. Remove one to add a device." : null;
+                ownArea && project.editor.zones.Count >= 32 ? "A project can hold up to 32 areas. Remove one to add a device." : null;
         }
 
         public void Start(LibraryItem item)
@@ -88,7 +92,7 @@ namespace WorkplaceStudio.Desktop
             if (item == null) return;
             var device = DeviceLibrary.Find(item.equipmentKind);
             if (device == null) { host.Message("The device library has no \"" + item.equipmentKind + "\"."); return; }
-            Start(device, null, item.title?.In(host.Language), item.sha256);
+            Start(device, null, item.title?.In(host.Language), item.sha256, item);
         }
 
         public void Start(EquipmentDefinition moving)
@@ -105,20 +109,68 @@ namespace WorkplaceStudio.Desktop
             Start(item, null, null, null);
         }
 
-        async void Start(LibraryDevice item, EquipmentDefinition moving, string title, string sha256)
+        async void Start(LibraryDevice item, EquipmentDefinition moving, string title, string sha256, LibraryItem source = null) =>
+            await Begin(item, moving, title, sha256, source);
+
+        // Puts a library model in the room without a ghost: a model made while the user went on working goes where they
+        // were looking. The ray is in the room's own space. Null: it could not be placed now.
+        public async Task<EquipmentDefinition> PlaceAt(LibraryItem item, Ray roomRay)
         {
+            var device = DeviceLibrary.Find(item?.equipmentKind);
+            if (device == null || Active || !host.CanPlace || context?.Scene?.Root == null) return null;
+            if (!(Spot(roomRay, item.mount) is (Vector3 point, float yaw, string mount))) return null;
+            await Begin(device, null, item.title?.In(host.Language), item.sha256, item);
+            var p = placing;
+            if (p == null || !p.Ready || p.Source != item) return null;
+            p.Point = point; p.PlacedYaw = yaw; p.Mount = mount;
+            var equipment = context.Project.equipment; int before = equipment.Count;
+            Commit();
+            return equipment.Count > before ? equipment[equipment.Count - 1] : null;
+        }
+
+        // Where a thing goes when somebody looks along a ray: on the wall or the table they look at, else on the floor in front of it.
+        internal (Vector3 Point, float Yaw, string Mount)? Spot(Ray roomRay, DeviceMount mount)
+        {
+            var room = context?.Scene?.Root?.transform;
+            if (room == null) return null;
+            const int mask = ~((1 << 30) | (1 << 31));
+            var origin = room.TransformPoint(roomRay.origin); var direction = room.TransformDirection(roomRay.direction).normalized;
+            bool found = Physics.Raycast(origin, direction, out var hit, 12f, mask, QueryTriggerInteraction.Ignore);
+            var normal = found ? room.InverseTransformDirection(hit.normal).normalized : Vector3.zero;
+            float back = Mathf.Round(Mathf.Atan2(-roomRay.direction.x, -roomRay.direction.z) * Mathf.Rad2Deg / 90f) * 90f;
+            if (found && mount != DeviceMount.Floor && Mathf.Abs(normal.y) < .35f)
+                return (room.InverseTransformPoint(hit.point) + normal * .004f, Mathf.Atan2(normal.x, normal.z) * Mathf.Rad2Deg, DevicePlacement.Wall);
+            if (mount == DeviceMount.Wall) return null;
+            if (found && normal.y > .7f && hit.transform.GetComponentInParent<EquipmentTarget>() == null) return (room.InverseTransformPoint(hit.point), back, DevicePlacement.Floor);
+            // Another placed thing is no table: this one goes on the floor on the viewer's side of it.
+            if (found && hit.transform.GetComponentInParent<EquipmentTarget>() != null)
+                hit.point -= Vector3.ProjectOnPlane(direction, Vector3.up).normalized * .6f;
+            var above = found ? hit.point + hit.normal * .5f + Vector3.up * .1f : origin + direction * 2f;
+            return Physics.Raycast(above, Vector3.down, out var floor, 12f, mask, QueryTriggerInteraction.Ignore)
+                ? (room.InverseTransformPoint(floor.point), back, DevicePlacement.Floor) : ((Vector3, float, string)?)null;
+        }
+
+        bool Plain(string equipmentId) => context?.Project?.equipment.Any(e => e.id == equipmentId && e.kind == DeviceLibrary.ModelKind) == true;
+
+        async Task Begin(LibraryDevice item, EquipmentDefinition moving, string title, string sha256, LibraryItem source)
+        {
+            bool plain = item.Kind == DeviceLibrary.ModelKind;
             Cancel(null);
             var current = context;
             var environment = current?.Scene;
             var project = current?.Project;
             var navigation = current?.Navigation;
             if (current == null || !host.CanPlace || environment == null || project == null) return;
-            if (moving == null && LimitProblem() is string limit) { host.Message(limit); return; }
+            if (moving == null && LimitProblem(!plain) is string limit) { host.Message(limit); return; }
             if (moving == null && item.Kind == CockpitChecklist.Kind &&
                 (environment.Cockpit != null || project.equipment.Any(d => d.kind == CockpitChecklist.Kind || d.id == CockpitChecklist.EquipmentId)))
             { host.Message("A scene can hold one cockpit."); return; }
             host.BeginPlacing();
-            var p = new Placing { Item = item, Moving = moving, Title = title, Sha256 = sha256 };
+            var p = new Placing
+            {
+                Item = item, Moving = moving, Title = title, Sha256 = sha256, Source = source, Name = plain && !string.IsNullOrWhiteSpace(title) ? title : item.Title,
+                Mounts = !plain ? item.Mount : source?.mount ?? (moving?.placement?.mount == DevicePlacement.Wall ? DeviceMount.Wall : DeviceMount.Floor),
+            };
             placing = p;
             var room = environment.Root.transform;
             var template = DetailMaterials.FindTemplate(room);
@@ -161,7 +213,7 @@ namespace WorkplaceStudio.Desktop
                 p.Yaw = Mathf.Round(Mathf.Atan2(toViewer.x, toViewer.z) * Mathf.Rad2Deg / 90f) * 90f;
             }
             p.Ready = true;
-            Hint(p, "Move over the " + (item.Mount == DeviceMount.Wall ? "wall" : item.Mount == DeviceMount.Floor ? "floor" : "floor, a table or a wall") +
+            Hint(p, "Move over the " + (p.Mounts == DeviceMount.Wall ? "wall" : p.Mounts == DeviceMount.Floor ? "floor" : "floor, a table or a wall") +
                 " and click to place · Q/E or mouse wheel: turn · Esc: cancel");
         }
 
@@ -235,14 +287,15 @@ namespace WorkplaceStudio.Desktop
             }
             string problem = null;
             var other = hit.transform.GetComponentInParent<EquipmentTarget>();
-            if (other != null && (p.Moving == null || other.EquipmentId != p.Moving.id)) problem = "That is another device. Choose a free spot.";
+            if (other != null && !Plain(other.EquipmentId) && (p.Moving == null || other.EquipmentId != p.Moving.id)) problem = "That is another device. Choose a free spot.";
             else if (mount == null) problem = "This surface is sloped. Choose the floor, a table or a wall.";
-            else if (!p.Item.Allows(mount)) problem = "The " + p.Item.Title.ToLowerInvariant() + (p.Item.Mount == DeviceMount.Wall ? " mounts on a wall." : " stands on the floor.");
+            else if (p.Mounts != DeviceMount.FloorOrWall && (p.Mounts == DeviceMount.Wall) != (mount == DevicePlacement.Wall))
+                problem = "The " + p.Name.ToLowerInvariant() + (p.Mounts == DeviceMount.Wall ? " mounts on a wall." : " stands on the floor.");
             p.Marker.Place(point, yaw, mount ?? DevicePlacement.Floor);
             p.Ghost.gameObject.SetActive(true);
             p.Point = point; p.PlacedYaw = yaw; p.Mount = problem == null ? mount : null; p.Problem = problem;
             ShowGhost(p, problem == null);
-            Hint(p, problem ?? "Click to place the " + p.Item.Title.ToLowerInvariant() +
+            Hint(p, problem ?? "Click to place the " + p.Name.ToLowerInvariant() +
                 (mount == DevicePlacement.Floor ? " · Q/E or mouse wheel: turn" : "") + " · Esc: cancel");
         }
 
@@ -275,7 +328,8 @@ namespace WorkplaceStudio.Desktop
                 host.Message(moved.title + " moved. Use Save to keep the change.");
                 return;
             }
-            if (LimitProblem() is string limit) { Cancel(limit); return; }
+            bool plain = p.Item.Kind == DeviceLibrary.ModelKind;
+            if (LimitProblem(!plain) is string limit) { Cancel(limit); return; }
 
             // The preview becomes the device: its own materials back, colliders, and its equipment.
             var device = p.Ghost; p.Ghost = null;
@@ -313,15 +367,25 @@ namespace WorkplaceStudio.Desktop
             if (definition.kind == CockpitChecklist.Kind) host.ReopenSession();
 
             // Its own saved view and hotspot, so the device opens its training room from the room.
-            var area = new Area { id = Guid.NewGuid().ToString("N"), title = definition.title, environmentId = project.environmentId, camera = DeviceView(current, device) };
-            project.editor.zones.Add(area);
-            var spot = new Hotspot { id = Guid.NewGuid().ToString("N"), title = definition.title, description = p.Item.Description, zoneId = area.id, targetNode = definition.nodeName };
+            // A plain model has no training room, so its point explains it and stays in the area the user is in.
+            Area area = null;
+            if (!plain)
+            {
+                area = new Area { id = Guid.NewGuid().ToString("N"), title = definition.title, environmentId = project.environmentId, camera = DeviceView(current, device) };
+                project.editor.zones.Add(area);
+            }
+            var about = p.Source?.description;
+            var spot = new Hotspot
+            {
+                id = Guid.NewGuid().ToString("N"), title = definition.title, zoneId = area?.id ?? host.ActiveArea, targetNode = definition.nodeName,
+                description = plain ? about?.en ?? about?.tr ?? "" : p.Item.Description, descriptionTr = plain && about?.en != null ? about.tr : null,
+            };
             project.editor.hotspots.Add(spot);
             FollowDevice(current, definition, device, reframe: false);
-            host.ActiveArea = area.id;
+            if (area != null) host.ActiveArea = area.id;
             host.SelectDevice(definition.id);
             host.Changed();
-            host.Message(definition.title + " added with its own area and information point. Use Save to keep it.");
+            host.Message(definition.title + (plain ? " added with an information point. Use Save to keep it." : " added with its own area and information point. Use Save to keep it."));
         }
 
         // A view from the instructor's current eye to the middle of the device.

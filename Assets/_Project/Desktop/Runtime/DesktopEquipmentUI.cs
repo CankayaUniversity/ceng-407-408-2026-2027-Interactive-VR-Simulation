@@ -43,7 +43,14 @@ namespace WorkplaceStudio.Desktop
                 Confirm,
                 Message,
                 () => modal == null && videoOverlay == null && shell?.WindowOpen != true && !placing && !navigation.Captured && !capturedLastFrame,
-                EscapePicker);
+                EscapePicker,
+                SceneModelsList,
+                model => libraryExport.Add(model),
+                () => Models,
+                () => Engine,
+                PickPhoto,
+                MakeModel,
+                this);
             itemPicker.Closed += OnPickerClosed;
             pikoScene = new PikoSceneGuide(piko, trainingRunner, () => stage, HotspotWorldPosition, () => TrainingLanguage,
                 () => project == null);
@@ -70,11 +77,11 @@ namespace WorkplaceStudio.Desktop
         {
             if (trainingEditor != null) trainingEditor.Toggled -= UpdateTrainingButtonState;
             session?.Dispose(); session = null;
-            ClearListPictures(); windowPlaces.Clear(); sceneCard?.ForgetPlace();
+            ClearListPictures(); InvalidateSceneModels(); windowPlaces.Clear(); sceneCard?.ForgetPlace();
             if (itemPicker != null) itemPicker.Closed -= OnPickerClosed;
             itemPicker = null;
             trainingRunner = null; pikoScene = null; libraryExport = null; libraryPlacer = null; trainingEditor = null; offeredTraining = null; startCardClosed = false;
-            UpdatePlacerHint(); UpdateTrainingButtonState();
+            UpdatePlacerHint(); UpdateTrainingButtonState(); UpdateLibraryButtonState();
         }
         void ClearEquipmentUI()
         {
@@ -118,6 +125,15 @@ namespace WorkplaceStudio.Desktop
         void OpenEquipment(string id, bool frameEquipment = false, Vector3? inspectedPoint = null)
         {
             if (environment?.Equipment?.Session.Read(id) == null || busy || equipmentPractice != null) return;
+            bool plain = environment.Equipment.Session.KindOf(id) == DeviceLibrary.ModelKind;
+            if (!editing && plain)
+            {
+                var spot = HotspotForEquipment(id, inspectedPoint);
+                if (spot == null || !PointOpen(spot.id)) return;
+                if (frameEquipment) GoToPoint(spot);
+                else { StopPreviewMove(); navigation.ReleasePointer(); ActivateHotspot(spot.id, moveToArea: false); }
+                return;
+            }
             void Show()
             {
                 if (!editing && !RunningExam && !CanControlRoomDevice(id))
@@ -209,6 +225,12 @@ namespace WorkplaceStudio.Desktop
                 if (pressHandsetKey && CanControlRoomDevice(id) && UseHandsetKey(equipment, hit, id)) return;
                 if (id != null)
                 {
+                    if (equipment.Session.KindOf(id) == DeviceLibrary.ModelKind)
+                    {
+                        var spot = HotspotForEquipment(id, hit.point);
+                        if (spot != null && PointOpen(spot.id)) ActivateHotspot(spot.id, moveToArea: false);
+                        return;
+                    }
                     // Equipped beds reveal their panel at the physical handset during an exam.
                     if (RunningExam && trainingRunner.Uses(id))
                     {
@@ -273,6 +295,7 @@ namespace WorkplaceStudio.Desktop
             bool control = clicked && id != null && CanControlRoomDevice(id)
                 && (environment.Equipment.SurfaceAction(hit.transform, id) != null || hit.transform.GetComponentInParent<BedHandsetKey>() != null);
             if (clicked && id == null && hitSomething && TrySit(hit)) return;
+            if (!control && id == null && PointOf(PartUnder(ray)) is Hotspot own) { ActivateHotspot(own.id, moveToArea: false); return; }
             if (!control && id == null && hitSomething && PointAtSurface(hit) is Hotspot spot) { ActivateHotspot(spot.id, moveToArea: false); return; }
             InspectEquipment(ray, pressHandsetKey: clicked);
         }
@@ -376,7 +399,9 @@ namespace WorkplaceStudio.Desktop
             if (d == null) { selectedEquipment = null; return false; }
             bool interactive = CanControlRoomDevice(d.id);
             // Preview: the device's card shows its name; its controls and Training go in the card's details.
+            // A plain model never shows an empty device card in Preview.
             bool card = PreviewLayout;
+            if (card && d.kind == DeviceLibrary.ModelKind) { selectedEquipment = null; return false; }
             if (card) OpenSceneCard(-1, 0, d.title, "", EquipmentAnchor(d), d.kind == "bed" && handsetBounds.HasValue);
             else
             {

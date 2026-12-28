@@ -41,36 +41,36 @@
     color: var(--text);
 }
 #studio.theme-light {
-    --deepest: #eceff4;
-    --page: #f5f7fa;
-    --card: #ffffff;
-    --raised: #eceff4;
-    --hairline: rgba(17, 24, 39, 0.14);
+    --deepest: #c6cdd7;
+    --page: #d3d9e1;
+    --card: #edf0f4;
+    --raised: #dde2e9;
+    --hairline: rgba(17, 24, 39, 0.18);
     --dashed: rgba(17, 24, 39, 0.18);
     --text: #111827;
-    --text-2: #4b5565;
-    --text-3: #636c80;
+    --text-2: #3f4858;
+    --text-3: #4f586a;
     --accent: #0f766e;
     --on-accent: #ffffff;
     --positive: #16a34a;
     --negative: #dc2626;
-    --glass: rgba(245, 247, 250, 0.72);
+    --glass: rgba(228, 232, 238, 0.72);
     --scrim: rgba(7, 8, 13, 0.62);
     --scrim-text: rgba(238, 240, 245, 0.88);
     --scrim-text-2: rgba(238, 240, 245, 0.72);
-    --panel: rgba(245, 247, 250, 0.9);
-    --panel-pin: rgba(245, 247, 250, 0.9);
-    --panel-card: rgba(245, 247, 250, 0.9);
-    --panel-list: rgba(245, 247, 250, 0.9);
-    --panel-soft: rgba(245, 247, 250, 0.9);
-    --panel-shade: rgba(245, 247, 250, 0.9);
+    --panel: rgba(228, 232, 238, 0.9);
+    --panel-pin: rgba(228, 232, 238, 0.9);
+    --panel-card: rgba(228, 232, 238, 0.9);
+    --panel-list: rgba(228, 232, 238, 0.9);
+    --panel-soft: rgba(228, 232, 238, 0.9);
+    --panel-shade: rgba(228, 232, 238, 0.9);
     --panel-up: #ffffff;
     --panel-press: rgba(17, 24, 39, 0.14);
     --panel-hover: rgba(17, 24, 39, 0.08);
     --panel-selected: #ffffff;
     --panel-edge: rgba(17, 24, 39, 0.14);
     --on-panel: #111827;
-    --on-panel-2: #4b5565;
+    --on-panel-2: #3a4352;
 }
 
 /* scrim: in the dark theme the scene library overlay and its top bar read the dark values of the token set; in the light theme
@@ -313,7 +313,7 @@
 #studio .scenes-sheet--open .library-close { display: flex; }
 .library-empty { flex-shrink: 0; margin: 12px 0 0 0; padding: 0; color: var(--scrim-text-2); font-size: 14px; }
 /* Light theme: the library overlay is light too (a light shade, theme ink); texts and buttons on pictures stay as they are. */
-#studio.theme-light .scenes-shade { background-color: rgba(226, 230, 235, 0.92); }
+#studio.theme-light .scenes-shade { background-color: rgba(188, 196, 206, 0.94); }
 #studio.theme-light .scenes-sheet--open .scene-frame { border-color: rgb(245, 247, 250); }
 #studio.theme-light .scenes-sheet--open .home-strip-title, #studio.theme-light .scenes-sheet--open .scene-title { color: var(--on-panel); }
 #studio.theme-light .scenes-sheet--open .scene-meta, #studio.theme-light .scenes-sheet--open .scene-opened, #studio.theme-light .library-empty { color: var(--on-panel-2); }
@@ -717,13 +717,16 @@ TextField.picker-search .unity-base-text-field__input { flex-grow: 1; height: 10
 TextField.picker-search:focus .unity-base-text-field__input, TextField.picker-search .unity-base-text-field__input:focus { border-width: 2px; border-color: var(--accent); border-radius: 6px; padding: 0 6px; margin: 2px -8px; }
 TextField.picker-search .unity-base-text-field__input--placeholder { color: var(--text-3); }
 
-.picker-seg { flex-direction: row; align-self: stretch; padding: 4px; margin-bottom: 16px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); }
+.picker-seg { flex-direction: row; flex-wrap: wrap; align-self: stretch; padding: 4px; margin-bottom: 16px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); }
 .picker-seg-btn { flex-grow: 1; flex-shrink: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: center; height: 32px; min-height: 32px; margin: 0; padding: 0 12px; border-radius: 8px; border-width: 1px; border-color: transparent; background-color: transparent; color: var(--text-2); }
+.picker-seg--grid .picker-seg-btn { flex-basis: 50%; width: 50%; flex-grow: 0; flex-shrink: 0; margin: 1px 0; padding: 0 10px; }
 .picker-seg-btn:hover { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
 .picker-seg-btn:focus, .picker-seg-btn:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 0 11px; color: var(--text); }
+.picker-seg--grid .picker-seg-btn:focus, .picker-seg--grid .picker-seg-btn:focus:hover { padding: 0 9px; }
 .picker-seg-btn.is-selected { background-color: var(--raised); border-color: var(--hairline); color: var(--text); }
 .picker-seg-btn .picker-dot { margin-right: 8px; }
-.picker-seg-label { margin: 0; padding: 0; font-size: 15px; -unity-text-align: middle-center; }
+.picker-seg-label { margin: 0; padding: 0; font-size: 15px; -unity-text-align: middle-center; white-space: nowrap; }
+.picker-seg--grid .picker-seg-label { font-size: 14px; }
 
 .picker-dot { display: none; width: 6px; height: 6px; border-radius: 3px; background-color: var(--accent); flex-shrink: 0; }
 .is-selected .picker-dot { display: flex; }
@@ -731,6 +734,7 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .picker-limit { margin: 0 0 12px 0; padding: 8px 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); color: var(--negative); font-size: 13px; white-space: normal; }
 .picker-error { margin: 0; padding: 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); color: var(--negative); font-size: 14px; white-space: normal; }
 .picker-empty { margin: 8px 0; padding: 0; color: var(--text-2); font-size: 14px; white-space: normal; }
+.picker-empty-action { margin-top: 12px; align-self: flex-start; }
 
 .picker-grid { flex-direction: row; flex-wrap: wrap; margin: 0 -6px; }
 .picker-card-slot { width: 50%; padding: 0 6px 12px 6px; }
@@ -738,7 +742,22 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .picker-card:hover { background-color: var(--raised); border-color: var(--accent); }
 .picker-card:focus, .picker-card:focus:hover { background-color: var(--raised); border-width: 2px; border-color: var(--accent); padding: 0; }
 .picker-card:focus .picker-card-body { padding: 9px 11px 11px 11px; }
-.picker-card.is-selected { background-color: var(--raised); border-color: var(--hairline); }
+.picker-card.is-selected { background-color: var(--raised); border-width: 2px; border-color: var(--accent); }
+.picker-card.is-selected .picker-card-body { padding: 9px 11px 11px 11px; }
+.picker-scene-card { padding: 1px; }
+.picker-scene-card.is-selected { padding: 0; }
+.picker-scene-card.is-selected .picker-card-body { padding: 10px 12px 8px 12px; }
+.picker-card-hit { margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); flex-direction: column; align-items: stretch; justify-content: flex-start; -unity-text-align: middle-left; white-space: normal; }
+.picker-card-hit:hover, .picker-card-hit:active { background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.picker-card-hit:focus, .picker-card-hit:focus:hover { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; }
+.picker-scene-card .picker-card-body { padding: 10px 12px 8px 12px; }
+.picker-card-footer { padding: 0 10px 10px 10px; }
+.picker-add-btn { flex-direction: row; align-items: center; justify-content: center; height: 30px; min-height: 30px; margin: 0; padding: 0 10px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--raised); color: var(--text); font-size: 13px; -unity-font-style: bold; }
+.picker-add-btn:hover { background-color: var(--card); border-color: var(--accent); }
+.picker-add-btn:focus, .picker-add-btn:focus:hover { border-width: 2px; border-color: var(--accent); padding: 0 9px; }
+.picker-add-btn:disabled { opacity: 1; background-color: var(--page); color: var(--text-2); border-color: var(--hairline); }
+.picker-add-check { margin-right: 6px; color: var(--positive); flex-shrink: 0; }
+.picker-add-label { margin: 0; padding: 0; font-size: 13px; -unity-font-style: bold; color: var(--text-2); }
 .picker-thumb-wrap { position: relative; width: 100%; height: 144px; background-color: var(--deepest); overflow: hidden; }
 .picker-thumb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .picker-thumb-missing { flex-grow: 1; background-color: var(--raised); align-items: center; justify-content: center; }
@@ -750,6 +769,38 @@ TextField.picker-search .unity-base-text-field__input--placeholder { color: var(
 .picker-card-title { margin: 0; padding: 0; font-size: 14px; -unity-font-style: bold; color: var(--text); white-space: normal; flex-shrink: 1; }
 .picker-card-sub { margin: 4px 0 0 0; padding: 0; font-size: 13px; color: var(--text-3); white-space: normal; }
 .picker-card-remove { position: absolute; top: 8px; right: 14px; width: 28px; height: 28px; min-height: 28px; border-radius: 8px; }
+
+.item-picker .engine-banner { flex-direction: column; align-items: stretch; margin-bottom: 14px; }
+.item-picker .engine-banner-main { margin-right: 0; margin-bottom: 10px; }
+.item-picker .engine-banner-actions { justify-content: flex-start; flex-wrap: wrap; }
+.item-picker .engine-banner-actions .btn { margin: 0 8px 4px 0; }
+
+.model-create { flex-direction: column; }
+.model-create-form { flex-direction: column; }
+.model-create-request .unity-base-text-field__input { min-height: 92px; }
+.model-create-previews { flex-direction: row; flex-wrap: wrap; margin: 12px 0 0 0; }
+.model-create-thumb { position: relative; width: 76px; height: 57px; margin: 0 8px 8px 0; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--deepest); overflow: hidden; }
+.model-create-thumb-image { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.model-create-thumb .thumb-remove { right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 6px; font-size: 13px; }
+.model-create-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.model-create-actions .btn { margin: 0 8px 8px 0; }
+.model-create-note { margin: 4px 0 0 0; padding: 0; color: var(--text-2); font-size: 13px; white-space: normal; }
+.model-create-jobs { flex-direction: column; margin-top: 16px; padding-top: 14px; border-top-width: 1px; border-top-color: var(--hairline); }
+.model-job-card { flex-direction: column; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); }
+.model-job-top { flex-direction: row; align-items: flex-start; }
+.model-job-thumb { width: 72px; height: 54px; margin-right: 10px; flex-shrink: 0; border-radius: 8px; background-color: var(--deepest); overflow: hidden; align-items: center; justify-content: center; }
+.model-job-thumb-image { width: 100%; height: 100%; }
+.model-job-info { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.model-job-request { margin: 0; padding: 0; font-size: 14px; -unity-font-style: bold; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.model-job-state { margin: 3px 0 0 0; padding: 0; font-size: 13px; color: var(--text-2); white-space: normal; }
+.model-job-state--done { color: var(--text); }
+.model-job-state--error { color: var(--negative); }
+.model-job-progress { height: 4px; margin-top: 8px; border-radius: 2px; background-color: var(--raised); overflow: hidden; }
+.model-job-progress-fill { height: 100%; border-radius: 2px; background-color: var(--accent); }
+.model-job-actions { flex-direction: row; justify-content: flex-end; margin-top: 8px; }
+.model-job-btn { height: 28px; min-height: 28px; margin: 0 0 0 8px; padding: 0 12px; border-radius: 8px; border-width: 1px; border-color: var(--hairline); background-color: var(--raised); color: var(--text); font-size: 13px; -unity-font-style: bold; }
+.model-job-btn:hover { background-color: var(--card); border-color: var(--accent); }
+.model-job-btn:focus, .model-job-btn:focus:hover { border-width: 2px; border-color: var(--accent); padding: 0 11px; }
 
 .picker-kind-list { flex-direction: column; }
 .picker-kind-row { -unity-text-align: middle-left; min-height: 64px; margin: 0 0 8px 0; padding: 10px 12px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: 12px; border-width: 1px; border-color: var(--hairline); background-color: var(--card); white-space: normal; }

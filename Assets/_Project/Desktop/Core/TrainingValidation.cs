@@ -95,6 +95,26 @@ namespace WorkplaceStudio.Core
                 spot.video?.Validate();
             }
         }
+        static void ValidateParts(List<ScenePart> parts)
+        {
+            if (parts == null) return;
+            if (parts.Count > ScenePart.Maximum) throw new InvalidDataException("A scene can mark up to " + ScenePart.Maximum + " things.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var part in parts)
+            {
+                if (part == null) throw new InvalidDataException("A marked thing is missing.");
+                Text(part.id, 50, "Marked thing ID");
+                if (!ids.Add(part.id)) throw new InvalidDataException("Two marked things share an ID.");
+                Text(part.title?.en ?? part.title?.tr, 100, "Marked thing title"); Text(part.title?.tr, 100, "Marked thing title", false);
+                Text(part.description?.en, LibraryIndex.MaximumDescription, "Marked thing description", false);
+                Text(part.description?.tr, LibraryIndex.MaximumDescription, "Marked thing description", false);
+                Vector(part.center, "Marked thing position"); Vector(part.size, "Marked thing size");
+                if (part.size.Any(side => side <= 0 || side > 50) || float.IsNaN(part.yawDegrees) || float.IsInfinity(part.yawDegrees))
+                    throw new InvalidDataException("The box of a marked thing is invalid.");
+                if (part.modelSha256 != null && !GlbFiles.IsSha256(part.modelSha256)) throw new InvalidDataException("The model of a marked thing is invalid.");
+                if (!Enum.IsDefined(typeof(DeviceMount), part.mount)) throw new InvalidDataException("The mount of a marked thing is invalid.");
+            }
+        }
         public static void Project(TrainingProject project)
         {
             if (project == null || (project.formatVersion != 1 && project.formatVersion != 2)) throw new InvalidDataException("Unsupported project version.");
@@ -108,7 +128,7 @@ namespace WorkplaceStudio.Core
                 Text(item.id, 100, "Equipment ID"); Text(item.title, 100, "Equipment title"); Text(item.nodeName, 200, "Equipment node");
                 foreach (var node in new[] { item.screenNode, item.motionNode, item.auxiliaryNode }) Text(node, 200, "Equipment part", false);
                 if (!equipmentIds.Add(item.id) || !equipmentNodes.Add(item.nodeName) ||
-                    !(EquipmentSession.Kinds.Contains(item.kind) || (item.kind == CockpitChecklist.Kind && item.library != null)))
+                    !(EquipmentSession.Kinds.Contains(item.kind) || (item.library != null && DeviceLibrary.FromScenes.Any(d => d.Kind == item.kind))))
                     throw new InvalidDataException("Equipment ID, node or kind is invalid.");
                 if (item.library != null) DeviceLibrary.Validate(item);
                 else if (item.placement != null || item.nodeName.StartsWith(DeviceLibrary.NodePrefix, StringComparison.Ordinal))
@@ -122,6 +142,7 @@ namespace WorkplaceStudio.Core
             ValidateBedLessons(project.bedTrainings, project.equipment);
             ValidateBedLessons(project.bedExams, project.equipment);
             ValidateTrainings(project);
+            ValidateParts(project.parts);
             if (project.environmentId != project.editor.environmentId ||
                 (project.navigationMode != "walking" && project.navigationMode != "seated" && project.navigationMode != "spectator"))
                 throw new InvalidDataException("Project environment or navigation mode is invalid.");

@@ -311,37 +311,180 @@ namespace WorkplaceStudio.Desktop
         }
 
         // Exports the cockpit (Pist 27 v2) and the shipped nursing-room bed into the shared library.
-        IEnumerator LibraryTour(string folder, Func<float, Func<bool>, IEnumerator> wait)
+        IEnumerator LibraryTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot)
         {
-            yield return wait(120f, () => home.FogGone && !LoadRunning);
-            bool failed = false;
-            IEnumerator Export(SceneEntry entry, string label, Func<Hotspot, bool> match, Func<bool> ready = null)
+            QualitySettings.vSyncCount = 0; // a sleeping screen would hold every frame
+            var savedData = Environment.GetEnvironmentVariable(StudioPaths.DataVariable);
+            var savedProjects = Environment.GetEnvironmentVariable(StudioPaths.ProjectsVariable);
+            string tempData = null;
+            if (string.IsNullOrEmpty(savedData))
             {
-                void Fail(string message) { failed = true; Debug.LogError("HUD tour: library export failed: " + message); }
-                if (entry == null) { Fail("missing " + label); yield break; }
-                if (project != null) { GoHome(false); yield return wait(10f, () => home.Visible); }
-                var opening = EnterScene(entry, EnterMode.Open);
-                yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy && (ready == null || ready()));
-                if (project == null || libraryExport == null || (ready != null && !ready())) { Fail(label + " did not open"); yield break; }
-                var spot = project.editor.hotspots.FirstOrDefault(match);
-                if (spot == null) { Fail("no exportable hotspot in " + label); yield break; }
-                var task = libraryExport.Add(spot);
-                yield return wait(120f, () => task.IsCompleted);
-                if (!task.IsCompleted) { Fail("timed out on " + label); yield break; }
-                if (task.IsFaulted) { Fail(task.Exception?.GetBaseException().Message); yield break; }
-                var item = task.Result;
-                var bytes = new FileInfo(LibraryIndex.FileOf(StudioPaths.Library, item.sha256)).Length;
-                Debug.Log("HUD tour: library export " + item.equipmentKind + " " + item.sha256 + " " + bytes);
+                if (string.IsNullOrEmpty(savedProjects))
+                    Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, StudioPaths.Projects);
+                tempData = Path.Combine(Path.GetTempPath(), "dryrun-library-tour-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempData);
+                Environment.SetEnvironmentVariable(StudioPaths.DataVariable, tempData);
             }
-            var cockpit = scenes.FirstOrDefault(s => s.IsUserScene && s.Folder != null
-                && Path.GetFileName(s.Folder).StartsWith("ai-pist-27", StringComparison.Ordinal)
-                && Path.GetFileName(s.Folder).EndsWith("-v2", StringComparison.Ordinal));
-            yield return Export(cockpit, "cockpit", s => libraryExport.CanAdd(s, out _), () => environment?.Cockpit != null);
-            if (failed) yield break;
-            var nursing = scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room");
-            yield return Export(nursing, "nursing room", s => libraryExport.CanAdd(s, out var kind) && kind == "bed");
-            if (failed) yield break;
-            File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+            if (Directory.Exists(StudioPaths.Library)) Directory.Delete(StudioPaths.Library, true);
+            Directory.CreateDirectory(StudioPaths.Library);
+
+            EngineStateOverride = null;
+            ModelJobs previousJobs = null;
+            try
+            {
+                yield return wait(120f, () => home.FogGone && !LoadRunning);
+
+                var nursing = scenes.FirstOrDefault(s => !s.IsUserScene && s.EnvironmentId == "nursing-skills-room");
+                if (nursing == null) { Debug.LogError("HUD tour: no nursing room"); yield break; }
+                var openNursing = EnterScene(nursing, EnterMode.Open);
+                yield return wait(180f, () => openNursing.IsCompleted && project != null && navigation.Ready && !busy);
+                if (project == null) { Debug.LogError("HUD tour: nursing room did not open"); yield break; }
+                SetMode(true);
+                yield return wait(.8f, null);
+
+                ShowLibrary(PickerSection.Scene);
+                yield return wait(30f, () => root.Query(className: "picker-thumb-missing").ToList().Count == 0);
+                yield return wait(.6f, null);
+                yield return shot("library-01-in-scene");
+
+                var chairModel = SceneModelsList().FirstOrDefault(m => (m.Title ?? "").IndexOf("chair", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ?? SceneModelsList().FirstOrDefault();
+                if (chairModel == null) { Debug.LogError("HUD tour: no scene models in nursing room"); yield break; }
+                var addBtn = root.Q<Button>("add-scene-model-" + chairModel.Key);
+                if (addBtn != null)
+                {
+                    addBtn.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) addBtn.SendEvent(evt);
+                    yield return wait(60f, () => LibraryIndex.Load(StudioPaths.Library).Count > 0 && root.Q<Button>("add-scene-model-" + chairModel.Key)?.Q<Label>()?.text == "In your library");
+                }
+                var cardBtn = root.Q<Button>("scene-model-" + chairModel.Key);
+                if (cardBtn != null)
+                {
+                    cardBtn.Focus();
+                    using (var evt = NavigationSubmitEvent.GetPooled()) cardBtn.SendEvent(evt);
+                    yield return wait(5f, () => !navigation.Moving);
+                }
+                ShowLibrary(PickerSection.Scene, chairModel.Key);
+                yield return wait(.5f, null);
+                yield return shot("library-02-added");
+
+                var myLibTab = root.Q<Button>("picker-tab-models");
+                if (myLibTab != null) { myLibTab.Focus(); using (var evt = NavigationSubmitEvent.GetPooled()) myLibTab.SendEvent(evt); }
+                yield return wait(.5f, null);
+                yield return shot("library-03-my-library");
+
+                var devicesTab = root.Q<Button>("picker-tab-devices");
+                if (devicesTab != null) { devicesTab.Focus(); using (var evt = NavigationSubmitEvent.GetPooled()) devicesTab.SendEvent(evt); }
+                yield return wait(.5f, null);
+                yield return shot("library-04-devices");
+
+                EngineStateOverride = () => new EngineState { Found = true, Checked = true, AtelierReady = true, ClaudeReady = true };
+                var runs = new System.Collections.Generic.List<(System.Collections.Concurrent.ConcurrentQueue<string> Lines, System.Collections.Concurrent.ConcurrentQueue<int> Exits)>();
+                var fakeJobs = new ModelJobs((_, lines, exits) => { runs.Add((lines, exits)); return null; }, _ => { }, () => TrainingLanguage);
+                previousJobs = UseModelJobs(fakeJobs);
+
+                var createTab = root.Q<Button>("picker-tab-create");
+                if (createTab != null) { createTab.Focus(); using (var evt = NavigationSubmitEvent.GetPooled()) createTab.SendEvent(evt); }
+                yield return wait(.5f, null);
+                yield return shot("library-05-create-empty");
+
+                var libItem = LibraryIndex.Load(StudioPaths.Library).FirstOrDefault();
+                var previewImg = libItem != null ? Path.ChangeExtension(LibraryIndex.FileOf(StudioPaths.Library, libItem.sha256), ".png") : null;
+                if (previewImg == null || !File.Exists(previewImg)) previewImg = Path.Combine(StudioPaths.Thumbnails, "nursing-skills-room.jpg");
+                var libGlb = libItem != null ? LibraryIndex.FileOf(StudioPaths.Library, libItem.sha256) : null;
+                if (libGlb != null && File.Exists(libGlb))
+                {
+                    var doneJob = fakeJobs.Add("Nursing room visitor chair", null);
+                    runs[0].Lines.Enqueue("{\"type\":\"stage_shot\",\"path\":" + TrainingJson.Write(previewImg) + "}");
+                    runs[0].Lines.Enqueue("{\"type\":\"result\",\"mode\":\"model\",\"model\":" + TrainingJson.Write(libGlb) + ",\"preview\":" + TrainingJson.Write(previewImg) + ",\"title\":{\"en\":\"Visitor chair\"},\"mount\":\"floor\"}");
+                    runs[0].Exits.Enqueue(0);
+                    fakeJobs.Update();
+                    yield return wait(15f, () => doneJob.State == ModelJobState.Done);
+                }
+
+                var workingJob = fakeJobs.Add("A white pedal waste bin, 60 cm tall", null);
+                int runIdx = runs.Count - 1;
+                runs[runIdx].Lines.Enqueue("{\"type\":\"progress\",\"value\":0.55}");
+                runs[runIdx].Lines.Enqueue("{\"type\":\"stage_shot\",\"path\":" + TrainingJson.Write(previewImg) + ",\"voice\":\"Shaping the pedal and hinged lid.\"}");
+                fakeJobs.Update();
+                yield return wait(.5f, null);
+                yield return shot("library-06-create-jobs");
+
+                fakeJobs.Cancel(workingJob);
+                itemPicker?.Close();
+
+                // Models of three kinds of scenes in the empty training room: cut out of the nursing room (the chair above and two
+                // more), a captured room's own models, and one made by Claude ("--library-model <glb>").
+                foreach (var word in new[] { "bed", "workstation" })
+                    if (SceneModelsList().FirstOrDefault(m => m.Title.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0 && m.Key != chairModel.Key) is SceneModel more)
+                    {
+                        var adding = libraryExport.Add(more);
+                        yield return wait(60f, () => adding.IsCompleted);
+                        if (adding.IsFaulted) Debug.LogError("HUD tour: " + more.Title + ": " + adding.Exception?.GetBaseException().Message);
+                    }
+                var captured = Path.Combine(StudioPaths.Projects, "hasan-room-4");
+                if (Directory.Exists(captured))
+                    foreach (var thing in ProjectStore.Open(captured).parts.Where(t => t.id == "bookcase" || t.id == "wall-shelf"))
+                        LibraryIndex.Add(StudioPaths.Library, Path.Combine(captured, "assets", thing.modelSha256 + ".glb"), new LibraryItem { title = thing.title, equipmentKind = DeviceLibrary.ModelKind, mount = thing.mount, sourceScene = "Student bedroom" });
+                var args = Environment.GetCommandLineArgs();
+                int made = Array.IndexOf(args, "--library-model");
+                if (made >= 0 && made + 1 < args.Length)
+                    LibraryIndex.Add(StudioPaths.Library, args[made + 1], new LibraryItem { title = new LocalText { en = "Pedal waste bin", tr = "Pedallı çöp kovası" }, equipmentKind = DeviceLibrary.ModelKind, mount = DeviceMount.Floor, sourceScene = LibraryIndex.Created });
+
+                var empty = scenes.FirstOrDefault(s => string.Equals(s.Title, "Training Room", StringComparison.OrdinalIgnoreCase));
+                if (empty == null) { Debug.LogError("HUD tour: Training Room not found"); yield break; }
+                GoHome(false);
+                yield return wait(15f, () => home.Visible);
+                var openEmpty = EnterScene(empty, EnterMode.Open);
+                yield return wait(180f, () => openEmpty.IsCompleted && project != null && navigation.Ready && !busy);
+                if (project == null) { Debug.LogError("HUD tour: Training Room did not open"); yield break; }
+                yield return wait(1f, null);
+                yield return shot("library-07-training-room");
+                SetMode(true);
+                yield return wait(.6f, null);
+                ShowLibrary(PickerSection.Models);
+                yield return wait(1f, null);
+                yield return shot("library-08-my-library-there");
+                var places = new[] { new Vector3(-1.6f, 0, -.2f), new Vector3(.6f, 0, -1.4f), new Vector3(2.6f, 0, .4f), new Vector3(3.6f, 0, -2.6f), new Vector3(-.4f, 0, 1.2f), new Vector3(-2.6f, 0, 1.2f) };
+                int n = 0;
+                foreach (var item in LibraryIndex.Load(StudioPaths.Library))
+                {
+                    var spot = places[Mathf.Min(n++, places.Length - 1)];
+                    // A wall thing is aimed at the coloured wall, the others at the floor.
+                    bool wall = item.mount == DeviceMount.Wall;
+                    var from = Coordinates.ToUnity(wall ? new[] { 0f, 1.7f, 1f } : new[] { spot.x, 1.5f, spot.z });
+                    var toward = wall ? Coordinates.ToUnity(new[] { 4.4f, 1.7f, 1f }) - from : Vector3.down + Coordinates.ToUnity(new[] { .01f, 0f, 0f });
+                    var place = Placer.PlaceAt(item, new Ray(from, toward.normalized));
+                    yield return wait(60f, () => place.IsCompleted);
+                    if (place.IsFaulted || place.Result == null) Debug.LogError("HUD tour: " + item.title.en + " was not placed: " + place.Exception?.GetBaseException().Message);
+                }
+                itemPicker?.Close();
+                navigation.Apply(project.overview);
+                yield return wait(1.5f, null);
+                yield return shot("library-09-filled-editor");
+                SetMode(false);
+                yield return wait(2f, null);
+                yield return shot("library-10-filled");
+                if (project.equipment.LastOrDefault() is EquipmentDefinition last)
+                {
+                    OpenEquipment(last.id, frameEquipment: true);
+                    yield return wait(5f, () => sceneCard != null && sceneCard.Shown);
+                    yield return wait(1.5f, null);
+                    yield return shot("library-11-card");
+                }
+                File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
+            }
+            finally
+            {
+                EngineStateOverride = null;
+                if (previousJobs != null) UseModelJobs(previousJobs);
+                if (tempData != null)
+                {
+                    Environment.SetEnvironmentVariable(StudioPaths.DataVariable, savedData);
+                    Environment.SetEnvironmentVariable(StudioPaths.ProjectsVariable, savedProjects);
+                    try { if (Directory.Exists(tempData)) Directory.Delete(tempData, true); } catch (Exception) { }
+                }
+            }
         }
 
         // A splat project with one library device on its floor, to show that splats and devices mix. The frame rate is
@@ -384,6 +527,27 @@ namespace WorkplaceStudio.Desktop
             yield return View("2-left", eye - right * 1.5f, look);
             yield return View("3-right", eye + right * 1.5f, look);
             yield return View("4-back", device + forward * 1.5f + Vector3.up * (eye.y - device.y), eye);
+            // Things marked in the room: each one's own point with its glow, then their cards in the Library.
+            var marked = project.parts ?? new System.Collections.Generic.List<ScenePart>();
+            if (marked.Count > 0) { navigation.Apply(project.overview); yield return wait(6f, null); yield return shot("part-0-overview"); }
+            foreach (var part in marked)
+            {
+                var spot = project.editor.hotspots.FirstOrDefault(s => s.targetNode == ScenePart.NodePrefix + part.id);
+                if (spot == null) { Debug.LogError("HUD tour: no point for " + part.id); continue; }
+                ActivateHotspot(spot.id, moveToArea: true);
+                yield return wait(4f, null);
+                yield return shot("part-" + part.id);
+                CloseCard();
+                yield return wait(1.5f, null);
+            }
+            if (marked.Count > 0)
+            {
+                SetMode(true);
+                yield return wait(1.5f, null);
+                ShowLibrary(PickerSection.Scene, ScenePart.NodePrefix + marked[0].id);
+                yield return wait(8f, null);
+                yield return shot("part-library");
+            }
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
@@ -422,7 +586,7 @@ namespace WorkplaceStudio.Desktop
             File.WriteAllText(Path.Combine(folder, "done.txt"), DateTime.Now.ToString("s"));
         }
 
-        // The picker (Add to scene, Add a step) and the training editor over the nursing room in the Editor.
+        // The picker (Library, Add a step) and the training editor over the nursing room in the Editor.
         IEnumerator PanelsTour(string folder, Func<float, Func<bool>, IEnumerator> wait, Func<string, IEnumerator> shot)
         {
             yield return wait(120f, () => home.FogGone && !LoadRunning);
@@ -432,7 +596,7 @@ namespace WorkplaceStudio.Desktop
             yield return wait(180f, () => opening.IsCompleted && project != null && navigation.Ready && !busy);
             SetMode(true);
             yield return wait(1f, null);
-            ShowAddToScenePicker();
+            ShowLibrary(PickerSection.Devices);
             yield return shot("20a-picker-devices");
             var pump = root.Q<Button>("library-pump");
             if (pump != null)
@@ -569,7 +733,7 @@ namespace WorkplaceStudio.Desktop
             }
             if (HudTourOnly() == "library")
             {
-                yield return LibraryTour(folder, Wait);
+                yield return LibraryTour(folder, Wait, Shot);
                 yield break;
             }
             if (HudTourOnly() == "panels")
@@ -1002,8 +1166,10 @@ namespace WorkplaceStudio.Desktop
                 IEnumerator Pick(string kind)
                 {
                     navigation.Apply(project.overview);
-                    if (!Press("Add to scene")) yield break;
-                    yield return Wait(.6f);
+                    if (!Press("Library")) yield break;
+                    yield return Wait(.4f);
+                    itemPicker?.SwitchTab(PickerSection.Devices);
+                    yield return Wait(.4f);
                     var tile = root.Q<Button>("library-" + kind);
                     if (tile == null) { Debug.LogWarning("HUD tour: no library card " + kind); yield break; }
                     tile.Focus();
@@ -1011,7 +1177,7 @@ namespace WorkplaceStudio.Desktop
                     yield return Wait(20f, () => !Placer.Active || Placer.Ready);
                 }
                 navigation.Apply(project.overview);
-                Press("Add to scene");
+                Press("Library");
                 yield return Wait(.6f);
                 yield return Shot("11a-library");
                 shell.HandleEscape();

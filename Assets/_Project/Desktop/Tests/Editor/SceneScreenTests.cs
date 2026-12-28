@@ -119,7 +119,7 @@ namespace WorkplaceStudio.Tests
             var hap = ui.Q(className: "scene-hap");
             Assert.That(hap.Query<Button>(className: "hap-button").ToList().Where(UiTestHelpers.IsShown).Select(b => b.text),
                 Is.EqualTo(new[] { "", "‹", "›", "Practice" }));
-            foreach (var name in new[] { "hap-home", "hap-explore", "hap-training", "hap-editor", "hap-help", "hap-full", "hap-list", "hap-overview", "hap-back", "hap-spectator" })
+            foreach (var name in new[] { "hap-home", "hap-explore", "hap-training", "hap-editor", "hap-library", "hap-help", "hap-full", "hap-list", "hap-overview", "hap-back", "hap-spectator" })
                 Assert.That(UiTestHelpers.IsShown(ui.Q<Button>(name)), Is.True, name + " is missing.");
 
             Press(ui.Q<Button>("hap-editor"));

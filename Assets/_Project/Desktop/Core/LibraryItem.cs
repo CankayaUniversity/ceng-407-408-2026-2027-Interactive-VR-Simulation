@@ -6,7 +6,9 @@ namespace WorkplaceStudio.Core
     [Serializable] public sealed class LibraryItem
     {
         public string id, kind, equipmentKind, file, sha256, sourceScene;
-        public LocalText title;
+        public LocalText title, description;
+        // The node it was cut from: the panel shows which models of a scene are in the library already.
+        public string sourceNode;
         public DeviceMount mount;
     }
 }

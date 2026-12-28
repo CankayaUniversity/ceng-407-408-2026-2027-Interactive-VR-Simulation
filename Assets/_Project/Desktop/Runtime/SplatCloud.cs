@@ -60,12 +60,21 @@ namespace WorkplaceStudio.Desktop
                 for (int a = 0; a < 3; a++) { var v = data.Centre[3 * i + a]; if (v < boundsMin[a]) boundsMin[a] = v; if (v > boundsMax[a]) boundsMax[a] = v; }
             properties.SetBuffer("_Centres", centres); properties.SetBuffer("_Covariances", covariances); properties.SetBuffer("_Colours", colours); properties.SetBuffer("_Order", order);
             properties.SetFloat("_Linear", QualitySettings.activeColorSpace == ColorSpace.Linear ? 1 : 0);
+            Glow(Matrix4x4.identity, Color.clear);
             worker = new Thread(Work) { IsBackground = true, Name = "Splat sort", Priority = System.Threading.ThreadPriority.BelowNormal };
             worker.Start();
         }
 
         GraphicsBuffer Buffer(int count, int stride) { var buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, stride); LiveBuffers++; return buffer; }
         void Release(ref GraphicsBuffer buffer) { if (buffer == null) return; buffer.Release(); buffer = null; LiveBuffers--; }
+
+        // Lights the splats inside a box; `toBox` takes a world point into the box, which runs from -.5 to .5 there.
+        public void Glow(Matrix4x4 toBox, Color light)
+        {
+            properties.SetMatrix("_GlowBox", toBox);
+            var tint = QualitySettings.activeColorSpace == ColorSpace.Linear ? light.linear : light;
+            properties.SetVector("_Glow", new Vector4(tint.r, tint.g, tint.b, light.a));
+        }
 
         void OnEnable() => RenderPipelineManager.beginCameraRendering += Draw;
         void OnDisable() => RenderPipelineManager.beginCameraRendering -= Draw;

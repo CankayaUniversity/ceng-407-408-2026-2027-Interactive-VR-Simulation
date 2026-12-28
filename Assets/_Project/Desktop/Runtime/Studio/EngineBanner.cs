@@ -23,14 +23,18 @@ namespace WorkplaceStudio.Desktop
             return banner;
         }
 
-        public static void Show(VisualElement banner, EngineState state, bool videoMode = false)
+        public static void Show(VisualElement banner, EngineState state, bool videoMode = false, bool requireAtelier = false)
         {
             if (banner == null) return;
             bool missingEngine = state?.Found != true;
             bool missingVideoTools = !missingEngine && videoMode && state.Checked && !state.VideoTools;
-            banner.style.display = missingEngine || missingVideoTools ? DisplayStyle.Flex : DisplayStyle.None;
+            bool missingAtelier = !missingEngine && requireAtelier && state.Checked && !state.AtelierReady;
+            banner.style.display = missingEngine || missingVideoTools || missingAtelier ? DisplayStyle.Flex : DisplayStyle.None;
             var label = banner.Q<Label>(className: "engine-banner-text");
-            if (label != null) label.text = missingVideoTools ? MissingVideoTools : MissingEngine;
+            if (label != null)
+                label.text = missingVideoTools ? MissingVideoTools
+                    : missingAtelier ? (state.ClaudeReady ? "Blender 5.2 was not found." : "Claude Code is not signed in (run claude, then /login).")
+                    : MissingEngine;
         }
     }
 }

@@ -52,6 +52,8 @@ namespace WorkplaceStudio.Core
     {
         // Library devices are named after their equipment ID, so two of a kind never share a node name.
         public const string NodePrefix = "LIB_";
+        // Any library model that is not a known device: it stands in the room and explains itself, without controls or practice.
+        public const string ModelKind = "model";
         public static readonly IReadOnlyList<LibraryDevice> All = new[]
         {
             new LibraryDevice("bed", "Adjustable patient bed", "BED", DeviceMount.Floor, true, "NR_Bed",
@@ -76,6 +78,7 @@ namespace WorkplaceStudio.Core
         {
             new LibraryDevice(CockpitChecklist.Kind, "Cockpit", "FLY", DeviceMount.Floor, true, "Airframe",
                 "The whole cockpit with its controls and dials, for the takeoff training.", wholeModel: true),
+            new LibraryDevice(ModelKind, "Model", "3D", DeviceMount.FloorOrWall, true, "Model", "", wholeModel: true),
         };
 
         public static LibraryDevice Find(string kind) =>

@@ -146,6 +146,7 @@ namespace WorkplaceStudio.Desktop
                     cancellation.ThrowIfCancellationRequested();
                     cloud = SplatCloud.Create(root.transform, data); cloud.LoadMilliseconds = watch.Elapsed.TotalMilliseconds;
                 }
+                ScenePartMarker.Create(root.transform, project.parts);
                 var loaded = new LoadedScene(root, importer, bounds) { ModelFile = path, Splat = cloud };
                 if (project.equipment.Count > 0) loaded.Equipment = EquipmentRig.Create(root, project.equipment, loaded.Nodes);
                 return loaded;
