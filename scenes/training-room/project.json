@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "id": "training-room",
+  "title": "Training Room",
+  "environmentId": "training-room",
+  "modelFile": "assets/1ec2ba1bf3a79ccc3f994f4e3b75cdda95912421c2d1082af19bb0adbf3984cb.glb",
+  "modelSha256": "1ec2ba1bf3a79ccc3f994f4e3b75cdda95912421c2d1082af19bb0adbf3984cb",
+  "navigationMode": "walking",
+  "overview": {
+    "position": [
+      -3.75,
+      1.6,
+      2.85
+    ],
+    "target": [
+      1.65,
+      1.18,
+      -1.25
+    ],
+    "fovDegrees": 65.0
+  },
+  "editor": {
+    "schemaVersion": 1,
+    "hierarchyVersion": 1,
+    "environmentId": "training-room",
+    "modelUrl": "assets/1ec2ba1bf3a79ccc3f994f4e3b75cdda95912421c2d1082af19bb0adbf3984cb.glb",
+    "modelTransform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "zones": [],
+    "hotspots": []
+  },
+  "attribution": {
+    "author": "Blender 5.2 (procedural, medium-poly)",
+    "sourceUrl": "",
+    "license": "",
+    "licenseUrl": ""
+  },
+  "equipment": [],
+  "trainings": []
+}

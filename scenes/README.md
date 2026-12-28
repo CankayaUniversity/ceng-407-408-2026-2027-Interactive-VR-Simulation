@@ -16,7 +16,7 @@ Real rooms rebuilt as Gaussian splats. The `.ply` file is what you see; the `.gl
 
 | Folder | Scene | Size |
 | --- | --- | --- |
-| `hasan-room-4` | Student bedroom, filmed with a phone | 68 MB |
+| `hasan-room-4` | Student bedroom, filmed with a phone; nine things in it can be clicked and kept as library models | 68 MB |
 | `brush-demo-room` | Brush demo room, from Yusuf Çağlayan's splat in the release `brush-v2-v3-339-demo` | 50 MB |
 | `yatak-odasi-berlin` | Bedroom from the photos of the Zip-NeRF data set, scene "berlin" (Barron et al., CC BY 4.0; see `KAYNAK.txt`) | 49 MB |
 | `ai-hospital-room` | AI hospital room | 49 MB |
@@ -33,6 +33,7 @@ Real rooms rebuilt as Gaussian splats. The `.ply` file is what you see; the `.gl
 | `ai-pist-27-kalkis-oncesi-kokpit-atolye-f237c1` | Pist 27: Kalkış Öncesi Kokpit | 19 |
 | `ai-oturma-odasi-medium-poly` | Oturma Odası (Medium-poly) | 15 |
 | `ai-calisma-odasi-medium-poly` | Çalışma ve Yatak Odası (Medium-poly) | 13 |
+| `training-room` | Training Room (empty room for library models) | 0 |
 
 ## Quick scenes (local AI)
 
