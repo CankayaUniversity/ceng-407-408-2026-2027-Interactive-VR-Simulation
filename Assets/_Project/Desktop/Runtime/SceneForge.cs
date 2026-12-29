@@ -37,7 +37,8 @@ namespace WorkplaceStudio.Desktop
         List<Unit> units = new List<Unit>();
         DesktopNavigation navigation;
         Pose overview;
-        Vector3 orbitStart, orbitTarget;
+        Vector3 overviewEye, orbitStart, orbitTarget;
+        bool interior;
         float floorY, topY, stageTime, orbitTime, orbitFov;
         int stage = -1;
         bool finished, flying;
@@ -92,8 +93,14 @@ namespace WorkplaceStudio.Desktop
                 foreach (var part in parts) Swap(part, shader, unit);
                 units.Add(unit);
             }
+            var sight = target - eye;
+            interior = !navigation.Spectator && sight.magnitude > 3f;
             var movable = units.Where(u => !u.Structure).OrderBy(u => u.Size).ToList();
-            for (int i = 0; i < movable.Count; i++) movable[i].Detail = movable[i].Size < 0.13f * diagonal || (movable.Count >= 6 && i < movable.Count / 4);
+            // In a large walkable room even full-size lab benches can fall below 13% of
+            // the diagonal. Keep the furniture visible while the smaller tools appear later.
+            for (int i = 0; i < movable.Count; i++)
+                movable[i].Detail = (!interior || movable[i].Size < 1.5f) &&
+                    (movable[i].Size < 0.13f * diagonal || (movable.Count >= 6 && i < movable.Count / 4));
             if (movable.Count > 0 && movable.All(u => u.Detail)) movable[movable.Count - 1].Detail = false;
             var details = units.Where(u => u.Detail).OrderBy(u => u.Box.min.y).ThenByDescending(u => u.Size).ToList();
             for (int i = 0; i < details.Count; i++) details[i].Delay = details.Count > 1 ? (float)i / (details.Count - 1) : 0;
@@ -107,12 +114,24 @@ namespace WorkplaceStudio.Desktop
             Shader.SetGlobalFloat("_ForgeLight", 0);
             Shader.SetGlobalFloat("_ForgeEmit", 0);
 
-            // A slow orbit near the overview, pulled back and raised a little, while the layers build: only as far
-            // as the room around the overview allows (in a cockpit the cabin roof is a hand's width above the eye).
-            orbitTarget = Vector3.Lerp(target, focus.center, .25f);
-            orbitStart = Clear(eye, eye + (eye - target) * .15f + Vector3.up * focus.size.y * .18f);
-            orbitFov = Mathf.Min(80, overview.fovDegrees + 10);
+            // Walkable rooms often start right against the entrance wall. Move into the room
+            // along the authored sight line and aim at the work area, not the model's bounds.
+            Physics.SyncTransforms();
+            overviewEye = eye;
+            if (interior)
+            {
+                orbitTarget = eye + Vector3.ClampMagnitude(sight, 6f);
+                orbitStart = eye + Vector3.ProjectOnPlane(orbitTarget - eye, Vector3.up) * .22f + Vector3.up * .24f;
+                orbitFov = Mathf.Clamp(overview.fovDegrees, 50, 66);
+            }
+            else
+            {
+                orbitTarget = Vector3.Lerp(target, focus.center, .25f);
+                orbitStart = Clear(eye, eye + (eye - target) * .15f + Vector3.up * focus.size.y * .18f);
+                orbitFov = Mathf.Min(80, overview.fovDegrees + 10);
+            }
             navigation.Ready = false; navigation.CancelMove();
+            if (interior) ApplyOrbit();
             Next();
         }
 
@@ -122,7 +141,6 @@ namespace WorkplaceStudio.Desktop
             var move = wanted - eye; float length = move.magnitude;
             if (length < 1e-4f) return wanted;
             var direction = move / length;
-            Physics.SyncTransforms();
             // A model's single-sided walls may face away from the eye; they still stop the camera.
             bool backfaces = Physics.queriesHitBackfaces;
             Physics.queriesHitBackfaces = true;
@@ -204,7 +222,7 @@ namespace WorkplaceStudio.Desktop
             {
                 // VII · Camera: fly to the overview the trainer will start from.
                 flying = true;
-                navigation.MoveTo(overview, _ => flying = false, ignoreObstacles: true);
+                navigation.MoveTo(overview, _ => flying = false, ignoreObstacles: true, seconds: interior ? 3.2f : .8f);
             }
         }
 
@@ -217,11 +235,19 @@ namespace WorkplaceStudio.Desktop
             if (stage < Stages.Length - 1)
             {
                 orbitTime += dt;
-                var offset = Quaternion.AngleAxis(Mathf.Sin(orbitTime * .16f) * 12.6f, Vector3.up) * (orbitStart - orbitTarget);
-                var eye = orbitTarget + offset * (1 - .04f * Mathf.Sin(orbitTime * .3f));
-                navigation.Apply(new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(orbitTarget), fovDegrees = orbitFov });
+                ApplyOrbit();
             }
             if (stageTime >= 1 && !(stage == Stages.Length - 1 && flying)) Next();
+        }
+
+        void ApplyOrbit()
+        {
+            var offset = Quaternion.AngleAxis(Mathf.Sin(orbitTime * .16f) * 12.6f, Vector3.up) * (orbitStart - orbitTarget);
+            var eye = orbitTarget + offset * (1 - .04f * Mathf.Sin(orbitTime * .3f));
+            // Check the whole arc from the known indoor viewpoint. The same clear segment
+            // is used in reverse when the last stage returns to the overview.
+            if (interior) eye = Clear(overviewEye, eye);
+            navigation.Apply(new Pose { position = Coordinates.ToSource(eye), target = Coordinates.ToSource(orbitTarget), fovDegrees = orbitFov });
         }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return t < .5f ? 4 * t * t * t : 1 - Mathf.Pow(-2 * t + 2, 3) / 2; }
